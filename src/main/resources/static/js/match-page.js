@@ -1128,7 +1128,8 @@
       var o = s.refresh || {}, markets = (o.matchResult === false ? [] : ['h2h']).concat(o.markets || []);
       if (markets.indexOf('alternate_totals') >= 0) markets.push('totals');   // as a bet window: the main goal line too
       if (!markets.length) throw new Error('Nothing ticked under Odds in Settings.');
-      return F.sendJson('/api/odds/cache/' + ev.sport_key + '/events/' + encodeURIComponent(ev.id) + '/live-test?bookmaker=' +
+      if (!ev.oddsId) throw new Error('The Odds API doesn\'t list this match (yet), so it has no odds.');
+      return F.sendJson('/api/odds/cache/' + ev.sport_key + '/events/' + encodeURIComponent(ev.oddsId) + '/live-test?bookmaker=' +
         F.bookmaker() + '&markets=' + encodeURIComponent(markets.join(','))).then(function (r) { return { asked: markets, r: r }; });
     }).then(function (x) {
       var got = (x.r.markets || []).map(function (m) { return m.key; });
@@ -1630,7 +1631,8 @@
    * while one is missing, look again every 4 seconds (up to a minute) rather than waiting for the next 30-second read.
    */
   function rereadLiveOdds(wanted, tries) {
-    F.getJson('/api/odds/cache/events/' + encodeURIComponent(ev.id) + '/live?bookmaker=' + F.bookmaker()).then(function (o) {
+    if (!ev.oddsId) return;   // not a match The Odds API lists: no in-play odds
+    F.getJson('/api/odds/cache/events/' + encodeURIComponent(ev.oddsId) + '/live?bookmaker=' + F.bookmaker()).then(function (o) {
       var points = o.points || {};
       var missing = (wanted || []).some(function (k) { return !points[k]; });
       clearTimeout(oddsRetry);
@@ -1733,7 +1735,7 @@
     draw();
     showLive();
     // in-play prices fetched earlier (no API call)
-    F.getJson('/api/odds/cache/events/' + encodeURIComponent(ev.id) + '/live?bookmaker=' + F.bookmaker())
+    if (ev.oddsId) F.getJson('/api/odds/cache/events/' + encodeURIComponent(ev.oddsId) + '/live?bookmaker=' + F.bookmaker())
       .then(function (o) { liveOdds = o.points || {}; draw(); }).catch(function () {});
   }).catch(function (e) { $('meta').textContent = 'Could not load: ' + e.message; });
 })();

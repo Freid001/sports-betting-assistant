@@ -40,7 +40,7 @@ public class PredictionLog {
     static final List<String> NUMBERS = List.of("chances", "view", "ours", "bookmaker", "odds");
 
     /**
-     * Saves one prediction: {matchId (The Odds API's event id), point, kickoff, competition, homeTeamId, awayTeamId,
+     * Saves one prediction: {matchId (our game id, or The Odds API's event id), point, kickoff, competition, homeTeamId, awayTeamId,
      * version, confidence, minute, score:[h, a], chances, view, ours, bookmaker, odds, recommended, predictionRows}.
      * Returns false if it wasn't saved: a pre-match one after kick-off, a bet window already saved, or a game whose
      * teams aren't known.
@@ -61,8 +61,11 @@ public class PredictionLog {
             return false;   // too late: a pre-match prediction has to be made before kick-off
         }
         String competition = Json.text(p.get("competition"));
-        Optional<Long> found = games.link(Games.ODDS, matchId, competition == null ? null : Competitions.CODES.get(competition),
-                ko.toString(), id(p.get("homeTeamId")), id(p.get("awayTeamId")));
+        // matchId: our game id (the pages now) or, from an older page, The Odds API's id (matched to its game)
+        Optional<Long> found = matchId.matches("\\d+") && games.get(Long.parseLong(matchId)).isPresent()
+                ? Optional.of(Long.parseLong(matchId))
+                : games.link(Games.ODDS, matchId, competition == null ? null : Competitions.CODES.get(competition),
+                        ko.toString(), id(p.get("homeTeamId")), id(p.get("awayTeamId")));
         if (found.isEmpty()) {
             return false;   // its teams aren't known: no game to keep it with
         }
@@ -128,7 +131,8 @@ public class PredictionLog {
                 + "FROM predictions p JOIN games g ON g.id = p.game_id LEFT JOIN teams h ON h.id = g.home_team_id "
                 + "LEFT JOIN teams a ON a.id = g.away_team_id ORDER BY g.kickoff_at DESC, p.game_id, p.point", rs -> {
                     Map<String, Object> out = new LinkedHashMap<>();
-                    out.put("matchId", rs.getString("match_id"));
+                    out.put("matchId", String.valueOf(rs.getLong("game_id")));   // our game id (the pages' match id)
+                    out.put("oddsId", rs.getString("match_id"));
                     out.put("point", rs.getString("point"));
                     out.put("kickoff", rs.getString("kickoff_at"));
                     out.put("competition", Competitions.tournament(rs.getString("competition")));

@@ -539,3 +539,14 @@ test('Timeline: in-possession lines are left out (older games saved them)', () =
   assert.match(text, /GOAL/);
   assert.doesNotMatch(text, /BALL|Enciso/);
 });
+
+test('a match is found live by our game id (the Football page\'s), or by The Odds API\'s id for an odds-only match', () => {
+  const w = load(['football-data.js', 'live.js']);
+  const st = { fixtures: [{ id: 'fx1', gameId: 7, eventId: 'odds1' }, { id: 'fx2', gameId: null, eventId: 'odds2' }],
+               following: [{ gameId: 9, eventId: null }] };
+  assert.equal(w.Live.findFor(st, { id: '7', oddsId: 'odds1' }).id, 'fx1');
+  assert.equal(w.Live.findFor(st, { id: 'odds2', oddsId: 'odds2' }).id, 'fx2');
+  assert.equal(w.Live.findFor(st, { id: '8', oddsId: null }), null);
+  assert.ok(w.Live.followingFor(st, { id: '9' }));
+  assert.equal(w.Live.followingFor(st, { id: '10' }), null);
+});

@@ -58,6 +58,41 @@ class FootballControllerTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void theListIsGoalApisGamesUnderOurIdsWithTheirOddsAndOldLinksGoToTheGame() {
+        String ko = java.time.Instant.now().plus(java.time.Duration.ofDays(2)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
+        String ko2 = java.time.Instant.now().plus(java.time.Duration.ofDays(3)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
+        tables.saveMatches("PL", "SCHEDULED", "{\"matches\":["
+                + "{\"id\":101,\"utcDate\":\"" + ko + "\",\"status\":\"SCHEDULED\",\"homeTeam\":{\"id\":57,\"name\":\"Arsenal FC\"},"
+                + "\"awayTeam\":{\"id\":61,\"name\":\"Chelsea FC\"}},"
+                + "{\"id\":102,\"utcDate\":\"" + ko2 + "\",\"status\":\"SCHEDULED\",\"homeTeam\":{\"id\":73,\"name\":\"Tottenham Hotspur FC\"},"
+                + "\"awayTeam\":{\"id\":341,\"name\":\"Leeds United FC\"}}]}");
+        Games games = new Games(store);
+        long arsenal = games.game(Games.GOAL_NUMBER, "101").orElseThrow(), spurs = games.game(Games.GOAL_NUMBER, "102").orElseThrow();
+        api.answer("/sports/soccer_epl/odds", 200, "[{\"id\":\"e1\",\"sport_title\":\"EPL\",\"commence_time\":\"" + ko + "\","
+                + "\"home_team\":\"Arsenal\",\"away_team\":\"Chelsea\",\"bookmakers\":[{\"key\":\"skybet\",\"title\":\"Sky Bet\","
+                + "\"markets\":[{\"key\":\"h2h\",\"outcomes\":[{\"name\":\"Arsenal\",\"price\":1.8}]}]}]}]", java.util.Map.of("x-requests-last", "1"));
+        odds.refresh("soccer_epl", "h2h", "skybet", 30);
+        games.alsoKnownAs(arsenal, Games.ODDS, "e1");
+
+        var list = com.sportsbettingassistant.json.Json.maps(com.sportsbettingassistant.json.Json.parse(
+                controller.games("soccer_epl", 30).getBody()).get("events"));
+        assertThat(list).extracting(e -> e.get("id")).containsExactly(String.valueOf(arsenal), String.valueOf(spurs));
+        assertThat(list.get(0)).containsEntry("oddsId", "e1").containsEntry("home_team", "Arsenal");   // The Odds API's names (its prices)
+        assertThat(com.sportsbettingassistant.json.Json.maps(list.get(0).get("bookmakers"))).hasSize(1);
+        assertThat(list.get(1).get("oddsId")).isIn(null, "null");                                    // no odds yet: still listed
+        assertThat(list.get(1)).containsEntry("home_team", "Tottenham Hotspur FC");
+        assertThat(controller.tournaments()).filteredOn(t -> "soccer_epl".equals(t.get("key"))).first()
+                .satisfies(t -> assertThat(t.get("cached")).isEqualTo(true));
+
+        controller.setGames(games);
+        assertThat(controller.match("e1", new ExtendedModelMap())).isEqualTo("redirect:/football/match/" + arsenal);   // an old link
+        ExtendedModelMap model = new ExtendedModelMap();
+        assertThat(controller.match(String.valueOf(arsenal), model)).isEqualTo("football-match");
+        assertThat(model.get("matchId")).isEqualTo(String.valueOf(arsenal));
+    }
+
+    @Test
     void tournamentsSayWhichHaveSavedOdds() throws Exception {
         odds.save("soccer_epl", "2026-11-19T12:00:00Z", 30, "h2h", "skybet", "2", "[]");
         assertThat(controller.tournaments()).extracting(t -> t.get("name") + ":" + t.get("cached"))

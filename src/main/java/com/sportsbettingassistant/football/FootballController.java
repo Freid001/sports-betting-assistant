@@ -44,11 +44,39 @@ public class FootballController {
         return "football";
     }
 
-    /** Match page: our main page for everything about one match. Data is loaded by the page itself. */
+    private Games games;   // our games: an old link (The Odds API's id) goes to its game's page
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setGames(Games games) {
+        this.games = games;
+    }
+
+    /**
+     * Match page: our main page for everything about one match. Data is loaded by the page itself. id: our game id;
+     * an old link with The Odds API's id goes to its game's page (a match no game is matched to keeps its odds id).
+     */
     @GetMapping("/football/match/{id}")
     public String match(@PathVariable String id, Model model) {
-        model.addAttribute("matchId", OddsApiClient.safeId(id));
+        OddsApiClient.safeId(id);
+        if (games != null && !id.matches("\\d+")) {
+            java.util.Optional<Long> game = games.game(Games.ODDS, id);
+            if (game.isPresent()) {
+                return "redirect:/football/match/" + game.get();
+            }
+        }
+        model.addAttribute("matchId", id);
         return "football-match";
+    }
+
+    /**
+     * The Football page's matches for one tournament (sport key): GOAL API's games with their saved odds (see
+     * OddsCacheService.readGames). Free. 404 if it has nothing to list.
+     */
+    @GetMapping("/api/football/games/{sport}")
+    @ResponseBody
+    public ResponseEntity<String> games(@PathVariable String sport, @RequestParam(defaultValue = "30") int days) {
+        return cache.readGames(sport, days).map(Json::ok)
+                .orElseGet(() -> Json.message(404, "No matches for " + sport + " yet."));
     }
 
     /** My tournaments: our name, the API key used to read its cache, and whether it has been cached. */
@@ -61,7 +89,7 @@ public class FootballController {
             Map<String, Object> t = new LinkedHashMap<>();
             t.put("name", OddsCacheService.footballName(key));
             t.put("key", key);
-            t.put("cached", cached.contains(key));
+            t.put("cached", cached.contains(key) || cache.hasGames(key));   // matches to list (GOAL API's games or odds)
             out.add(t);
         }
         return out;

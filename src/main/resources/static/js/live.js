@@ -43,7 +43,10 @@ window.Live = (function () {
   // ---- a GOAL API game for an Odds API match: the server links both to one game (eventId on each listed game) ----
   function findFor(state, ev) {
     if (!state || !state.fixtures || !ev) return null;
-    return state.fixtures.find(function (fx) { return fx.eventId != null && fx.eventId === ev.id; }) || null;
+    // ev.id: our game id (the Football page's list); an odds-only match: The Odds API's id
+    return state.fixtures.find(function (fx) {
+      return fx.gameId != null && String(fx.gameId) === String(ev.id) || fx.eventId != null && fx.eventId === (ev.oddsId || ev.id);
+    }) || null;
   }
   function isTracked(state, fx) { return !!(fx && state && state.tracked.indexOf(fx.id) >= 0); }
   /** Monitoring is on while a ticked game hasn't finished. */
@@ -331,7 +334,9 @@ window.Live = (function () {
   /** A game picked with the play button that GOAL API doesn't list yet (it's looked up on match day). */
   function followingFor(state, ev) {
     if (!state || !state.following || !ev) return null;
-    return state.following.find(function (w) { return w.eventId === ev.id; }) || null;
+    return state.following.find(function (w) {
+      return w.gameId != null && String(w.gameId) === String(ev.id) || w.eventId != null && w.eventId === (ev.oddsId || ev.id);
+    }) || null;
   }
   function tournamentOf(ev) { return String(ev.sport_key || '').replace(/^soccer_/, ''); }
 

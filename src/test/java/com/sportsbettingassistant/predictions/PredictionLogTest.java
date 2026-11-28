@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -105,9 +106,17 @@ class PredictionLogTest {
 
         List<Map<String, Object>> all = log.all();
         Map<String, Object> p = all.stream().filter(x -> "PRE".equals(x.get("point"))).findFirst().orElseThrow();
-        assertThat(p).containsEntry("matchId", "e1").containsEntry("home", "Nottingham Forest").containsEntry("competition", "epl")
+        assertThat(p).containsEntry("oddsId", "e1").containsEntry("home", "Nottingham Forest").containsEntry("competition", "epl")
                 .containsEntry("kickoff", KO.toString()).containsEntry("recommended", List.of());
         assertThat((Map<String, Object>) p.get("chances")).containsEntry("home", 0.41);
+        String gameId = String.valueOf(p.get("matchId"));                                     // our game id now
+        assertThat(gameId).matches("\\d+");
+        Map<String, Object> byGame = new LinkedHashMap<>(window);                              // a page sending the game id
+        byGame.put("matchId", gameId);
+        byGame.put("point", "80");
+        assertThat(log.save(byGame, KO.plusSeconds(5400))).isTrue();
+        assertThat(log.all().stream().filter(x -> "80".equals(x.get("point"))).findFirst().orElseThrow())
+                .containsEntry("matchId", gameId).containsEntry("oddsId", "e1");
         assertThat((List<List<String>>) p.get("predictionRows")).containsExactly(               // kept from the first save
                 List.of("FT Score", "Forest 1 – 1 Chelsea"), List.of("Result", "Draw (30%)"));
 

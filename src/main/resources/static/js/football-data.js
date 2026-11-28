@@ -127,7 +127,10 @@ window.Football = (function () {
       var cached = ts.filter(function (t) { return t.cached; });
       var notes = ts.filter(function (t) { return !t.cached; }).map(function (t) { return title(t.name) + ': no data yet'; });
       return Promise.all(cached.map(function (t) {
-        return getJson('/api/odds/cache/' + t.key).then(function (c) {
+        // GOAL API's games (our ids) with the odds saved for them (no API calls)
+        return getJson('/api/football/games/' + t.key)
+          .catch(function () { return getJson('/api/odds/cache/' + t.key); })   // (an app not restarted yet: the odds list)
+          .then(function (c) {
           t.fetchedAt = c.fetchedAt;
           // matches listed (free) but no odds fetched yet: Refresh Odds gets them
           notes.unshift(title(t.name) + (c.fetchedAt ? ': updated ' + ago(c.fetchedAt) : ': matches listed, no odds yet'));

@@ -91,14 +91,15 @@ test('team crests are loaded once per competition, and an error gives an empty l
   assert.deepEqual(plain(await w.Football.loadTeams('x')), []);
 });
 
-test('loadAll merges every saved tournament, soonest first', async () => {
+test('loadAll merges every tournament\'s games (GOAL API, our ids) with their odds, soonest first', async () => {
   const w = page({ routes: {
     '/api/football/tournaments': [{ name: 'epl', key: 'soccer_epl', cached: true }, { name: 'fifa_world_cup', key: 'soccer_fifa_world_cup', cached: false }],
-    '/api/odds/cache/soccer_epl': { fetchedAt: new Date().toISOString(), events: [
-      { id: 'b', commence_time: '2026-11-21T17:30:00Z' }, { id: 'a', commence_time: '2026-11-21T15:00:00Z' }] }
+    '/api/football/games/soccer_epl': { fetchedAt: new Date().toISOString(), events: [
+      { id: '12', oddsId: 'b', commence_time: '2026-11-21T17:30:00Z' }, { id: '11', oddsId: null, commence_time: '2026-11-21T15:00:00Z' }] }
   } });
   const all = await w.Football.loadAll();
-  assert.deepEqual(plain(all.matches.map(m => m.id)), ['a', 'b']);
+  assert.deepEqual(plain(all.matches.map(m => m.id)), ['11', '12']);
+  assert.deepEqual(plain(all.matches.map(m => m.oddsId)), [null, 'b']);
   assert.equal(all.matches[0].comp, 'Premier League');
   assert.equal(all.matches[0].compKey, 'epl');
   assert.ok(all.notes.some(n => n === 'FIFA World Cup: no data yet'));

@@ -221,9 +221,10 @@
    * market per match (nothing where the bookmaker doesn't offer it); markets the bookmaker doesn't offer are skipped.
    */
   function allMarketsOption() {
+    // only the matches The Odds API lists can have odds fetched (and cost credits)
     var soon = matches.filter(function (m) {
       var t = new Date(m.commence_time).getTime();
-      return t > Date.now() && t < Date.now() + 30 * 86400000;
+      return m.oddsId && t > Date.now() && t < Date.now() + 30 * 86400000;
     });
     var scopes = { off: [], favs: soon.filter(isFav), all: soon };
     // Match result: one request per competition with fixtures, 2 credits each (h2h + totals)
@@ -260,7 +261,7 @@
       link.href = '/settings';
       box.appendChild(link);
       state = { bookmaker: book, matchResult: !!opts.matchResult, markets: n ? markets : [],
-                ids: opts.scope === 'favs' ? chosen.map(function (m) { return m.id; }) : null };
+                ids: opts.scope === 'favs' ? chosen.map(function (m) { return m.oddsId; }) : null };   // The Odds API's ids
       $('confirmOk').disabled = !sum;
     }).catch(function (e) { box.replaceChildren(el('span', 'text-muted', 'Couldn\'t load the Refresh Odds settings: ' + e.message)); });
 

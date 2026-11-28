@@ -169,6 +169,7 @@ public class LiveService {
             Map<String, Object> copy = new LinkedHashMap<>(f);
             copy.put("saved", snapshots.containsKey(String.valueOf(f.get("id"))));
             copy.put("eventId", eventId(String.valueOf(f.get("id"))));
+            copy.put("gameId", games.game(Games.GOAL, String.valueOf(f.get("id"))).orElse(null));   // our game (the pages' id)
             list.add(copy);
         }
         list.sort(Comparator.comparing(f -> String.valueOf(f.get("kickoff"))));
@@ -262,10 +263,10 @@ public class LiveService {
     /**
      * Follows a game live from the match page (its play button), even days ahead: on match day it's looked up in
      * GOAL API (1 call per competition and day) and ticked, then refreshed and saved at 30', HT, 60', 80' and FT.
-     * A game GOAL API already lists is ticked straight away. eventId: The Odds API's id for the game.
+     * A game GOAL API already lists is ticked straight away. id: our game id (games.id), or The Odds API's id for it.
      */
-    public synchronized Map<String, Object> follow(String eventId) {
-        long game = gameOf(eventId);
+    public synchronized Map<String, Object> follow(String id) {
+        long game = gameOf(id);
         String known = fixtureOf(game);
         if (known != null) {
             addTracked(known);
@@ -277,8 +278,8 @@ public class LiveService {
     }
 
     /** Stops following a game (from the match page): unticks it, or forgets it if it isn't listed yet. */
-    public synchronized Map<String, Object> unfollow(String eventId) {
-        games.game(Games.ODDS, eventId).ifPresent(game -> {
+    public synchronized Map<String, Object> unfollow(String id) {
+        gameByAny(id).ifPresent(game -> {
             following.remove(game);
             String known = fixtureOf(game);
             if (known != null) {
@@ -319,9 +320,18 @@ public class LiveService {
         return followedFrom.getOrDefault(id, 0) <= window + WINDOW_GRACE;
     }
 
-    /** The game (games.id) an odds event is, for a competition GOAL API has; else a message saying why not. */
-    private long gameOf(String eventId) {
-        long game = games.game(Games.ODDS, eventId).orElseThrow(() -> new IllegalArgumentException(
+    /** A game by our id (digits: games.id) or by The Odds API's id for it. */
+    Optional<Long> gameByAny(String id) {
+        if (id != null && id.matches("\\d+")) {
+            long g = Long.parseLong(id);
+            return games.get(g).map(x -> g);
+        }
+        return games.game(Games.ODDS, id);
+    }
+
+    /** The game (games.id) for our id or an odds event, in a competition GOAL API has; else a message saying why not. */
+    private long gameOf(String id) {
+        long game = gameByAny(id).orElseThrow(() -> new IllegalArgumentException(
                 "This game isn't matched to GOAL API's teams yet (Refresh Odds, then try again)."));
         String tournament = tournamentOf(game);
         if (tournament == null || !leagues.containsKey(tournament)) {
@@ -512,7 +522,7 @@ public class LiveService {
         Set<String> days = new LinkedHashSet<>();
         for (Map<String, Object> g : list) {
             String name = Json.text(g.get("home")) + " v " + Json.text(g.get("away"));
-            Optional<Long> game = games.game(Games.ODDS, Json.text(g.get("eventId")));
+            Optional<Long> game = gameByAny(Json.text(g.get("gameId") != null ? g.get("gameId") : g.get("eventId")));
             String tournament = game.map(this::tournamentOf).orElse(null);
             String league = tournament == null ? null : leagues.get(tournament);
             Instant ko = game.flatMap(games::get).map(x -> GoalData.instant(x.get("kickoffAt"))).orElse(null);
