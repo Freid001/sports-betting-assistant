@@ -37,6 +37,13 @@ final class GoalData {
         return st.startsWith("FINISH") || st.equals("FT") || st.equals("AET") || st.equals("AFTER_PENALTIES");
     }
 
+    /** Half time (GOAL API: status / period HALF_TIME, minute "Half Time" or "HT"). */
+    static boolean isHalfTime(Map<String, Object> f) {
+        String st = (f.get("status") + " " + f.get("period")).toUpperCase(java.util.Locale.ROOT);
+        String min = String.valueOf(f.get("minute")).trim();
+        return st.contains("HALF_TIME") || st.contains("HALFTIME") || min.equalsIgnoreCase("HT") || min.equalsIgnoreCase("Half Time");
+    }
+
     static boolean isOff(Map<String, Object> f) {
         String st = String.valueOf(f.get("status")).toUpperCase();
         return st.contains("CANCEL") || st.contains("POSTPON") || st.contains("ABANDON") || st.contains("SUSPEND");

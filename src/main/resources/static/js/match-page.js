@@ -1560,7 +1560,7 @@
 
   /**
    * Refresh bars: a thin bar under a live card's heading that fills up until that card's next refresh. Live Match
-   * Stats and the Timeline follow the stats (Refresh Data Live); the Commentary card its own refresh (20 seconds).
+   * Stats and the Timeline follow the stats (Refresh Data Live); the Commentary card its own refresh (every minute).
    * When the stats bar is full the server is due to refresh, so the page looks for the new data every 5 seconds
    * instead of waiting for the next 30-second re-read.
    */
@@ -1640,7 +1640,7 @@
       });
     }).catch(function () { /* keep what we have */ });
   }
-  /** The Commentary card: GOAL API's running commentary (read by the server every 20 seconds), one line a moment. */
+  /** The Commentary card: GOAL API's running commentary (read by the server every minute), one line a moment. */
   function startCommentary() {
     var names = [ev.home_team, ev.away_team], ids = [ev.home_team_id, ev.away_team_id];
     var squadOf = function (side) { var ts = window.TopScorers || {}; return ((ts[side] || {}).squad) || []; };
@@ -1650,7 +1650,7 @@
       {
         events: function () { return (liveMatch && liveMatch.events) || []; },   // the goals (who scored), cards and subs
         onRead: function (c, live) {   // its refresh bar: until the server's next read of the commentary
-          setBar('commentary', ['commentary'], c.updatedAt ? new Date(c.updatedAt).getTime() : 0, (c.everySeconds || 20) * 1000, live && !!c.updatedAt);
+          setBar('commentary', ['commentary'], c.updatedAt ? new Date(c.updatedAt).getTime() : 0, (c.everySeconds || 60) * 1000, live && !!c.updatedAt);
         },
         team: function (side) { var i = side === 'home' ? 0 : 1; return shortNames[i] || shortTeam(names[i]); },
         logo: function (side) { var i = side === 'home' ? 0 : 1; return teamsCache ? F.logo(teamsCache, names[i], 18, ids[i]) : null; },

@@ -1,5 +1,5 @@
 // Commentary card (match page): GOAL API's running commentary of a live game, one thin line per moment, newest on top.
-// The server reads it every 20 seconds while the game is live; this card re-reads the server's copy every 5 seconds
+// The server reads it every minute while the game is live (not at half time); this card re-reads the server's copy every 5 seconds
 // (no API call). New lines slide in (unless animations are off in Settings or the computer asks for reduced motion).
 var Commentary = (function () {
   'use strict';
@@ -172,7 +172,7 @@ var Commentary = (function () {
       return window.Football.getJson('/api/football/live/match/' + encodeURIComponent(id) + '/commentary').then(function (c) {
         var on = live();
         render(box, c.lines, Object.assign({}, opts, { live: on,
-          empty: on ? 'Waiting for GOAL API\'s commentary (read every ' + (c.everySeconds || 20) + ' seconds).'
+          empty: on ? 'Waiting for GOAL API\'s commentary (read every ' + (c.everySeconds || 60) + ' seconds).'
                     : 'No commentary saved for this game.' }));
         if (foot) foot.textContent = c.updatedAt ? 'Updated ' + new Date(c.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
         if (opts && opts.onRead) opts.onRead(c, on);

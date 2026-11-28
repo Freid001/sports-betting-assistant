@@ -82,8 +82,10 @@ public class LiveService {
     private final Map<String, String[]> keepers = new java.util.HashMap<>();       // each game's goalkeepers [home, away]
     static final Duration OFFICIAL_EVERY = Duration.ofMinutes(5);
     /** GOAL API's commentary of each live followed game is read this often (1 call each time). A setting later. */
-    static final Duration COMMENTARY_EVERY = Duration.ofSeconds(20);
+    static final Duration COMMENTARY_EVERY = Duration.ofMinutes(1);
     private final Map<String, Instant> lastCommentary = new java.util.HashMap<>();
+    /** When each game was first seen at half time: one read of its stats and commentary then, none until the restart. */
+    private final Map<String, Instant> halfTimeFrom = new java.util.HashMap<>();
     /** Each game's commentary as last read: every line, for the Commentary card (kept in memory only). */
     private final Map<String, List<Map<String, Object>>> commentary = new java.util.HashMap<>();
     private final Map<String, Instant> commentaryAt = new java.util.HashMap<>();
@@ -627,6 +629,10 @@ public class LiveService {
             if (!live && !finishedNeedsFinal) {
                 continue;
             }
+            Map<String, Object> had = stats.get(id);
+            if (quietHalfTime(id, f, had == null ? null : Store.instant(Json.text(had.get("updatedAt"))), now)) {
+                continue;   // half time: the HT window's stats are in; the scores call above sees the restart
+            }
             try {
                 Map<String, Object> body = api.getJson("/fixtures/" + id + "/statistics", Map.of());
                 Map<String, Object> s = GoalData.computeStats(body);
@@ -831,7 +837,7 @@ public class LiveService {
 
     /**
      * withCommentary false: the live refresh's goals, cards and substitutions only (3 calls), as the commentary is
-     * read every 20 seconds on its own (commentaryDue).
+     * read every minute on its own (commentaryDue).
      */
     boolean refreshOfficial(String id, boolean withCommentary) {
         List<Map<String, Object>> official = new ArrayList<>();
@@ -856,7 +862,7 @@ public class LiveService {
         }
         List<Map<String, Object>> list = timeline.computeIfAbsent(id, k -> new ArrayList<>());
         boolean haveOfficial = !official.isEmpty();
-        // the commentary's moments stay until the commentary is read again (every 20 seconds while it's live)
+        // the commentary's moments stay until the commentary is read again (every minute while it's live)
         list.removeIf(e -> "api".equals(e.get("source")) && (withCommentary || !"commentary".equals(e.get("info"))));
         if (haveOfficial) {
             list.removeIf(e -> List.of("goal", "yellow", "red").contains(e.get("kind")));
@@ -877,7 +883,7 @@ public class LiveService {
         return true;
     }
 
-    // ---------------------------------------------------------------- commentary (every 20 seconds)
+    // ---------------------------------------------------------------- commentary (every minute)
 
     /** Reads the commentary of each live game in {@code on} that's due (1 call a game), unless calls are running low. */
     void commentaryDue(List<Map<String, Object>> on, Instant now) {
@@ -889,6 +895,9 @@ public class LiveService {
             }
             Instant last = lastCommentary.get(id);
             if (last != null && last.plus(COMMENTARY_EVERY).isAfter(now)) {
+                continue;
+            }
+            if (quietHalfTime(id, f, last, now)) {
                 continue;
             }
             long left = api.remaining();
@@ -908,6 +917,19 @@ public class LiveService {
                 log.warn("GOAL API commentary for {} failed: {}", id, e.getMessage());
             }
         }
+    }
+
+    /**
+     * Half time, and the game was already read since it began (last: when it was last read)? Then nothing changes
+     * until the second half: no calls. The first read at half time saves the HT bet window and the first half's end.
+     */
+    boolean quietHalfTime(String id, Map<String, Object> f, Instant last, Instant now) {
+        if (!GoalData.isHalfTime(f)) {
+            halfTimeFrom.remove(id);
+            return false;
+        }
+        Instant from = halfTimeFrom.computeIfAbsent(id, k -> now);
+        return last != null && !last.isBefore(from);
     }
 
     private List<Map<String, Object>> commentaryMoments(String id, Map<String, Object> body) {

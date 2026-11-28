@@ -377,7 +377,7 @@ class LiveServiceTest {
     }
 
     @Test
-    void aLiveGamesCommentaryIsReadEvery20SecondsForTheCommentaryCard() throws InterruptedException {
+    void aLiveGamesCommentaryIsReadEveryMinuteForTheCommentaryCard() throws InterruptedException {
         FakeApi api = new FakeApi();
         Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofMinutes(20)), "LIVE", true);
         api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
@@ -391,11 +391,11 @@ class LiveServiceTest {
         live.track(List.of("g1"));
         waitFor(() -> api.callsTo("/commentary") == 1);
 
-        live.tick();                                                     // within 20 seconds: not again
+        live.tick();                                                     // within a minute: not again
         assertThat(api.callsTo("/commentary")).isEqualTo(1);
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> on = (List<Map<String, Object>>) live.state().get("fixtures");
-        live.commentaryDue(on, Instant.now().plusSeconds(21));           // 20 seconds on: read again
+        live.commentaryDue(on, Instant.now().plusSeconds(61));           // a minute on: read again
         assertThat(api.callsTo("/commentary")).isEqualTo(2);
 
         @SuppressWarnings("unchecked")
@@ -404,6 +404,33 @@ class LiveServiceTest {
         assertThat(lines.get(1)).containsEntry("side", "away").containsEntry("player", "N Jackson")
                 .containsEntry("kind", "danger").containsEntry("minute", "2'");
         assertThat(api.callsTo("/commentary")).isEqualTo(2);              // the card's read: no call
+    }
+
+    @Test
+    void atHalfTimeTheStatsAndCommentaryAreReadOnceThenWaitForTheSecondHalf() throws InterruptedException {
+        FakeApi api = new FakeApi();
+        Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofMinutes(50)), "HALF_TIME", true);
+        f.put("matchMinute", "Half Time");
+        f.put("matchPeriod", "HALF_TIME");
+        api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
+        api.answers.put("/fixtures/date/" + f.get("matchDate"), data(f));
+        api.answers.put("/fixtures/g1/statistics", statsBody());
+        LiveService live = service(api, 20);
+        live.loadFixtures(true);
+        live.track(List.of("g1"));
+        waitFor(() -> api.callsTo("/statistics") == 1 && api.callsTo("/commentary") == 1);
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> on = (List<Map<String, Object>>) live.state().get("fixtures");
+        live.commentaryDue(on, Instant.now().plusSeconds(60));            // half time: no more commentary
+        assertThat(api.callsTo("/commentary")).isEqualTo(1);
+        assertThat(live.quietHalfTime("g1", on.get(0), Instant.now(), Instant.now())).isTrue();
+
+        Map<String, Object> second = new LinkedHashMap<>(on.get(0));      // the second half: read again
+        second.put("status", "LIVE");
+        second.put("period", "SECOND_HALF");
+        second.put("minute", "46");
+        assertThat(live.quietHalfTime("g1", second, Instant.now(), Instant.now())).isFalse();
     }
 
     @Test
@@ -618,7 +645,7 @@ class LiveServiceTest {
         assertThat(fresh.remaining()).isEqualTo(900);
         assertThat(restarted.state().get("lastRefresh")).isNotNull();
         restarted.tick();                                  // refreshed less than 5 minutes ago: the stats wait
-        assertThat(fresh.calls).containsExactly("/fixtures/g1/commentary");   // (the commentary: every 20 seconds)
+        assertThat(fresh.calls).containsExactly("/fixtures/g1/commentary");   // (the commentary: every minute)
     }
 
     @Test

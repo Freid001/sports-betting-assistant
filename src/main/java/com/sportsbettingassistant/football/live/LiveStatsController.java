@@ -94,7 +94,7 @@ public class LiveStatsController {
         return Json.ok(live.refreshEvents(id));
     }
 
-    /** The game's commentary as last read (every 20 seconds while it's live): no API call. */
+    /** The game's commentary as last read (every minute while it's live): no API call. */
     @GetMapping("/match/{id}/commentary")
     public ResponseEntity<String> commentary(@PathVariable String id) {
         return Json.ok(live.commentary(id));
