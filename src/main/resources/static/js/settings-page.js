@@ -817,9 +817,9 @@
     tr.appendChild(tdB);
     tb.appendChild(tr);
     // Clear Data and Delete: a row each, the button first and what it does under it
-    function actionRow(name, button, note, cls) {
+    function actionRow(button, note, cls) {
       var r = el('tr');
-      r.appendChild(el('td', 'text-nowrap fw-semibold pt-2', name));
+      r.appendChild(el('td'));   // (no name: the button says it; lined up under the database path)
       var td = el('td', 'pt-2');
       td.setAttribute('colspan', '2');
       td.appendChild(button);
@@ -827,9 +827,9 @@
       r.appendChild(td);
       tb.appendChild(r);
     }
-    actionRow('Clear Data', clear, 'Empties the matches, teams, odds, stats, live match data and prediction log. Keeps your ' +
+    actionRow(clear, 'Empties the matches, teams, odds, stats, live match data and prediction log. Keeps your ' +
       'API keys, settings and favourite teams. A backup copy of the database is made first.');
-    actionRow('Delete', del, '⚠ Deletes everything, including your API keys and settings, and starts again from setup. ' +
+    actionRow(del, '⚠ Deletes everything, including your API keys and settings, and starts again from setup. ' +
       'This can\'t be undone.', 'text-danger');
     t.appendChild(tb);
     box.appendChild(t);
