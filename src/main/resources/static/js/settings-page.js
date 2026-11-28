@@ -486,7 +486,7 @@
         ['Per event', m ? '1 call (goal, card, sub etc.)' : '0 calls'],
         ['Per match', 'about ' + pl(perMatch, 'call'), true],
         many(perMatch, (limits || {}).goal, 'a day', actual.goal, 'today')]));
-    box.replaceChildren(el('div', 'fw-semibold mb-2 text-body', 'Predicted API usage per match'), grid);
+    box.replaceChildren(grid);   // (what a followed match is predicted to use)
   }
 
   /**
