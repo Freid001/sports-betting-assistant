@@ -29,7 +29,7 @@
   // Pre-Match shows the pre-match cards (form, goals profile, head to head, top scorers); a point in the match
   // (10', HT, LIVE...) shows that point's live cards (checklist, live stats, player shots) instead
   window.onLiveCards = function (show) {
-    ['liveStats', 'players', 'commentary'].forEach(function (id) { $(id).closest('.card').classList.toggle('d-none', !show); });   // (the checklist isn't shown)
+    ['liveStats', 'commentary'].forEach(function (id) { $(id).closest('.card').classList.toggle('d-none', !show); });   // (the checklist isn't shown)
     ['form', 'stats', 'discipline', 'h2h', 'topScorers', 'topFoulers', 'topDefenders'].forEach(function (id) { $(id).closest('.card').classList.toggle('d-none', show); });
   };
   // Each poll's live score: a goal since the last poll gets the GOAL! banner and sound (goal-alert.js)
@@ -1596,7 +1596,7 @@
   }
   function showRefreshBar(state, on) {
     var off = !on || !state.lastRefresh || state.refreshMinutes === 0;   // 0: Refresh Data Live is Off
-    setBar('stats', ['liveStats', 'players'], off ? 0 : new Date(state.lastRefresh).getTime(), (state.refreshMinutes || 1) * 60000, !off);
+    setBar('stats', ['liveStats'], off ? 0 : new Date(state.lastRefresh).getTime(), (state.refreshMinutes || 1) * 60000, !off);
   }
   var highlightsAsked = false;
   /** Full time: the game's highlights video if GOAL API has one (asked once per page; the server checks at most every 6h). */
@@ -1648,6 +1648,7 @@
       function () { return liveMatch && liveMatch.fixture ? liveMatch.fixture.id : null; },
       function () { return !!(liveMatch && liveMatch.fixture && Live.isLive(liveMatch.fixture)); },
       {
+        events: function () { return (liveMatch && liveMatch.events) || []; },   // the goals (who scored), cards and subs
         onRead: function (c, live) {   // its refresh bar: until the server's next read of the commentary
           setBar('commentary', ['commentary'], c.updatedAt ? new Date(c.updatedAt).getTime() : 0, (c.everySeconds || 20) * 1000, live && !!c.updatedAt);
         },

@@ -43,3 +43,26 @@ test('Commentary: the card reads the server\'s copy (no GOAL API call) and says 
   await settle();
   assert.match(box.textContent, /Waiting for GOAL API's commentary \(read every 20 seconds\)/);
 });
+
+test('Commentary: the game\'s own goals (who scored), cards and subs go in at their minute; the bare "goal" line makes way', () => {
+  const w = load(['football-data.js', 'commentary.js']);
+  const lines = [
+    { clock: '15:40', minute: "16'", sec: 940, side: 'away', player: null, kind: 'goal', text: 'goal' },
+    { clock: '15:10', minute: "16'", sec: 910, side: 'away', player: 'J McGinn', kind: 'attack', text: 'attack' },
+    { clock: '17:05', minute: "18'", sec: 1025, side: 'home', player: null, kind: 'possession', text: 'in possession' }];
+  const events = [
+    { kind: 'goal', side: 'away', player: 'Alysson', score: '0–1', minute: "16'", elapsed: 16, half: 1, order: 101600, source: 'api' },
+    { kind: 'yellow', side: 'away', player: 'B. Kamara', minute: "1'", elapsed: 1, half: 1, order: 100100, source: 'api' },
+    { kind: 'sub', side: 'home', player: 'G. Hirst', info: 'for Emersonn', minute: "60'", elapsed: 60, half: 2, order: 206000, source: 'api' },
+    { kind: 'corner', side: 'away', minute: "14'", elapsed: 14, order: 101400, source: 'seen' }];
+  const box = w.document.createElement('div');
+  w.Commentary.render(box, lines, Object.assign({ events: () => events }, OPTS));
+  const rows = box.querySelectorAll('.cm-line').map(r => r.textContent);
+  assert.equal(rows.length, 5);
+  assert.match(rows[0], /60'.*Ipswich substitution · G\. Hirst for Emersonn/);
+  assert.match(rows[1], /18'.*Ipswich in possession/);
+  assert.match(rows[2], /16'.*Aston Villa goal · Alysson 0–1/);
+  assert.match(rows[3], /16'.*Aston Villa attack · J McGinn/);   // the goal came after the attack in that minute
+  assert.match(rows[4], /1'.*Aston Villa yellow card · B\. Kamara/);
+  assert.ok(!rows.some(r => /corner/i.test(r)), 'the counts spotted from the stats stay out');
+});

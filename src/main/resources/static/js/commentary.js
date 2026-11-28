@@ -20,7 +20,7 @@ var Commentary = (function () {
     offside:    { label: 'Offside', cls: 'cm-set' },
     yellow:     { label: 'Yellow card', cls: 'cm-yellow' },
     red:        { label: 'Red card', cls: 'cm-red' },
-    sub:        { label: 'Substitution', cls: 'cm-set' }
+    sub:        { label: 'Substitution', cls: 'cm-sub' }
   };
   var MAX_LINES = 120;
 
@@ -38,7 +38,9 @@ var Commentary = (function () {
     '.cm-ball{border-left-color:rgba(127,127,127,.35);color:var(--bs-secondary-color)}' +
     '.cm-set{border-left-color:var(--bs-info)}' +
     '.cm-yellow{border-left-color:#f2c12e}' +
-    '.cm-red{border-left-color:var(--bs-danger);font-weight:600}' +
+    '.cm-red{border-left-color:var(--bs-danger);font-weight:600;background:rgba(220,53,69,.08)}' +
+    '.cm-yellow{background:rgba(242,193,46,.10)}' +
+    '.cm-sub{border-left-color:var(--bs-info);background:rgba(13,202,240,.07)}' +
     '.cm-away{flex-direction:row}' +
     '.cm-new{animation:cm-in .45s ease-out both}' +
     '.cm-new.cm-danger,.cm-new.cm-goal,.cm-new.cm-shot{animation:cm-in .45s ease-out both,cm-flash 1.6s ease-out .1s}' +
@@ -92,13 +94,40 @@ var Commentary = (function () {
       var team = opts.team ? opts.team(l.side) : l.side;
       var what = el('span', 'cm-what');
       what.appendChild(el('span', '', (team ? team + ' ' : '') + (kind ? kind.label.toLowerCase() : l.text)));
-      if (l.player) what.appendChild(el('span', 'cm-who', ' · ' + l.player));
+      if (l.player) what.appendChild(el('span', l.official ? 'fw-semibold' : 'cm-who', ' · ' + l.player));
+      if (l.official && l.text) what.appendChild(el('span', 'cm-who', ' ' + l.text));   // the score; "for X" off
       row.appendChild(what);
     } else {
       row.appendChild(el('span', 'cm-what text-muted', capital(l.text)));   // "Half time", "Second half started"...
     }
     row.title = (l.clock ? l.clock + ' · ' : '') + (l.side ? (opts.team ? opts.team(l.side) + ' ' : '') + l.text : l.text) + (l.player ? ' · ' + l.player : '');
     return row;
+  }
+
+  /** The match events GOAL API's own feeds name in full: they go in with the commentary (which doesn't name them). */
+  var OFFICIAL = ['goal', 'yellow', 'red', 'sub', 'penalty'];
+  /**
+   * The commentary with the game's own goals (scorer and score), cards and substitutions put in at their minute. A
+   * commentary "goal" line within 2 minutes of the same side's goal makes way for it (it doesn't say who scored).
+   * events: the Timeline's events ({kind, side, player, info, score, minute "16'", elapsed, order}).
+   */
+  function merge(lines, events) {
+    var own = (events || []).filter(function (e) { return OFFICIAL.indexOf(e.kind) >= 0 && e.side && e.source !== 'seen'; });
+    var goals = own.filter(function (e) { return e.kind === 'goal'; });
+    var out = (lines || []).filter(function (l) {
+      if (l.kind !== 'goal') return true;
+      var m = parseInt(l.minute, 10);
+      return !goals.some(function (g) { return g.side === l.side && Math.abs((g.elapsed || 0) - m) <= 2; });
+    });
+    own.forEach(function (e) {
+      var o = e.order || 0, half = Math.floor(o / 100000), min = Math.floor((o % 100000) / 100), extra = Math.round((o % 100) / 2);
+      var el = (min || e.elapsed || 0) + extra;   // 45+2' is the 47th minute
+      out.push({ minute: e.minute, sec: Math.max(0, el - 1) * 60 + 59 + (half === 2 && el <= 45 ? 2700 : 0), side: e.side,
+                 player: e.player || null, kind: e.kind, official: true,
+                 text: e.kind === 'goal' ? (e.score ? e.score : '') + (e.info ? ' (' + e.info + ')' : '')
+                     : e.kind === 'sub' ? (e.info || '') : (e.info || '') });
+    });
+    return out;
   }
 
   var seen = null;   // the lines already drawn (null: none yet, so the first lot doesn't animate)
@@ -108,7 +137,8 @@ var Commentary = (function () {
   function render(box, lines, opts) {
     opts = opts || {};
     styles();
-    lines = (lines || []).slice().sort(function (a, b) { return (b.sec || 0) - (a.sec || 0); }).slice(0, MAX_LINES);
+    lines = merge(lines, opts.events ? opts.events() : null)
+      .sort(function (a, b) { return (b.sec || 0) - (a.sec || 0); }).slice(0, MAX_LINES);
     var sig = lines.map(key).join('\n');
     if (sig === lastDrawn && box.firstChild) return 0;
     lastDrawn = sig;
@@ -154,6 +184,6 @@ var Commentary = (function () {
   }
   function reset() { seen = null; lastDrawn = ''; }
 
-  return { render: render, start: start, reset: reset, KINDS: KINDS };
+  return { render: render, start: start, reset: reset, merge: merge, KINDS: KINDS };
 })();
 if (typeof window !== 'undefined') window.Commentary = Commentary;
