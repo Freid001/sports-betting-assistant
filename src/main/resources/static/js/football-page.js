@@ -374,7 +374,9 @@
        { title: 'Results', text: 'New finished games\' scores, the league table and top scorers, for competitions with games coming up.',
          cost: '3 calls per competition' },
        { title: 'Squads', text: 'Players and their season stats, for teams playing within 2 weeks (every 3 days).',
-         cost: '1 call per team' }];
+         cost: '1 call per team' },
+       { title: 'Players', text: 'Top scorers GOAL API lists under another team (e.g. internationals), found by name (every 3 days).',
+         cost: '1 call per player' }];
     confirmRefresh('Refresh Matches',
       null,
       parts,
@@ -395,6 +397,7 @@
               parts[0].costEl.textContent = pl(2 * est.competitions, 'call');
               parts[1].costEl.textContent = pl(est.statsCalls, 'call');
               parts[2].costEl.textContent = !est.gamesKnown ? 'About ' + pl(est.squads, 'call') + ' (estimated teams)' : pl(est.squads, 'call');
+              parts[3].costEl.textContent = !est.gamesKnown ? 'About ' + pl(est.players, 'call') + ' (estimated)' : pl(est.players, 'call');
             }
             var limit = parseFloat(u.limit), left = parseFloat(u.remaining);
             var reset = u.reset ? new Date(parseFloat(u.reset) * 1000) : null;

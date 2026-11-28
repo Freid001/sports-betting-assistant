@@ -176,15 +176,19 @@ public class StatsRefreshService {
         long otherCalls = others.stream().mapToLong(c -> (leagueScorers ? 2 : 1) + resultPages(c)).sum();
         // before any fixtures are saved: about every club in my club competitions (none saved yet)
         int squads = known ? squadsDue().size() : mine.stream().mapToInt(c -> Competitions.CLUBS.getOrDefault(c, 0)).sum();
+        // top scorers missing from their club's squad, looked up by name (every 3 days); before any are saved, about
+        // 1 for every 4 squads (19 of 75 after a clear)
+        int players = known ? tables.scorersMissingFromSquads(tables.teamsPlayingWithin(SQUAD_DAYS)).size() : squads / 4;
         Map<String, Object> out = new java.util.LinkedHashMap<>();
         out.put("competitions", mine.size());
         out.put("active", active);
         out.put("squads", squads);
+        out.put("players", players);
         out.put("gamesKnown", known);
         out.put("statsCalls", statsCalls);
         out.put("otherLeagues", others.size());
         out.put("otherCalls", otherCalls);
-        out.put("calls", mine.size() * 2 + statsCalls + otherCalls + squads);
+        out.put("calls", mine.size() * 2 + statsCalls + otherCalls + squads + players);
         return out;
     }
 
