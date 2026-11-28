@@ -1,0 +1,157 @@
+// Commentary card (match page): GOAL API's running commentary of a live game, one thin line per moment, newest on top.
+// The server reads it every 20 seconds while the game is live; this card re-reads the server's copy every 10 seconds
+// (no API call). New lines slide in (unless animations are off in Settings or the computer asks for reduced motion).
+var Commentary = (function () {
+  'use strict';
+
+  /** What each kind of line looks like: label shown, and its style (colour of the line's left edge and its dot). */
+  var KINDS = {
+    goal:       { label: 'Goal', cls: 'cm-goal' },
+    shot:       { label: 'Shot on target', cls: 'cm-shot' },
+    miss:       { label: 'Shot off target', cls: 'cm-miss' },
+    danger:     { label: 'Dangerous attack', cls: 'cm-danger' },
+    attack:     { label: 'Attack', cls: 'cm-attack' },
+    possession: { label: 'In possession', cls: 'cm-ball' },
+    freekick:   { label: 'Free kick', cls: 'cm-set' },
+    corner:     { label: 'Corner', cls: 'cm-set' },
+    goalkick:   { label: 'Goal kick', cls: 'cm-set' },
+    throw:      { label: 'Throw-in', cls: 'cm-set' },
+    penalty:    { label: 'Penalty', cls: 'cm-danger' },
+    offside:    { label: 'Offside', cls: 'cm-set' },
+    yellow:     { label: 'Yellow card', cls: 'cm-yellow' },
+    red:        { label: 'Red card', cls: 'cm-red' },
+    sub:        { label: 'Substitution', cls: 'cm-set' }
+  };
+  var MAX_LINES = 120;
+
+  var CSS = '.cm-list{max-height:340px;overflow-y:auto}' +
+    '.cm-line{display:flex;align-items:center;gap:.5rem;padding:.2rem .4rem;border-left:3px solid transparent;border-bottom:1px solid rgba(127,127,127,.12);line-height:1.25;white-space:nowrap}' +
+    '.cm-min{width:2.6rem;flex-shrink:0;text-align:right;font-variant-numeric:tabular-nums;color:var(--bs-secondary-color)}' +
+    '.cm-face{width:20px;height:20px;border-radius:50%;flex-shrink:0;object-fit:cover;background:rgba(127,127,127,.18);font-size:.6rem;font-weight:600;display:inline-flex;align-items:center;justify-content:center;overflow:hidden}' +
+    '.cm-what{overflow:hidden;text-overflow:ellipsis}' +
+    '.cm-who{color:var(--bs-secondary-color)}' +
+    '.cm-goal{border-left-color:var(--bs-success);font-weight:600;background:rgba(25,135,84,.10)}' +
+    '.cm-shot{border-left-color:var(--bs-success)}' +
+    '.cm-miss{border-left-color:var(--bs-secondary)}' +
+    '.cm-danger{border-left-color:var(--bs-danger)}' +
+    '.cm-attack{border-left-color:var(--bs-warning)}' +
+    '.cm-ball{border-left-color:rgba(127,127,127,.35);color:var(--bs-secondary-color)}' +
+    '.cm-set{border-left-color:var(--bs-info)}' +
+    '.cm-yellow{border-left-color:#f2c12e}' +
+    '.cm-red{border-left-color:var(--bs-danger);font-weight:600}' +
+    '.cm-away{flex-direction:row}' +
+    '.cm-new{animation:cm-in .45s ease-out both}' +
+    '.cm-new.cm-danger,.cm-new.cm-goal,.cm-new.cm-shot{animation:cm-in .45s ease-out both,cm-flash 1.6s ease-out .1s}' +
+    '.cm-latest .cm-min::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--bs-danger);margin-right:4px;vertical-align:middle;animation:cm-blink 1.2s ease-in-out infinite}' +
+    '@keyframes cm-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}' +
+    '@keyframes cm-flash{0%{background:rgba(var(--bs-warning-rgb),.35)}100%{background:transparent}}' +
+    '@keyframes cm-blink{50%{opacity:.2}}' +
+    '.cm-still .cm-new,.cm-still .cm-latest .cm-min::before{animation:none}' +
+    '@media (prefers-reduced-motion:reduce){.cm-new,.cm-latest .cm-min::before{animation:none}}';
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = text;
+    return e;
+  }
+  function styles() {
+    if (document.getElementById('commentaryCss')) return;
+    var s = el('style'); s.id = 'commentaryCss'; s.textContent = CSS;
+    (document.head || document.body).appendChild(s);
+  }
+  function animationsOn() { return !(window.GoalAlert && GoalAlert.animationsOn && !GoalAlert.animationsOn()); }
+  function key(l) { return l.sec + '|' + l.side + '|' + l.text + '|' + (l.player || ''); }
+  function initials(name) {
+    return String(name || '').split(/\s+/).filter(Boolean).map(function (w) { return w[0]; }).slice(-2).join('').toUpperCase();
+  }
+  function capital(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
+
+  /**
+   * One line: minute · team crest · player's photo (or initials; nothing when the line names no one) · what happened.
+   * opts.team(side) the team's short name, opts.logo(side) its crest element, opts.photo(side, name) a photo URL or null.
+   */
+  function line(l, opts, fresh, latest) {
+    var kind = KINDS[l.kind];
+    var row = el('div', 'cm-line ' + (kind ? kind.cls : 'cm-other') + (fresh ? ' cm-new' : '') + (latest ? ' cm-latest' : ''));
+    row.setAttribute('data-kind', l.kind || 'other');
+    row.appendChild(el('span', 'cm-min', l.minute || ''));
+    if (l.side) {
+      var crest = opts.logo ? opts.logo(l.side) : null;
+      if (crest) row.appendChild(crest);
+      if (l.player) {
+        var url = opts.photo ? opts.photo(l.side, l.player) : null;
+        if (url) {
+          var img = el('img', 'cm-face'); img.src = url; img.alt = l.player; img.loading = 'lazy';
+          img.onerror = function () { img.replaceWith(el('span', 'cm-face', initials(l.player))); };
+          row.appendChild(img);
+        } else {
+          row.appendChild(el('span', 'cm-face', initials(l.player)));
+        }
+      }
+      var team = opts.team ? opts.team(l.side) : l.side;
+      var what = el('span', 'cm-what');
+      what.appendChild(el('span', '', (team ? team + ' ' : '') + (kind ? kind.label.toLowerCase() : l.text)));
+      if (l.player) what.appendChild(el('span', 'cm-who', ' · ' + l.player));
+      row.appendChild(what);
+    } else {
+      row.appendChild(el('span', 'cm-what text-muted', capital(l.text)));   // "Half time", "Second half started"...
+    }
+    row.title = (l.clock ? l.clock + ' · ' : '') + (l.side ? (opts.team ? opts.team(l.side) + ' ' : '') + l.text : l.text) + (l.player ? ' · ' + l.player : '');
+    return row;
+  }
+
+  var seen = null;   // the lines already drawn (null: none yet, so the first lot doesn't animate)
+  var lastDrawn = '';
+
+  /** Draws the lines newest first; ones not drawn before slide in. Returns how many were new. */
+  function render(box, lines, opts) {
+    opts = opts || {};
+    styles();
+    lines = (lines || []).slice().sort(function (a, b) { return (b.sec || 0) - (a.sec || 0); }).slice(0, MAX_LINES);
+    var sig = lines.map(key).join('\n');
+    if (sig === lastDrawn && box.firstChild) return 0;
+    lastDrawn = sig;
+    if (!lines.length) {
+      box.replaceChildren(el('div', 'text-muted', opts.empty || 'No commentary yet: GOAL API starts it at kick-off.'));
+      return 0;
+    }
+    var first = seen === null, fresh = 0;
+    seen = seen || {};
+    var list = el('div', 'cm-list' + (animationsOn() ? '' : ' cm-still'));
+    lines.forEach(function (l, i) {
+      var k = key(l), isNew = !first && !seen[k];
+      if (isNew) fresh++;
+      seen[k] = true;
+      list.appendChild(line(l, opts, isNew, i === 0 && !!opts.live));
+    });
+    box.replaceChildren(list);
+    return fresh;
+  }
+
+  var timer = null;
+  /**
+   * Keeps the card up to date: every 10 seconds reads /api/football/live/match/{id}/commentary (the server's copy,
+   * no API call). gameId() gives GOAL API's id of the game (null until it's known); live() whether it's being played.
+   */
+  function start(box, foot, gameId, live, opts) {
+    function read() {
+      var id = gameId();
+      if (!id) return Promise.resolve();
+      return window.Football.getJson('/api/football/live/match/' + encodeURIComponent(id) + '/commentary').then(function (c) {
+        var on = live();
+        render(box, c.lines, Object.assign({}, opts, { live: on,
+          empty: on ? 'Waiting for GOAL API\'s commentary (read every ' + (c.everySeconds || 20) + ' seconds).'
+                    : 'No commentary saved for this game.' }));
+        if (foot) foot.textContent = c.updatedAt ? 'Updated ' + new Date(c.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+        if (!on && timer) { clearInterval(timer); timer = null; }
+      }).catch(function () { /* keep what's shown */ });
+    }
+    if (!timer) timer = setInterval(read, 10000);
+    return read();
+  }
+  function reset() { seen = null; lastDrawn = ''; }
+
+  return { render: render, start: start, reset: reset, KINDS: KINDS };
+})();
+if (typeof window !== 'undefined') window.Commentary = Commentary;

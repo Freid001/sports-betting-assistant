@@ -81,6 +81,12 @@ public class LiveService {
     static final int WINDOW_GRACE = 5;
     private final Map<String, String[]> keepers = new java.util.HashMap<>();       // each game's goalkeepers [home, away]
     static final Duration OFFICIAL_EVERY = Duration.ofMinutes(5);
+    /** GOAL API's commentary of each live followed game is read this often (1 call each time). A setting later. */
+    static final Duration COMMENTARY_EVERY = Duration.ofSeconds(20);
+    private final Map<String, Instant> lastCommentary = new java.util.HashMap<>();
+    /** Each game's commentary as last read: every line, for the Commentary card (kept in memory only). */
+    private final Map<String, List<Map<String, Object>>> commentary = new java.util.HashMap<>();
+    private final Map<String, Instant> commentaryAt = new java.util.HashMap<>();
     /** Every player with a shot in the last refresh (side -> players), to see who scored or hit the target since. */
     private final Map<String, Map<String, List<Map<String, Object>>>> lastPlayers = new LinkedHashMap<>();
     /** Games (games.id) picked to follow before GOAL API lists them. Ticked on match day. */
@@ -581,6 +587,7 @@ public class LiveService {
         if (refreshMinutes() <= 0) {   // Refresh Data Live: Off
             return;
         }
+        commentaryDue(on, now);
         if (lastRefresh != null && lastRefresh.plus(Duration.ofMinutes(refreshMinutes())).isAfter(now)) {
             return;
         }
@@ -748,7 +755,7 @@ public class LiveService {
         // minutes anyway (substitutions and commentary moments aren't seen in the stats)
         Instant last = lastOfficial.computeIfAbsent(id, k -> Instant.now());   // the first: 5 minutes from now
         if (big || last.plus(OFFICIAL_EVERY).isBefore(Instant.now())) {
-            refreshOfficial(id);
+            refreshOfficial(id, false);
             lastOfficial.put(id, Instant.now());
         }
     }
@@ -819,6 +826,14 @@ public class LiveService {
      * stays unless an official penalty goal for that side is within 5 minutes (a missed one). Returns true if it got them.
      */
     boolean refreshOfficial(String id) {
+        return refreshOfficial(id, true);
+    }
+
+    /**
+     * withCommentary false: the live refresh's goals, cards and substitutions only (3 calls), as the commentary is
+     * read every 20 seconds on its own (commentaryDue).
+     */
+    boolean refreshOfficial(String id, boolean withCommentary) {
         List<Map<String, Object>> official = new ArrayList<>();
         try {
             official.addAll(MatchTimeline.officialGoals(api.getJson("/fixtures/" + id + "/events", Map.of())));
@@ -830,16 +845,19 @@ public class LiveService {
                     keepers.put(id, gk);
                 }
             }
-            Map<String, Object> fx = fixtures.get(id);
-            official.addAll(MatchTimeline.commentary(api.getJson("/fixtures/" + id + "/commentary", Map.of()),
-                    fx == null ? null : Json.text(fx.get("home")), fx == null ? null : Json.text(fx.get("away"))));
+            if (withCommentary) {
+                Map<String, Object> body = api.getJson("/fixtures/" + id + "/commentary", Map.of());
+                keepCommentary(id, body);
+                official.addAll(commentaryMoments(id, body));
+            }
         } catch (RuntimeException e) {
             log.warn("GOAL API events for {} failed: {}", id, e.getMessage());
             return false;
         }
         List<Map<String, Object>> list = timeline.computeIfAbsent(id, k -> new ArrayList<>());
         boolean haveOfficial = !official.isEmpty();
-        list.removeIf(e -> "api".equals(e.get("source")));
+        // the commentary's moments stay until the commentary is read again (every 20 seconds while it's live)
+        list.removeIf(e -> "api".equals(e.get("source")) && (withCommentary || !"commentary".equals(e.get("info"))));
         if (haveOfficial) {
             list.removeIf(e -> List.of("goal", "yellow", "red").contains(e.get("kind")));
             // a penalty spotted from the team's count that the commentary names (same side, within 2')
@@ -857,6 +875,64 @@ public class LiveService {
         list.addAll(official);
         list.sort(Comparator.comparingInt(e -> GoalData.num(Json.text(e.get("order")))));
         return true;
+    }
+
+    // ---------------------------------------------------------------- commentary (every 20 seconds)
+
+    /** Reads the commentary of each live game in {@code on} that's due (1 call a game), unless calls are running low. */
+    void commentaryDue(List<Map<String, Object>> on, Instant now) {
+        for (Map<String, Object> f0 : on) {
+            String id = String.valueOf(f0.get("id"));
+            Map<String, Object> f = fixtures.getOrDefault(id, f0);
+            if (!Json.yes(f.get("live"))) {
+                continue;
+            }
+            Instant last = lastCommentary.get(id);
+            if (last != null && last.plus(COMMENTARY_EVERY).isAfter(now)) {
+                continue;
+            }
+            long left = api.remaining();
+            if (left >= 0 && left - 1 < reserve) {
+                return;   // the stats refresh says so in its warning
+            }
+            lastCommentary.put(id, now);
+            try {
+                Map<String, Object> body = api.getJson("/fixtures/" + id + "/commentary", Map.of());
+                keepCommentary(id, body);
+                List<Map<String, Object>> moments = commentaryMoments(id, body);
+                List<Map<String, Object>> list = timeline.computeIfAbsent(id, k -> new ArrayList<>());
+                list.removeIf(e -> "commentary".equals(e.get("info")));
+                list.addAll(moments);
+                list.sort(Comparator.comparingInt(e -> GoalData.num(Json.text(e.get("order")))));
+            } catch (RuntimeException e) {
+                log.warn("GOAL API commentary for {} failed: {}", id, e.getMessage());
+            }
+        }
+    }
+
+    private List<Map<String, Object>> commentaryMoments(String id, Map<String, Object> body) {
+        Map<String, Object> fx = fixtures.get(id);
+        return MatchTimeline.commentary(body, fx == null ? null : Json.text(fx.get("home")), fx == null ? null : Json.text(fx.get("away")));
+    }
+
+    private void keepCommentary(String id, Map<String, Object> body) {
+        Map<String, Object> fx = fixtures.get(id);
+        List<Map<String, Object>> lines = MatchTimeline.commentaryLines(body,
+                fx == null ? null : Json.text(fx.get("home")), fx == null ? null : Json.text(fx.get("away")));
+        if (!lines.isEmpty() || !commentary.containsKey(id)) {   // an empty answer mid-game: keep what we had
+            commentary.put(id, lines);
+            commentaryAt.put(id, Instant.now());
+        }
+    }
+
+    /** The Commentary card: {lines (oldest first), updatedAt, everySeconds}. No API call. */
+    public synchronized Map<String, Object> commentary(String id) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("lines", commentary.getOrDefault(id, List.of()));
+        Instant at = commentaryAt.get(id);
+        out.put("updatedAt", at == null ? null : at.toString());
+        out.put("everySeconds", COMMENTARY_EVERY.toSeconds());
+        return out;
     }
 
     /** Forget games that kicked off more than a day ago (14 days for games with snapshots). */

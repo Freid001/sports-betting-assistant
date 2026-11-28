@@ -29,7 +29,7 @@
   // Pre-Match shows the pre-match cards (form, goals profile, head to head, top scorers); a point in the match
   // (10', HT, LIVE...) shows that point's live cards (checklist, live stats, player shots) instead
   window.onLiveCards = function (show) {
-    ['liveStats', 'players'].forEach(function (id) { $(id).closest('.card').classList.toggle('d-none', !show); });   // (the checklist isn't shown)
+    ['liveStats', 'players', 'commentary'].forEach(function (id) { $(id).closest('.card').classList.toggle('d-none', !show); });   // (the checklist isn't shown)
     ['form', 'stats', 'discipline', 'h2h', 'topScorers', 'topFoulers', 'topDefenders'].forEach(function (id) { $(id).closest('.card').classList.toggle('d-none', show); });
   };
   // Each poll's live score: a goal since the last poll gets the GOAL! banner and sound (goal-alert.js)
@@ -1632,6 +1632,23 @@
       });
     }).catch(function () { /* keep what we have */ });
   }
+  /** The Commentary card: GOAL API's running commentary (read by the server every 20 seconds), one line a moment. */
+  function startCommentary() {
+    var names = [ev.home_team, ev.away_team], ids = [ev.home_team_id, ev.away_team_id];
+    var squadOf = function (side) { var ts = window.TopScorers || {}; return ((ts[side] || {}).squad) || []; };
+    Commentary.start($('commentary'), $('commentaryNote'),
+      function () { return liveMatch && liveMatch.fixture ? liveMatch.fixture.id : null; },
+      function () { return !!(liveMatch && liveMatch.fixture && Live.isLive(liveMatch.fixture)); },
+      {
+        team: function (side) { var i = side === 'home' ? 0 : 1; return shortNames[i] || shortTeam(names[i]); },
+        logo: function (side) { var i = side === 'home' ? 0 : 1; return teamsCache ? F.logo(teamsCache, names[i], 18, ids[i]) : null; },
+        photo: function (side, name) {   // from the squad (Refresh Stats), GOAL API's image server only
+          var p = squadOf(side).find(function (x) { return F.samePlayer(x.name, name); });
+          var url = p && p.stats && p.stats.image;
+          return /^https:\/\/media\.goal-api\.com\//.test(url || '') ? url : null;
+        }
+      });
+  }
   function showLive() {
     Live.setTimelineHost($('timeline'));
     Live.setHosts({ checklist: $('checklist'), players: $('players') });   // their own cards   // the match points sit under the score, as the page's navigation
@@ -1653,6 +1670,7 @@
           return { period: String(x.period), rows: x.rows, xg: x.xg, homeScore: x.homeScore, awayScore: x.awayScore };
         });
         showRefreshBar(state, on && m && m.fixture && Live.isLive(m.fixture));
+        if (m && m.fixture && window.Commentary) startCommentary();
         if (m && m.fixture && Live.finished(m.fixture)) showHighlights(m.fixture.id);
       });
     }).catch(function (e) {

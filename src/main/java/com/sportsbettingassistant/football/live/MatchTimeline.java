@@ -2,6 +2,7 @@ package com.sportsbettingassistant.football.live;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -105,6 +106,59 @@ final class MatchTimeline {
                 }
             }
         }
+        return out;
+    }
+
+    /** What a commentary line says (after the team's name), longest first: "dangerous attack" isn't an "attack". */
+    private static final String[][] LINE_KINDS = {{"shot on goal", "shot"}, {"shot off goal", "miss"},
+        {"dangerous attack", "danger"}, {"in possession", "possession"}, {"attack", "attack"}, {"free kick", "freekick"},
+        {"goal kick", "goalkick"}, {"throw in", "throw"}, {"corner", "corner"}, {"penalty", "penalty"},
+        {"yellow card", "yellow"}, {"red card", "red"}, {"substitution", "sub"}, {"offside", "offside"}, {"goal", "goal"}};
+
+    /**
+     * Every line of GOAL API's commentary, for the Commentary card: {clock "53:09", minute "54'", sec (since kick-off),
+     * side (home / away / null), player (or null), kind (danger, attack, possession, shot, goal... or other), text
+     * (what happened, without the team's name: "dangerous attack")}. Oldest first.
+     */
+    static List<Map<String, Object>> commentaryLines(Map<String, Object> body, String home, String away) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> x : Json.maps(body.get("data"))) {
+            String text = String.valueOf(x.get("text") == null ? "" : x.get("text")).trim();
+            if (text.isEmpty()) {
+                continue;
+            }
+            String player = Json.text(x.get("state"));
+            player = player == null ? null : player.replaceAll("[,\\s]+$", "").trim();
+            String side = null, what = text;
+            if (home != null && text.startsWith(home)) {
+                side = "home";
+                what = text.substring(home.length()).trim();
+            } else if (away != null && text.startsWith(away)) {
+                side = "away";
+                what = text.substring(away.length()).trim();
+            }
+            String kind = "other";
+            String low = what.toLowerCase(java.util.Locale.ROOT);
+            for (String[] k : LINE_KINDS) {
+                if (side != null && (low.equals(k[0]) || low.endsWith(" " + k[0]))) {
+                    kind = k[1];
+                    break;
+                }
+            }
+            String clock = String.valueOf(x.get("time"));
+            String[] mmss = clock.split(":");
+            int mm = GoalData.num(mmss[0]), ss = mmss.length == 2 ? GoalData.num(mmss[1]) : 0;
+            Map<String, Object> l = new LinkedHashMap<>();
+            l.put("clock", clock);
+            l.put("minute", (mm + 1 > 90 ? "90+" + (mm + 1 - 90) : String.valueOf(mm + 1)) + "'");
+            l.put("sec", mm * 60 + ss);
+            l.put("side", side);
+            l.put("player", player == null || player.isEmpty() ? null : player);
+            l.put("kind", kind);
+            l.put("text", what);
+            out.add(l);
+        }
+        out.sort(Comparator.comparingInt(l -> (int) l.get("sec")));
         return out;
     }
 

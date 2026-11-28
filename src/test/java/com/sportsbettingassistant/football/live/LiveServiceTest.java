@@ -377,6 +377,50 @@ class LiveServiceTest {
     }
 
     @Test
+    void aLiveGamesCommentaryIsReadEvery20SecondsForTheCommentaryCard() throws InterruptedException {
+        FakeApi api = new FakeApi();
+        Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofMinutes(20)), "LIVE", true);
+        api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
+        api.answers.put("/fixtures/date/" + f.get("matchDate"), data(f));
+        api.answers.put("/fixtures/g1/statistics", statsBody());
+        api.answers.put("/fixtures/g1/commentary", Json.parse("{\"data\":["
+                + "{\"time\":\"01:34\",\"text\":\"Ipswich dangerous attack\",\"state\":\"N Jackson,\"},"
+                + "{\"time\":\"00:40\",\"text\":\"Tottenham in possession\",\"state\":\"\"}]}"));
+        LiveService live = service(api, 20);
+        live.loadFixtures(true);
+        live.track(List.of("g1"));
+        waitFor(() -> api.callsTo("/commentary") == 1);
+
+        live.tick();                                                     // within 20 seconds: not again
+        assertThat(api.callsTo("/commentary")).isEqualTo(1);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> on = (List<Map<String, Object>>) live.state().get("fixtures");
+        live.commentaryDue(on, Instant.now().plusSeconds(21));           // 20 seconds on: read again
+        assertThat(api.callsTo("/commentary")).isEqualTo(2);
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> lines = (List<Map<String, Object>>) live.commentary("g1").get("lines");
+        assertThat(lines).extracting(l -> l.get("text")).containsExactly("in possession", "dangerous attack");
+        assertThat(lines.get(1)).containsEntry("side", "away").containsEntry("player", "N Jackson")
+                .containsEntry("kind", "danger").containsEntry("minute", "2'");
+        assertThat(api.callsTo("/commentary")).isEqualTo(2);              // the card's read: no call
+    }
+
+    @Test
+    void commentaryLinesSayWhatHappenedWithoutTheTeamsName() {
+        var lines = MatchTimeline.commentaryLines(Json.parse("{\"data\":["
+                + "{\"time\":\"16:05\",\"text\":\"Aston Villa goal\",\"state\":\"\"},"
+                + "{\"time\":\"17:20\",\"text\":\"Ipswich shot off goal\",\"state\":\"\"},"
+                + "{\"time\":\"11:00\",\"text\":\"Ipswich goal kick\",\"state\":\"C Walton\"},"
+                + "{\"time\":\"92:10\",\"text\":\"Aston Villa attack\",\"state\":\"J McGinn,\"},"
+                + "{\"time\":\"45:00\",\"text\":\"Half time\",\"state\":\"\"}]}"), "Ipswich", "Aston Villa");
+        assertThat(lines).extracting(l -> l.get("kind")).containsExactly("goalkick", "goal", "miss", "other", "attack");
+        assertThat(lines.get(1)).containsEntry("side", "away").containsEntry("player", null).containsEntry("minute", "17'");
+        assertThat(lines.get(3)).containsEntry("side", null).containsEntry("text", "Half time");
+        assertThat(lines.get(4)).containsEntry("minute", "90+3'").containsEntry("player", "J McGinn");
+    }
+
+    @Test
     void pausesWhenFewCallsAreLeft() throws InterruptedException {
         FakeApi api = new FakeApi();
         api.restoreUsage(Map.of("remaining", "10", "limit", "1000"));
@@ -573,8 +617,8 @@ class LiveServiceTest {
         assertThat(restarted.state().get("tracked")).isEqualTo(List.of("g1"));
         assertThat(fresh.remaining()).isEqualTo(900);
         assertThat(restarted.state().get("lastRefresh")).isNotNull();
-        restarted.tick();                                  // refreshed less than 5 minutes ago: waits
-        assertThat(fresh.calls).isEmpty();
+        restarted.tick();                                  // refreshed less than 5 minutes ago: the stats wait
+        assertThat(fresh.calls).containsExactly("/fixtures/g1/commentary");   // (the commentary: every 20 seconds)
     }
 
     @Test

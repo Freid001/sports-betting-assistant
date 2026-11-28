@@ -86,12 +86,18 @@ public class LiveStatsController {
     }
 
     /**
-     * Reads a game's official events again: goals, cards, substitutions, commentary moments and (once) the line-ups'
+     * Reads a game's official events again: goals, cards, substitutions, commentary and (once) the line-ups'
      * keepers (4-5 GOAL API calls). For a finished game whose Timeline is missing some. Returns the game as /match does.
      */
     @PostMapping("/match/{id}/events")
     public ResponseEntity<String> refreshEvents(@PathVariable String id) {
         return Json.ok(live.refreshEvents(id));
+    }
+
+    /** The game's commentary as last read (every 20 seconds while it's live): no API call. */
+    @GetMapping("/match/{id}/commentary")
+    public ResponseEntity<String> commentary(@PathVariable String id) {
+        return Json.ok(live.commentary(id));
     }
 
     /** A finished game's highlights video: {url, title} or {} (1 GOAL API call at most every 6 hours a game). */
