@@ -213,7 +213,7 @@ var Commentary = (function () {
     return fresh;
   }
 
-  var timer = null, ageTimer = null, updatedAt = null, footer = null, paused = null;
+  var timer = null, ageTimer = null, updatedAt = null, footer = null, paused = null, off = false;
   /** "Updated 12 seconds ago", "Updated 3 minutes ago" (from the server's last read of the commentary). */
   function ago(ms) {
     var secs = Math.max(0, Math.round(ms / 1000));
@@ -227,7 +227,8 @@ var Commentary = (function () {
   function showAge() {
     if (!footer) return;
     // half time: the server doesn't read the commentary again until the second half
-    footer.textContent = paused && paused() ? 'Paused for half time' : updatedAt ? 'Updated ' + ago(Date.now() - updatedAt) : '';
+    footer.textContent = off ? 'Commentary off (Settings) · goals, cards and subs only'
+      : paused && paused() ? 'Paused for half time' : updatedAt ? 'Updated ' + ago(Date.now() - updatedAt) : '';
     if (updatedAt) footer.title = 'Last read ' + new Date(updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   }
   /**
@@ -243,11 +244,13 @@ var Commentary = (function () {
       return window.Football.getJson('/api/football/live/match/' + encodeURIComponent(id) + '/commentary').then(function (c) {
         var on = live();
         render(box, c.lines, Object.assign({}, opts, { live: on,
-          empty: on ? 'Waiting for GOAL API\'s commentary (read every ' + (c.everySeconds || 60) + ' seconds).'
+          empty: c.off ? 'Commentary is off in Settings: goals, cards and subs show here as they happen.'
+            : on ? 'Waiting for GOAL API\'s commentary (read every ' + (c.everySeconds || 60) + ' seconds).'
                     : 'No commentary saved for this game.' }));
         updatedAt = c.updatedAt ? new Date(c.updatedAt).getTime() : null;
         footer = foot;
         paused = opts && opts.paused;
+        off = !!c.off;   // Settings: Live Commentary Off (the card still shows goals, cards and subs)
         showAge();
         if (opts && opts.onRead) opts.onRead(c, on);
         if (!on && timer) { clearInterval(timer); timer = null; }

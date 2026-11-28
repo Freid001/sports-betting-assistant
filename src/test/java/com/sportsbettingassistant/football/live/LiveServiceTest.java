@@ -367,7 +367,7 @@ class LiveServiceTest {
         live.loadFixtures(true);
 
         live.track(List.of("g1"));                                  // refreshes straight away (in the background)
-        waitFor(() -> api.callsTo("/statistics") == 1);
+        waitFor(() -> api.callsTo("/statistics") == 1 && live.state().get("lastRefresh") != null);
         assertThat(api.callsTo("/fixtures/date/")).isEqualTo(1);    // 1 scores call for the competition
         assertThat(api.callsTo("/statistics")).isEqualTo(1);        // 1 stats call for the game
 
@@ -494,6 +494,32 @@ class LiveServiceTest {
         assertThat(live.behind("g2", f, s)).containsExactly("cards", "subs");
         assertThat(live.behind("g3", f, Map.of("rows", List.of()))).isEmpty();     // nothing happened: no calls
         assertThat(GoalData.statsFromRows(List.of(row("Substitution", "2", "1"))).get("subs")).isEqualTo(List.of(2, 1));
+    }
+
+    @Test
+    void liveCommentaryOffInSettingsMakesNoCommentaryCalls() {
+        FakeApi api = new FakeApi();
+        LiveService live = service(api, 20);
+        var settings = new com.sportsbettingassistant.settings.SettingsService(store, null);
+        live.setSettings(settings);
+        Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofMinutes(20)), "LIVE", true);
+        api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
+        live.loadFixtures(true);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> on = (List<Map<String, Object>>) live.state().get("fixtures");
+
+        settings.setLiveCommentaryMinutes(0);
+        live.commentaryDue(on, Instant.now());
+        assertThat(api.callsTo("/commentary")).isZero();
+        assertThat(live.commentary("g1")).containsEntry("off", true).containsEntry("everySeconds", 0L);
+
+        settings.setLiveCommentaryMinutes(5);                              // every 5 minutes
+        live.commentaryDue(on, Instant.now());
+        live.commentaryDue(on, Instant.now().plusSeconds(120));
+        assertThat(api.callsTo("/commentary")).isEqualTo(1);
+        live.commentaryDue(on, Instant.now().plusSeconds(301));
+        assertThat(api.callsTo("/commentary")).isEqualTo(2);
+        assertThat(live.commentary("g1")).containsEntry("everySeconds", 300L);
     }
 
     @Test

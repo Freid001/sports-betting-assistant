@@ -250,6 +250,27 @@ public class SettingsService {
         save("live-refresh", String.valueOf(minutes));
     }
 
+    // ---------------------------------------------------------------- Live Commentary
+
+    /** How often a followed live game's commentary is read, in minutes (1 GOAL API call each time); 0: Off. */
+    public static final List<Integer> LIVE_COMMENTARY = List.of(1, 2, 5, 10, 0);
+
+    public int liveCommentaryMinutes() {
+        try {
+            int m = Integer.parseInt(saved("live-commentary").orElse("1"));
+            return LIVE_COMMENTARY.contains(m) ? m : 1;
+        } catch (NumberFormatException e) {
+            return 1;
+        }
+    }
+
+    public void setLiveCommentaryMinutes(int minutes) {
+        if (!LIVE_COMMENTARY.contains(minutes)) {
+            throw new IllegalArgumentException("Live Commentary is 1, 2, 5 or 10 minutes, or 0 for Off");
+        }
+        save("live-commentary", String.valueOf(minutes));
+    }
+
     /** Refresh Odds Live: the bookmaker's in-play odds at each timeline point of a followed game (on unless off). */
     public boolean liveOdds() {
         return isOn("live-odds");

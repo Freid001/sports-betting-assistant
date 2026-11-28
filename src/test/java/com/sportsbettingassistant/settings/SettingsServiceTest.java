@@ -112,6 +112,16 @@ class SettingsServiceTest {
     }
 
     @Test
+    void liveCommentaryIsEveryMinuteUntilAnotherIsPickedAndCanBeOff() {
+        assertThat(settings.liveCommentaryMinutes()).isEqualTo(1);
+        settings.setLiveCommentaryMinutes(0);
+        assertThat(new SettingsService(store, null).liveCommentaryMinutes()).isZero();
+        settings.setLiveCommentaryMinutes(5);
+        assertThat(settings.liveCommentaryMinutes()).isEqualTo(5);
+        assertThatThrownBy(() -> settings.setLiveCommentaryMinutes(3)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void betWindowsAreAllUntilPickedAndCanBeAnyOrNone() {
         assertThat(settings.betWindows()).containsExactly("30", "HT", "60", "80");
         settings.setBetWindows(List.of("80", "HT"));

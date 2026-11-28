@@ -29,6 +29,7 @@ import com.sportsbettingassistant.odds.OddsApiClient;
  * POST /api/settings/sounds?on=false      the match page's sounds (crowd, whistles, chime) on or off
  * POST /api/settings/refresh              {"matchResult":true,"scope":"favs","markets":["btts"]}: what Refresh Odds fetches
  * POST /api/settings/live-refresh?minutes=2   how often followed games are refreshed (1, 2, 5 or 10; 0: off)
+ * POST /api/settings/live-commentary?minutes=1  how often a live game's commentary is read (1, 2, 5 or 10; 0: off)
  * POST /api/settings/live-odds?on=false   in-play odds at each timeline point of a followed game, or not
  * POST /api/settings/bet-windows?windows=30,HT   which bet windows fetch them (none: empty)
  */
@@ -98,6 +99,7 @@ public class SettingsController {
         out.put("sounds", settings.sounds());
         out.put("refresh", settings.refreshOptions());
         out.put("liveRefresh", settings.liveRefreshMinutes());
+        out.put("liveCommentary", settings.liveCommentaryMinutes());
         out.put("liveOdds", settings.liveOdds());
         out.put("betWindows", settings.betWindows());
         List<Map<String, Object>> themes = new ArrayList<>();
@@ -172,6 +174,13 @@ public class SettingsController {
     public ResponseEntity<String> liveRefresh(@RequestParam int minutes) {
         settings.setLiveRefreshMinutes(minutes);
         return Json.ok(Map.of("liveRefresh", minutes));
+    }
+
+    @PostMapping("/api/settings/live-commentary")
+    @ResponseBody
+    public ResponseEntity<String> liveCommentary(@RequestParam int minutes) {
+        settings.setLiveCommentaryMinutes(minutes);
+        return Json.ok(Map.of("liveCommentary", minutes));
     }
 
     @PostMapping("/api/settings/live-odds")

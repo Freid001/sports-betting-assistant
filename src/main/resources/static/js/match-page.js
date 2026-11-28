@@ -1656,7 +1656,7 @@
         events: function () { return (liveMatch && liveMatch.events) || []; },   // the goals (who scored), cards and subs
         paused: halfTime,
         onRead: function (c, live) {   // its refresh bar: until the server's next read of the commentary (none at half time)
-          setBar('commentary', ['commentary'], c.updatedAt ? new Date(c.updatedAt).getTime() : 0, (c.everySeconds || 60) * 1000, live && !!c.updatedAt && !halfTime());
+          setBar('commentary', ['commentary'], c.updatedAt ? new Date(c.updatedAt).getTime() : 0, (c.everySeconds || 60) * 1000, live && !!c.updatedAt && !c.off && !halfTime());
         },
         team: function (side) { var i = side === 'home' ? 0 : 1; return shortNames[i] || shortTeam(names[i]); },
         logo: function (side) { var i = side === 'home' ? 0 : 1; return teamsCache ? F.logo(teamsCache, names[i], 18, ids[i]) : null; },

@@ -126,3 +126,14 @@ test('Commentary: a goal GOAL API\'s feeds never named still shows, as unnamed',
   assert.match(rows[0], /70'.*Ipswich goal · unnamed 2–2/);
   assert.match(rows[1], /61'.*Aston Villa yellow card · J McGinn/);
 });
+
+test('Commentary: off in Settings, the footer says so and the card still shows goals, cards and subs', async () => {
+  const w = load(['football-data.js', 'commentary.js'], { routes: {
+    '/api/football/live/match/g1/commentary': { lines: [], updatedAt: null, everySeconds: 0, off: true } } });
+  const box = w.document.createElement('div'), foot = w.document.createElement('span');
+  w.Commentary.start(box, foot, () => 'g1', () => true, Object.assign({ events: () => [
+    { kind: 'goal', side: 'home', player: 'L. Davis', score: '2–2', minute: "56'", elapsed: 56, half: 2, order: 205600, source: 'api' }] }, OPTS));
+  await settle();
+  assert.equal(foot.textContent, 'Commentary off (Settings) · goals, cards and subs only');
+  assert.match(box.textContent, /Ipswich goal · L\. Davis 2–2/);
+});

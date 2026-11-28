@@ -80,8 +80,17 @@ public class LiveService {
     /** How long after a bet window's minute it's still saved (a refresh can come a few minutes late). */
     static final int WINDOW_GRACE = 5;
     private final Map<String, String[]> keepers = new java.util.HashMap<>();       // each game's goalkeepers [home, away]
-    /** GOAL API's commentary of each live followed game is read this often (1 call each time). A setting later. */
+    /** GOAL API's commentary of each live followed game is read this often (1 call each time), without Settings. */
     static final Duration COMMENTARY_EVERY = Duration.ofMinutes(1);
+
+    /** How often the commentary is read (Settings: Live Commentary); null: Off. */
+    Duration commentaryEvery() {
+        if (settings == null) {
+            return COMMENTARY_EVERY;
+        }
+        int m = settings.liveCommentaryMinutes();
+        return m <= 0 ? null : Duration.ofMinutes(m);
+    }
     private final Map<String, Instant> lastCommentary = new java.util.HashMap<>();
     private final Set<String> keepersTried = new LinkedHashSet<>();   // line-ups read once a game (for the keepers)
     /** When each game was first seen at half time: one read of its stats and commentary then, none until the restart. */
@@ -961,7 +970,11 @@ public class LiveService {
                 continue;
             }
             Instant last = lastCommentary.get(id);
-            if (last != null && last.plus(COMMENTARY_EVERY).isAfter(now)) {
+            Duration every = commentaryEvery();
+            if (every == null) {
+                return;   // Live Commentary: Off
+            }
+            if (last != null && last.plus(every).isAfter(now)) {
                 continue;
             }
             if (quietHalfTime(id, f, last, now)) {
@@ -1040,7 +1053,9 @@ public class LiveService {
         out.put("lines", commentary.getOrDefault(id, List.of()));
         Instant at = commentaryAt.get(id);
         out.put("updatedAt", at == null ? null : at.toString());
-        out.put("everySeconds", COMMENTARY_EVERY.toSeconds());
+        Duration every = commentaryEvery();
+        out.put("everySeconds", every == null ? 0 : every.toSeconds());
+        out.put("off", every == null);
         return out;
     }
 
