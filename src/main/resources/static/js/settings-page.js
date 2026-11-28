@@ -455,7 +455,7 @@
       return d;
     };
     box.replaceChildren(el('div', 'fw-semibold mb-1', 'Predicted API usage per match'),
-      line('Odds API', pre + ' credit' + (pre === 1 ? '' : 's') + ' before kick-off (Refresh Odds) + ' +
+      line('Odds API', pre + ' credit' + (pre === 1 ? '' : 's') + ' before kick-off + ' +
         odds + ' per bet window' +
         (odds ? ' (' + oddsSplit[0] + ' match result + ' + oddsSplit[1] + ' extra market' + (oddsSplit[1] === 1 ? '' : 's') + ')' : '') +
         ' × ' + windows + ' bet window' + (windows === 1 ? '' : 's') + ' · ' + oddsTotal + ' per match',
