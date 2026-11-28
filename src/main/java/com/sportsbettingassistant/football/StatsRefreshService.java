@@ -144,9 +144,12 @@ public class StatsRefreshService {
         return needed;
     }
 
-    /** Results calls for a competition: 100 a page, from the results saved so far (at least 1). */
+    /**
+     * Results calls for a competition: 1 once its results are saved (the newest page reaches saved games and stops);
+     * the first time, 1 per 100 games of the season, which isn't known until then, so 1 is assumed.
+     */
     private long resultPages(String code) {
-        return Math.min(GoalStats.MAX_PAGES, tables.finishedGames(code) / GoalStats.PAGE + 1);
+        return 1;
     }
 
     /**

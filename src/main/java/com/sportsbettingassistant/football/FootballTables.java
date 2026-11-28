@@ -212,6 +212,12 @@ public class FootballTables {
                 rs -> rs.getLong(1), now.toString(), now.plus(java.time.Duration.ofDays(days)).toString());
     }
 
+    /** Whether GOAL API's game apiId is already saved as finished (its score won't change). */
+    public boolean savedFinished(long apiId) {
+        return store.first("SELECT 1 FROM game_sources s JOIN games g ON g.id = s.game_id WHERE s.source = 'goal-number' "
+                + "AND s.source_id = ? AND g.status = 'FINISHED'", rs -> rs.getInt(1), String.valueOf(apiId)).isPresent();
+    }
+
     /** How many finished games are saved for a competition (its results so far this season). */
     public int finishedGames(String code) {
         List<Integer> n = store.query("SELECT COUNT(*) FROM games WHERE competition = ? AND status = 'FINISHED'",

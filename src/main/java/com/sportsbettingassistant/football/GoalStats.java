@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import com.sportsbettingassistant.football.live.GoalApiClient;
@@ -27,6 +29,7 @@ import com.sportsbettingassistant.store.Store;
  */
 @Service
 public class GoalStats {
+    private static final Logger log = LoggerFactory.getLogger(GoalStats.class);
 
     static final int PAGE = 100;        // GOAL API's largest page
     static final int MAX_PAGES = 5;     // a season's results: 2-4 pages for most leagues
@@ -67,7 +70,11 @@ public class GoalStats {
         tables.saveTeams(code, Json.write(Map.of("competition", competition(code), "teams", teams)));
     }
 
-    /** This season's results, newest first (1 call per 100 games; stops at last season). Returns the calls made. */
+    /**
+     * This season's results, newest first (1 call per 100 games). Stops at last season, or at a game already saved as
+     * finished: everything older is saved already (saving adds, it doesn't delete), so a normal refresh is 1 call.
+     * Returns the calls made.
+     */
     public int saveResults(String code) {
         String league = league(code);
         List<Map<String, Object>> rows = new ArrayList<>();
@@ -79,8 +86,12 @@ public class GoalStats {
             calls++;
             List<Map<String, Object>> list = data(body);
             boolean older = false;
+            int finished = 0, known = 0;
+            java.util.Map<String, Integer> years = new java.util.TreeMap<>(), statuses = new java.util.TreeMap<>();
             for (Map<String, Object> m : list) {
                 String year = Json.text(m.get("leagueYear"));
+                years.merge(String.valueOf(year), 1, Integer::sum);
+                statuses.merge(String.valueOf(Json.text(m.get("matchStatus"))), 1, Integer::sum);
                 if (season == null) {
                     season = year;
                 }
@@ -88,9 +99,19 @@ public class GoalStats {
                     older = true;   // last season: not used for this season's form and goals
                 } else if ("FINISHED".equalsIgnoreCase(Json.text(m.get("matchStatus")))) {
                     rows.add(m);
+                    finished++;
+                    Long apiId = whole(m.get("apiId"));
+                    if (apiId != null && tables.savedFinished(apiId)) {
+                        known++;
+                    }
                 }
             }
-            if (older || list.size() < PAGE || "false".equals(String.valueOf(Json.map(body.get("pagination")).get("hasMore")))) {
+            boolean last = list.size() < PAGE || "false".equals(String.valueOf(Json.map(body.get("pagination")).get("hasMore")));
+            // (what each page held, for checking a short season: seasons and statuses seen)
+            log.info("Results {} page {}: {} games, {} finished this season ({} already saved), seasons {}, statuses {}{}",
+                    code, page + 1, list.size(), finished, known, years, statuses,
+                    older ? ": last season reached" : known > 0 ? ": reached saved games" : last ? ": last page" : "");
+            if (older || known > 0 || last) {
                 break;
             }
         }
