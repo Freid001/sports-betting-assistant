@@ -36,7 +36,7 @@ function page(ev) {
 }
 const $ = (w, id) => w.document.getElementById(id);
 
-test('a finished game shows its saved score and FT in the header, without Watch Live', async () => {
+test('a finished game shows its saved score and FT in the header, without following it live', async () => {
   const w = page(game({ result: '0–0' }));
   await settle();
   assert.equal($(w, 'teams').textContent, 'Milton Keynes Dons v Notts County');

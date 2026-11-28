@@ -9,10 +9,10 @@ const HTML = '<select id="filterComp"><option value="">All competitions</option>
   '<input type="checkbox" id="filterFav"><input type="checkbox" id="filterPre" checked>' +
   '<input type="checkbox" id="filterLive" checked><input type="checkbox" id="filterPost" checked>' +
   '<button id="favBtn">Favourites</button><button id="refreshStats">Refresh Matches</button>' +
-  '<button id="refresh">Refresh Odds</button><button id="liveBtn">Watch Live</button>' +
+  '<button id="refresh">Refresh Odds</button>' +
   '<div id="confirmModal"><h2 id="confirmTitle"></h2><div id="confirmStatus"></div><div id="confirmBody"></div>' +
   '<span id="confirmFoot"></span><button id="confirmOk">Refresh</button></div>' +
-  '<div id="favModal"></div><div id="liveModal"></div><div id="list"></div><span id="navStake"></span>';
+  '<div id="favModal"></div><div id="list"></div><span id="navStake"></span>';
 
 const HOUR = 3600000;
 const at = (hours) => new Date(Date.now() + hours * HOUR).toISOString();
@@ -177,4 +177,10 @@ test('the Bookmaker set to Off in Settings disables Refresh Odds', async () => {
   await settle();
   assert.equal($(w, 'refresh').disabled, true);
   assert.match($(w, 'refresh').title, /Bookmaker: Off/);
+});
+
+test('no Watch Live button: following a game and Post-Match are on its match page', async () => {
+  const w = page([game(1, 20, 'Everton', 'Liverpool')]);
+  await settle();
+  assert.equal($(w, 'liveBtn'), null);
 });

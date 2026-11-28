@@ -19,18 +19,6 @@ test('LIVE badge shows the minute as of the last refresh and the score; FT when 
   assert.equal(Live.badge(fx('a', { status: 'FINISHED', homeScore: 'null' })).textContent, 'FT');
 });
 
-test('the Watch Live button gets a red dot while games are followed live', () => {
-  const w = load(['football-data.js', 'live.js']);
-  const btn = w.document.createElement('button');
-  btn.textContent = 'Watch Live';
-  w.Live.setButton(btn, state({ tracked: ['a'], fixtures: [fx('a')] }));
-  assert.ok(btn.querySelector('.live-dot'));
-  assert.match(btn.title, /following 1 game\(s\)/);
-  w.Live.setButton(btn, state({ tracked: ['a'], fixtures: [fx('a', { status: 'FINISHED' })] }));
-  assert.equal(btn.querySelector('.live-dot'), null);
-  assert.equal(btn.title, 'Watch Live: no games followed');
-});
-
 test('getState explains when the app needs a restart', async () => {
   const w = load(['football-data.js', 'live.js'], { routes: {} });
   await assert.rejects(w.Live.getState(), /restart/);
@@ -401,44 +389,6 @@ test('match card: the page hides its live cards before kick-off and on Pre-Match
   assert.deepEqual(seen, [false], 'not started: hidden');
 });
 
-test('Watch Live pop-up: GOAL API calls left and the games followed live', async () => {
-  const st = state({
-    tracked: ['g1'], fixtures: [fx('g1', { live: true, status: 'LIVE', elapsed: '34', homeScore: 1, awayScore: 0 })],
-    following: [{ tournament: 'epl', kickoff: '2026-11-29T16:30:00Z', home: 'Chelsea', away: 'Arsenal' }] });
-  const w = load(['football-data.js', 'live.js'], { routes: {
-    '/api/football/live': st, '/api/odds/cache/quota': { remaining: '420', used: '80', ok: true } } });
-  const modal = w.document.createElement('div');
-  await w.Live.openModal(modal);
-  assert.match(modal.textContent, /27 of 1,000 calls used today · 973 left/);
-  assert.match(modal.textContent, /GOAL APIFree plan/, 'the Settings-style usage box');
-  assert.match(modal.textContent, /Following 1 game live/);
-  assert.doesNotMatch(modal.textContent, /Odds API/);
-  const rows = modal.querySelectorAll('tbody tr').map(r => r.textContent);
-  assert.equal(rows.length, 2);
-  assert.match(rows[0], /Tottenham v Ipswich.*LIVE 34'/);
-  assert.match(rows[1], /Chelsea v Arsenal.*Waiting for match day/);
-  assert.equal(modal.querySelectorAll('input[type=checkbox]').length, 0, 'no tick boxes');
-  assert.equal(modal.querySelector('[data-save]'), null, 'no Save');
-});
-
-test('Watch Live pop-up: nothing followed says how to follow', async () => {
-  const w = load(['football-data.js', 'live.js'], { routes: { '/api/football/live': state(), '/api/odds/cache/quota': { status: 500, body: {} } } });
-  const modal = w.document.createElement('div');
-  await w.Live.openModal(modal);
-  assert.match(modal.textContent, /No games followed\./);
-  assert.doesNotMatch(modal.textContent, /Follow a game with/);
-});
-
-test('Watch Live pop-up: games that finished hours ago are not listed', async () => {
-  const old = new Date(Date.now() - 5 * 3600000).toISOString();
-  const w = load(['football-data.js', 'live.js'], { routes: {
-    '/api/football/live': state({ tracked: ['g1'], fixtures: [fx('g1', { status: 'FINISHED', kickoff: old })] }),
-    '/api/odds/cache/quota': { remaining: '420', used: '80' } } });
-  const modal = w.document.createElement('div');
-  await w.Live.openModal(modal);
-  assert.match(modal.textContent, /No games followed\./);
-});
-
 test('a game last seen live long ago is not shown as LIVE (nothing refreshes games nobody follows)', () => {
   const { Live } = load(['football-data.js', 'live.js']);
   const ago = h => new Date(Date.now() - h * 3600000).toISOString();
@@ -447,38 +397,6 @@ test('a game last seen live long ago is not shown as LIVE (nothing refreshes gam
   assert.equal(Live.isLive(fx('a', { live: true, status: 'LIVE', elapsed: '68', kickoff: ago(16) })), false, 'kicked off yesterday');
   assert.equal(Live.badge(fx('a', { live: true, status: 'LIVE', elapsed: '68', kickoff: ago(16), homeScore: 1, awayScore: 2 })), null,
     'no stale LIVE 68\' badge: the list falls back to FT from the clock');
-});
-
-test('Watch Live pop-up: Post-Match Games lists the finished games; Refresh loads the ones without stats (no odds)', async () => {
-  const games = [
-    { tournament: 'uefa_champs_league', kickoff: '2026-11-25T20:00:00Z', home: 'Sporting Lisbon', away: 'Manchester United', saved: false },
-    { tournament: 'uefa_champs_league', kickoff: '2026-11-25T20:00:00Z', home: 'Club Brugge', away: 'Liverpool', saved: false },
-    { tournament: 'epl', kickoff: '2026-11-21T15:00:00Z', home: 'Tottenham Hotspur', away: 'Ipswich Town', saved: true,
-      fx: fx('g9', { status: 'FINISHED', homeScore: '2', awayScore: '0' }) }];
-  const w = load(['football-data.js', 'live.js'], { routes: { '/api/football/live': state(),
-    '/api/football/live/post-match': { loaded: 2, skipped: 0, missing: [], calls: 3 } } });
-  const modal = w.document.createElement('div');
-  let done = null;
-  await w.Live.openModal(modal, { postMatch: games, onDone: r => { done = r; } });
-  const labels = modal.querySelectorAll('.section-label').map(x => x.textContent);
-  assert.deepEqual(labels, ['Live Games', 'Post-Match Games']);
-  const post = modal.querySelector('[data-post-games]');
-  assert.match(post.textContent, /2 without stats yet\. Refresh loads them: about 3 GOAL API calls, no odds\./);
-  const rows = post.querySelectorAll('tbody tr').map(r => r.textContent);
-  assert.equal(rows.length, 2, 'games with stats are not listed');
-  assert.doesNotMatch(post.textContent, /Tottenham/);
-  assert.match(rows[0], /No stats yet/);
-  assert.equal(modal.querySelector('.modal-footer').textContent, 'CloseRefresh');
-  assert.match(modal.querySelector('[data-status]').textContent, /Estimated cost: 3 calls$/, 'what Refresh will use');
-  assert.equal(modal.querySelectorAll('[data-status] .progress-bar').length, 2, 'used, then the lighter piece for Refresh');
-
-  modal.querySelector('[data-post]').click();
-  await settle();
-  const call = w.calls.find(c => c.url === '/api/football/live/post-match');
-  assert.equal(call.method, 'POST');
-  assert.equal(JSON.parse(call.body).games.length, 2, 'only the ones without stats');
-  assert.equal(w.notes[0].message, 'Post-Match: stats loaded for 2 game(s) (3 GOAL API calls).');
-  assert.equal(done.loaded, 2);
 });
 
 test('status labels are the same colours everywhere: a minute red, HT yellow, FT dark green', () => {

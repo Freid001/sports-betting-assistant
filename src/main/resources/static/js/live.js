@@ -1,5 +1,6 @@
 /**
- * Live Stats (GOAL API): the Watch Live pop-up, LIVE badges and the Live Match Stats card.
+ * Live Stats (GOAL API): LIVE badges on the Football list and the match page's Live Match card (follow a game,
+ * Post-Match for a finished one).
  * The server refreshes ticked games every few minutes while they are being played; pages only read
  * the saved copy (/api/football/live), which costs no API calls.
  */
@@ -105,17 +106,6 @@ window.Live = (function () {
     return wrap;
   }
 
-  /** Red dot on the button while monitoring. */
-  function setButton(btn, state) {
-    var dot = btn.querySelector('.live-dot');
-    var on = monitoring(state);
-    if (on && !dot) { dot = el('span', 'live-dot'); btn.prepend(dot); }
-    if (!on && dot) dot.remove();
-    btn.title = on ? 'Watch Live: following ' + state.tracked.length + ' game(s)' : 'Watch Live: no games followed';
-  }
-
-  function ukDate(d) { return new Date(d).toLocaleDateString('en-CA', { timeZone: 'Europe/London' }); }
-
   /** "Updated 2 minutes ago": the same wording as the Commentary tab's footer (both use agoText). */
   function updatedText(iso) {
     return 'Updated ' + agoText(Date.now() - new Date(iso).getTime());
@@ -129,134 +119,6 @@ window.Live = (function () {
     if (mins < 60) return mins === 1 ? '1 minute ago' : mins + ' minutes ago';
     var hours = Math.floor(mins / 60);
     return hours === 1 ? '1 hour ago' : hours + ' hours ago';
-  }
-  function ago(iso) {
-    if (!iso) return 'not yet';
-    var mins = Math.round((Date.now() - new Date(iso)) / 60000);
-    return mins < 1 ? 'just now' : F.ago(iso);
-  }
-
-  // ---- the pop-up ----
-  /**
-   * The Watch Live pop-up (Football page): GOAL API calls left today, then two lists:
-   *  - Live Games: games followed live (with the play button on their match pages), with their LIVE / FT badge.
-   *  - Post-Match Games: finished games on the list (last 14 days), saved or not. Refresh loads the stats of the ones
-   *    not saved yet (1 call per competition and day, 1 per game). No odds: finished games have none.
-   * opts: { postMatch: [{tournament, kickoff, home, away, saved, fx}], onDone(result) }. Opening it costs nothing.
-   */
-  function openModal(modalEl, opts) {
-    opts = opts || {};
-    var finishedGames = opts.postMatch || [];
-    var todo = finishedGames.filter(function (g) { return !g.saved; });
-    modalEl.innerHTML =
-      '<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable"><div class="modal-content">' +
-      '<div class="modal-header"><h2 class="modal-title h5">Watch Live</h2>' +
-      '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>' +
-      '<div class="modal-body small"><div class="border rounded px-3 py-2 mb-3" style="font-size:1rem" data-status>Loading…</div>' +
-      '<div data-live></div><div data-post-games></div></div>' +
-      '<div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>' +
-      '<button type="button" class="btn btn-theme" data-post>Refresh</button></div>' +
-      '</div></div>';
-    if (window.bootstrap) bootstrap.Modal.getOrCreateInstance(modalEl).show();
-    var q = function (attr) { return modalEl.querySelector('[' + attr + ']'); };
-    drawPostMatch(q('data-post-games'), finishedGames, todo);
-    refreshButton(q('data-post'), todo, opts.onDone);
-    return getState().then(function (state) {
-      statusLines(q('data-status'), state, todo);
-      drawFollowed(q('data-live'), state);
-    }).catch(function (e) {
-      q('data-status').textContent = 'Couldn\'t load the live games.';
-      notify('Couldn\'t load the live games: ' + e.message, 'danger');
-    });
-  }
-  /** GOAL API calls Post-Match needs: 1 per competition and day, plus 1 per game. */
-  function postMatchCalls(games) {
-    var days = {};
-    games.forEach(function (g) { days[g.tournament + '|' + ukDate(g.kickoff)] = 1; });
-    return games.length + Object.keys(days).length;
-  }
-  /** Refresh: loads the HT and FT stats of the finished games not saved yet. */
-  function refreshButton(btn, games, onDone) {
-    btn.disabled = !games.length;
-    btn.title = games.length ? 'Loads the stats of ' + games.length + ' finished game(s): about ' + postMatchCalls(games) + ' GOAL API calls, no odds'
-                             : 'Every finished game already has its stats';
-    btn.onclick = function () {
-      btn.disabled = true;
-      F.sendJson('/api/football/live/post-match', { games: games.map(function (g) {
-        return { eventId: g.eventId, home: g.home, away: g.away };
-      }) }).then(function (r) {
-        var msg = 'Post-Match: stats loaded for ' + r.loaded + ' game(s) (' + r.calls + ' GOAL API calls).';
-        if (r.missing && r.missing.length) msg += ' Not found or not finished: ' + r.missing.join(', ') + '.';
-        notify(msg, r.missing && r.missing.length ? 'warning' : 'success');
-        if (onDone) onDone(r);
-      }).catch(function (e) {
-        btn.disabled = false;
-        notify('Post-Match failed: ' + e.message, 'danger');
-      });
-    };
-  }
-  /** The GOAL API usage box (the Settings look); the lighter piece is what Refresh (Post-Match) would use. */
-  function statusLines(box, state, todo) {
-    var u = state.usage || {};
-    var limit = parseFloat(u.limit), left = parseFloat(u.remaining);
-    // Reset time comes as seconds since 1970 (midnight UTC): show it as a UK time
-    var reset = u.reset && !isNaN(u.reset) ? new Date(Number(u.reset) * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : '00:00';
-    var cost = todo && todo.length ? postMatchCalls(todo) : 0;
-    var n = (state.tracked || []).length;
-    F.usageBox(box, {
-      api: 'GOAL API', plan: isNaN(limit) ? null : limit > 1000 ? 'Paid' : 'Free',
-      used: isNaN(limit) || isNaN(left) ? null : limit - left, limit: isNaN(limit) ? 1000 : limit,
-      unit: 'calls', period: 'today', reset: reset,
-      cost: cost,
-      costText: cost ? 'Estimated cost: ' + cost + ' calls' : n ? 'Following ' + n + ' game' + (n === 1 ? '' : 's') + ' live' : null,
-      last: state.lastRefresh ? ago(state.lastRefresh) : null,
-      warning: !state.configured ? 'No GOAL API key: add it on the Settings page.' : state.warning
-    });
-  }
-  /** A table of games: day and time, competition, name, and a badge or a grey note. */
-  function gameTable(box, rows) {
-    var table = el('table', 'table table-sm align-middle mb-3');
-    var tbody = el('tbody'); table.appendChild(tbody); box.appendChild(table);
-    rows.sort(function (a, b) { return String(a.kickoff).localeCompare(String(b.kickoff)); }).forEach(function (r) {
-      var tr = el('tr');
-      tr.appendChild(el('td', 'text-nowrap text-muted', F.day(r.kickoff) + ', ' + F.time(r.kickoff)));
-      tr.appendChild(el('td', 'text-nowrap text-muted', F.title(r.tournament)));
-      tr.appendChild(el('td', null, r.name));
-      var st = el('td', 'text-end text-nowrap');
-      var b = r.fx ? badge(r.fx) : null;
-      st.appendChild(b || el('span', 'text-muted', r.note || ''));
-      tr.appendChild(st);
-      tbody.appendChild(tr);
-    });
-  }
-  /** Live Games: followed live, ticked (LIVE / FT badge) or waiting for match day. */
-  function drawFollowed(box, state) {
-    box.replaceChildren();
-    box.appendChild(el('div', 'section-label mb-1', 'Live Games'));
-    var rows = [];
-    (state.tracked || []).forEach(function (id) {
-      var fx = (state.fixtures || []).find(function (f) { return f.id === id; });
-      var old = finished(fx || {}) && Date.now() - new Date(fx.kickoff) > 3 * 3600000;   // finished earlier: Post-Match
-      if (fx && !old) rows.push({ kickoff: fx.kickoff, tournament: fx.tournament, name: fx.home + ' v ' + fx.away, fx: fx, note: 'Not started' });
-    });
-    (state.following || []).forEach(function (w) {
-      rows.push({ kickoff: w.kickoff, tournament: w.tournament, name: w.home + ' v ' + w.away, note: 'Waiting for match day' });
-    });
-    if (!rows.length) {
-      box.appendChild(el('p', 'text-muted mb-3', 'No games followed.'));
-      return;
-    }
-    gameTable(box, rows);
-  }
-  /** Post-Match Games: finished games (last 14 days) without stats yet, and what Refresh will cost. */
-  function drawPostMatch(box, games, todo) {
-    box.appendChild(el('div', 'section-label mb-1', 'Post-Match Games'));
-    if (!todo.length) { box.appendChild(el('p', 'text-muted mb-0', 'Every finished game has its stats.')); return; }
-    box.appendChild(el('p', 'text-muted mb-1', todo.length + ' without stats yet. Refresh loads them: about ' +
-      postMatchCalls(todo) + ' GOAL API calls, no odds.'));
-    gameTable(box, todo.map(function (g) {
-      return { kickoff: g.kickoff, tournament: g.tournament, name: g.home + ' v ' + g.away, note: 'No stats yet' };
-    }));
   }
 
   // ---- checklist, phases and the in-play setup (Betting Framework §7) ----
@@ -481,7 +343,6 @@ window.Live = (function () {
     }
     var frame = F.modalFrame(modalEl, { title: 'Post-Match', note: 'data-pm-note',
       body: '<div class="border rounded px-3 py-2 mb-3" style="font-size:1rem" data-pm-usage>Checking…</div><div class="row g-2" data-pm-parts></div>' });
-    frame.q('data-pm-note').textContent = ev.home_team + ' v ' + ev.away_team + ': loaded once, then kept.';
     var parts = frame.q('data-pm-parts');
     POST_MATCH_PARTS.forEach(function (p) {
       var col = el('div', 'col-md-4'), d = el('div', 'border rounded px-2 py-1 h-100 small d-flex flex-column');
@@ -632,7 +493,7 @@ window.Live = (function () {
         : 'No timeline for this game: it\'s built while a game is followed live, so start following before kick-off.'));
     } else if (upTo.length) {
       view.appendChild(timelineBox(upTo, ev));
-    } else if (full) {   // the Watch Live pop-up, for a game with no timeline: who had shots
+    } else if (full) {   // a game with no timeline: who had shots
       var shots = shooters(full, true, ev);
       if (shots.childNodes.length) view.appendChild(shots);
     }
@@ -866,7 +727,7 @@ window.Live = (function () {
   }
 
   return { getState: getState, findFor: findFor, isTracked: isTracked, monitoring: monitoring, isLive: isLive,
-           finished: finished, followingFor: followingFor, badge: badge, status: status, setTimelineHost: setTimelineHost, setHosts: setHosts, setTeamNames: setTeamNames, score: score, setButton: setButton, openModal: openModal, cardCounts: cardCounts, renderCard: renderCard,
+           finished: finished, followingFor: followingFor, badge: badge, status: status, setTimelineHost: setTimelineHost, setHosts: setHosts, setTeamNames: setTeamNames, score: score, cardCounts: cardCounts, renderCard: renderCard,
            checklist: checklist, eventsUpTo: eventsUpTo, timelineBox: timelineBox, windowFor: windowFor, pointFor: pointFor, setup: setup, momentum: momentum, since: since,
            momentumLabel: momentumLabel, updatedText: updatedText, agoText: agoText, POST_MATCH_CALLS: POST_MATCH_CALLS };
 })();

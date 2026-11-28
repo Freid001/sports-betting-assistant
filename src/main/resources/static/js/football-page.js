@@ -1,5 +1,6 @@
 // The Football page (templates/football.html): the match list by day, filters, Refresh Odds / Refresh Matches,
-// Watch Live. Needs football-data.js, live.js and favourites.js loaded first.
+// LIVE / FT badges from the followed games (followed and loaded on match pages). Needs football-data.js, live.js and
+// favourites.js loaded first.
 (function () {
   var F = window.Football;
   var $ = function (id) { return document.getElementById(id); };
@@ -437,29 +438,12 @@
   function loadLive() {
     return Live.getState().then(function (s) {
       liveState = s;
-      Live.setButton($('liveBtn'), s);   // red dot while games are followed live
       render();
       // While following games, re-read the saved scores every minute (the server refreshes them every few minutes)
       if (Live.monitoring(s) && !liveTimer) liveTimer = setInterval(loadLive, 60000);
       if (!Live.monitoring(s) && liveTimer) { clearInterval(liveTimer); liveTimer = null; }
     }).catch(function () { /* app not restarted yet, or no key: list works without it */ });
   }
-  /** Finished games in the list (last 14 days), and whether their stats are saved: Post-Match in the Watch Live pop-up. */
-  function finishedGames() {
-    var now = Date.now();
-    return matches.filter(function (m) {
-      var t = new Date(m.commence_time).getTime();
-      return t < now - 2 * 3600000 && t > now - 14 * 86400000;
-    }).map(function (m) {
-      var fx = Live.findFor(liveState, m);
-      return { eventId: m.id, tournament: String(m.sport_key || '').replace(/^soccer_/, ''), kickoff: m.commence_time,
-               home: m.home_team, away: m.away_team, saved: !!(fx && fx.saved === true), fx: fx };
-    });
-  }
-  $('liveBtn').addEventListener('click', function () {
-    Live.openModal($('liveModal'), { postMatch: finishedGames(), onDone: function () { loadLive(); } });
-  });
-
   // ---- Favourites ----
   function isFav(m) { return Favourites.playing(favs, m); }
   function loadFavs() {

@@ -1752,7 +1752,7 @@
     document.title = ev.home_team + ' v ' + ev.away_team + ' · Sports Betting Assistant';
     $('meta').textContent = ev.comp;
     $('teams').textContent = ev.home_team + ' v ' + ev.away_team;
-    // FT / HT / minute as the coloured label; a finished game's score from the saved results (Watch Live's replaces it)
+    // FT / HT / minute as the coloured label; a finished game's score from the saved results (a followed game's live score replaces it)
     if (ev.result) showScore(ev.result, 'FT'); else showScore('', countdown(ev.commence_time));
     if (window.GoalAlert && new Date(ev.commence_time) > new Date()) GoalAlert.checkStatus(null);   // open before kick-off: KICK-OFF will show
     F.loadTeams(ev.compKey).then(function (teams) {
