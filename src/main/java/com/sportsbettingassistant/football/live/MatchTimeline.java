@@ -169,7 +169,8 @@ final class MatchTimeline {
             Map<String, Object> l = new LinkedHashMap<>();
             l.put("clock", clock);
             l.put("half", half);
-            l.put("minute", fullTime ? "FT" : (half == 1 && mm >= 45 ? (mm == 45 && ss == 0 && halfTime ? "45" : "45+" + (mm - 44))
+            l.put("mark", halfTime ? "HT" : fullTime ? "FT" : null);
+            l.put("minute", fullTime ? "90'" : (half == 1 && mm >= 45 ? (mm == 45 && ss == 0 && halfTime ? "45" : "45+" + (mm - 44))
                     : mm + 1 > 90 ? "90+" + (mm + 1 - 90) : String.valueOf(mm + 1)) + "'");
             l.put("sec", halfTime ? 199_999 : fullTime ? 299_999 : half * 100_000 + mm * 60 + ss);
             l.put("side", side);
@@ -179,6 +180,25 @@ final class MatchTimeline {
             out.add(l);
         }
         out.sort(Comparator.comparingInt(l -> (int) l.get("sec")));
+        // Half time and Full time at the stoppage time played: the minute of the half's last line (45+3', 90+5')
+        String lastFirst = null, lastSecond = null;
+        for (Map<String, Object> l : out) {
+            if (l.get("mark") == null) {
+                if ((int) l.get("half") == 1) {
+                    lastFirst = (String) l.get("minute");
+                } else {
+                    lastSecond = (String) l.get("minute");
+                }
+            }
+        }
+        for (Map<String, Object> l : out) {
+            Object mark = l.remove("mark");
+            if ("HT".equals(mark) && lastFirst != null && lastFirst.startsWith("45+")) {
+                l.put("minute", lastFirst);
+            } else if ("FT".equals(mark) && lastSecond != null && lastSecond.startsWith("90+")) {
+                l.put("minute", lastSecond);
+            }
+        }
         return out;
     }
 

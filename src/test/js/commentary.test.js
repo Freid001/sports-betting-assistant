@@ -162,3 +162,13 @@ test('a point picked on the timeline: the commentary up to then (HT includes fir
   assert.deepEqual(shown(), ['Full time', 'Offside', 'Half time', 'Free kick', 'Corner']);
   assert.equal(box.querySelectorAll('.cm-pill').length, 0, 'going back and forth marks nothing as new');
 });
+
+test('the app\'s own Full time mark is at the stoppage time played (90+N\'), not FT', () => {
+  const w = load(['commentary.js']);
+  const out = w.Commentary.merge([{ minute: "90+4'", sec: 205400, half: 2, side: 'home', kind: 'attack', text: 'attack' }],
+    [{ kind: 'ft' }]);
+  const ft = out.find(l => l.text === 'Full time');
+  assert.equal(ft.minute, "90+4'");
+  const none = w.Commentary.merge([{ minute: "88'", sec: 205200, half: 2, side: 'home', kind: 'attack', text: 'attack' }], [{ kind: 'ft' }]);
+  assert.equal(none.find(l => l.text === 'Full time').minute, "90'");
+});

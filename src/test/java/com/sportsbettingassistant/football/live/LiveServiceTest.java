@@ -441,7 +441,7 @@ class LiveServiceTest {
                 + "{\"time\":\"44:40\",\"text\":\"Aston Villa in possession\",\"state\":\"V Lindelof\"},"
                 + "{\"time\":\"45:00\",\"text\":\"Half time\",\"state\":\"\"},"
                 + "{\"time\":\"45:30\",\"text\":\"Ipswich in possession\",\"state\":\"\"}]}"), "Ipswich", "Aston Villa", 1, halves);
-        assertThat(atHalfTime).extracting(l -> l.get("minute")).containsExactly("45'", "45+1'", "45'");   // Half time last
+        assertThat(atHalfTime).extracting(l -> l.get("minute")).containsExactly("45'", "45+1'", "45+1'");   // Half time last, at 45+1'
         assertThat(atHalfTime.get(2)).containsEntry("text", "Half time");
 
         var secondHalf = MatchTimeline.commentaryLines(Json.parse("{\"data\":["
@@ -461,7 +461,8 @@ class LiveServiceTest {
                 + "{\"time\":\"92:40\",\"text\":\"Barnsley in possession\",\"state\":\"J Shepherd\"}]}"),
                 "AFC Wimbledon", "Barnsley", 2, new java.util.HashMap<>());
         assertThat(lines).extracting(l -> l.get("text")).containsExactly("in possession", "yellow card", "Full time");
-        assertThat(lines.get(2)).containsEntry("minute", "FT").containsEntry("half", 2).containsEntry("sec", 299_999);
+        assertThat(lines.get(2)).as("at the stoppage time played").containsEntry("minute", "90+4'").containsEntry("half", 2)
+                .containsEntry("sec", 299_999);
         assertThat(lines.get(1)).containsEntry("minute", "90+4'");
     }
 

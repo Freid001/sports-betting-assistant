@@ -142,7 +142,7 @@ var Commentary = (function () {
     });
     // the app's own Kick-off, Second half and Full time (it sees the status change), so a quiet feed doesn't look stuck
     var MARKS = { kickoff: [100000, 'Kick-off', "0'", /kick.?off|first half (start|begin)/i],
-                  second: [200000, 'Second half', "46'", /second half/i], ft: [299999, 'Full time', 'FT', /full.?time|match (ended|finished)/i] };
+                  second: [200000, 'Second half', "46'", /second half/i], ft: [299999, 'Full time', "90'", /full.?time|match (ended|finished)/i] };
     var marked = {};
     (lines || []).forEach(function (l) {   // GOAL API wrote its own: ours isn't needed
       Object.keys(MARKS).forEach(function (k) { if (!l.side && MARKS[k][3].test(l.text || '')) marked[k] = true; });
@@ -153,6 +153,10 @@ var Commentary = (function () {
       marked[e.kind] = true;
       out.push({ minute: m[2], sec: m[0], side: null, player: null, kind: 'mark', text: m[1] });
     });
+    // our Full time at the stoppage time played, like GOAL API's: the minute of the second half's last line (90+5')
+    var lastSecond = (lines || []).filter(function (l) { return l.half === 2 && /^90\+/.test(l.minute || ''); })
+      .sort(function (a, b) { return (b.sec || 0) - (a.sec || 0); })[0];
+    out.forEach(function (l) { if (l.kind === 'mark' && l.sec === 299999 && lastSecond) l.minute = lastSecond.minute; });
     own.forEach(function (e) {
       var o = e.order || 0, half = Math.floor(o / 100000), min = Math.floor((o % 100000) / 100), extra = Math.round((o % 100) / 2);
       var el = (min || e.elapsed || 0) + extra;   // 45+2' is the 47th minute
