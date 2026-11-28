@@ -582,6 +582,7 @@
       input.addEventListener('change', function () {
         window.LIVE_ODDS = o[0];
         if (window.redrawLiveOddsCost) window.redrawLiveOddsCost();
+        windowButtons();
         F.sendJson('/api/settings/live-odds?on=' + o[0]).catch(function (e) { notify(e.message, 'danger'); });
       });
       var label = el('label', 'btn btn-outline-theme', o[1]);
@@ -589,23 +590,25 @@
       group.append(input, label);
     });
     oddsButtons();
+    windowButtons();
   }
   /** Bet Windows: 30' HT 60' 80', each on or off (any number); the Odds card's Cost counts the ones picked. */
   var ALL_WINDOWS = ['30', 'HT', '60', '80'];
   /**
-   * Data refresh off: no snapshots are taken, so the bet windows show none picked and can't be changed (what was
-   * picked is kept, and comes back when data refresh is switched on again).
+   * The bet windows only decide when the in-play odds are fetched, so with data refresh or live odds off they show
+   * none picked and can't be changed (what was picked is kept, and comes back when both are on again).
    */
   function windowButtons() {
+    var on = !!liveRefreshNow && window.LIVE_ODDS !== false;
     ALL_WINDOWS.forEach(function (w) {
       var input = document.getElementById('window-' + w);
       if (!input) return;
-      input.disabled = !liveRefreshNow;
-      input.checked = !!liveRefreshNow && (window.BET_WINDOWS || []).indexOf(w) >= 0;
+      input.disabled = !on;
+      input.checked = on && (window.BET_WINDOWS || []).indexOf(w) >= 0;
     });
     var note = $('betWindowsNote');
-    if (note) note.textContent = liveRefreshNow ? 'Snapshots in a followed game where the bets are checked again. Pick any.'
-      : 'No bet windows while data refresh is off.';
+    if (note) note.textContent = on ? 'The points in a followed game where the in-play odds are fetched. Pick any.'
+      : 'No bet windows while ' + (liveRefreshNow ? 'live odds are' : 'data refresh is') + ' off.';
   }
   function betWindows(current) {
     window.BET_WINDOWS = current.slice();
