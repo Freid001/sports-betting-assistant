@@ -110,6 +110,11 @@ test('cup match with few home/away games: any-venue note, a cup row, and individ
   assert.deepEqual(plain($('keyPlayers').querySelectorAll('tbody tr')[0].children.map(c => c.textContent)), ['Kane', '12', '2']);
   assert.equal($('h2h').querySelectorAll('tr').length, 2);
   assert.match($('h2h').textContent, /3–1/);
+  // the winner in bold, like Goals and Discipline; a draw: neither
+  const rowOf = (score) => $('h2h').querySelectorAll('tr').find(r => r.textContent.includes(score));
+  assert.equal(rowOf('3–1').querySelectorAll('.fw-bold').length, 1, 'the 3–1 winner');
+  assert.equal(rowOf('3–1').querySelector('.fw-bold').className.includes('text-end'), true, 'the home side won');
+  assert.equal(rowOf('0–0').querySelectorAll('.fw-bold').length, 0, 'a draw: neither');
 });
 
 test('teams not covered by the free plan', () => {

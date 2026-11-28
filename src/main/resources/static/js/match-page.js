@@ -579,7 +579,9 @@
     if (!bk) {
       box.appendChild(el('p', 'text-muted mb-0', 'No ' + name + ' odds saved for this match yet. Refresh Odds with ' + name + ' picked.'));
       $('bestBets').replaceChildren(el('span', 'text-muted', 'No odds to check yet.'));
-      showPredictionCard(views ? ValueCheck.analyse(ev, views.home, views.away, ValueCheck.DEFAULT_STAKE) : null);   // needs no odds
+      var noOdds = views ? ValueCheck.analyse(ev, views.home, views.away, ValueCheck.DEFAULT_STAKE) : null;   // needs no odds
+      showPredictionCard(noOdds);
+      if (noOdds) showPrediction(noOdds);   // Team Profile's Goals tab: Predicted Goals, and the better side in bold
       return;
     }
     var a = views ? ValueCheck.analyse(ev, views.home, views.away, F.stake() || ValueCheck.DEFAULT_STAKE) : null;
@@ -1226,6 +1228,10 @@
       if (ok === true || ok === false) {
         node.classList.add(ok ? 'text-success' : 'text-danger');
         node.appendChild(el('span', 'ms-1', ok ? '✓' : '✗'));
+        node.querySelectorAll('a').forEach(function (a) {   // the percentage and player links take the line's colour
+          a.classList.remove('link-body-emphasis');
+          a.style.color = 'inherit';
+        });
       }
     };
     rows.forEach(function (r) {

@@ -331,9 +331,11 @@ window.MatchStats = (function () {
           past.forEach(function (m) {
             var tr = el('tr');
             tr.appendChild(el('td', 'text-muted text-nowrap', new Date(m.utcDate).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })));
-            tr.appendChild(el('td', 'text-end', m.homeTeam.shortName || m.homeTeam.name));
-            tr.appendChild(el('td', 'text-center fw-semibold text-nowrap', m.score.fullTime.home + '–' + m.score.fullTime.away));
-            tr.appendChild(el('td', null, m.awayTeam.shortName || m.awayTeam.name));
+            // the winner in bold, like the better side in Goals and Discipline (a draw: neither)
+            var hg = m.score.fullTime.home, ag = m.score.fullTime.away;
+            tr.appendChild(el('td', 'text-end' + (hg > ag ? ' fw-bold' : ''), m.homeTeam.shortName || m.homeTeam.name));
+            tr.appendChild(el('td', 'text-center fw-semibold text-nowrap', hg + '–' + ag));
+            tr.appendChild(el('td', ag > hg ? 'fw-bold' : null, m.awayTeam.shortName || m.awayTeam.name));
             tr.appendChild(el('td', 'text-muted small', m.competition ? m.competition.name : ''));
             tb.appendChild(tr);
           });

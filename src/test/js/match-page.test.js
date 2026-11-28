@@ -55,26 +55,26 @@ test('an unknown match id says not found', async () => {
   assert.ok(!$(w, 'notFound').classList.contains('d-none'));
 });
 
-/** n finished games for a team (id), alternating home and away, 1-0 wins. */
-function results(id, n) {
+/** n finished games for a team (id), alternating home and away, 1-0 wins (or 0-1 losses). */
+function results(id, n, lose) {
   const matches = [];
   for (let i = 0; i < n; i++) {
     const home = i % 2 === 0;
     matches.push({ id: id * 100 + i, status: 'FINISHED', utcDate: new Date(Date.now() - (i + 2) * 7 * 24 * HOUR).toISOString(),
       homeTeam: { id: home ? id : 99, name: home ? 'Us' : 'Them' }, awayTeam: { id: home ? 99 : id, name: home ? 'Them' : 'Us' },
-      score: { fullTime: { home: home ? 1 : 0, away: home ? 0 : 1 }, halfTime: { home: 0, away: 0 } }, competition: { code: 'EL1' } });
+      score: { fullTime: { home: home !== !!lose ? 1 : 0, away: home !== !!lose ? 0 : 1 }, halfTime: { home: 0, away: 0 } }, competition: { code: 'EL1' } });
   }
   return { matches };
 }
-function withHistory(n) {
-  const ev = game({ commence_time: new Date(Date.now() + 20 * HOUR).toISOString(), bookmakers: [{ key: 'skybet', title: 'Sky Bet',
+function withHistory(n, noOdds) {
+  const ev = noOdds ? game({ commence_time: new Date(Date.now() + 20 * HOUR).toISOString() }) : game({ commence_time: new Date(Date.now() + 20 * HOUR).toISOString(), bookmakers: [{ key: 'skybet', title: 'Sky Bet',
     markets: [{ key: 'h2h', outcomes: [{ name: 'Milton Keynes Dons', price: 2.5 }, { name: 'Draw', price: 3.2 }, { name: 'Notts County', price: 2.9 }] }] }] });
   return load(['football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
     'goal-alert.js', 'match-page.js'], { html: html(ev.id), routes: {
       '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
       '/api/football/teams/england_league1': { teams: [{ id: 1, name: 'Milton Keynes Dons' }, { id: 2, name: 'Notts County' }] },
-      '/api/football/data/teams/1/matches': results(1, n), '/api/football/data/teams/2/matches': results(2, n),
+      '/api/football/data/teams/1/matches': results(1, n), '/api/football/data/teams/2/matches': results(2, n, noOdds),
       '/api/football/live': { usage: {}, tracked: [], fixtures: [] }
     } });
 }
@@ -91,4 +91,14 @@ test('enough history (8 home games for the home side, 8 away for the away side):
   const w = withHistory(16);
   await settle(); await settle();
   assert.equal($(w, 'bestBets').querySelector('.alert'), null);
+});
+
+test('no odds saved yet: Team Profile\'s Goals tab still has Predicted Goals, with the better side in bold', async () => {
+  const w = withHistory(16, true);
+  await settle(); await settle();
+  const rows = $(w, 'stats').querySelectorAll('tr');
+  const predicted = rows.find(r => /Predicted Goals/.test(r.textContent));
+  assert.ok(predicted, 'the Predicted Goals row');
+  assert.ok(rows.some(r => r.querySelector('.fw-bold')), 'the better side of a row in bold');
+  assert.equal($(w, 'bestBets').textContent, 'No odds to check yet.');
 });
