@@ -107,6 +107,16 @@ public class OddsCacheController {
         return Json.ok(cache.refreshAll(markets, bookmakers, days));
     }
 
+    /**
+     * The matches coming up (The Odds API's events list: free, no credits), saved without odds. At most every 30
+     * minutes unless force. [{sport, status, events}].
+     */
+    @PostMapping("/list-matches")
+    public ResponseEntity<String> listMatches(@RequestParam(defaultValue = "30") int days,
+                                              @RequestParam(defaultValue = "false") boolean force) {
+        return Json.ok(cache.listMatches(days, force));
+    }
+
     @GetMapping("/{sport}")
     public ResponseEntity<String> read(@PathVariable String sport) {
         return cache.read(sport).map(Json::ok)

@@ -129,7 +129,8 @@ window.Football = (function () {
       return Promise.all(cached.map(function (t) {
         return getJson('/api/odds/cache/' + t.key).then(function (c) {
           t.fetchedAt = c.fetchedAt;
-          notes.unshift(title(t.name) + ': updated ' + ago(c.fetchedAt));
+          // matches listed (free) but no odds fetched yet: Refresh Odds gets them
+          notes.unshift(title(t.name) + (c.fetchedAt ? ': updated ' + ago(c.fetchedAt) : ': matches listed, no odds yet'));
           return c.events.map(function (ev) { ev.comp = title(t.name); ev.compKey = t.name; ev.fetchedAt = c.fetchedAt; return ev; });
         });
       })).then(function (lists) {

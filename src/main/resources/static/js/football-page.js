@@ -14,7 +14,10 @@
   try { localStorage.removeItem('football-shortlist'); } catch (e) { /* old star shortlist, replaced by Favourites */ }
 
   function load() {
-    return F.loadAll().then(function (data) {
+    // the matches coming up first (The Odds API's events list: free, at most every 30 minutes), so every match is
+    // listed before any odds are fetched and Refresh Odds knows what it will cost
+    return F.sendJson('/api/odds/cache/list-matches').catch(function () { /* the saved list will do */ })
+      .then(function () { return F.loadAll(); }).then(function (data) {
       var ts = data.tournaments;
       var cached = ts.filter(function (t) { return t.cached; });
       matches = data.matches;

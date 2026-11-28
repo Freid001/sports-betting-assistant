@@ -14,6 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.env.MockEnvironment;
 
+import com.sportsbettingassistant.json.Json;
 import com.sportsbettingassistant.support.FakeServer;
 import com.sportsbettingassistant.store.Store;
 import com.sportsbettingassistant.support.TempStore;
@@ -109,6 +110,31 @@ class OddsCacheServiceTest {
                 .contains("{\"sport\":\"soccer_uefa_champs_league\",\"status\":\"error 500\",\"credits\":0}")
                 .contains("{\"sport\":\"soccer_fifa_world_cup\",\"status\":\"inactive\",\"credits\":0}");
         assertThat(api.count("/sports/soccer_fifa_world_cup/odds")).isZero();
+    }
+
+    @Test
+    void theMatchesComingUpAreListedForFreeWithoutOddsThenRefreshOddsFillsThemIn() throws Exception {
+        api.answer("/sports", 200, SPORTS);
+        api.answer("/sports/soccer_epl/events", 200, "[{\"id\":\"e1\",\"sport_title\":\"EPL\",\"commence_time\":\"2030-01-01T15:00:00Z\","
+                + "\"home_team\":\"Arsenal\",\"away_team\":\"Chelsea\"},{\"id\":\"e2\",\"sport_title\":\"EPL\","
+                + "\"commence_time\":\"2030-01-01T17:30:00Z\",\"home_team\":\"Spurs\",\"away_team\":\"Leeds\"}]");
+
+        var listed = cache.listMatches(30, false);
+        assertThat(listed).extracting(r -> r.get("status")).contains("listed", "inactive");
+        assertThat(api.count("/sports/soccer_epl/odds")).isZero();                     // no odds asked for: no credits
+        assertThat(cache.cachedSports()).contains("soccer_epl");
+        String raw = cache.read("soccer_epl").orElseThrow();
+        assertThat(raw).contains("\"fetchedAt\":null");                              // no odds yet
+        var read = Json.parse(raw);
+        assertThat(Json.maps(read.get("events"))).extracting(e -> e.get("home_team")).containsExactly("Arsenal", "Spurs");
+
+        assertThat(cache.listMatches(30, false)).isEmpty();                           // again within 30 minutes: not asked
+        assertThat(api.count("/sports/soccer_epl/events")).isEqualTo(1);
+
+        api.answer("/sports/soccer_epl/events", 200, "[{\"id\":\"e1\",\"sport_title\":\"EPL\",\"commence_time\":\"2030-01-01T15:00:00Z\","
+                + "\"home_team\":\"Arsenal\",\"away_team\":\"Chelsea\"}]");
+        cache.listMatches(30, true);                                                  // e2 postponed: gone (it had no odds)
+        assertThat(cache.eventCount("soccer_epl")).isEqualTo(1);
     }
 
     @Test

@@ -137,6 +137,85 @@ public class OddsCacheService {
         return ResponseEntity.status(res.getStatusCode()).headers(res.getHeaders()).body(read(sport).orElse("{}"));
     }
 
+    // ---------------------------------------------------------------- the matches coming up (free)
+
+    /** The matches are listed again at most this often (each list is free, but there's no need to keep asking). */
+    static final java.time.Duration LIST_EVERY = java.time.Duration.ofMinutes(30);
+    private volatile Instant lastListed;
+
+    /**
+     * The matches coming up in each of my tournaments that's in season, within {@code days}: The Odds API's events list,
+     * which is free (no credits). Saved like a Refresh Odds' matches but without odds, so the Football page lists
+     * every match before any odds are fetched, and Refresh Odds can say what it will cost. A match that's no longer
+     * listed and has no odds is removed (one with odds is left for Refresh Odds to tidy). At most every 30 minutes
+     * unless {@code force}. Returns [{sport, status, events}].
+     */
+    public List<Map<String, Object>> listMatches(int days, boolean force) {
+        if (days < 1 || days > 60) {
+            throw new IllegalArgumentException("days must be between 1 and 60");
+        }
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (!force && lastListed != null && lastListed.plus(LIST_EVERY).isAfter(now)) {
+            return out;
+        }
+        lastListed = now;
+        ResponseEntity<String> sports = client.get("/sports", Map.of());
+        if (!sports.getStatusCode().is2xxSuccessful()) {
+            throw new IllegalStateException("Could not load the sports list: " + sports.getBody());
+        }
+        String active = sports.getBody() == null ? "" : sports.getBody();
+        for (String sport : tournaments) {
+            Map<String, Object> r = new LinkedHashMap<>();
+            r.put("sport", sport);
+            out.add(r);
+            if (!active.contains("\"key\":\"" + sport + "\"")) {
+                r.put("status", "inactive");
+                continue;
+            }
+            Map<String, String> params = new LinkedHashMap<>();
+            params.put("dateFormat", "iso");
+            params.put("commenceTimeFrom", now.toString());
+            params.put("commenceTimeTo", now.plus(days, ChronoUnit.DAYS).toString());
+            ResponseEntity<String> res = client.get("/sports/" + sport + "/events", params);
+            if (!res.getStatusCode().is2xxSuccessful()) {
+                r.put("status", "error " + res.getStatusCode().value());
+                continue;
+            }
+            List<Map<String, Object>> events = Json.maps(Json.parse("{\"e\":" + res.getBody() + "}").get("e"));
+            saveListed(sport, events);
+            r.put("status", "listed");
+            r.put("events", events.size());
+        }
+        games.linkOddsEvents();   // new matches: each to its game (once)
+        return out;
+    }
+
+    /** Saves a sport's listed matches (no odds); removes the ones no longer listed that have no odds. */
+    private void saveListed(String sport, List<Map<String, Object>> events) {
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        events.forEach(e -> ids.add(Json.text(e.get("id"))));
+        store.transaction(() -> {
+            for (String old : store.query("SELECT id FROM odds_events e WHERE sport = ? AND NOT EXISTS "
+                    + "(SELECT 1 FROM odds_prices p WHERE p.event_id = e.id)", rs -> rs.getString(1), sport)) {
+                if (!ids.contains(old)) {
+                    deleteEvent(old);
+                }
+            }
+            for (Map<String, Object> e : events) {
+                String id = Json.text(e.get("id"));
+                if (id == null) {
+                    continue;
+                }
+                store.update("INSERT INTO odds_events (id, sport, sport_title, kickoff_at, home_team, away_team) VALUES (?, ?, ?, ?, ?, ?) "
+                        + "ON CONFLICT(id) DO UPDATE SET sport = excluded.sport, sport_title = excluded.sport_title, "
+                        + "kickoff_at = excluded.kickoff_at, home_team = excluded.home_team, away_team = excluded.away_team",
+                        id, sport, Json.text(e.get("sport_title")), Json.text(e.get("commence_time")),
+                        Json.text(e.get("home_team")), Json.text(e.get("away_team")));
+            }
+        });
+    }
+
     /** A free call (/sports) whose response headers carry the credits used and remaining. */
     public ResponseEntity<String> quota() {
         return client.get("/sports", Map.of());
@@ -627,7 +706,20 @@ public class OddsCacheService {
                     + "ORDER BY bookmaker", rs -> rs.getString(1), sport)));
             out.put("events", events(sport));
             return Json.write(out);
-        });
+        }).or(() -> eventCount(sport) == 0 ? Optional.empty() : Optional.of(Json.write(listedOnly(sport))));
+    }
+
+    /** A sport whose matches are listed but whose odds haven't been fetched yet (fetchedAt null). */
+    private Map<String, Object> listedOnly(String sport) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("sport", sport);
+        out.put("fetchedAt", null);
+        out.put("days", null);
+        out.put("creditsUsed", null);
+        out.put("markets", "");
+        out.put("bookmakers", "");
+        out.put("events", events(sport));
+        return out;
     }
 
     /** Whether a sport's saved odds have any matches (Refresh Stats only fetches for those). */
@@ -640,10 +732,10 @@ public class OddsCacheService {
         return store.first("SELECT COUNT(*) FROM odds_events WHERE sport = ?", rs -> rs.getInt(1), sport).orElse(0);
     }
 
-    /** Football tournaments (API sport keys) that have saved odds. */
+    /** Football tournaments (API sport keys) that have saved matches (with odds, or just listed). */
     public List<String> cachedSports() {
-        return store.query("SELECT sport FROM odds_fetches WHERE sport LIKE ? ORDER BY sport",
-                rs -> rs.getString(1), FOOTBALL_API_PREFIX + "%");
+        return store.query("SELECT sport FROM odds_fetches WHERE sport LIKE ? UNION SELECT DISTINCT sport FROM odds_events "
+                + "WHERE sport LIKE ? ORDER BY sport", rs -> rs.getString(1), FOOTBALL_API_PREFIX + "%", FOOTBALL_API_PREFIX + "%");
     }
 
     private List<Map<String, Object>> events(String sport) {
