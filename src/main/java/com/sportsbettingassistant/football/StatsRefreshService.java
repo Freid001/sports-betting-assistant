@@ -125,6 +125,25 @@ public class StatsRefreshService {
                 .toList();
     }
 
+    /** The domestic leagues the clubs of these competitions play in (e.g. Bundesliga for Bayern), not already in them. */
+    private List<String> neededLeagues(List<String> active) {
+        List<String> needed = new ArrayList<>();
+        for (String code : active) {
+            for (String country : tables.countries(code)) {
+                String league = Competitions.COUNTRY_LEAGUES.get(country);
+                if (league != null && leagues.contains(league) && !active.contains(league) && !needed.contains(league)) {
+                    needed.add(league);
+                }
+            }
+        }
+        return needed;
+    }
+
+    /** Results calls for a competition: 100 a page, from the results saved so far (at least 1). */
+    private long resultPages(String code) {
+        return Math.min(GoalStats.MAX_PAGES, tables.finishedGames(code) / GoalStats.PAGE + 1);
+    }
+
     /**
      * What a refresh would cost now, from what's saved (no calls): competitions (2 calls each), those with games in the
      * next 30 days (table, top scorers and 1 call per 100 results, so 3 or more each) and squads due (1 each). Before any matches are saved, which competitions have games
@@ -137,8 +156,10 @@ public class StatsRefreshService {
         List<String> withGames = known ? mine.stream().filter(playing::contains).toList() : mine;
         long active = withGames.size();
         // stats per competition: table + top scorers + its results, 100 a page (pages from the results saved so far)
-        long statsCalls = withGames.stream()
-                .mapToLong(c -> 2 + Math.min(GoalStats.MAX_PAGES, tables.finishedGames(c) / GoalStats.PAGE + 1)).sum();
+        long statsCalls = withGames.stream().mapToLong(c -> 2 + resultPages(c)).sum();
+        // the other leagues their clubs play in: results + table (+ top scorers)
+        List<String> others = neededLeagues(withGames);
+        long otherCalls = others.stream().mapToLong(c -> (leagueScorers ? 2 : 1) + resultPages(c)).sum();
         int squads = known ? squadsDue().size() : 0;
         Map<String, Object> out = new java.util.LinkedHashMap<>();
         out.put("competitions", mine.size());
@@ -146,7 +167,9 @@ public class StatsRefreshService {
         out.put("squads", squads);
         out.put("gamesKnown", known);
         out.put("statsCalls", statsCalls);
-        out.put("calls", mine.size() * 2 + statsCalls + squads);
+        out.put("otherLeagues", others.size());
+        out.put("otherCalls", otherCalls);
+        out.put("calls", mine.size() * 2 + statsCalls + otherCalls + squads);
         return out;
     }
 
@@ -164,15 +187,7 @@ public class StatsRefreshService {
                 }
             }
             s.total += active.size() * 3;   // (results can take more than 1 call: the bar grows as they come)
-            List<String> needed = new ArrayList<>();
-            for (String code : active) {
-                for (String country : tables.countries(code)) {
-                    String league = Competitions.COUNTRY_LEAGUES.get(country);
-                    if (league != null && leagues.contains(league) && !active.contains(league) && !needed.contains(league)) {
-                        needed.add(league);
-                    }
-                }
-            }
+            List<String> needed = neededLeagues(active);
             s.total += needed.size() * (leagueScorers ? 3 : 2);
 
             for (String code : active) {

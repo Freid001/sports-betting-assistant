@@ -188,7 +188,7 @@
       // a box each, like the API boxes in Settings: { title, text, cost }
       var grid = el('div', 'row g-2');
       points.forEach(function (p) {
-        var col = el('div', 'col-md-4');
+        var col = el('div', points.length === 4 ? 'col-md-6' : 'col-md-4');   // 4 boxes: two rows of two
         var d = el('div', 'border rounded px-2 py-1 h-100 small d-flex flex-column');
         d.appendChild(el('div', 'fw-semibold text-body', p.title));
         if (p.text) d.appendChild(el('div', 'text-muted mb-1', p.text));
@@ -373,6 +373,8 @@
     var parts = [{ title: 'Matches', text: 'Fixtures for the next 30 days, in every competition.', cost: '2 calls per competition' },
        { title: 'Stats', text: 'Results, form, league tables and top scorers, for competitions with games coming up.',
          cost: '3 calls per competition' },
+       { title: 'Other leagues', text: 'Results and tables of the leagues your clubs also play in (e.g. Bundesliga for Bayern).',
+         cost: '3 calls per league' },
        { title: 'Squads', text: 'Players and their season stats, for teams playing within 2 weeks (every 3 days).',
          cost: '1 call per team' }];
     confirmRefresh('Refresh Matches',
@@ -393,14 +395,16 @@
             if (est) {
               // each box's cost worked out from what's saved: calls × how many = total
               parts[0].costEl.textContent = '2 × ' + pl(est.competitions, 'competition') + ' = ' + pl(2 * est.competitions, 'call');
-              // results, table and top scorers: 3 calls each (before any matches are saved, every competition counts)
-              parts[1].costEl.textContent = '3 × ' + pl(est.active, 'competition') + ' = ' + pl(3 * est.active, 'call');
-              parts[2].costEl.textContent = !est.gamesKnown ? '1 call per team'
+              // results (1 call per 100 games saved), table and top scorers (before any matches are saved, all count)
+              parts[1].costEl.textContent = pl(est.active, 'competition') + ' = ' + pl(est.statsCalls, 'call');
+              parts[2].costEl.textContent = est.otherLeagues ? pl(est.otherLeagues, 'league') + ' = ' + pl(est.otherCalls, 'call')
+                : 'None (0 calls)';
+              parts[3].costEl.textContent = !est.gamesKnown ? '1 call per team'
                 : est.squads ? '1 × ' + pl(est.squads, 'team') + ' = ' + pl(est.squads, 'call') : 'None due (0 calls)';
             }
             var limit = parseFloat(u.limit), left = parseFloat(u.remaining);
             var reset = u.reset ? new Date(parseFloat(u.reset) * 1000) : null;
-            var cost = est ? 2 * est.competitions + 3 * est.active + est.squads : st.total > 0 ? st.total : 0;   // the boxes added up
+            var cost = est ? est.calls : st.total > 0 ? st.total : 0;   // the boxes added up
             return { usage: {
               api: 'GOAL API', plan: isNaN(limit) ? null : limit > 1000 ? 'Paid' : 'Free',
               used: isNaN(limit) || isNaN(left) ? null : limit - left, limit: isNaN(limit) ? 1000 : limit,
