@@ -655,6 +655,15 @@
     }
     var live = liveView && liveView.period ? liveView : null;   // a point in the match (FT says there's nothing left)
     if (live) return inPlayBets(a, live);
+    // little history (e.g. Champions League clubs: their games in it only, or internationals): say so, and how it's handled
+    if (a.level && (a.level.name === 'Low' || a.level.name === 'Very Low')) {
+      var thin = el('div', 'alert alert-light border small px-2 py-1 mb-2');
+      thin.appendChild(el('span', 'fw-semibold', 'Little history: '));
+      thin.appendChild(document.createTextNode(a.games + ' game' + (a.games === 1 ? '' : 's') + ' each (confidence ' +
+        a.level.name + '), so our stats move the bookmaker\'s chances by at most ' +
+        Math.round(ValueCheck.CONSTANTS.MAX_NUDGE[a.level.name] * 100) + ' points, and Good Value shows as Possible Value.'));
+      box.appendChild(thin);
+    }
     // The same bets, in the same order, as this match on the Recommended Bets page (ValueCheck.recommend)
     var checked = all.map(function (b) {
       return { key: b.key, ret: b.x.r.ret, chance: b.x.r.ours, price: b.x.o.price, verdict: b.x.r.verdict, b: b };
