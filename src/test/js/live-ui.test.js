@@ -130,7 +130,7 @@ test('match card: a played game not followed offers to load its stats once (afte
   const ev = { id: 'e9', sport_key: 'soccer_epl', home_team: 'Tottenham Hotspur', away_team: 'Ipswich Town', commence_time: past };
   await w.Live.renderCard(box, foot, state(), ev);
   const btn = box.querySelector('button');
-  assert.equal(btn.textContent, 'FT');
+  assert.equal(btn.textContent, 'Post-Match Analysis');
   btn.click();
   await settle();
   w.document.getElementById('postMatchModal').querySelector('[data-save]').click();   // Load, in the pop-up
@@ -270,7 +270,7 @@ test('match card: with the timeline in the page header, the Load button goes the
   w.Live.setTimelineHost(host);
   await w.Live.renderCard(box, foot, state(), { sport_key: 'soccer_epl', home_team: 'Tottenham Hotspur', away_team: 'Ipswich Town', commence_time: past });
   assert.equal(box.querySelector('button'), null);
-  assert.deepEqual(host.querySelectorAll('button').map(b => b.textContent), ['Pre-Match', 'FT'], 'played: Pre-Match, and FT to load it');
+  assert.deepEqual(host.querySelectorAll('button').map(b => b.textContent), ['Pre-Match', 'Post-Match Analysis'], 'played: Pre-Match, and Post-Match Analysis to load it');
   assert.ok(!host.querySelectorAll('button')[1].title, 'no hover text: the pop-up explains');
   host.querySelectorAll('button')[1].click();
   await settle();

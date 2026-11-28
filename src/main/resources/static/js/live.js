@@ -288,8 +288,8 @@ window.Live = (function () {
       return Promise.resolve(null);
     }
     if (played && tournament) {
-      // FT, like the timeline once loaded (Pre-Match, HT, FT): not loaded yet, so it asks first (the Post-Match pop-up)
-      var btn = el('button', 'btn btn-sm btn-outline-theme' + (timelineHost ? '' : ' d-block mx-auto mt-2'), 'FT');
+      // not loaded yet: it asks first (the Post-Match Analysis pop-up); once loaded the timeline is Pre-Match, HT, FT
+      var btn = el('button', 'btn btn-sm btn-outline-theme' + (timelineHost ? '' : ' d-block mx-auto mt-2'), 'Post-Match Analysis');
       btn.type = 'button';
       btn.onclick = function () {
         // first a pop-up with the GOAL API usage and what it'll cost (like the Football page's refreshes)
