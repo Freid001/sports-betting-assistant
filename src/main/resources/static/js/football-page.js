@@ -395,7 +395,9 @@
               parts[0].costEl.textContent = '2 × ' + pl(est.competitions, 'competition') + ' = ' + pl(2 * est.competitions, 'call');
               // results (1 call per 100 games saved), table and top scorers (before any matches are saved, all count)
               // results (only the new ones, 1 call), table and top scorers: 3 each
-              parts[1].costEl.textContent = '3 × ' + pl(est.active, 'competition') + ' = ' + pl(est.statsCalls, 'call');
+              var extra = est.statsCalls - 3 * est.active;   // whole seasons still to download (once)
+              parts[1].costEl.textContent = '3 × ' + pl(est.active, 'competition') + (extra > 0 ? ' + ' + extra + ' (first full season)' : '') +
+                ' = ' + pl(est.statsCalls, 'call');
               parts[2].costEl.textContent = !est.gamesKnown ? '1 call per team'
                 : est.squads ? '1 × ' + pl(est.squads, 'team') + ' = ' + pl(est.squads, 'call') : 'None due (0 calls)';
             }

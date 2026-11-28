@@ -145,11 +145,17 @@ public class StatsRefreshService {
     }
 
     /**
-     * Results calls for a competition: 1 once its results are saved (the newest page reaches saved games and stops);
-     * the first time, 1 per 100 games of the season, which isn't known until then, so 1 is assumed.
+     * Results calls for a competition: 1 once its whole season is saved (the newest page reaches saved games and
+     * stops); until then the whole season, counted from the games saved so far.
      */
     private long resultPages(String code) {
-        return 1;
+        java.time.ZoneId uk = java.time.ZoneId.of("Europe/London");
+        java.time.LocalDate start = java.time.LocalDate.ofInstant(GoalStats.seasonStart(java.time.LocalDate.now(uk)), uk);
+        if (store.refreshedAt("results-full/" + code + "/" + start).isPresent()) {
+            return 1;
+        }
+        // the whole season the first time: 1 call per 100 of the games saved (+1 for the newest)
+        return Math.min(GoalStats.MAX_PAGES, tables.finishedGames(code) / GoalStats.PAGE + 1);
     }
 
     /**

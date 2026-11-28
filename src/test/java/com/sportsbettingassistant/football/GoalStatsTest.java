@@ -105,6 +105,23 @@ class GoalStatsTest {
     }
 
     @Test
+    void earlySeasonGamesLabelledLastSeasonAreKeptByDateAndExtraTimeCountsAsFinished() {
+        plTeams();
+        // GOAL API labels some of this season's August games "2025/2026": kept by date (since 1 July);
+        // a game after extra time is finished too; a real last-season game (May) ends the season
+        api.answer(PL + "/results", 200, "{\"data\":["
+                + game(900001, "2026/2027", "FINISHED", "Brentford", 3086, "Everton", 3073, "2026-11-23T20:00:00.000Z", "1-0", "0-0") + ","
+                + game(900002, "2026/2027", "AFTER_ET", "Everton", 3073, "Brentford", 3086, "2026-10-01T19:00:00.000Z", "2-2", "1-1") + ","
+                + game(900003, "2025/2026", "FINISHED", "Everton", 3073, "Brentford", 3086, "2026-08-23T15:00:00.000Z", "0-1", "0-0") + ","
+                + game(900004, "2025/2026", "FINISHED", "Brentford", 3086, "Everton", 3073, "2026-05-24T15:00:00.000Z", "3-3", "1-1")
+                + "],\"pagination\":{\"hasMore\":true}}");
+        assertThat(goal.saveResults("PL")).isEqualTo(1);
+        String json = tables.teamResults(3086).orElseThrow();
+        assertThat(json).contains("\"id\":" + gameId(900001)).contains("\"id\":" + gameId(900002)).contains("\"id\":" + gameId(900003));
+        assertThat(new Games(store).game(Games.GOAL_NUMBER, "900004")).isEmpty();
+    }
+
+    @Test
     void aLongSeasonIsReadAPageAtATime() {
         StringBuilder page = new StringBuilder("{\"data\":[");
         for (int i = 0; i < GoalStats.PAGE; i++) {

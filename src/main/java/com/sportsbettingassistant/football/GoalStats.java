@@ -70,36 +70,59 @@ public class GoalStats {
         tables.saveTeams(code, Json.write(Map.of("competition", competition(code), "teams", teams)));
     }
 
+    /** Finished, for results: full time, after extra time or after penalties (90-minute score saved). */
+    static boolean finished(String status) {
+        return status != null && (status.equalsIgnoreCase("FINISHED") || status.equalsIgnoreCase("AFTER_ET")
+                || status.equalsIgnoreCase("AFTER_PEN"));
+    }
+
+    /** This season starts on 1 July (European football): July 2026 to June 2027 is "2026/2027". */
+    static Instant seasonStart(LocalDate today) {
+        int year = today.getMonthValue() >= 7 ? today.getYear() : today.getYear() - 1;
+        return LocalDate.of(year, 7, 1).atStartOfDay(UK).toInstant();
+    }
+
     /**
-     * This season's results, newest first (1 call per 100 games). Stops at last season, or at a game already saved as
-     * finished: everything older is saved already (saving adds, it doesn't delete), so a normal refresh is 1 call.
-     * Returns the calls made.
+     * This season's results, newest first (1 call per 100 games). A game is this season's if GOAL API labels it so or
+     * it kicked off since 1 July (it labels some early-season games with last season). Stops at last season, or, once
+     * the whole season has been saved, at a game already saved as finished: everything older is saved already (saving
+     * adds, it doesn't delete), so a normal refresh is 1 call. Returns the calls made.
      */
     public int saveResults(String code) {
         String league = league(code);
         List<Map<String, Object>> rows = new ArrayList<>();
+        Instant start = seasonStart(LocalDate.now(UK));
+        String full = "results-full/" + code + "/" + LocalDate.ofInstant(start, UK);   // whole season saved once
+        boolean saved = store.refreshedAt(full).isPresent();
         String season = null;
         int calls = 0;
+        boolean complete = false;
         for (int page = 0; page < MAX_PAGES; page++) {
             Map<String, Object> body = get("/leagues/" + league + "/results",
                     Map.of("limit", String.valueOf(PAGE), "offset", String.valueOf(page * PAGE)));
             calls++;
             List<Map<String, Object>> list = data(body);
             boolean older = false;
-            int finished = 0, known = 0;
-            java.util.Map<String, Integer> years = new java.util.TreeMap<>(), statuses = new java.util.TreeMap<>();
+            int kept = 0, known = 0;
+            Map<String, String[]> labels = new java.util.TreeMap<>();   // season label -> [oldest, newest] kick-off
+            Map<String, Integer> statuses = new java.util.TreeMap<>();
             for (Map<String, Object> m : list) {
-                String year = Json.text(m.get("leagueYear"));
-                years.merge(String.valueOf(year), 1, Integer::sum);
-                statuses.merge(String.valueOf(Json.text(m.get("matchStatus"))), 1, Integer::sum);
+                String year = Json.text(m.get("leagueYear")), when = utc(m), status = Json.text(m.get("matchStatus"));
+                statuses.merge(String.valueOf(status), 1, Integer::sum);
+                if (when != null) {
+                    labels.merge(String.valueOf(year), new String[] {when, when}, (x, y) -> new String[] {
+                            x[0].compareTo(y[0]) <= 0 ? x[0] : y[0], x[1].compareTo(y[1]) >= 0 ? x[1] : y[1]});
+                }
                 if (season == null) {
                     season = year;
                 }
-                if (season != null && year != null && !season.equals(year)) {
+                boolean thisSeason = (season != null && season.equals(year))
+                        || (when != null && !Instant.parse(when).isBefore(start));
+                if (!thisSeason) {
                     older = true;   // last season: not used for this season's form and goals
-                } else if ("FINISHED".equalsIgnoreCase(Json.text(m.get("matchStatus")))) {
+                } else if (finished(status)) {
                     rows.add(m);
-                    finished++;
+                    kept++;
                     Long apiId = whole(m.get("apiId"));
                     if (apiId != null && tables.savedFinished(apiId)) {
                         known++;
@@ -107,13 +130,22 @@ public class GoalStats {
                 }
             }
             boolean last = list.size() < PAGE || "false".equals(String.valueOf(Json.map(body.get("pagination")).get("hasMore")));
-            // (what each page held, for checking a short season: seasons and statuses seen)
-            log.info("Results {} page {}: {} games, {} finished this season ({} already saved), seasons {}, statuses {}{}",
-                    code, page + 1, list.size(), finished, known, years, statuses,
-                    older ? ": last season reached" : known > 0 ? ": reached saved games" : last ? ": last page" : "");
-            if (older || known > 0 || last) {
+            StringBuilder seen = new StringBuilder();
+            labels.forEach((k, v) -> seen.append(seen.length() > 0 ? ", " : "").append(k).append(' ')
+                    .append(v[0], 0, 10).append(" to ").append(v[1], 0, 10));
+            log.info("Results {} page {}: {} games, {} this season ({} already saved), seasons [{}], statuses {}{}",
+                    code, page + 1, list.size(), kept, known, seen, statuses,
+                    older ? ": last season reached" : saved && known > 0 ? ": reached saved games" : last ? ": last page" : "");
+            if (older || last) {
+                complete = true;
                 break;
             }
+            if (saved && known > 0) {
+                break;
+            }
+        }
+        if (complete) {
+            store.markRefreshed(full, Instant.now());
         }
         tables.saveMatches(code, "FINISHED", matchesJson(code, rows, "FINISHED"));
         return calls;
