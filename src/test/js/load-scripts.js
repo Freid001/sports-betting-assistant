@@ -29,6 +29,7 @@ function fakeFetch(routes, calls) {
   };
 }
 
+/** options: { routes, storage, html } (html: the page's elements, e.g. football.html's ids). */
 function load(files, options) {
   options = options || {};
   const store = Object.assign({}, options.storage || {});
@@ -36,26 +37,35 @@ function load(files, options) {
   const notes = [];
   const calls = [];
   const modals = [];
+  const intervals = [];
+  const progressed = {};   // progress(key, text): the latest text per key (null once done)   // setInterval callbacks, run by hand with tick(): nothing repeats on its own
   const sandbox = {
     console, Math, Date, JSON, Promise, Number, String, Array, Object, isNaN, parseInt, parseFloat, Node, Event,
-    setTimeout, clearTimeout, setInterval: () => 0, clearInterval: () => {},
+    setTimeout, clearTimeout, setInterval: (fn) => intervals.push(fn), clearInterval: (id) => { intervals[id - 1] = null; },
     document,
     localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
     notify: (message, type) => notes.push({ message, type }),
+    // (fragments.html's page-wide helpers: the blue progress pop-up and the error pop-up)
+    progress: (key, text) => { progressed[key] = text; },
+    showError: (message) => notes.push({ message, type: 'danger' }),
     bootstrap: {
       Modal: { getOrCreateInstance: el => { const m = { el, shown: false, show() { this.shown = true; }, hide() { this.shown = false; } }; modals.push(m); return m; } },
       Tooltip: { getInstance: () => null, getOrCreateInstance: () => ({ show() {} }) }
     },
-    fetch: fakeFetch(options.routes || {}, calls)
+    fetch: fakeFetch(options.routes || {}, calls),
+    location: { href: '' }
   };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
+  if (options.html) document.body.innerHTML = options.html;   // the page's elements, before its scripts run
   for (const f of [].concat(files)) {
     vm.runInContext(fs.readFileSync(path.join(JS, f), 'utf8'), sandbox, { filename: path.join(JS, f) });
   }
   sandbox.notes = notes;
   sandbox.calls = calls;
   sandbox.modals = modals;
+  sandbox.progressed = progressed;
+  sandbox.tick = () => intervals.forEach(fn => fn && fn());   // one round of every interval still set
   sandbox.store = store;
   sandbox.routes = options.routes || {};
   return sandbox;

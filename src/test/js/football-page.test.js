@@ -1,0 +1,180 @@
+// The Football page (football-page.js): the match list (status, scores), the empty page, and the Refresh Matches /
+// Refresh Odds pop-ups with their usage box and cost boxes.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { load, settle } = require('./load-scripts');
+
+// football.html's elements that the script uses
+const HTML = '<select id="filterComp"><option value="">All competitions</option></select>' +
+  '<input type="checkbox" id="filterFav"><input type="checkbox" id="filterPre" checked>' +
+  '<input type="checkbox" id="filterLive" checked><input type="checkbox" id="filterPost" checked>' +
+  '<button id="favBtn">Favourites</button><button id="refreshStats">Refresh Matches</button>' +
+  '<button id="refresh">Refresh Odds</button><button id="liveBtn">Watch Live</button>' +
+  '<div id="confirmModal"><h2 id="confirmTitle"></h2><div id="confirmStatus"></div><div id="confirmBody"></div>' +
+  '<span id="confirmFoot"></span><button id="confirmOk">Refresh</button></div>' +
+  '<div id="favModal"></div><div id="liveModal"></div><div id="list"></div><span id="navStake"></span>';
+
+const HOUR = 3600000;
+const at = (hours) => new Date(Date.now() + hours * HOUR).toISOString();
+
+function game(id, hours, home, away, extra) {
+  return Object.assign({ id: String(id), sport_key: 'soccer_epl', commence_time: at(hours), home_team: home, away_team: away,
+    bookmakers: [], extras_fetched_at: {}, home_team_id: id * 10, away_team_id: id * 10 + 1 }, extra || {});
+}
+
+/** The page with these games saved for the Premier League (none: nothing saved yet), plus any routes. */
+function page(games, routes) {
+  const w = load(['football-data.js', 'live.js', 'favourites.js', 'football-page.js'], { html: HTML, routes: Object.assign({
+    '/api/football/tournaments': [{ name: 'epl', key: 'soccer_epl', cached: games.length > 0 }],
+    '/api/football/games/soccer_epl': { events: games, fetchedAt: null },
+    '/api/football/teams/epl': { teams: [] },
+    '/api/football/live': { usage: { limit: '1000', remaining: '583', reset: '1795910400' }, tracked: [], fixtures: [] },
+    '/api/football/favourites': { teams: [] },
+    '/api/settings': { odds: true, refresh: { saved: true, matchResult: true, scope: 'off', markets: [] } }
+  }, routes || {}) });
+  return w;
+}
+const $ = (w, id) => w.document.getElementById(id);
+const rows = (w) => $(w, 'list').querySelectorAll('tbody tr');
+const cells = (tr) => tr.querySelectorAll('td').map(td => td.textContent);
+
+test('nothing saved: "No upcoming matches", and its link opens Refresh Matches without calling GOAL API', async () => {
+  const w = page([]);
+  await settle();
+  assert.match($(w, 'list').textContent, /^No upcoming matches/);
+  assert.match($(w, 'list').textContent, /Click refresh matches to fetch upcoming matches\./);
+  const link = $(w, 'list').querySelector('a');
+  assert.equal(link.textContent, 'refresh matches');
+  link.click();
+  await settle();
+  assert.equal($(w, 'confirmTitle').textContent, 'Refresh Matches', 'the same pop-up as the button');
+  assert.ok(!w.calls.some(c => c.method === 'POST'), 'opening the pop-up starts nothing');
+});
+
+test('the list: Status is the last column; not started is Pre-Match, finished shows FT and its saved score', async () => {
+  const w = page([game(1, -5, 'Arsenal', 'Chelsea', { result: '2–1' }), game(2, 20, 'Everton', 'Liverpool')]);
+  await settle();
+  const head = $(w, 'list').querySelector('thead tr').querySelectorAll('th').map(th => th.textContent);
+  assert.deepEqual(head, ['', 'Time', 'Competition', 'Match', 'Home', 'Draw', 'Away', 'Status']);
+  const [done, soon] = rows(w).map(cells);
+  assert.match(done[3], /Arsenal.*v.*Chelsea/);
+  assert.equal(done[7], 'FT2–1');
+  assert.match(soon[3], /Everton.*v.*Liverpool/);
+  assert.equal(soon[7], 'Pre-Match');
+});
+
+test('a finished game without a saved score yet shows FT from the clock, with no score', async () => {
+  const w = page([game(1, -5, 'Arsenal', 'Chelsea')]);
+  await settle();
+  assert.equal(cells(rows(w)[0])[7], 'FT');
+});
+
+test('Refresh Matches pop-up: the GOAL API usage box and each box\'s calls, added up in the bar', async () => {
+  const w = page([game(1, 20, 'Everton', 'Liverpool')], {
+    '/api/football/stats/refresh': { running: false, done: 0, total: 0 },
+    '/api/football/stats/estimate': { competitions: 6, active: 3, statsCalls: 11, squads: 0, players: 2, gamesKnown: true, calls: 25 }
+  });
+  await settle();
+  $(w, 'refreshStats').click();
+  await settle();
+  const status = $(w, 'confirmStatus').textContent;
+  assert.match(status, /^GOAL APIFree plan/);
+  assert.match(status, /417 of 1,000 calls used today · 583 left/);
+  assert.match(status, /Estimated cost: 25 calls/);
+  const boxes = $(w, 'confirmBody').querySelectorAll('.border').map(b => b.textContent);
+  assert.equal(boxes.length, 4);
+  assert.match(boxes[0], /^Upcoming Matches.*12 calls$/);
+  assert.match(boxes[1], /^Results.*11 calls$/);
+  assert.match(boxes[2], /^Squads.*0 calls$/);
+  assert.match(boxes[3], /^Players.*2 calls$/);
+  assert.equal($(w, 'confirmFoot').textContent, '', 'no note by the buttons');
+});
+
+test('Refresh Matches pop-up after Clear Data: squads and players are estimated', async () => {
+  const w = page([], {
+    '/api/football/stats/refresh': { running: false, done: 0, total: 0 },
+    '/api/football/stats/estimate': { competitions: 6, active: 6, statsCalls: 18, squads: 80, players: 20, gamesKnown: false, calls: 130 }
+  });
+  await settle();
+  $(w, 'refreshStats').click();
+  await settle();
+  const boxes = $(w, 'confirmBody').querySelectorAll('.border').map(b => b.textContent);
+  assert.match(boxes[1], /18 calls$/);
+  assert.match(boxes[2], /About 80 calls \(estimated teams\)$/);
+  assert.match(boxes[3], /About 20 calls \(estimated\)$/);
+  assert.match($(w, 'confirmStatus').textContent, /Estimated cost: 130 calls/);
+});
+
+test('Refresh Matches pop-up on an app not restarted (no estimate): the boxes keep their rule of thumb', async () => {
+  const w = page([], { '/api/football/stats/refresh': { running: false, done: 0, total: 0 } });
+  await settle();
+  $(w, 'refreshStats').click();
+  await settle();
+  const boxes = $(w, 'confirmBody').querySelectorAll('.border').map(b => b.textContent);
+  assert.match(boxes[0], /2 calls per competition$/);
+  assert.match($(w, 'confirmStatus').textContent, /Estimated cost: 30–60 calls/);
+});
+
+test('Refresh Matches: when the run finishes the list reloads, so the new matches show', async () => {
+  let n = 0;
+  const w = page([], {
+    'POST /api/football/stats/refresh': { running: true, done: 0, total: 12 },
+    '/api/football/stats/refresh': () => ({ running: ++n < 2, done: 12, total: 12, errors: [] }),
+    '/api/football/stats/estimate': { competitions: 6, active: 6, statsCalls: 18, squads: 80, players: 20, gamesKnown: false, calls: 130 }
+  });
+  await settle();
+  $(w, 'refreshStats').click();
+  await settle();
+  const before = w.calls.filter(c => c.url === '/api/football/tournaments').length;
+  $(w, 'confirmOk').click();
+  await settle();
+  assert.match(w.progressed.stats, /^Refreshing matches from GOAL API: 12 of ~12 calls/, 'the blue progress pop-up');
+  w.tick();   // the page's next poll (every 2 s while it runs): finished
+  await settle();
+  assert.ok(w.calls.filter(c => c.url === '/api/football/tournaments').length > before, 'reloaded after the refresh');
+  assert.ok(w.notes.some(x => /Matches refreshed/.test(x.message)));
+  assert.equal(w.progressed.stats, null, 'the progress pop-up closes');
+});
+
+test('Refresh Odds pop-up: The Odds API usage box, Match Result and Extra Markets boxes, and the Settings link', async () => {
+  const w = page([game(1, 20, 'Everton', 'Liverpool'), game(2, 30, 'Arsenal', 'Chelsea')], {
+    '/api/odds/cache/quota': { remaining: '350', used: '150', ok: true },
+    '/api/odds/cache/extra-markets': { skybet: ['btts', 'alternate_totals'] },
+    '/api/settings': { odds: true, refresh: { saved: true, matchResult: true, scope: 'all', markets: ['btts', 'alternate_totals'] } }
+  });
+  await settle();
+  $(w, 'refresh').click();
+  await settle();
+  const status = $(w, 'confirmStatus').textContent;
+  assert.match(status, /^The Odds APIFree plan/);
+  assert.match(status, /150 of 500 credits used this month · 350 left · resets on the 1st/);
+  assert.match(status, /Estimated cost: up to 6 credits/);   // 2 (match result) + 2 markets x 2 matches
+  const boxes = $(w, 'confirmBody').querySelectorAll('.border').map(b => b.textContent);
+  assert.match(boxes[0], /^Match Result.*from Sky Bet, for every match\..*2 × 1 competition = 2 credits$/);
+  assert.match(boxes[1], /^Extra Markets.*2 markets × 2 matches = up to 4 credits$/);
+  assert.equal($(w, 'confirmFoot').textContent, 'Change these in Settings');
+  assert.equal($(w, 'confirmOk').disabled, false);
+});
+
+test('Refresh Odds pop-up: nothing to fetch says so and Refresh stays off', async () => {
+  const w = page([], {
+    '/api/odds/cache/quota': { remaining: '350', used: '150', ok: true },
+    '/api/odds/cache/extra-markets': { skybet: [] },
+    '/api/settings': { odds: true, refresh: { saved: true, matchResult: false, scope: 'off', markets: [] } }
+  });
+  await settle();
+  $(w, 'refresh').click();
+  await settle();
+  assert.match($(w, 'confirmStatus').textContent, /Nothing to fetch/);
+  const boxes = $(w, 'confirmBody').querySelectorAll('.border').map(b => b.textContent);
+  assert.match(boxes[0], /Off in Settings\.0 credits$/);
+  assert.match(boxes[1], /Off in Settings\.0 credits$/);
+  assert.equal($(w, 'confirmOk').disabled, true);
+});
+
+test('the Bookmaker set to Off in Settings disables Refresh Odds', async () => {
+  const w = page([], { '/api/settings': { odds: false } });
+  await settle();
+  assert.equal($(w, 'refresh').disabled, true);
+  assert.match($(w, 'refresh').title, /Bookmaker: Off/);
+});

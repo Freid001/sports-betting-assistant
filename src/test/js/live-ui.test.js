@@ -384,7 +384,7 @@ test('match card: the page hides its live cards before kick-off and on Pre-Match
   assert.deepEqual(seen, [false], 'not started: hidden');
 });
 
-test('Live Stats pop-up: GOAL API calls left and the games followed live', async () => {
+test('Watch Live pop-up: GOAL API calls left and the games followed live', async () => {
   const st = state({
     tracked: ['g1'], fixtures: [fx('g1', { live: true, status: 'LIVE', elapsed: '34', homeScore: 1, awayScore: 0 })],
     following: [{ tournament: 'epl', kickoff: '2026-11-29T16:30:00Z', home: 'Chelsea', away: 'Arsenal' }] });
@@ -393,6 +393,8 @@ test('Live Stats pop-up: GOAL API calls left and the games followed live', async
   const modal = w.document.createElement('div');
   await w.Live.openModal(modal);
   assert.match(modal.textContent, /27 of 1,000 calls used today · 973 left/);
+  assert.match(modal.textContent, /GOAL APIFree plan/, 'the Settings-style usage box');
+  assert.match(modal.textContent, /Following 1 game live/);
   assert.doesNotMatch(modal.textContent, /Odds API/);
   const rows = modal.querySelectorAll('tbody tr').map(r => r.textContent);
   assert.equal(rows.length, 2);
@@ -402,7 +404,7 @@ test('Live Stats pop-up: GOAL API calls left and the games followed live', async
   assert.equal(modal.querySelector('[data-save]'), null, 'no Save');
 });
 
-test('Live Stats pop-up: nothing followed says how to follow', async () => {
+test('Watch Live pop-up: nothing followed says how to follow', async () => {
   const w = load(['football-data.js', 'live.js'], { routes: { '/api/football/live': state(), '/api/odds/cache/quota': { status: 500, body: {} } } });
   const modal = w.document.createElement('div');
   await w.Live.openModal(modal);
@@ -410,7 +412,7 @@ test('Live Stats pop-up: nothing followed says how to follow', async () => {
   assert.doesNotMatch(modal.textContent, /Follow a game with/);
 });
 
-test('Live Stats pop-up: games that finished hours ago are not listed', async () => {
+test('Watch Live pop-up: games that finished hours ago are not listed', async () => {
   const old = new Date(Date.now() - 5 * 3600000).toISOString();
   const w = load(['football-data.js', 'live.js'], { routes: {
     '/api/football/live': state({ tracked: ['g1'], fixtures: [fx('g1', { status: 'FINISHED', kickoff: old })] }),
@@ -430,7 +432,7 @@ test('a game last seen live long ago is not shown as LIVE (nothing refreshes gam
     'no stale LIVE 68\' badge: the list falls back to FT from the clock');
 });
 
-test('Live Stats pop-up: Post-Match Games lists the finished games; Refresh loads the ones without stats (no odds)', async () => {
+test('Watch Live pop-up: Post-Match Games lists the finished games; Refresh loads the ones without stats (no odds)', async () => {
   const games = [
     { tournament: 'uefa_champs_league', kickoff: '2026-11-25T20:00:00Z', home: 'Sporting Lisbon', away: 'Manchester United', saved: false },
     { tournament: 'uefa_champs_league', kickoff: '2026-11-25T20:00:00Z', home: 'Club Brugge', away: 'Liverpool', saved: false },
@@ -450,6 +452,8 @@ test('Live Stats pop-up: Post-Match Games lists the finished games; Refresh load
   assert.doesNotMatch(post.textContent, /Tottenham/);
   assert.match(rows[0], /No stats yet/);
   assert.equal(modal.querySelector('.modal-footer').textContent, 'CloseRefresh');
+  assert.match(modal.querySelector('[data-status]').textContent, /Estimated cost: 3 calls$/, 'what Refresh will use');
+  assert.equal(modal.querySelectorAll('[data-status] .progress-bar').length, 2, 'used, then the lighter piece for Refresh');
 
   modal.querySelector('[data-post]').click();
   await settle();

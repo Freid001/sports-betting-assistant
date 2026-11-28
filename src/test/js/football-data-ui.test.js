@@ -157,3 +157,35 @@ test('the shared pop-up frame has a title, body, note, extra buttons, Cancel and
   assert.deepEqual(modalEl.querySelectorAll('.modal-footer button').map(b => b.textContent), ['Stop all', 'Cancel', 'Save']);
   assert.ok(frame.modal.shown);
 });
+
+test('usage box: name and plan, a bar of what\'s used with this refresh as a lighter piece, then used · left · resets', () => {
+  const w = page(), F = w.Football, box = w.document.createElement('div');
+  F.usageBox(box, { api: 'GOAL API', plan: 'Free', used: 417, limit: 1000, unit: 'calls', period: 'today', reset: '00:00',
+    cost: 21, costText: 'Estimated cost: 21 calls', last: '2 minutes ago' });
+  assert.match(box.textContent, /^GOAL APIFree plan/);
+  const bars = box.querySelectorAll('.progress-bar');
+  assert.equal(bars.length, 2);
+  assert.equal(bars[0].style.width, '41.7%');
+  assert.equal(bars[1].style.width, '2.1%');
+  assert.equal(bars[1].title, 'This refresh');
+  assert.match(box.textContent, /417 of 1,000 calls used today · 583 left · resets 00:00Estimated cost: 21 calls/);
+  assert.match(box.textContent, /Last refreshed 2 minutes ago$/);
+});
+
+test('usage box: the plan isn\'t guessed before the first call, and no bar until the usage is known', () => {
+  const w = page(), F = w.Football, box = w.document.createElement('div');
+  F.usageBox(box, { api: 'The Odds API', plan: null, used: null, limit: 500, unit: 'credits', period: 'this month' });
+  assert.match(box.textContent, /^The Odds APIPlan not checked yet/);
+  assert.equal(box.querySelectorAll('.progress').length, 0);
+  assert.match(box.textContent, /Usage shows after the first call\./);
+});
+
+test('usage box: this refresh can\'t run the bar past the end; nearly used up turns it red; a warning shows', () => {
+  const w = page(), F = w.Football, box = w.document.createElement('div');
+  F.usageBox(box, { api: 'The Odds API', plan: 'Free', used: 460, limit: 500, unit: 'credits', period: 'this month',
+    cost: 378, costText: 'Estimated cost: up to 378 credits', warning: 'No key' });
+  const bars = box.querySelectorAll('.progress-bar');
+  assert.ok(bars[0].classList.contains('bg-danger'), 'over 90% used');
+  assert.equal(parseFloat(bars[0].style.width) + parseFloat(bars[1].style.width), 100);
+  assert.match(box.textContent, /No key$/);
+});
