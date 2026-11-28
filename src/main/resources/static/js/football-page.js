@@ -371,7 +371,7 @@
   }
   $('refreshStats').addEventListener('click', function () {
     var parts = [{ title: 'Upcoming Matches', text: 'Fixtures for the next 30 days, in every competition.', cost: '2 calls per competition' },
-       { title: 'Results & Tables', text: 'League tables and top scorers (2 calls each), and results, 100 games a call, for competitions with games coming up.',
+       { title: 'Results', text: 'Every finished game\'s score this season (100 a call), plus the league table and top scorers, for competitions with games coming up.',
          cost: '3 calls per competition' },
        { title: 'Squads', text: 'Players and their season stats, for teams playing within 2 weeks (every 3 days).',
          cost: '1 call per team' }];
