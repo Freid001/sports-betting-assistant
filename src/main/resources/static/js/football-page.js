@@ -371,7 +371,7 @@
       'What it fetches',
       [['Matches', 'The next 30 days, in your competitions'],
        ['Stats', 'Results, form, league tables and top scorers, for competitions with games coming up'],
-       ['Squads', 'Teams playing in the next 2 weeks (first time only)']],
+       ['Squads', 'Players and their season stats, for teams playing in the next 2 weeks (each team at most every 3 days)']],
       function () {
         var btn = $('refreshStats');
         busy(btn, true);
