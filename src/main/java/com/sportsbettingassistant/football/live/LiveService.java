@@ -41,7 +41,8 @@ import com.sportsbettingassistant.store.Store;
  * 0.12, each shot outside the box 0.035, each penalty 0.76 (typical average values).
  * <p>
  * Snapshots: a game's stats at points in the match ('30', 'HT', '60', '80', 'FT') for the match page's timeline.
- * {@link #replay} loads a past game once (2 calls) as HT and FT snapshots; games with snapshots are kept 14 days.
+ * {@link #replay} loads a past game once (2 calls: the day's games, its stats) as HT and FT snapshots; showing it then
+ * reads its goals, cards, subs, line-ups and commentary once (5 more, see match). Games with snapshots are kept 14 days.
  */
 @Service
 public class LiveService {

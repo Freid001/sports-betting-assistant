@@ -403,7 +403,7 @@ window.Live = (function () {
 
   /**
    * Not followed: before kick-off or while it's being played, Pre-Match and a ▶ button to follow it live (a game in
-   * progress is picked up straight away); a game already played offers to load its stats once (Post-Match, 2 GOAL
+   * progress is picked up straight away); a game already played offers to load its stats once (Post-Match, about 7 GOAL
    * API calls).
    */
   function notFollowed(box, footLeft, ev, state) {
@@ -428,8 +428,12 @@ window.Live = (function () {
     if (played && tournament) {
       var btn = el('button', 'btn btn-sm btn-outline-theme' + (timelineHost ? '' : ' d-block mx-auto mt-2'), 'Post-Match');
       btn.type = 'button';
-      btn.title = 'Fetches this game\'s half-time and full-time stats once: 2 GOAL API calls';
+      btn.title = 'Loads this game\'s stats, events and commentary once: about ' + POST_MATCH_CALLS + ' GOAL API calls';
       btn.onclick = function () {
+        // first a pop-up with the GOAL API usage and what it'll cost (like the Football page's refreshes)
+        confirmPostMatch(ev, function () { load(); });
+      };
+      var load = function () {
         btn.disabled = true;
         replay(ev).then(function (m) {
           drawCard(box, footLeft, m, m.fixture, ev);
@@ -453,6 +457,49 @@ window.Live = (function () {
       timelineHost.replaceChildren();
     }
     return Promise.resolve(null);
+  }
+
+  /**
+   * What loading a finished game costs (Post-Match on its match page): the day's games (to find it) and its stats,
+   * then once its goals, cards and subs, line-ups and commentary (match() reads them for a finished game).
+   */
+  var POST_MATCH_PARTS = [
+    { title: 'Stats', text: 'Half-time and full-time stats: shots, possession, corners and the rest.', calls: 2 },
+    { title: 'Events', text: 'Goals (who scored), cards and substitutions.', calls: 3 },
+    { title: 'Commentary', text: 'The running commentary, and the line-ups (for the keepers\' saves).', calls: 2 }];
+  var POST_MATCH_CALLS = POST_MATCH_PARTS.reduce(function (t, p) { return t + p.calls; }, 0);
+
+  /** The Post-Match pop-up: GOAL API's usage today, what it fetches and costs; Load runs onYes. */
+  function confirmPostMatch(ev, onYes) {
+    var modalEl = document.getElementById('postMatchModal');
+    if (!modalEl) {
+      modalEl = el('div', 'modal fade');
+      modalEl.id = 'postMatchModal';
+      modalEl.setAttribute('tabindex', '-1');
+      modalEl.setAttribute('aria-label', 'Post-Match');
+      document.body.appendChild(modalEl);
+    }
+    var frame = F.modalFrame(modalEl, { title: 'Post-Match', note: 'data-pm-note',
+      body: '<div class="border rounded px-3 py-2 mb-3" style="font-size:1rem" data-pm-usage>Checking…</div><div class="row g-2" data-pm-parts></div>' });
+    frame.q('data-pm-note').textContent = ev.home_team + ' v ' + ev.away_team + ': loaded once, then kept.';
+    var parts = frame.q('data-pm-parts');
+    POST_MATCH_PARTS.forEach(function (p) {
+      var col = el('div', 'col-md-4'), d = el('div', 'border rounded px-2 py-1 h-100 small d-flex flex-column');
+      d.append(el('div', 'fw-semibold text-body', p.title), el('div', 'text-muted mb-1', p.text),
+        el('div', 'fw-semibold text-body mt-auto pt-2', p.calls + ' calls'));
+      col.appendChild(d);
+      parts.appendChild(col);
+    });
+    getState().then(function (state) {
+      var u = state.usage || {}, limit = parseFloat(u.limit), left = parseFloat(u.remaining);
+      var reset = u.reset && !isNaN(u.reset) ? new Date(Number(u.reset) * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : null;
+      F.usageBox(frame.q('data-pm-usage'), { api: 'GOAL API', plan: isNaN(limit) ? null : limit > 1000 ? 'Paid' : 'Free',
+        used: isNaN(limit) || isNaN(left) ? null : limit - left, limit: isNaN(limit) ? 1000 : limit, unit: 'calls', period: 'today',
+        reset: reset, cost: POST_MATCH_CALLS, costText: 'Estimated cost: ' + POST_MATCH_CALLS + ' calls' });
+    }).catch(function () { frame.q('data-pm-usage').textContent = 'Couldn\'t check the GOAL API usage.'; });
+    var load = frame.q('data-save');
+    load.textContent = 'Load';
+    load.onclick = function () { frame.modal.hide(); onYes(); };
   }
 
   function replay(ev) {
@@ -821,5 +868,5 @@ window.Live = (function () {
   return { getState: getState, findFor: findFor, isTracked: isTracked, monitoring: monitoring, isLive: isLive,
            finished: finished, followingFor: followingFor, badge: badge, status: status, setTimelineHost: setTimelineHost, setHosts: setHosts, setTeamNames: setTeamNames, score: score, setButton: setButton, openModal: openModal, cardCounts: cardCounts, renderCard: renderCard,
            checklist: checklist, eventsUpTo: eventsUpTo, timelineBox: timelineBox, windowFor: windowFor, pointFor: pointFor, setup: setup, momentum: momentum, since: since,
-           momentumLabel: momentumLabel, updatedText: updatedText, agoText: agoText };
+           momentumLabel: momentumLabel, updatedText: updatedText, agoText: agoText, POST_MATCH_CALLS: POST_MATCH_CALLS };
 })();

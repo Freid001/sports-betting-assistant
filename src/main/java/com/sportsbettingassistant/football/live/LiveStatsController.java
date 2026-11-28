@@ -20,7 +20,7 @@ import com.sportsbettingassistant.json.Json;
  * POST /api/football/live/fixtures     load today's games (1 call per competition, reused 3 hours)
  * POST /api/football/live/track        {"ids":[...]} save the ticked games
  * GET  /api/football/live/match/{id}   one game's latest stats and snapshots (no API calls)
- * POST /api/football/live/replay       load one game once, even a finished one (2 calls):
+ * POST /api/football/live/replay       load one game once, even a finished one (2 calls, then 5 more once for its events):
  *                                      ?tournament=epl&date=2026-11-21&kickoff=...&home=...&away=...
  */
 @RestController

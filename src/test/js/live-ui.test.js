@@ -132,7 +132,7 @@ test('windows follow the framework minutes', () => {
   assert.equal(Live.windowFor({ status: 'SCHEDULED' }), null);
 });
 
-test('match card: a played game not followed offers to load its stats once', async () => {
+test('match card: a played game not followed offers to load its stats once (after the pop-up)', async () => {
   const past = '2026-11-21T15:00:00Z';
   const replayed = { fixture: fx('g1', { status: 'FINISHED', homeScore: '2', awayScore: '0', kickoff: past }), refreshMinutes: 5,
     stats: { updatedAt: NOW, final: true, rows: ROWS_FT, homePlayers: [], awayPlayers: [] },
@@ -144,6 +144,8 @@ test('match card: a played game not followed offers to load its stats once', asy
   const btn = box.querySelector('button');
   assert.equal(btn.textContent, 'Post-Match');
   btn.click();
+  await settle();
+  w.document.getElementById('postMatchModal').querySelector('[data-save]').click();   // Load, in the pop-up
   await settle();
   const call = w.calls.find(c => c.url.startsWith('/api/football/live/replay'));
   assert.equal(call.method, 'POST');
@@ -275,14 +277,25 @@ test('match card: with the timeline in the page header, the Load button goes the
   const replayed = { fixture: fx('g1', { status: 'FINISHED', homeScore: '2', awayScore: '0', kickoff: past }), refreshMinutes: 5,
     stats: { updatedAt: NOW, final: true, rows: ROWS_FT, homePlayers: [], awayPlayers: [] },
     snapshots: [{ period: 'FT', homeScore: '2', awayScore: '0', rows: ROWS_FT }] };
-  const w = load(['football-data.js', 'live.js'], { routes: { '/api/football/live/replay*': replayed } });
+  const w = load(['football-data.js', 'live.js'], { routes: { '/api/football/live/replay*': replayed, '/api/football/live': state() } });
   const box = w.document.createElement('div'), foot = w.document.createElement('span'), host = w.document.createElement('div');
   w.Live.setTimelineHost(host);
   await w.Live.renderCard(box, foot, state(), { sport_key: 'soccer_epl', home_team: 'Tottenham Hotspur', away_team: 'Ipswich Town', commence_time: past });
   assert.equal(box.querySelector('button'), null);
   assert.deepEqual(host.querySelectorAll('button').map(b => b.textContent), ['Pre-Match', 'Post-Match'], 'played: Pre-Match stays');
+  assert.match(host.querySelectorAll('button')[1].title, /about 7 GOAL API calls/);
   host.querySelectorAll('button')[1].click();
   await settle();
+  // first a pop-up: GOAL API's usage, what it fetches and costs; nothing is fetched until Load
+  const pop = w.document.getElementById('postMatchModal');
+  assert.ok(pop, 'the Post-Match pop-up');
+  assert.match(pop.querySelector('[data-pm-usage]').textContent, /^GOAL APIFree plan.*27 of 1,000 calls used today.*Estimated cost: 7 calls/);
+  assert.deepEqual(pop.querySelectorAll('[data-pm-parts] .fw-semibold').map(x => x.textContent),
+    ['Stats', '2 calls', 'Events', '3 calls', 'Commentary', '2 calls']);
+  assert.ok(!w.calls.some(c => c.url.startsWith('/api/football/live/replay')), 'not loaded yet');
+  pop.querySelector('[data-save]').click();
+  await settle();
+  assert.ok(w.calls.some(c => c.url.startsWith('/api/football/live/replay') && c.method === 'POST'));
   assert.deepEqual(host.querySelectorAll('button').map(b => b.textContent), ['Pre-Match', 'FT']);
 });
 
