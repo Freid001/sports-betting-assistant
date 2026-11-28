@@ -194,7 +194,7 @@ window.Live = (function () {
       used: isNaN(limit) || isNaN(left) ? null : limit - left, limit: isNaN(limit) ? 1000 : limit,
       unit: 'calls', period: 'today', reset: reset,
       cost: cost,
-      costText: cost ? 'Post-Match refresh: about ' + cost + ' calls' : n ? 'Following ' + n + ' game' + (n === 1 ? '' : 's') + ' live' : null,
+      costText: cost ? 'Refresh will use about ' + cost + ' calls' : n ? 'Following ' + n + ' game' + (n === 1 ? '' : 's') + ' live' : null,
       last: state.lastRefresh ? ago(state.lastRefresh) : null,
       warning: !state.configured ? 'No GOAL API key: add it on the Settings page.' : state.warning
     });
