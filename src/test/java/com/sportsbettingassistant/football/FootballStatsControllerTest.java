@@ -93,10 +93,12 @@ class FootballStatsControllerTest {
                 + ",\"goals\":7,\"assists\":3,\"penalties\":1,\"playedMatches\":11}]}");
 
         String fixtures = controller.competitionMatches("PL", "SCHEDULED").getBody();
-        assertThat(fixtures).contains("\"id\":9").contains("\"status\":\"TIMED\"")
+        long game = new Games(store).game(Games.GOAL_NUMBER, "9").orElseThrow();   // our id for GOAL API's game 9
+        assertThat(fixtures).contains("\"id\":" + game + ",").contains("\"status\":\"TIMED\"")
                 .contains("\"homeTeam\":{\"id\":57,\"name\":\"Arsenal FC\",\"shortName\":\"Arsenal\"")
                 .contains("\"competition\":{\"code\":\"PL\",\"name\":\"Premier League\",\"type\":\"LEAGUE\"}");
-        assertThat(controller.scorers("PL").getBody()).contains("\"player\":{\"id\":1,\"name\":\"Saka\"}")
+        long saka = new Players(store).player(Players.GOAL_SCORER, "1").orElseThrow();   // our id for him
+        assertThat(controller.scorers("PL").getBody()).contains("\"player\":{\"id\":" + saka + ",\"name\":\"Saka\",")
                 .contains("\"team\":{\"id\":57,\"name\":\"Arsenal FC\",\"shortName\":\"Arsenal\"}")
                 .contains("\"goals\":7").contains("\"playedMatches\":11");
         assertThat(controller.teamMatches(57).getBody()).contains("\"id\":" + new Games(store).game(Games.GOAL_NUMBER, "8").orElseThrow())

@@ -114,7 +114,9 @@ class GoalStatsTest {
         api.answer(PL + "/results", 200, "{\"data\":[" + game(5, "2026/2027", "FINISHED", "A", 1, "B", 2, "2026-08-21T19:00:00Z", "0-2", "0-1")
                 + "],\"pagination\":{\"hasMore\":false}}");
         assertThat(goal.saveResults("PL")).isEqualTo(2);
-        assertThat(tables.teamResults(1).orElseThrow()).contains("\"id\":" + gameId(5) + ",").contains("\"id\":" + gameId(1099) + ",");
+        assertThat(store.first("SELECT COUNT(*) FROM games", rs -> rs.getInt(1))).contains(101);   // both pages: 100 + 1
+        assertThat(tables.teamResults(1).orElseThrow()).contains("\"utcDate\":\"2026-11-01T15:00:00Z\"");   // the newest 30
+        assertThat(store.first("SELECT kickoff_at FROM games WHERE id = ?", rs -> rs.getString(1), gameId(5))).contains("2026-08-21T19:00:00Z");
         assertThat(api.last().query()).contains("offset=100");
     }
 

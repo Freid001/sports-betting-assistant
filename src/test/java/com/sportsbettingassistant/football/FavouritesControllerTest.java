@@ -47,7 +47,8 @@ class FavouritesControllerTest {
 
     /** Saves results as Refresh Stats would. */
     private void matches(String code, String status, String home, String away) {
-        saved(code, status, "{\"matches\":[{\"id\":" + (matchId++) + ",\"status\":\"" + status + "\",\"homeTeam\":"
+        // (a game needs its kick-off: that's how the same game from another source is recognised)
+        saved(code, status, "{\"matches\":[{\"id\":" + (matchId++) + ",\"utcDate\":\"2026-11-" + (10 + matchId) + "T15:00:00Z\",\"status\":\"" + status + "\",\"homeTeam\":"
                 + home + ",\"awayTeam\":" + away + "}]}");
     }
 

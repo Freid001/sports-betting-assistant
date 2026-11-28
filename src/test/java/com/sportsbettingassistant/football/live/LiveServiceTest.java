@@ -655,7 +655,9 @@ class LiveServiceTest {
 
         Map<String, Object> m = live.replay("e1");
 
-        assertThat(api.calls).containsExactly("/fixtures/date/" + date, "/fixtures/g1/statistics");
+        // the day's games, the stats, then the official feeds for the Timeline (goals, cards, subs, line-ups, commentary)
+        assertThat(api.calls).containsExactly("/fixtures/date/" + date, "/fixtures/g1/statistics", "/fixtures/g1/events",
+                "/fixtures/g1/cards", "/fixtures/g1/substitutions", "/fixtures/g1/lineups", "/fixtures/g1/commentary");
         assertThat(((Map<String, Object>) m.get("fixture")).get("id")).isEqualTo("g1");
         assertThat(m.get("tracked")).isEqualTo(true);
         List<Map<String, Object>> snaps = (List<Map<String, Object>>) m.get("snapshots");

@@ -28,7 +28,9 @@ class OddsCacheControllerTest {
     void setUp() {
         api = new FakeServer();
         store = TempStore.in(tmp);
-        MockEnvironment env = new MockEnvironment().withProperty("football.tournaments[0]", "epl");
+        MockEnvironment env = new MockEnvironment().withProperty("football.tournaments[0]", "epl")
+                .withProperty("odds-api.bookmakers.skybet", "alternate_totals,btts")   // as in application.yaml
+                .withProperty("odds-api.bookmakers.betway", "alternate_totals,btts,alternate_totals_corners,alternate_totals_cards");
         controller = new OddsCacheController(new OddsCacheService(new OddsApiClient("k", api.url()), store, env));
     }
 

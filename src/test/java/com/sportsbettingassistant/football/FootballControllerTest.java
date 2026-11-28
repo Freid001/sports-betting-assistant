@@ -87,7 +87,8 @@ class FootballControllerTest {
         api.answer("/sports", 200, "[]", java.util.Map.of("x-requests-remaining", "400"));
         api.answer("/sports/soccer_epl/events/e1/odds", 200, "{}", java.util.Map.of("x-requests-last", "0"));
         String body = controller.refreshMarkets(30, "skybet", null, null).getBody();
-        assertThat(body).startsWith("[{\"sport\":\"soccer_epl\",\"matches\":1,\"credits\":0").doesNotContain("world_cup");
+        assertThat(body).startsWith("[{\"sport\":\"soccer_epl\",\"bookmaker\":\"skybet\",\"matches\":1,\"credits\":0")
+                .doesNotContain("world_cup");
         assertThat(api.last().query()).contains("markets=" + String.join(",", odds.extraMarkets("skybet")));
         controller.refreshMarkets(30, "skybet", "btts, alternate_totals", null);   // just the ticked ones
         assertThat(api.last().query()).contains("markets=btts,alternate_totals&");

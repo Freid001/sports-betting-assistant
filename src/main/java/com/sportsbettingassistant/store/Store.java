@@ -536,11 +536,15 @@ public class Store implements AutoCloseable {
 
     /** Brings a just-opened database up to date: WAL, the version-1 tables, then the migrations. */
     private static void prepare(Connection db, Statement s, Path file, List<Migration> migrations) throws SQLException {
-        s.execute("PRAGMA journal_mode=WAL");     // readers don't block the writer
-        s.execute("PRAGMA busy_timeout=5000");
+        s.executeQuery("PRAGMA journal_mode=WAL").close();     // readers don't block the writer
+        s.executeQuery("PRAGMA busy_timeout=5000").close();
         int version = version(s);
         // worth a backup before migrating: anything but a new file (databases from before schema versions are at 0)
         boolean hadData = version >= 1 || hasTable(s, "settings");
+        if (hadData && file != null && version < 1 + migrations.size()) {
+            // a copy as it is now, before anything changes (first thing: nothing else is open on the connection yet)
+            backupBefore(s, file, Math.max(version, 1) + 1);
+        }
         if (version <= 1) {   // version 1: the tables above (made, or brought up to date: each step is harmless twice)
             run(s, SCHEMA);
             for (String sql : NEW_COLUMNS) {
@@ -585,7 +589,6 @@ public class Store implements AutoCloseable {
         if (version == latest) {
             return;
         }
-        backupBefore(s, file, version + 1);
         for (int v = version + 1; v <= latest; v++) {
             Migration m = migrations.get(v - 2);
             boolean auto = db.getAutoCommit();
@@ -616,7 +619,10 @@ public class Store implements AutoCloseable {
         String name = file.getFileName().toString().replaceFirst("\\.db$", "");
         Path copy = file.resolveSibling(name + ".before-schema-" + toVersion + ".db");
         if (!Files.exists(copy)) {
-            s.execute("VACUUM INTO '" + copy.toString().replace("'", "''") + "'");
+            // its own statement: VACUUM can't run while another statement on the connection is still open
+            try (Statement vacuum = s.getConnection().createStatement()) {
+                vacuum.execute("VACUUM INTO '" + copy.toString().replace("'", "''") + "'");
+            }
             log.info("Backed up the database to {} before updating it", copy);
         }
         return copy;

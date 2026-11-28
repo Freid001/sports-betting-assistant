@@ -97,6 +97,9 @@ class FootballTablesTest {
 
     @Test
     void headToHeadKeepsTheTotalsAndLastMeetingsApartFromThisSeasonsMatches() {
+        // this season's Arsenal v Spurs is game 9; head to head is its teams' past meetings
+        store.update("INSERT INTO teams (id, name, short_name) VALUES (57, 'Arsenal FC', 'Arsenal'), (73, 'Tottenham Hotspur FC', 'Tottenham')");
+        store.update("INSERT INTO games (id, competition, kickoff_at, home_team_id, away_team_id) VALUES (9, 'PL', '2026-11-29T15:00:00Z', 57, 73)");
         assertThat(tables.headToHeadSavedAt(9)).isEmpty();
         assertThat(tables.headToHeadJson(9)).isEmpty();
         tables.saveHeadToHead(9, "{\"aggregates\":{\"numberOfMatches\":2,\"totalGoals\":5},\"matches\":["
@@ -106,7 +109,9 @@ class FootballTablesTest {
         String json = tables.headToHeadJson(9).orElseThrow();
         assertThat(json).startsWith("{\"aggregates\":{\"numberOfMatches\":2,\"totalGoals\":5}")
                 .contains("{\"utcDate\":\"2025-03-01T15:00:00Z\",\"status\":\"FINISHED\",\"competition\":{\"name\":null},"
-                        + "\"homeTeam\":{\"name\":\"Arsenal\"},\"awayTeam\":{\"name\":\"Tottenham\"},\"score\":{\"fullTime\":{\"home\":2,\"away\":2}}}");
+                        + "\"homeTeam\":{\"name\":\"Arsenal\",\"id\":57},\"awayTeam\":{\"name\":\"Tottenham\",\"id\":73},"
+                        + "\"score\":{\"fullTime\":{\"home\":2,\"away\":2}}}")
+                .contains("\"homeTeam\":{\"name\":\"Tottenham\",\"id\":73},\"awayTeam\":{\"name\":\"Arsenal\",\"id\":57}");   // the other way round
         assertThat(tables.headToHeadSavedAt(9)).isPresent();
         assertThat(tables.teamResults(57)).isEmpty();   // old meetings don't count towards current form
 
