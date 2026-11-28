@@ -341,7 +341,7 @@
         });
         t.appendChild(tb2);
         // Odds Refresh off: nothing is spent during games, so no totals, just that
-        costCell.replaceChildren(window.LIVE_ODDS === false ? el('div', 'text-muted', 'Odds Refresh is Off: no credits spent during games.') : t);
+        costCell.replaceChildren(window.LIVE_ODDS === false ? el('div', 'text-muted', 'Odds refresh is off: no credits spent during games.') : t);
         if (window.LIVE_ODDS !== false && !windows) costCell.appendChild(el('div', 'text-muted small mt-1', 'No bet windows picked, so none of this is spent.'));
         // always, at the top: what Refresh Odds (Football page) costs per match before kick-off: 1 per ticked extra
         // market (Home / Draw / Away is 2 per competition, for all its matches in one go)
@@ -481,8 +481,8 @@
     var box = $('liveCommentaryNote'), m = liveRefreshNow;
     if (!box) return;
     box.textContent = !commentaryOn ? 'No running commentary · 0 GOAL API calls per refresh'
-      : !m ? 'No running commentary while Data Refresh is Off · 0 GOAL API calls per refresh'
-      : 'Reads the running commentary at each Data Refresh · 1 GOAL API call per refresh · about ' + Math.round(95 / m + 1) + ' per match';
+      : !m ? 'No running commentary while data refresh is off · 0 GOAL API calls per refresh'
+      : 'Reads the running commentary at each data refresh · 1 GOAL API call per refresh · about ' + Math.round(95 / m + 1) + ' per match';
   }
   /** Odds Refresh: On (at each bet window) | Off buttons, like Stake Bar. */
   function liveOdds(current) {
