@@ -348,6 +348,7 @@
           (opts.scope === 'favs' ? ' · Favourite Teams only' : ''), extras);
         pre.appendChild(pb);
         costCell.prepend(pre);
+        preMatchCredits = extras;   // Refresh Odds before kick-off: in the Live Data footer
         // the same total next to Live Odds (Live Data card), while it's on
         oddsPerWindow = perWindow;
         oddsSplit = [result.cb.checked ? 1 : 0, perWindow - (result.cb.checked ? 1 : 0)];
@@ -416,7 +417,7 @@
         return x;
       });
 
-      costCell = row(tb, 'Cost');
+      costCell = el('div');   // not shown: the costs are in the Live Data card's footer (Predicted API usage)
       box.replaceChildren(table);
       window.redrawLiveOddsCost = update;   // Live Odds's On / Off redraws it (only once the tick boxes are here)
       update();
@@ -427,6 +428,7 @@
   var liveRefreshNow = 5;   // the Data Refresh picked (Live Commentary follows it)
   var oddsPerWindow = null; // Odds API credits per bet window, from the Odds card's ticked markets
   var oddsSplit = [0, 0];    // of them: [match result (Home / Draw / Away), extra markets]
+  var preMatchCredits = 0;  // Refresh Odds before kick-off, per match: 1 per ticked extra market (match result: per competition)
   /**
    * The Live Data card's footer: what one followed live game costs with these settings.
    * Odds API: credits per bet window × bet windows. GOAL API: calls per data refresh (score and stats, plus the
@@ -437,6 +439,7 @@
     if (!box) return;
     var m = liveRefreshNow, windows = m ? (window.BET_WINDOWS || []).length : 0;
     var odds = m && window.LIVE_ODDS !== false && oddsPerWindow != null ? oddsPerWindow : 0;
+    var pre = preMatchCredits || 0, oddsTotal = pre + odds * windows;
     var talk = m && commentaryOn;
     var perRefresh = m ? 2 + (talk ? 1 : 0) : 0;
     var perMatch = !m ? 0 : Math.round((110 / m + 95 / m + 2 + 17 + 1 + (talk ? 95 / m + 1 : 0)) / 10) * 10;
@@ -452,10 +455,11 @@
       return d;
     };
     box.replaceChildren(el('div', 'fw-semibold mb-1', 'Predicted API usage per match'),
-      line('Odds API', odds + ' credit' + (odds === 1 ? '' : 's') + ' per bet window' +
+      line('Odds API', pre + ' credit' + (pre === 1 ? '' : 's') + ' before kick-off (Refresh Odds) + ' +
+        odds + ' per bet window' +
         (odds ? ' (' + oddsSplit[0] + ' match result + ' + oddsSplit[1] + ' extra market' + (oddsSplit[1] === 1 ? '' : 's') + ')' : '') +
-        ' × ' + windows + ' bet window' + (windows === 1 ? '' : 's') + ' · ' + odds * windows + ' per match',
-        usageLevel(odds * windows, (limits || {}).odds, 60, 25, 'a month', 'credits')),
+        ' × ' + windows + ' bet window' + (windows === 1 ? '' : 's') + ' · ' + oddsTotal + ' per match',
+        usageLevel(oddsTotal, (limits || {}).odds, 60, 25, 'a month', 'credits')),
       line('GOAL API', perRefresh + ' call' + (perRefresh === 1 ? '' : 's') + ' per data refresh' +
         (m ? ' + 1 per event (goal, card, sub etc.)' : '') + ' · about ' + perMatch + ' per match',
         usageLevel(perMatch, (limits || {}).goal, 5, 3, 'a day', 'calls')));
