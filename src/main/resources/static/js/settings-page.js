@@ -451,6 +451,7 @@
       liveRefreshNow = m;
       commentaryNote();   // its cost follows this rate
       oddsButtons();      // no data refresh: no bet windows, so no in-play odds either
+      windowButtons();
       if (window.redrawLiveOddsCost) window.redrawLiveOddsCost();
       // a match: about 95 minutes of play and 15 of half time. Each refresh: the score and the stats (2 calls); at
       // half time only the score. Goals, cards and subs: 1 call when one needs its name (about 17 a match).
@@ -531,6 +532,21 @@
   }
   /** Bet Windows: 30' HT 60' 80', each on or off (any number); the Odds card's Cost counts the ones picked. */
   var ALL_WINDOWS = ['30', 'HT', '60', '80'];
+  /**
+   * Data refresh off: no snapshots are taken, so the bet windows show none picked and can't be changed (what was
+   * picked is kept, and comes back when data refresh is switched on again).
+   */
+  function windowButtons() {
+    ALL_WINDOWS.forEach(function (w) {
+      var input = document.getElementById('window-' + w);
+      if (!input) return;
+      input.disabled = !liveRefreshNow;
+      input.checked = !!liveRefreshNow && (window.BET_WINDOWS || []).indexOf(w) >= 0;
+    });
+    var note = $('betWindowsNote');
+    if (note) note.textContent = liveRefreshNow ? 'Snapshots in a followed game where the bets are checked again. Pick any.'
+      : 'No bet windows while data refresh is off.';
+  }
   function betWindows(current) {
     window.BET_WINDOWS = current.slice();
     if (window.redrawLiveOddsCost) window.redrawLiveOddsCost();
@@ -550,6 +566,7 @@
       label.htmlFor = input.id;
       group.append(input, label);
     });
+    windowButtons();
   }
   F.getJson('/api/settings').then(function (s) {
     liveRefresh(s.liveRefresh != null ? s.liveRefresh : 5);
