@@ -49,7 +49,8 @@ test('Commentary: the game\'s own goals (who scored), cards and subs go in at th
   const lines = [
     { clock: '15:40', minute: "16'", sec: 100940, side: 'away', player: null, kind: 'goal', text: 'goal' },
     { clock: '15:10', minute: "16'", sec: 100910, side: 'away', player: 'J McGinn', kind: 'attack', text: 'attack' },
-    { clock: '17:05', minute: "18'", sec: 101025, side: 'home', player: null, kind: 'possession', text: 'in possession' }];
+    { clock: '17:05', minute: "18'", sec: 101025, side: 'home', player: null, kind: 'possession', text: 'in possession' },
+    { clock: '00:50', minute: "1'", sec: 100050, side: 'away', player: null, kind: 'yellow', text: 'yellow card' }];
   const events = [
     { kind: 'goal', side: 'away', player: 'Alysson', score: '0–1', minute: "16'", elapsed: 16, half: 1, order: 101600, source: 'api' },
     { kind: 'yellow', side: 'away', player: 'B. Kamara', minute: "1'", elapsed: 1, half: 1, order: 100100, source: 'api' },

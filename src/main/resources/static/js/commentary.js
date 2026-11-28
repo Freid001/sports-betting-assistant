@@ -108,16 +108,17 @@ var Commentary = (function () {
   var OFFICIAL = ['goal', 'yellow', 'red', 'sub', 'penalty'];
   /**
    * The commentary with the game's own goals (scorer and score), cards and substitutions put in at their minute. A
-   * commentary "goal" line within 2 minutes of the same side's goal makes way for it (it doesn't say who scored).
+   * commentary line for a goal, card or substitution within 2 minutes of the same side's makes way for it (it doesn't
+   * say who).
    * events: the Timeline's events ({kind, side, player, info, score, minute "16'", elapsed, order}).
    */
   function merge(lines, events) {
     var own = (events || []).filter(function (e) { return OFFICIAL.indexOf(e.kind) >= 0 && e.side && e.source !== 'seen'; });
-    var goals = own.filter(function (e) { return e.kind === 'goal'; });
+    // a commentary line for a goal, card or substitution makes way for the named one (same side, within 2 minutes)
     var out = (lines || []).filter(function (l) {
-      if (l.kind !== 'goal') return true;
-      var m = parseInt(l.minute, 10);
-      return !goals.some(function (g) { return g.side === l.side && Math.abs((g.elapsed || 0) - m) <= 2; });
+      if (['goal', 'yellow', 'red', 'sub'].indexOf(l.kind) < 0) return true;
+      var m = parseInt(l.minute, 10);   // 45+1' counts as 45
+      return !own.some(function (e) { return e.kind === l.kind && e.side === l.side && Math.abs((e.elapsed || 0) - m) <= 2; });
     });
     own.forEach(function (e) {
       var o = e.order || 0, half = Math.floor(o / 100000), min = Math.floor((o % 100000) / 100), extra = Math.round((o % 100) / 2);
