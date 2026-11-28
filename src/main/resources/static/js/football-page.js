@@ -49,7 +49,14 @@
       else {
         var none = el('div', 'alert alert-light border');
         none.appendChild(el('div', 'fw-semibold', 'No upcoming matches'));
-        none.appendChild(el('div', 'small text-muted', "Click 'Refresh Stats' to fetch upcoming matches."));
+        var hint = el('div', 'small text-muted', 'Click ');
+        var go = el('a', 'fw-semibold', 'Refresh Stats');
+        go.style.color = 'var(--theme)';
+        go.href = '#';
+        go.addEventListener('click', function (e) { e.preventDefault(); $('refreshStats').click(); });
+        hint.appendChild(go);
+        hint.appendChild(document.createTextNode(' to fetch upcoming matches.'));
+        none.appendChild(hint);
         list.appendChild(none);
       }
       return;
@@ -339,6 +346,7 @@
       clearInterval(statsTimer); statsTimer = null;
       notify(st.errors && st.errors.length ? 'Stats refreshed, but ' + st.errors.length + ' call(s) failed.' : 'Stats refreshed.',
              st.errors && st.errors.length ? 'warning' : 'success');
+      load();  // Refresh Stats brings in the upcoming matches, so show them
     }
     progress('stats', null);
     busy($('refreshStats'), false);
