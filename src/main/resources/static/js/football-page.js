@@ -395,7 +395,7 @@
               parts[0].costEl.textContent = '2 × ' + pl(est.competitions, 'competition') + ' = ' + pl(2 * est.competitions, 'call');
               // results (1 call per 100 games saved), table and top scorers (before any matches are saved, all count)
               var pages = est.statsCalls - 2 * est.active;   // results calls: 100 finished games each
-              parts[1].costEl.textContent = '2 × ' + pl(est.active, 'competition') + ' + ' + pl(pages, 'results page') +
+              parts[1].costEl.textContent = '2 × ' + pl(est.active, 'competition') + ' + ' + pl(pages, 'results call') +
                 ' = ' + pl(est.statsCalls, 'call');
               parts[2].costEl.textContent = !est.gamesKnown ? '1 call per team'
                 : est.squads ? '1 × ' + pl(est.squads, 'team') + ' = ' + pl(est.squads, 'call') : 'None due (0 calls)';
