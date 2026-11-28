@@ -756,10 +756,15 @@ class LiveServiceTest {
         waitFor(() -> api.callsTo("/commentary") == 1 && api.callsTo("/statistics") == 1);
         waitFor(() -> live.state().get("lastRefresh") != null);
         Object readAt = live.commentary("g1").get("updatedAt");
+        // a Full time line saved by an earlier version, as "FT": mended to the stoppage time played when loaded
+        store.update("INSERT INTO live_commentary (game_id, seq, clock, half, minute, sort_order, side, player, kind, text) "
+                + "SELECT game_id, 99, '90:30', 2, 'FT', 299999, NULL, NULL, 'other', 'Full time' FROM live_commentary LIMIT 1");
 
         LiveService restarted = service(new FakeApi(), 20);   // (it used to be in memory only: a restart lost it)
         List<Map<String, Object>> lines = (List<Map<String, Object>>) restarted.commentary("g1").get("lines");
-        assertThat(lines).extracting(l -> l.get("text")).containsExactly("in possession", "dangerous attack");
+        assertThat(lines).extracting(l -> l.get("text")).containsExactly("in possession", "dangerous attack", "Full time");
+        assertThat(lines.get(2)).containsEntry("minute", "90'");   // (no second-half stoppage lines here)
+        lines = lines.subList(0, 2);
         assertThat(lines.get(1)).containsEntry("side", "away").containsEntry("player", "N Jackson")
                 .containsEntry("kind", "danger").containsEntry("minute", "2'").containsEntry("half", 1);
         assertThat(lines.get(0).get("sec")).isEqualTo(100_040);

@@ -1439,6 +1439,7 @@ public class LiveService {
                 commentary.computeIfAbsent(id, k -> new ArrayList<>()).add(l);
             }
         }
+        commentary.values().forEach(MatchTimeline::stoppageMarks);   // (lines saved before: Full time as "FT")
         store.query("SELECT game_id, read_at FROM live_commentary_reads", rs -> {
             String id = fixtureOf.get(rs.getLong("game_id"));
             Instant at = GoalData.instant(rs.getString("read_at"));
