@@ -211,9 +211,9 @@
    */
   var actual = { odds: null, goal: null };
   /** The usage bar under a key (API Keys tab). */
-  function drawBar(name, now) {
+  function drawBar(name, now, more) {
     var box = $('usage-' + name);
-    if (box) bar(box, now ? now.used : null, now ? now.limit : 0, now ? now.text : null);
+    if (box) bar(box, now ? now.used : null, now ? now.limit : 0, now ? now.text + (more || '') : null);
   }
   function usage() {
     F.getJson('/api/odds/cache/quota').then(function (q) {
@@ -470,10 +470,11 @@
       return col;
     }
     var pl = function (n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); };
+    // " · enough for 1 more match today (about 3 a day)"
     var many = function (perMatchCost, allowance, per, now, perLeft) {
-      if (!perMatchCost || !allowance) return null;
-      var n = Math.floor(allowance / perMatchCost), more = now ? Math.floor(now.left / perMatchCost) : null;
-      return ['Matches', 'about ' + n + ' ' + per + (more !== null ? ' · ' + more + ' more ' + perLeft : '')];
+      if (!perMatchCost || !allowance || !now) return '';
+      var n = Math.floor(allowance / perMatchCost), more = Math.floor(now.left / perMatchCost);
+      return ' · enough for ' + more + ' more match' + (more === 1 ? '' : 'es') + ' ' + perLeft + ' (about ' + n + ' ' + per + ')';
     };
     var grid = el('div', 'row g-3');
     grid.append(
@@ -481,13 +482,14 @@
         ['Before kick-off', pl(pre, 'credit')],
         ['Per bet window', pl(odds, 'credit') + (odds ? ' (' + oddsSplit[0] + ' match result + ' + pl(oddsSplit[1], 'extra market') + ')' : '')],
         ['Bet windows', '× ' + windows],
-        ['Per match', pl(oddsTotal, 'credit'), true],
-        many(oddsTotal, (limits || {}).odds, 'a month', actual.odds, 'this month')]),
+        ['Per match', pl(oddsTotal, 'credit'), true]]),
       api('GOAL API', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
         ['Per data refresh', pl(perRefresh, 'call') + (m ? ' (score, stats' + (talk ? ', commentary' : '') + ')' : '')],
         ['Per event', m ? '1 call (goal, card, sub etc.)' : '0 calls'],
-        ['Per match', 'about ' + pl(perMatch, 'call'), true],
-        many(perMatch, (limits || {}).goal, 'a day', actual.goal, 'today')]));
+        ['Per match', 'about ' + pl(perMatch, 'call'), true]]));
+    // under each key's usage bar: how many more followed matches what's left covers (and how many the whole allowance)
+    drawBar('odds-api', actual.odds, many(oddsTotal, (limits || {}).odds, 'a month', actual.odds, 'this month'));
+    drawBar('goal-api', actual.goal, many(perMatch, (limits || {}).goal, 'a day', actual.goal, 'today'));
     box.replaceChildren(grid);   // (what a followed match is predicted to use; the same on every tab)
   }
 
