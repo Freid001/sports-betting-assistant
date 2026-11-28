@@ -62,6 +62,13 @@ public class SettingsController {
     }
 
     /** Storage: deletes all the app's data (an empty database in its place). The page asks first. */
+    /** Clear Data: on=true empties the data (not the keys, settings or favourites) when the app next starts. */
+    @PostMapping("/api/settings/storage/clear")
+    @ResponseBody
+    public ResponseEntity<String> clearData(@RequestParam(defaultValue = "true") boolean on) {
+        return Json.ok(storage.clear(on));
+    }
+
     @PostMapping("/api/settings/storage/delete")
     @ResponseBody
     public ResponseEntity<String> deleteStorage() {

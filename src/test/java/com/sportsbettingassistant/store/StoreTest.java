@@ -259,4 +259,32 @@ class StoreTest {
         assertThatThrownBy(() -> s.refreshedAt("x")).isInstanceOf(IllegalStateException.class).hasMessageContaining("Database error");
         assertThatThrownBy(() -> s.update("DELETE FROM teams")).isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void clearDataEmptiesEverythingButTheKeysSettingsAndFavouritesWhenTheAppNextStartsWithABackupFirst() throws Exception {
+        Path db = tmp.resolve("data/clear.db");
+        try (Store s = new Store(db)) {
+            s.update("INSERT INTO settings (name, value) VALUES ('key/goal-api', 'k1')");
+            s.update("INSERT INTO teams (id, name) VALUES (57, 'Arsenal FC')");
+            s.update("INSERT INTO teams (id, name) VALUES (61, 'Chelsea FC')");
+            s.update("INSERT INTO games (id, competition, kickoff_at, home_team_id, away_team_id) VALUES (1, 'PL', '2030-01-01T15:00:00Z', 57, 61)");
+            s.update("INSERT INTO favourites (position, team_id) VALUES (1, 57)");
+            s.askClear(true);
+            assertThat(s.clearAsked()).isTrue();
+            assertThat(s.first("SELECT COUNT(*) FROM games", rs -> rs.getInt(1)).orElse(0)).isEqualTo(1);   // not yet
+        }
+        try (Store s = new Store(db)) {   // the next start
+            assertThat(s.first("SELECT value FROM settings WHERE name = 'key/goal-api'", rs -> rs.getString(1))).contains("k1");
+            assertThat(s.first("SELECT COUNT(*) FROM games", rs -> rs.getInt(1)).orElse(-1)).isZero();
+            assertThat(s.first("SELECT COUNT(*) FROM teams", rs -> rs.getInt(1)).orElse(-1)).isZero();
+            assertThat(s.first("SELECT name FROM favourites WHERE team_id IS NULL", rs -> rs.getString(1))).contains("Arsenal FC");
+            assertThat(s.clearAsked()).isFalse();
+        }
+        try (var files = java.nio.file.Files.list(db.getParent())) {
+            assertThat(files.map(f -> f.getFileName().toString())).anyMatch(n -> n.startsWith("clear.before-clear-") && n.endsWith(".db"));
+        }
+        try (Store s = new Store(db)) {   // and only once
+            assertThat(s.first("SELECT value FROM settings WHERE name = 'key/goal-api'", rs -> rs.getString(1))).contains("k1");
+        }
+    }
 }

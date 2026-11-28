@@ -561,6 +561,85 @@ public class Store implements AutoCloseable {
             }
         }
         migrate(db, s, hadData ? file : null, version, migrations);
+        clearIfAsked(s, file);
+    }
+
+    // ---------------------------------------------------------------- Clear Data (Settings, Storage)
+
+    /** What Clear Data keeps: the API keys and settings, the ticked markets and bet windows, today's call counts and
+     * the favourites (as team names: the teams are cleared, and come back with new ids). */
+    static final List<String> KEPT_ON_CLEAR = List.of("settings", "setting_values", "api_usage", "favourites");
+    static final String CLEAR_ASKED = "clear-data";
+
+    /**
+     * Clear Data, asked for from Settings: done when the app starts, before anything has read the data (a running
+     * app keeps games and live data in memory and would save them again). A backup copy is made first
+     * ("…/sports-betting-assistant.before-clear-20261128-2105.db"); then everything but KEPT_ON_CLEAR is deleted.
+     */
+    private static void clearIfAsked(Statement s, Path file) throws SQLException {
+        if (!hasTable(s, "settings")) {
+            return;
+        }
+        try (ResultSet rs = s.executeQuery("SELECT 1 FROM settings WHERE name = '" + CLEAR_ASKED + "' AND value = 'on'")) {
+            if (!rs.next()) {
+                return;
+            }
+        }
+        if (file != null) {
+            String name = file.getFileName().toString().replaceFirst("\\.db$", "");
+            String stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmm"));
+            Path copy = file.resolveSibling(name + ".before-clear-" + stamp + ".db");
+            if (!Files.exists(copy)) {
+                try (Statement vacuum = s.getConnection().createStatement()) {
+                    vacuum.execute("VACUUM INTO '" + copy.toString().replace("'", "''") + "'");
+                }
+            }
+            log.info("Backed up the database to {} before clearing its data", copy);
+        }
+        List<String> tables = new ArrayList<>();
+        try (ResultSet rs = s.executeQuery("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")) {
+            while (rs.next()) {
+                tables.add(rs.getString(1));
+            }
+        }
+        s.execute("PRAGMA foreign_keys = OFF");
+        Connection db = s.getConnection();
+        boolean auto = db.getAutoCommit();
+        db.setAutoCommit(false);
+        try {
+            if (tables.contains("favourites") && tables.contains("teams")) {
+                // each favourite team by its name: matched to the new teams again after Refresh Stats
+                s.execute("UPDATE favourites SET name = COALESCE((SELECT t.name FROM teams t WHERE t.id = favourites.team_id), name), "
+                        + "team_id = NULL WHERE team_id IS NOT NULL");
+            }
+            for (String t : tables) {
+                if (!KEPT_ON_CLEAR.contains(t)) {
+                    s.execute("DELETE FROM \"" + t.replace("\"", "\"\"") + "\"");
+                }
+            }
+            s.execute("DELETE FROM settings WHERE name = '" + CLEAR_ASKED + "'");
+            db.commit();
+        } catch (SQLException | RuntimeException e) {
+            db.rollback();
+            throw e;
+        } finally {
+            db.setAutoCommit(auto);
+        }
+        log.info("Cleared the data (kept: {})", KEPT_ON_CLEAR);
+    }
+
+    /** Clear Data: asked for (done when the app next starts), or no longer. */
+    public synchronized void askClear(boolean on) {
+        if (on) {
+            update("INSERT OR REPLACE INTO settings (name, value) VALUES (?, 'on')", CLEAR_ASKED);
+        } else {
+            update("DELETE FROM settings WHERE name = ?", CLEAR_ASKED);
+        }
+    }
+
+    /** Whether Clear Data is waiting for the next start. */
+    public boolean clearAsked() {
+        return first("SELECT 1 FROM settings WHERE name = ? AND value = 'on'", rs -> 1, CLEAR_ASKED).isPresent();
     }
 
     private static boolean hasTable(Statement s, String name) throws SQLException {

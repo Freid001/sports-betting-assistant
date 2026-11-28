@@ -63,7 +63,20 @@ public class StorageService {
         out.put("next", next == null || next.equals(now) ? null : next.toString());
         out.put("suggested", Path.of(System.getProperty("user.home"), "Documents", "Sports Betting Assistant",
                 "sports-betting-assistant.db").toString());
+        out.put("clearAsked", store.clearAsked());
         return out;
+    }
+
+    /**
+     * Clear Data: empties everything but the keys, settings, call counts and favourites, when the app next starts
+     * (a backup copy first). on=false: not any more. Returns the status.
+     */
+    public Map<String, Object> clear(boolean on) {
+        if (store.file() == null) {
+            throw new IllegalStateException("Nothing is saved to a file yet.");
+        }
+        store.askClear(on);
+        return status();
     }
 
     /**
