@@ -394,7 +394,7 @@
               // each box's cost worked out from what's saved: just the total (the description says what it fetches)
               parts[0].costEl.textContent = pl(2 * est.competitions, 'call');
               parts[1].costEl.textContent = pl(est.statsCalls, 'call');
-              parts[2].costEl.textContent = !est.gamesKnown ? '1 call per team' : pl(est.squads, 'call');
+              parts[2].costEl.textContent = !est.gamesKnown ? 'About ' + pl(est.squads, 'call') + ' (estimated teams)' : pl(est.squads, 'call');
             }
             var limit = parseFloat(u.limit), left = parseFloat(u.remaining);
             var reset = u.reset ? new Date(parseFloat(u.reset) * 1000) : null;

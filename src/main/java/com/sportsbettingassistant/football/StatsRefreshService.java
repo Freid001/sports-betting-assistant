@@ -174,7 +174,8 @@ public class StatsRefreshService {
         // the other leagues their clubs play in: results + table (+ top scorers)
         List<String> others = neededLeagues(withGames);
         long otherCalls = others.stream().mapToLong(c -> (leagueScorers ? 2 : 1) + resultPages(c)).sum();
-        int squads = known ? squadsDue().size() : 0;
+        // before any fixtures are saved: about every club in my club competitions (none saved yet)
+        int squads = known ? squadsDue().size() : mine.stream().mapToInt(c -> Competitions.CLUBS.getOrDefault(c, 0)).sum();
         Map<String, Object> out = new java.util.LinkedHashMap<>();
         out.put("competitions", mine.size());
         out.put("active", active);
