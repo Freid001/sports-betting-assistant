@@ -358,8 +358,10 @@
         pre.appendChild(pb);
         costCell.prepend(pre);
         // the same total next to Odds Refresh (General card), while it's on
-        $('live-odds-cost').textContent = window.LIVE_ODDS === false ? ''
-          : ' · ' + pl(windows * perWindow) + ' per followed match';
+        $('liveOddsNote').textContent = window.LIVE_ODDS === false
+          ? 'No bookmaker\'s in-play odds · 0 Odds API credits per refresh'
+          : 'Refreshes the bookmaker\'s in-play odds during each bet window · ' + windows * perWindow + ' Odds API credit' +
+            (windows * perWindow === 1 ? '' : 's') + ' per match';
       }
       var costCell = null;
 
@@ -449,10 +451,9 @@
       // half time only the score. Goals, cards and subs: 1 call when one needs its name (about 17 a match).
       var perMatch = Math.round((110 / (m || 1) + 95 / (m || 1) + 2 + 17 + 1) / 10) * 10;
       $('liveRefreshNote').textContent = !m
-        ? 'Live games aren\'t refreshed: no live scores, stats, commentary or bet windows · no GOAL API calls.'
+        ? 'No live scores, stats, commentary or bet windows · 0 GOAL API calls per refresh'
         : 'Refreshes the live score and stats every ' + (m === 1 ? 'minute' : m + ' minutes') +
-          ' whilst following a live game · 2 GOAL API calls per refresh (1 at half time), plus 1 when a goal, card' +
-          ' or sub needs its name · about ' + perMatch + ' per match, plus Live Commentary.';
+          ' · 2 GOAL API calls per refresh, +1 when there\'s a goal, card or sub · about ' + perMatch + ' per match';
     }
     note(current);
   }
@@ -479,11 +480,9 @@
   function commentaryNote() {
     var box = $('liveCommentaryNote'), m = liveRefreshNow;
     if (!box) return;
-    box.textContent = !commentaryOn
-      ? 'No running commentary: the Commentary card still shows goals, cards, subs, half time and full time · no GOAL API calls.'
-      : !m ? 'Data Refresh is Off, so the commentary isn\'t read either.'
-      : 'Reads the running commentary at each Data Refresh (every ' + (m === 1 ? 'minute' : m + ' minutes') +
-        ', not at half time) · 1 GOAL API call each time · about ' + Math.round(95 / m + 1) + ' per match.';
+    box.textContent = !commentaryOn ? 'No running commentary · 0 GOAL API calls per refresh'
+      : !m ? 'No running commentary while Data Refresh is Off · 0 GOAL API calls per refresh'
+      : 'Reads the running commentary at each Data Refresh · 1 GOAL API call per refresh · about ' + Math.round(95 / m + 1) + ' per match';
   }
   /** Odds Refresh: On (at each bet window) | Off buttons, like Stake Bar. */
   function liveOdds(current) {
