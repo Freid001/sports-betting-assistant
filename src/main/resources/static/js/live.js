@@ -339,8 +339,12 @@ window.Live = (function () {
     } catch (e) { /* defaults */ }
     return { events: true, commentary: true };
   }
-  function postMatchCost(choice) {
-    return POST_MATCH_PARTS.reduce(function (t, p) { return t + (p.always || choice[p.key] ? p.calls : 0); }, 0);
+  /** Stats: 1 call, or 2 when Refresh Matches hasn't saved the result yet (its day's games are read to find it). */
+  function statsCalls(ev) { return ev && ev.result ? 1 : 2; }
+  function postMatchCost(choice, ev) {
+    return POST_MATCH_PARTS.reduce(function (t, p) {
+      return t + (p.always ? (p.key === 'stats' ? statsCalls(ev) : p.calls) : choice[p.key] ? p.calls : 0);
+    }, 0);
   }
 
   /** The Post-Match pop-up: GOAL API's usage today, what it fetches (tick what's wanted) and costs; Load runs onYes(choice). */
@@ -372,13 +376,16 @@ window.Live = (function () {
         lab.prepend(box);
         head.appendChild(lab);
       }
-      d.append(head, el('div', 'text-muted mb-1', p.text),
-        el('div', 'fw-semibold text-body mt-auto pt-2', p.calls === 1 ? '1 call' : p.calls + ' calls'));
+      var calls = p.key === 'stats' ? statsCalls(ev) : p.calls;
+      var text = p.key === 'stats' && calls > 1
+        ? p.text + ' Its result isn\'t saved yet (Refresh Matches since it finished), so 1 more call finds it.' : p.text;
+      d.append(head, el('div', 'text-muted mb-1', text),
+        el('div', 'fw-semibold text-body mt-auto pt-2', calls === 1 ? '1 call' : calls + ' calls'));
       col.appendChild(d);
       parts.appendChild(col);
     });
     function drawUsage() {
-      var cost = postMatchCost(choice);
+      var cost = postMatchCost(choice, ev);
       if (!usage) return;
       var u = usage, limit = parseFloat(u.limit), left = parseFloat(u.remaining);
       var reset = u.reset && !isNaN(u.reset) ? new Date(Number(u.reset) * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : null;

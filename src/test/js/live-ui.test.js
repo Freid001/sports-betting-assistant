@@ -278,14 +278,15 @@ test('match card: with the timeline in the page header, the Load button goes the
   const pop = w.document.getElementById('postMatchModal');
   assert.ok(pop, 'the Post-Match pop-up');
   const usage = () => pop.querySelector('[data-pm-usage]').textContent;
-  assert.match(usage(), /^GOAL APIFree plan.*27 of 1,000 calls used today.*Estimated cost: 5 calls/, 'everything ticked: 1 + 3 + 1');
+  // (no saved result here: stats are 2 calls, 1 to find the game)
+  assert.match(usage(), /^GOAL APIFree plan.*27 of 1,000 calls used today.*Estimated cost: 6 calls/, 'everything ticked: 2 + 3 + 1');
   assert.deepEqual(pop.querySelectorAll('[data-pm-parts] .fw-semibold').map(x => x.textContent),
-    ['Stats', '1 call', 'Goals, cards and subs', '3 calls', 'Commentary', '1 call']);
-  // untick goals, cards and subs: stats and commentary, 2 calls
+    ['Stats', '2 calls', 'Goals, cards and subs', '3 calls', 'Commentary', '1 call']);
+  // untick goals, cards and subs: stats and commentary, 3 calls
   pop.querySelector('[data-pm-events]').click();
-  assert.match(usage(), /Estimated cost: 2 calls/);
+  assert.match(usage(), /Estimated cost: 3 calls/);
   pop.querySelector('[data-pm-commentary]').click();
-  assert.match(usage(), /Estimated cost: 1 call$/, 'stats only');
+  assert.match(usage(), /Estimated cost: 2 calls$/, 'stats only');
   pop.querySelector('[data-pm-commentary]').click();
   assert.ok(!w.calls.some(c => c.url.startsWith('/api/football/live/replay')), 'not loaded yet');
   pop.querySelector('[data-save]').click();
@@ -507,4 +508,26 @@ test('the Stats and Commentary tabs say "Updated x ago" the same way', () => {
   });
   assert.equal(w.Live.agoText(3 * 60000), '3 minutes ago');
   assert.equal(w.Live.updatedText(new Date(Date.now() - 40000).toISOString()), 'Updated 40 seconds ago');
+});
+
+test('Post-Match Analysis: a game whose result Refresh Matches hasn\'t saved costs 1 more call to find', async () => {
+  const past = '2026-11-21T15:00:00Z';
+  const w = load(['football-data.js', 'live.js'], { routes: { '/api/football/live': state() } });
+  const box = w.document.createElement('div'), foot = w.document.createElement('span'), host = w.document.createElement('div');
+  w.Live.setTimelineHost(host);
+  const ev = { id: 'e9', sport_key: 'soccer_epl', home_team: 'Tottenham Hotspur', away_team: 'Ipswich Town', commence_time: past };
+  await w.Live.renderCard(box, foot, state(), ev);   // no saved result (ev.result)
+  host.querySelectorAll('button')[1].click();
+  await settle();
+  const pop = w.document.getElementById('postMatchModal');
+  assert.match(pop.querySelector('[data-pm-parts]').textContent, /Its result isn't saved yet.*2 calls/);
+  assert.match(pop.querySelector('[data-pm-usage]').textContent, /Estimated cost: 6 calls/, '2 + 3 + 1');
+
+  const saved = load(['football-data.js', 'live.js'], { routes: { '/api/football/live': state() } });
+  const h2 = saved.document.createElement('div');
+  saved.Live.setTimelineHost(h2);
+  await saved.Live.renderCard(saved.document.createElement('div'), saved.document.createElement('span'), state(), Object.assign({ result: '2–0' }, ev));
+  h2.querySelectorAll('button')[1].click();
+  await settle();
+  assert.match(saved.document.getElementById('postMatchModal').querySelector('[data-pm-usage]').textContent, /Estimated cost: 5 calls/);
 });
