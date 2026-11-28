@@ -202,6 +202,16 @@ class StatsRefreshServiceTest {
     }
 
     @Test
+    void aGameFinishedTodayShowsItsScoreOnTheFootballPage() {
+        String kickoff = java.time.Instant.now().minus(java.time.Duration.ofHours(3)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
+        tables.saveMatches("PL", "FINISHED", "{\"competition\":{\"code\":\"PL\",\"name\":\"Premier League\"},\"matches\":[{\"id\":7001,"
+                + "\"utcDate\":\"" + kickoff + "\",\"status\":\"FINISHED\",\"homeTeam\":{\"id\":1,\"name\":\"Arsenal\"},"
+                + "\"awayTeam\":{\"id\":2,\"name\":\"Chelsea\"},\"score\":{\"fullTime\":{\"home\":2,\"away\":1},"
+                + "\"halfTime\":{\"home\":1,\"away\":0}}}]}");
+        assertThat(odds.readGames("soccer_epl", 30).orElseThrow()).contains("\"result\":\"2–1\"");
+    }
+
+    @Test
     void theFootballPagesMatchesComeFromRefreshStatsWithoutAnyOddsSaved() throws Exception {
         premierLeagueHasFixtures();                       // no odds saved at all (after Clear Data, say)
         premierLeagueAnswers(goalTeams("England", "England"));

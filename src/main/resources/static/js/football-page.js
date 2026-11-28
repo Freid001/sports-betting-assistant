@@ -101,6 +101,11 @@
       var lb = Live.badge(Live.findFor(liveState, m));
       var clock = F.clockStatus(m.commence_time);
       if (lb) { lb.classList.remove('ms-1'); statusCell.appendChild(lb); }
+      else if (m.result) {   // finished, its score from the saved results (Refresh Matches)
+        var ft = el('span', 'd-inline-flex align-items-center gap-1');
+        ft.append(F.statusBadge('FT'), el('span', 'fw-semibold live-score', m.result));
+        statusCell.appendChild(ft);
+      }
       else if (clock) statusCell.appendChild(F.statusBadge(clock));   // same colours as live ones
       tr.appendChild(statusCell);
       // the competition in its own column (cut short with … if it's too long; the full name on hover)

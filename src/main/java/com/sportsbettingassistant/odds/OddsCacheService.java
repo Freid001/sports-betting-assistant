@@ -777,6 +777,7 @@ public class OddsCacheService {
         List<Map<String, Object>> list = new ArrayList<>();
         if (code != null) {
             store.query("SELECT g.id, g.kickoff_at, g.home_team_id, g.away_team_id, h.name AS home, a.name AS away, "
+                    + "g.status, g.home_goals, g.away_goals, "
                     + "(SELECT s.source_id FROM game_sources s WHERE s.game_id = g.id AND s.source = 'odds' LIMIT 1) AS odds_id "
                     + "FROM games g JOIN teams h ON h.id = g.home_team_id JOIN teams a ON a.id = g.away_team_id "
                     + "WHERE g.competition = ? AND g.kickoff_at >= ? AND g.kickoff_at <= ? ORDER BY g.kickoff_at, g.id", rs -> {
@@ -800,6 +801,11 @@ public class OddsCacheService {
                         ev.put("game_id", game);
                         ev.put("home_team_id", rs.getLong("home_team_id"));
                         ev.put("away_team_id", rs.getLong("away_team_id"));
+                        // a finished game's score from its saved result (Refresh Matches), e.g. "2–1"
+                        Object hg = rs.getObject("home_goals"), ag = rs.getObject("away_goals");
+                        if ("FINISHED".equals(rs.getString("status")) && hg != null && ag != null) {
+                            ev.put("result", hg + "–" + ag);
+                        }
                         list.add(ev);
                         return null;
                     }, code, from, to);
