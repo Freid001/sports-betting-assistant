@@ -185,11 +185,18 @@
     body.replaceChildren();
     if (lead) body.appendChild(el('div', 'section-label mb-1', lead));   // optional heading
     if (points.length) {
-      var ul = el('ul', 'mb-0 text-muted small ps-3');
-      points.forEach(function (p) { ul.appendChild(el('li', 'mb-1', p)); });
-      body.appendChild(ul);
+      // [label, text] pairs: a short bold label, then what it is
+      var rows = el('div', 'small');
+      points.forEach(function (p) {
+        var row = el('div', 'd-flex gap-3 mb-2');
+        var label = el('div', 'fw-semibold flex-shrink-0', p[0]);
+        label.style.width = '5.5rem';
+        row.append(label, el('div', 'text-muted', p[1]));
+        rows.appendChild(row);
+      });
+      body.appendChild(rows);
     }
-    if (foot) body.appendChild(el('div', 'small text-muted mt-2', foot));
+    if ($('confirmFoot')) $('confirmFoot').textContent = foot || '';   // the small grey note by the buttons
     var modal = bootstrap.Modal.getOrCreateInstance($('confirmModal'));
     $('confirmOk').disabled = false;   // Refresh Odds disables it while nothing is ticked
     $('confirmOk').onclick = function () { modal.hide(); onYes(); };
@@ -362,9 +369,9 @@
   $('refreshStats').addEventListener('click', function () {
     confirmRefresh('Refresh Matches',
       'What it fetches',
-      ['The next 30 days of matches in your competitions.',
-       'Results, form, league tables and top scorers for those with games coming up.',
-       'Squads for the teams playing in the next 2 weeks (the first time only).'],
+      [['Matches', 'The next 30 days, in your competitions'],
+       ['Stats', 'Results, form, league tables and top scorers, for competitions with games coming up'],
+       ['Squads', 'Teams playing in the next 2 weeks (first time only)']],
       function () {
         var btn = $('refreshStats');
         busy(btn, true);
@@ -387,7 +394,7 @@
               last: st.running ? 'running now' : st.finishedAt ? F.ago(st.finishedAt) : null
             } };
           });
-      }, 'Runs in the background, so you can keep using the app.');
+      }, 'Runs in the background: you can keep using the app.');
   });
   // ---- Live Stats: pop-up listing the games followed live (from their match pages) and the APIs' usage; list badges
   //      come from the saved copy (no API calls) ----
