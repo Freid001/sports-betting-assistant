@@ -122,6 +122,43 @@ class GoalStatsTest {
     }
 
     @Test
+    void theSeasonStartsOnTheFirstOfJuly() {
+        java.time.ZoneId uk = java.time.ZoneId.of("Europe/London");
+        assertThat(GoalStats.seasonStart(java.time.LocalDate.of(2026, 11, 28)))
+                .isEqualTo(java.time.LocalDate.of(2026, 7, 1).atStartOfDay(uk).toInstant());
+        assertThat(GoalStats.seasonStart(java.time.LocalDate.of(2027, 6, 30)))
+                .as("still last season's").isEqualTo(java.time.LocalDate.of(2026, 7, 1).atStartOfDay(uk).toInstant());
+        assertThat(GoalStats.seasonStart(java.time.LocalDate.of(2027, 7, 1)))
+                .isEqualTo(java.time.LocalDate.of(2027, 7, 1).atStartOfDay(uk).toInstant());
+        assertThat(GoalStats.finished("FINISHED")).isTrue();
+        assertThat(GoalStats.finished("after_et")).isTrue();
+        assertThat(GoalStats.finished("AFTER_PEN")).isTrue();
+        assertThat(GoalStats.finished("POSTPONED")).isFalse();
+        assertThat(GoalStats.finished(null)).isFalse();
+    }
+
+    @Test
+    void gamesSavedBeforeTheWholeSeasonWasReadDontStopIt() {
+        // the newest page's games are saved already (e.g. by an older version), but the whole season was never read:
+        // it carries on to the next page, then remembers the season is complete
+        StringBuilder page = new StringBuilder("{\"data\":[");
+        for (int i = 0; i < GoalStats.PAGE; i++) {
+            page.append(i > 0 ? "," : "").append(game(2000 + i, "2026/2027", "FINISHED", "A", 1, "B", 2, "2026-11-01T15:00:00Z", "1-0", "0-0"));
+        }
+        page.append("],\"pagination\":{\"hasMore\":true}}");
+        api.answer(PL + "/results", 200, page.toString());
+        api.answer(PL + "/results", 200, "{\"data\":[],\"pagination\":{\"hasMore\":false}}");
+        assertThat(goal.saveResults("PL")).isEqualTo(2);
+        store.update("DELETE FROM refreshes WHERE name LIKE 'results-full/%'");   // as before the marker existed
+
+        api.answer(PL + "/results", 200, page.toString());
+        api.answer(PL + "/results", 200, "{\"data\":[],\"pagination\":{\"hasMore\":false}}");
+        assertThat(goal.saveResults("PL")).as("all saved, but not marked complete: reads on").isEqualTo(2);
+        api.answer(PL + "/results", 200, page.toString());
+        assertThat(goal.saveResults("PL")).as("now complete: the newest page is enough").isEqualTo(1);
+    }
+
+    @Test
     void aLongSeasonIsReadAPageAtATime() {
         StringBuilder page = new StringBuilder("{\"data\":[");
         for (int i = 0; i < GoalStats.PAGE; i++) {

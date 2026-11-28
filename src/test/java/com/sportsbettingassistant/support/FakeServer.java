@@ -87,6 +87,11 @@ public final class FakeServer implements AutoCloseable {
         return requests.stream().filter(r -> r.path().equals(path)).count();
     }
 
+    /** Every request so far, to any path. */
+    public int total() {
+        return requests.size();
+    }
+
     public Request last() {
         return requests.get(requests.size() - 1);
     }

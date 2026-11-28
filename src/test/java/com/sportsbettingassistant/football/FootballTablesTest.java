@@ -47,6 +47,25 @@ class FootballTablesTest {
     }
 
     @Test
+    void finishedGamesSavedFinishedAndWhoPlaysSoonComeFromTheSavedGames() {
+        String comp = "{\"competition\":{\"name\":\"Premier League\",\"type\":\"LEAGUE\"},\"matches\":[";
+        String soon = java.time.Instant.now().plus(java.time.Duration.ofDays(3)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
+        String later = java.time.Instant.now().plus(java.time.Duration.ofDays(40)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
+        tables.saveMatches("PL", "FINISHED", comp + result(1, "FINISHED", "2026-11-01T15:00:00Z", ARSENAL, SPURS, 2, 1) + ","
+                + result(2, "FINISHED", "2026-11-08T15:00:00Z", SPURS, ARSENAL, 0, 0) + "]}");
+        tables.saveMatches("PL", "SCHEDULED", comp + result(3, "TIMED", soon, ARSENAL, SPURS, null, null) + "]}");
+        tables.saveMatches("EL1", "SCHEDULED", comp + result(4, "TIMED", later, ARSENAL, SPURS, null, null) + "]}");
+
+        assertThat(tables.finishedGames("PL")).isEqualTo(2);
+        assertThat(tables.finishedGames("EL1")).isZero();
+        assertThat(tables.savedFinished(1)).isTrue();
+        assertThat(tables.savedFinished(3)).as("scheduled, not finished").isFalse();
+        assertThat(tables.savedFinished(99)).as("not saved").isFalse();
+        assertThat(tables.competitionsPlayingWithin(30)).containsExactly("PL");   // EL1's game is 40 days away
+        assertThat(tables.competitionsPlayingWithin(60)).containsExactly("EL1", "PL");
+    }
+
+    @Test
     void aResultCanBecomeAFixtureAndBackAndIsStoredOnce() {
         String comp = "{\"competition\":{\"name\":\"Premier League\",\"type\":\"LEAGUE\"},\"matches\":[";
         tables.saveMatches("PL", "SCHEDULED", comp + result(1, "TIMED", "2026-11-22T16:30:00Z", ARSENAL, SPURS, null, null) + "]}");

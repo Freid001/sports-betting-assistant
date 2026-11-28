@@ -147,6 +147,13 @@ class FootballStatsControllerTest {
     }
 
     @Test
+    void theRefreshEstimateIsServedWithoutCalls() {
+        assertThat(controller.refreshEstimate()).containsKeys("competitions", "active", "statsCalls", "squads", "players",
+                "gamesKnown", "calls");
+        assertThat(api.total()).as("no GOAL API calls").isZero();
+    }
+
+    @Test
     void refreshStatusIsReported() throws InterruptedException {
         assertThat(controller.refreshStatus().running).isFalse();
         assertThat(controller.startRefresh()).isNotNull();

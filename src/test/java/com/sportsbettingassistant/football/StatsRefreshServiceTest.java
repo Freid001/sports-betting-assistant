@@ -208,7 +208,27 @@ class StatsRefreshServiceTest {
                 + "\"utcDate\":\"" + kickoff + "\",\"status\":\"FINISHED\",\"homeTeam\":{\"id\":1,\"name\":\"Arsenal\"},"
                 + "\"awayTeam\":{\"id\":2,\"name\":\"Chelsea\"},\"score\":{\"fullTime\":{\"home\":2,\"away\":1},"
                 + "\"halfTime\":{\"home\":1,\"away\":0}}}]}");
-        assertThat(odds.readGames("soccer_epl", 30).orElseThrow()).contains("\"result\":\"2–1\"");
+        String later = java.time.Instant.now().plus(java.time.Duration.ofHours(20)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
+        tables.saveMatches("PL", "SCHEDULED", "{\"competition\":{\"code\":\"PL\",\"name\":\"Premier League\"},\"matches\":[{\"id\":7002,"
+                + "\"utcDate\":\"" + later + "\",\"status\":\"TIMED\",\"homeTeam\":{\"id\":2,\"name\":\"Chelsea\"},"
+                + "\"awayTeam\":{\"id\":1,\"name\":\"Arsenal\"}}]}");
+        String list = odds.readGames("soccer_epl", 30).orElseThrow();
+        assertThat(list).contains("\"result\":\"2–1\"");
+        assertThat(list.split("\"result\"", -1)).as("only the finished game has a score").hasSize(2);
+    }
+
+    @Test
+    void afterARefreshTheEstimateIsTheNormalRefresh() throws Exception {
+        premierLeagueHasFixtures();
+        premierLeagueAnswers(goalTeams("England", "England"));
+        api.answer("/teams/g1/players", 200, EMPTY);
+        api.answer("/teams/g2/players", 200, EMPTY);
+        stats.start();
+        waitUntilDone(stats);
+        Map<String, Object> e = stats.estimate();
+        // teams + fixtures (2), then results (1 now the season is saved) + table + scorers (2); squads just fetched
+        assertThat(e).containsEntry("gamesKnown", true).containsEntry("statsCalls", 3L).containsEntry("squads", 0)
+                .containsEntry("players", 0).containsEntry("calls", 5L);
     }
 
     @Test
