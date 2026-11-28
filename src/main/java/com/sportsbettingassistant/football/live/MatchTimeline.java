@@ -121,6 +121,18 @@ final class MatchTimeline {
      * (what happened, without the team's name: "dangerous attack")}. Oldest first.
      */
     static List<Map<String, Object>> commentaryLines(Map<String, Object> body, String home, String away) {
+        return commentaryLines(body, home, away, 2, new java.util.HashMap<>());
+    }
+
+    /**
+     * As above, with each line's half: GOAL API's clock runs on past 45:00 in the first half's stoppage time, so a line
+     * from 45:00 on is the first half's if it turned up in the first half or at half time (phase 1 when read), else the
+     * second's. halves: the half of each line seen before (kept between reads; new lines are added). Lines get half,
+     * minute (45+1' in the first half's stoppage time) and sec (half * 100000 + seconds on the clock, for the order).
+     * GOAL API's "Half time" line (at 45:00) goes after the whole first half.
+     */
+    static List<Map<String, Object>> commentaryLines(Map<String, Object> body, String home, String away, int phase,
+                                                     Map<String, Integer> halves) {
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> x : Json.maps(body.get("data"))) {
             String text = String.valueOf(x.get("text") == null ? "" : x.get("text")).trim();
@@ -148,10 +160,14 @@ final class MatchTimeline {
             String clock = String.valueOf(x.get("time"));
             String[] mmss = clock.split(":");
             int mm = GoalData.num(mmss[0]), ss = mmss.length == 2 ? GoalData.num(mmss[1]) : 0;
+            boolean halfTime = side == null && what.toLowerCase(java.util.Locale.ROOT).matches("half.?time.*|first half (ended|over).*");
+            int half = mm < 45 || halfTime ? 1 : halves.computeIfAbsent(clock + "|" + text + "|" + (player == null ? "" : player), k -> phase);
             Map<String, Object> l = new LinkedHashMap<>();
             l.put("clock", clock);
-            l.put("minute", (mm + 1 > 90 ? "90+" + (mm + 1 - 90) : String.valueOf(mm + 1)) + "'");
-            l.put("sec", mm * 60 + ss);
+            l.put("half", half);
+            l.put("minute", (half == 1 && mm >= 45 ? (mm == 45 && ss == 0 && halfTime ? "45" : "45+" + (mm - 44))
+                    : mm + 1 > 90 ? "90+" + (mm + 1 - 90) : String.valueOf(mm + 1)) + "'");
+            l.put("sec", halfTime ? 199_999 : half * 100_000 + mm * 60 + ss);
             l.put("side", side);
             l.put("player", player == null || player.isEmpty() ? null : player);
             l.put("kind", kind);

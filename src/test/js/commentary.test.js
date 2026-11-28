@@ -3,9 +3,9 @@ const assert = require('node:assert');
 const { load, settle } = require('./load-scripts');
 
 const LINES = [
-  { clock: '01:34', minute: "2'", sec: 94, side: 'away', player: 'N Jackson', kind: 'danger', text: 'dangerous attack' },
-  { clock: '02:16', minute: "3'", sec: 136, side: 'home', player: null, kind: 'possession', text: 'in possession' },
-  { clock: '45:00', minute: "46'", sec: 2700, side: null, player: null, kind: 'other', text: 'half time' }
+  { clock: '01:34', minute: "2'", sec: 100094, side: 'away', player: 'N Jackson', kind: 'danger', text: 'dangerous attack' },
+  { clock: '02:16', minute: "3'", sec: 100136, side: 'home', player: null, kind: 'possession', text: 'in possession' },
+  { clock: '45:00', minute: "45'", sec: 199999, side: null, player: null, kind: 'other', text: 'half time' }
 ];
 const OPTS = { team: s => (s === 'home' ? 'Ipswich' : 'Aston Villa'), photo: () => null };
 
@@ -15,7 +15,7 @@ test('Commentary: one thin line a moment, newest first: minute, team, what happe
   w.Commentary.render(box, LINES, OPTS);
   const rows = box.querySelectorAll('.cm-line');
   assert.equal(rows.length, 3);
-  assert.match(rows[0].textContent, /46'.*Half time/);
+  assert.match(rows[0].textContent, /45'.*Half time/);
   assert.match(rows[1].textContent, /3'.*Ipswich in possession/);
   assert.match(rows[2].textContent, /2'.*NJ.*Aston Villa dangerous attack · N Jackson/);   // initials without a photo
   assert.ok(rows[2].classList.contains('cm-danger'));
@@ -26,7 +26,7 @@ test('Commentary: only lines not seen before slide in, and the newest is marked 
   const w = load(['football-data.js', 'commentary.js']);
   const box = w.document.createElement('div');
   w.Commentary.render(box, LINES.slice(0, 2), OPTS);
-  const more = LINES.slice(0, 2).concat([{ clock: '03:10', minute: "4'", sec: 190, side: 'home', player: 'L Davis', kind: 'attack', text: 'attack' }]);
+  const more = LINES.slice(0, 2).concat([{ clock: '03:10', minute: "4'", sec: 100190, side: 'home', player: 'L Davis', kind: 'attack', text: 'attack' }]);
   assert.equal(w.Commentary.render(box, more, Object.assign({ live: true }, OPTS)), 1);
   const fresh = box.querySelectorAll('.cm-new');
   assert.equal(fresh.length, 1);
@@ -47,9 +47,9 @@ test('Commentary: the card reads the server\'s copy (no GOAL API call) and says 
 test('Commentary: the game\'s own goals (who scored), cards and subs go in at their minute; the bare "goal" line makes way', () => {
   const w = load(['football-data.js', 'commentary.js']);
   const lines = [
-    { clock: '15:40', minute: "16'", sec: 940, side: 'away', player: null, kind: 'goal', text: 'goal' },
-    { clock: '15:10', minute: "16'", sec: 910, side: 'away', player: 'J McGinn', kind: 'attack', text: 'attack' },
-    { clock: '17:05', minute: "18'", sec: 1025, side: 'home', player: null, kind: 'possession', text: 'in possession' }];
+    { clock: '15:40', minute: "16'", sec: 100940, side: 'away', player: null, kind: 'goal', text: 'goal' },
+    { clock: '15:10', minute: "16'", sec: 100910, side: 'away', player: 'J McGinn', kind: 'attack', text: 'attack' },
+    { clock: '17:05', minute: "18'", sec: 101025, side: 'home', player: null, kind: 'possession', text: 'in possession' }];
   const events = [
     { kind: 'goal', side: 'away', player: 'Alysson', score: '0–1', minute: "16'", elapsed: 16, half: 1, order: 101600, source: 'api' },
     { kind: 'yellow', side: 'away', player: 'B. Kamara', minute: "1'", elapsed: 1, half: 1, order: 100100, source: 'api' },
@@ -65,4 +65,19 @@ test('Commentary: the game\'s own goals (who scored), cards and subs go in at th
   assert.match(rows[3], /16'.*Aston Villa attack · J McGinn/);   // the goal came after the attack in that minute
   assert.match(rows[4], /1'.*Aston Villa yellow card · B\. Kamara/);
   assert.ok(!rows.some(r => /corner/i.test(r)), 'the counts spotted from the stats stay out');
+});
+
+test('Commentary: half time comes after the first half\'s stoppage time, and the second half after it', () => {
+  const w = load(['football-data.js', 'commentary.js']);
+  const box = w.document.createElement('div');
+  w.Commentary.render(box, [
+    { minute: "45'", sec: 199999, side: null, kind: 'other', text: 'Half time' },
+    { minute: "45+1'", sec: 102730, side: 'home', kind: 'possession', text: 'in possession' },
+    { minute: "46'", sec: 202710, side: 'away', kind: 'attack', text: 'attack' }],
+    Object.assign({ events: () => [{ kind: 'goal', side: 'away', player: 'Watkins', score: '1–3', minute: "45+2'", elapsed: 45, half: 1, order: 104504, source: 'api' }] }, OPTS));
+  const rows = box.querySelectorAll('.cm-line').map(r => r.textContent);
+  assert.match(rows[0], /46'.*Aston Villa attack/);
+  assert.match(rows[1], /Half time/);
+  assert.match(rows[2], /45\+2'.*goal · Watkins/);
+  assert.match(rows[3], /45\+1'.*Ipswich in possession/);
 });

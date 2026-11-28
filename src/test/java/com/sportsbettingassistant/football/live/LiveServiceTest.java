@@ -434,6 +434,25 @@ class LiveServiceTest {
     }
 
     @Test
+    void stoppageTimeLinesSeenInTheFirstHalfOrAtHalfTimeAreTheFirstHalfsAndHalfTimeComesAfterThem() {
+        var halves = new java.util.HashMap<String, Integer>();
+        var atHalfTime = MatchTimeline.commentaryLines(Json.parse("{\"data\":["
+                + "{\"time\":\"44:40\",\"text\":\"Aston Villa in possession\",\"state\":\"V Lindelof\"},"
+                + "{\"time\":\"45:00\",\"text\":\"Half time\",\"state\":\"\"},"
+                + "{\"time\":\"45:30\",\"text\":\"Ipswich in possession\",\"state\":\"\"}]}"), "Ipswich", "Aston Villa", 1, halves);
+        assertThat(atHalfTime).extracting(l -> l.get("minute")).containsExactly("45'", "45+1'", "45'");   // Half time last
+        assertThat(atHalfTime.get(2)).containsEntry("text", "Half time");
+
+        var secondHalf = MatchTimeline.commentaryLines(Json.parse("{\"data\":["
+                + "{\"time\":\"45:30\",\"text\":\"Ipswich in possession\",\"state\":\"\"},"
+                + "{\"time\":\"45:00\",\"text\":\"Half time\",\"state\":\"\"},"
+                + "{\"time\":\"45:20\",\"text\":\"Aston Villa attack\",\"state\":\"J McGinn\"}]}"), "Ipswich", "Aston Villa", 2, halves);
+        assertThat(secondHalf).extracting(l -> l.get("text")).containsExactly("in possession", "Half time", "attack");
+        assertThat(secondHalf.get(0)).containsEntry("half", 1).containsEntry("minute", "45+1'");   // seen at half time
+        assertThat(secondHalf.get(2)).containsEntry("half", 2).containsEntry("minute", "46'");     // new in the second half
+    }
+
+    @Test
     void commentaryLinesSayWhatHappenedWithoutTheTeamsName() {
         var lines = MatchTimeline.commentaryLines(Json.parse("{\"data\":["
                 + "{\"time\":\"16:05\",\"text\":\"Aston Villa goal\",\"state\":\"\"},"

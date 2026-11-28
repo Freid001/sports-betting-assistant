@@ -937,10 +937,30 @@ public class LiveService {
         return MatchTimeline.commentary(body, fx == null ? null : Json.text(fx.get("home")), fx == null ? null : Json.text(fx.get("away")));
     }
 
+    /** Each game's commentary lines seen so far and their half (see MatchTimeline.commentaryLines). */
+    private final Map<String, Map<String, Integer>> commentaryHalves = new java.util.HashMap<>();
+
+    /** 1 while the first half is being played or it's half time, else 2 (for the lines read now). */
+    static int phase(Map<String, Object> f) {
+        if (f == null) {
+            return 2;
+        }
+        String period = String.valueOf(f.get("period")).toUpperCase(java.util.Locale.ROOT);
+        if (GoalData.isHalfTime(f) || period.contains("FIRST") || period.contains("1ST")) {
+            return 1;
+        }
+        if (period.contains("SECOND") || period.contains("2ND") || GoalData.isFinished(f)) {
+            return 2;
+        }
+        int el = GoalData.num(Json.text(f.get("elapsed")));
+        return Json.yes(f.get("live")) && el > 0 && el <= 45 ? 1 : 2;
+    }
+
     private void keepCommentary(String id, Map<String, Object> body) {
         Map<String, Object> fx = fixtures.get(id);
         List<Map<String, Object>> lines = MatchTimeline.commentaryLines(body,
-                fx == null ? null : Json.text(fx.get("home")), fx == null ? null : Json.text(fx.get("away")));
+                fx == null ? null : Json.text(fx.get("home")), fx == null ? null : Json.text(fx.get("away")),
+                phase(fx), commentaryHalves.computeIfAbsent(id, k -> new java.util.HashMap<>()));
         if (!lines.isEmpty() || !commentary.containsKey(id)) {   // an empty answer mid-game: keep what we had
             commentary.put(id, lines);
             commentaryAt.put(id, Instant.now());

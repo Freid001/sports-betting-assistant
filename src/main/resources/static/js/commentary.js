@@ -122,7 +122,8 @@ var Commentary = (function () {
     own.forEach(function (e) {
       var o = e.order || 0, half = Math.floor(o / 100000), min = Math.floor((o % 100000) / 100), extra = Math.round((o % 100) / 2);
       var el = (min || e.elapsed || 0) + extra;   // 45+2' is the 47th minute
-      out.push({ minute: e.minute, sec: Math.max(0, el - 1) * 60 + 59 + (half === 2 && el <= 45 ? 2700 : 0), side: e.side,
+      // in the commentary's order: half * 100000 + seconds on GOAL API's clock (the end of the event's minute)
+      out.push({ minute: e.minute, sec: (half || e.half || 1) * 100000 + Math.max(0, el - 1) * 60 + 59, side: e.side,
                  player: e.player || null, kind: e.kind, official: true,
                  text: e.kind === 'goal' ? (e.score ? e.score : '') + (e.info ? ' (' + e.info + ')' : '')
                      : e.kind === 'sub' ? (e.info || '') : (e.info || '') });
