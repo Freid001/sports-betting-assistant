@@ -280,8 +280,11 @@ test('match card: with the timeline in the page header, the Load button goes the
   const usage = () => pop.querySelector('[data-pm-usage]').textContent;
   // (no saved result here: stats are 2 calls, 1 to find the game)
   assert.match(usage(), /^GOAL APIFree plan.*27 of 1,000 calls used today.*Estimated cost: 6 calls/, 'everything ticked: 2 + 3 + 1');
+  // tick tiles like Settings' Extra Markets: name and cost, Stats always ticked
   assert.deepEqual(pop.querySelectorAll('[data-pm-parts] .fw-semibold').map(x => x.textContent),
-    ['Stats', '2 calls', 'Goals, cards and subs', '3 calls', 'Commentary', '1 call']);
+    ['Stats2 calls', 'Goals, cards and subs3 calls', 'Commentary1 call']);
+  assert.ok(pop.querySelector('[data-pm-stats]').checked && pop.querySelector('[data-pm-stats]').disabled, 'Stats: always');
+  assert.equal(pop.querySelectorAll('[data-pm-parts] label').length, 3, 'each tile is its tick box\'s label');
   // untick goals, cards and subs: stats and commentary, 3 calls
   pop.querySelector('[data-pm-events]').click();
   assert.match(usage(), /Estimated cost: 3 calls/);
@@ -520,7 +523,7 @@ test('Post-Match Analysis: a game whose result Refresh Matches hasn\'t saved cos
   host.querySelectorAll('button')[1].click();
   await settle();
   const pop = w.document.getElementById('postMatchModal');
-  assert.match(pop.querySelector('[data-pm-parts]').textContent, /Its result isn't saved yet.*2 calls/);
+  assert.match(pop.querySelector('[data-pm-parts]').textContent, /^Stats2 calls.*Its result isn't saved yet/);
   assert.match(pop.querySelector('[data-pm-usage]').textContent, /Estimated cost: 6 calls/, '2 + 3 + 1');
 
   const saved = load(['football-data.js', 'live.js'], { routes: { '/api/football/live': state() } });

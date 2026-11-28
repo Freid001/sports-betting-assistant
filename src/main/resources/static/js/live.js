@@ -361,27 +361,29 @@ window.Live = (function () {
       body: '<div class="border rounded px-3 py-2 mb-3" style="font-size:1rem" data-pm-usage>Checking…</div><div class="row g-2" data-pm-parts></div>' });
     var choice = postMatchChoice(), usage = null;
     var parts = frame.q('data-pm-parts');
+    // each part as a tick tile, like Settings' Extra Markets: the whole tile ticks, its cost beside its name; Stats is
+    // always fetched (ticked, can't be unticked)
     POST_MATCH_PARTS.forEach(function (p) {
-      var col = el('div', 'col-md-4'), d = el('div', 'border rounded px-2 py-1 h-100 small d-flex flex-column');
-      var head = el('div', 'fw-semibold text-body');
-      if (p.always) {
-        head.textContent = p.title;
-      } else {   // a tick box with its title
-        var box = el('input', 'form-check-input me-1');
-        box.type = 'checkbox';
-        box.checked = !!choice[p.key];
-        box.setAttribute('data-pm-' + p.key, '');
-        box.addEventListener('change', function () { choice[p.key] = box.checked; drawUsage(); });
-        var lab = el('label', 'form-check-label', p.title);
-        lab.prepend(box);
-        head.appendChild(lab);
-      }
+      var col = el('div', 'col-md-4');
+      var tile = el('label', 'd-flex gap-2 border rounded px-2 py-1 h-100 small');
+      tile.htmlFor = 'pm-' + p.key;
+      tile.style.cursor = p.always ? 'default' : 'pointer';
+      var cb = el('input', 'form-check-input mt-1 flex-shrink-0');
+      cb.type = 'checkbox';
+      cb.id = 'pm-' + p.key;
+      cb.setAttribute('data-pm-' + p.key, '');
+      cb.checked = p.always || !!choice[p.key];
+      cb.disabled = !!p.always;
+      if (!p.always) cb.addEventListener('change', function () { choice[p.key] = cb.checked; drawUsage(); });
       var calls = p.key === 'stats' ? statsCalls(ev) : p.calls;
+      var name = el('div', 'fw-semibold text-body', p.title);
+      name.appendChild(el('span', 'text-muted small fw-normal ms-1', calls === 1 ? '1 call' : calls + ' calls'));
       var text = p.key === 'stats' && calls > 1
         ? p.text + ' Its result isn\'t saved yet (Refresh Matches since it finished), so 1 more call finds it.' : p.text;
-      d.append(head, el('div', 'text-muted mb-1', text),
-        el('div', 'fw-semibold text-body mt-auto pt-2', calls === 1 ? '1 call' : calls + ' calls'));
-      col.appendChild(d);
+      var words = el('div');
+      words.append(name, el('div', 'text-muted', text));
+      tile.append(cb, words);
+      col.appendChild(tile);
       parts.appendChild(col);
     });
     function drawUsage() {
