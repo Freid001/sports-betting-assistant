@@ -1,11 +1,11 @@
-// The Football page (templates/football.html): the match list by day, filters, Refresh Odds / Refresh Stats,
-// Live Stats. Needs football-data.js, live.js and favourites.js loaded first.
+// The Football page (templates/football.html): the match list by day, filters, Refresh Odds / Refresh Matches,
+// Watch Live. Needs football-data.js, live.js and favourites.js loaded first.
 (function () {
   var F = window.Football;
   var $ = function (id) { return document.getElementById(id); };
   var matches = [];
   var lastOddsAt = null; // most recent odds refresh, for the Refresh Odds pop-up
-  var lastStats = null;  // latest Refresh Stats status
+  var lastStats = null;  // latest Refresh Matches status
   var teamsByComp = {};
   var favs = [];           // favourite teams (saved on the server)
   var liveState = null;    // Live Stats (GOAL API): ticked games, scores and minutes as of the last refresh
@@ -14,7 +14,7 @@
   try { localStorage.removeItem('football-shortlist'); } catch (e) { /* old star shortlist, replaced by Favourites */ }
 
   function load() {
-    // only what's saved: opening the page calls no API (Refresh Stats and Refresh Odds do, when pressed)
+    // only what's saved: opening the page calls no API (Refresh Matches and Refresh Odds do, when pressed)
     return F.loadAll().then(function (data) {
       var ts = data.tournaments;
       var cached = ts.filter(function (t) { return t.cached; });
@@ -50,7 +50,7 @@
         var none = el('div', 'alert alert-light border');
         none.appendChild(el('div', 'fw-semibold', 'No upcoming matches'));
         var hint = el('div', 'small text-muted', 'Click ');
-        var go = el('a', 'text-muted', 'Refresh Stats');
+        var go = el('a', 'text-muted', 'Refresh Matches');
         go.href = '#';
         go.addEventListener('click', function (e) { e.preventDefault(); $('refreshStats').click(); });
         hint.appendChild(go);
@@ -329,13 +329,13 @@
 
   document.getElementById('navStake').appendChild(F.stakeInput(render));   // in the top banner
 
-  // ---- Refresh Stats: runs in the background on the server, we poll its progress ----
+  // ---- Refresh Matches: runs in the background on the server, we poll its progress ----
   var statsTimer = null;
   function showStats(st) {
     if (st.running) {
       var pct = st.total ? Math.round(100 * st.done / st.total) : 0;
       // Blue pop-up that stays (no ×, no time-out) until the refresh has finished
-      progress('stats', 'Refreshing stats from GOAL API: ' + st.done + ' of ~' + st.total + ' calls (' + pct + '%). ' +
+      progress('stats', 'Refreshing matches from GOAL API: ' + st.done + ' of ~' + st.total + ' calls (' + pct + '%). ' +
         (st.step ? st.step + '. ' : '') + 'You can keep using the app.');
       busy($('refreshStats'), true);
       if (!statsTimer) statsTimer = setInterval(pollStats, 2000);
@@ -343,9 +343,9 @@
     }
     if (statsTimer) {
       clearInterval(statsTimer); statsTimer = null;
-      notify(st.errors && st.errors.length ? 'Stats refreshed, but ' + st.errors.length + ' call(s) failed.' : 'Stats refreshed.',
+      notify(st.errors && st.errors.length ? 'Matches refreshed, but ' + st.errors.length + ' call(s) failed.' : 'Matches refreshed.',
              st.errors && st.errors.length ? 'warning' : 'success');
-      load();  // Refresh Stats brings in the upcoming matches, so show them
+      load();  // Refresh Matches brings in the upcoming matches, so show them
     }
     progress('stats', null);
     busy($('refreshStats'), false);
@@ -354,16 +354,16 @@
     F.getJson('/api/football/stats/refresh').then(showStats).catch(function () {});
   }
   $('refreshStats').addEventListener('click', function () {
-    confirmRefresh('Refresh Stats',
-      'Results, Tables and Top Scorers',
-      ['Results, form, league tables, top scorers and squads from GOAL API.',
-       'About 6 calls per competition, a few more per league its clubs play in, and 1 per squad the first time.',
+    confirmRefresh('Refresh Matches',
+      'Upcoming Matches, Results, Tables and Top Scorers',
+      ['The next 30 days of matches, plus results, form, league tables, top scorers and squads from GOAL API.',
+       '2 calls per competition, 3 more for those with games coming up, a few per league their clubs play in, and 1 per squad the first time.',
        'Runs in the background, so you can keep using the app.'],
       function () {
         var btn = $('refreshStats');
         busy(btn, true);
         F.sendJson('/api/football/stats/refresh').then(showStats)
-          .catch(function (e) { busy(btn, false); showError('Refresh Stats failed: ' + e.message); });
+          .catch(function (e) { busy(btn, false); showError('Refresh Matches failed: ' + e.message); });
       }, function () {
         return Promise.all([F.getJson('/api/football/stats/refresh').catch(function () { return {}; }),
                             F.getJson('/api/football/live').catch(function () { return {}; })])
@@ -405,7 +405,7 @@
       if (!Live.monitoring(s) && liveTimer) { clearInterval(liveTimer); liveTimer = null; }
     }).catch(function () { /* app not restarted yet, or no key: list works without it */ });
   }
-  /** Finished games in the list (last 14 days), and whether their stats are saved: Post-Match in the Live Stats pop-up. */
+  /** Finished games in the list (last 14 days), and whether their stats are saved: Post-Match in the Watch Live pop-up. */
   function finishedGames() {
     var now = Date.now();
     return matches.filter(function (m) {

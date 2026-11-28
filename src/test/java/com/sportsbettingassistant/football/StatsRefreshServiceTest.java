@@ -20,7 +20,7 @@ import com.sportsbettingassistant.support.FakeServer;
 import com.sportsbettingassistant.store.Store;
 import com.sportsbettingassistant.support.TempStore;
 
-/** Refresh Stats (which GOAL API calls it makes), league tables worked out from results, and a team's results. */
+/** Refresh Matches (which GOAL API calls it makes), league tables worked out from results, and a team's results. */
 class StatsRefreshServiceTest {
 
     static final String PL = "/leagues/" + Competitions.GOAL_LEAGUES.get("PL");
@@ -78,7 +78,7 @@ class StatsRefreshServiceTest {
 
     private boolean plFixtures;
 
-    /** GOAL API lists a Premier League game in the next 30 days, so Refresh Stats treats it as active. */
+    /** GOAL API lists a Premier League game in the next 30 days, so Refresh Matches treats it as active. */
     private void premierLeagueHasFixtures() {
         plFixtures = true;
     }

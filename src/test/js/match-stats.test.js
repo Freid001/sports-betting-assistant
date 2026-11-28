@@ -124,12 +124,12 @@ test('a team that is not in the saved teams (no id) makes no calls', () => {
   assert.equal($('form').textContent, 'No data available for this game.');
 });
 
-test('nothing saved yet asks for Refresh Stats; other errors are shown', async () => {
+test('nothing saved yet asks for Refresh Matches; other errors are shown', async () => {
   const notSaved = page({ '/api/football/data/teams/1/matches': { status: 404, body: { message: 'Not saved yet' } } },
     event('epl', 'Premier League'), SPURS, IPSWICH);
   await settle();
-  assert.equal(notSaved.box.textContent, 'Refresh Stats');
-  assert.equal(notSaved.$('form').textContent, 'Refresh Stats');
+  assert.equal(notSaved.box.textContent, 'Refresh Matches');
+  assert.equal(notSaved.$('form').textContent, 'Refresh Matches');
 
   const broken = page({ '/api/football/data/teams/1/matches': { status: 500, body: {} },
                         '/api/football/data/teams/2/matches': { matches: [] } },
@@ -165,7 +165,7 @@ test('head to head: fixture not found, not saved, or no meetings; and no scorers
   const notSaved = page(Object.assign({ '/api/football/data/matches/6/head2head': { status: 404, body: {} } }, base),
     event('epl', 'Premier League', 6), SPURS, IPSWICH);
   await settle();
-  assert.equal(notSaved.$('h2h').textContent, 'Refresh Stats');
+  assert.equal(notSaved.$('h2h').textContent, 'Refresh Matches');
 
   const none = page(Object.assign({
     '/api/football/data/matches/5/head2head': { aggregates: { numberOfMatches: 0 } } }, base),

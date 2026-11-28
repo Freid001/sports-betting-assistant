@@ -88,7 +88,7 @@ public class FootballController {
             Map<String, Object> t = new LinkedHashMap<>();
             t.put("name", OddsCacheService.footballName(key));
             t.put("key", key);
-            t.put("cached", cache.hasGames(key));   // GOAL API's games to list (Refresh Stats saves them)
+            t.put("cached", cache.hasGames(key));   // GOAL API's games to list (Refresh Matches saves them)
             out.add(t);
         }
         return out;

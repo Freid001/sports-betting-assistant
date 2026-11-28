@@ -133,7 +133,7 @@
       list.appendChild(card);
     });
     if (unchecked) {
-      list.appendChild(el('div', 'text-muted small', unchecked + ' game(s) couldn\'t be checked: not enough results saved (Refresh Stats on the Football page).'));
+      list.appendChild(el('div', 'text-muted small', unchecked + ' game(s) couldn\'t be checked: not enough results saved (Refresh Matches on the Football page).'));
     }
   }
 
@@ -170,7 +170,7 @@
       if (!rep.points.length) {
         box.appendChild(el('span', 'text-muted', (rep.pending ? rep.pending + ' prediction(s) logged, waiting for results. ' : 'Nothing logged yet. ') +
           'Predictions are saved when this page or a match page works them out before kick-off, and at each bet window of a ' +
-          'followed game. Once games are played and Refresh Stats brings in the results, they\'re scored here.'));
+          'followed game. Once games are played and Refresh Matches brings in the results, they\'re scored here.'));
         return;
       }
       var pc = function (x) { return x === null ? '–' : Math.round(x * 100) + '%'; };

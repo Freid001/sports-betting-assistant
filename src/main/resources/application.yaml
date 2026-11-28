@@ -35,7 +35,7 @@ odds-api:
       alternate_totals,btts,double_chance,draw_no_bet,correct_score,player_shots_on_target,
       player_goal_scorer_anytime,player_first_goal_scorer,player_to_score_or_assist
 
-# "Refresh Stats" (Football page): teams, results, fixtures, league tables, top scorers and squads from GOAL API,
+# "Refresh Matches" (Football page): teams, results, fixtures, league tables, top scorers and squads from GOAL API,
 # saved so match pages read the saved copies. Per competition with fixtures: about 6 calls (results are 100 a call);
 # per domestic league its clubs play in (e.g. Bundesliga for Bayern in the Champions League): about 3; then 1 per
 # squad of teams playing in the next 2 weeks (kept for a month). Head to head is 1 call the first time you open a
@@ -52,7 +52,7 @@ stats:
     - DED                   # Eredivisie
     - PPL                   # Primeira Liga
 
-# GOAL API: stats (Refresh Stats), badges, live scores and match stats. Free plan = 1,000 calls/day. Key: Settings page.
+# GOAL API: stats (Refresh Matches), badges, live scores and match stats. Free plan = 1,000 calls/day. Key: Settings page.
 # While ticked games are being played, every refresh costs 1 call per competition playing + 1 call per live game.
 goal-api:
   base-url: https://api.goal-api.com/v1

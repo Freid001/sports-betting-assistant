@@ -53,7 +53,7 @@ Requires **Java 25+** and **Maven 3.8+**. Node.js 22+ is only needed to run the 
    ```
    Use `mvn clean spring-boot:run` after Java or config changes (the app shows a green *Restart needed*
    pop-up when it spots them). Page and script changes only need a browser refresh.
-4. Open **http://localhost:8080**, then click **Refresh Odds** and **Refresh Stats** once to fill the pages.
+4. Open **http://localhost:8080**, then click **Refresh Odds** and **Refresh Matches** once to fill the pages.
 
 ## Run it as a desktop program (Windows)
 
@@ -92,13 +92,13 @@ building clears `target`.
 
 ## Data sources and limits
 
-All three are on their free plans. The pop-ups for **Refresh Odds**, **Refresh Stats** and **Live Stats**
+All three are on their free plans. The pop-ups for **Refresh Odds**, **Refresh Matches** and **Live Stats**
 show the plan, calls left, limit and reset time before anything is spent.
 
 | Source | Used for | Free plan | What uses calls |
 |---|---|---|---|
 | [The Odds API](https://the-odds-api.com/liveapi/guides/v4/) | Sky Bet, Betway, Paddy Power or William Hill odds | 500 credits / month | **Refresh Odds**: about 2 credits per tournament with fixtures (match result for every match; others are skipped for free). **Extra markets** (a tick box per market, each showing its cost): one request per match, up to 1 credit per ticked market per match |
-| [GOAL API](https://goal-api.com) | Results, tables, form, scorers, squads, head to head, badges; live scores and match stats | 1,000 calls / day | **Refresh Stats**: about 6 calls per tournament with fixtures, about 3 per domestic league its clubs play in, and 1 per squad (teams playing within 2 weeks, kept for a month); head to head: 1 call the first time a match is opened. Live: 1 call per tournament a day, then every 5 minutes 1 per followed game while it's on |
+| [GOAL API](https://goal-api.com) | Results, tables, form, scorers, squads, head to head, badges; live scores and match stats | 1,000 calls / day | **Refresh Matches**: about 6 calls per tournament with fixtures, about 3 per domestic league its clubs play in, and 1 per squad (teams playing within 2 weeks, kept for a month); head to head: 1 call the first time a match is opened. Live: 1 call per tournament a day, then every 5 minutes 1 per followed game while it's on |
 
 Notes:
 - **Bookmaker**: Refresh Odds starts with a Bookmaker switch: Sky Bet, Betway, Paddy Power or William Hill. It picks whose match result and extra markets are
@@ -169,7 +169,7 @@ Tables (created automatically; see `Store.java`):
 | `teams`, `competitions`, `competition_teams` | Clubs and countries with crests, which competition they're in |
 | `matches` | Results and fixtures (score, half-time, stage), indexed by team and competition |
 | `scorers` | Top scorers per competition, with each player's position |
-| `squads` | Each team's players and positions (Refresh Stats: teams playing in the next 2 weeks, kept for a month) |
+| `squads` | Each team's players and positions (Refresh Matches: teams playing in the next 2 weeks, kept for a month) |
 | `odds_fetches`, `odds_events`, `odds_prices`, `odds_extra_fetches` | Bookmaker odds: each refresh, its matches, every price (per bookmaker), and when each match's extra markets were fetched from each bookmaker |
 | `live_games`, `live_stats`, `live_stat_rows`, `live_players` | Live Stats: ticked games, scores, stats, shooters |
 | `favourites` | Your favourite teams |
@@ -190,7 +190,7 @@ src/main/java/com/sportsbettingassistant/
   SportsBettingAssistantApplication.java   starts the app
   controller/   Home (redirects to Football), AppStatus (Restart needed check)
   odds/         The Odds API client, saved odds and Refresh Odds
-  football/     GOAL API stats (GoalStats), Refresh Stats, tables, badges, Favourites, Competitions
+  football/     GOAL API stats (GoalStats), Refresh Matches, tables, badges, Favourites, Competitions
   football/live GOAL API client and Live Stats (refresh, xG estimate)
   json/         Shared JSON helpers and the bad-request handler
   store/        The SQLite database (Store.java)

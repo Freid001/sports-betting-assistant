@@ -1,5 +1,5 @@
 /**
- * Live Stats (GOAL API): the Live Stats pop-up, LIVE badges and the Live Match Stats card.
+ * Live Stats (GOAL API): the Watch Live pop-up, LIVE badges and the Live Match Stats card.
  * The server refreshes ticked games every few minutes while they are being played; pages only read
  * the saved copy (/api/football/live), which costs no API calls.
  */
@@ -111,7 +111,7 @@ window.Live = (function () {
     var on = monitoring(state);
     if (on && !dot) { dot = el('span', 'live-dot'); btn.prepend(dot); }
     if (!on && dot) dot.remove();
-    btn.title = on ? 'Live Stats on: following ' + state.tracked.length + ' game(s)' : 'Live Stats: no games followed';
+    btn.title = on ? 'Watch Live: following ' + state.tracked.length + ' game(s)' : 'Watch Live: no games followed';
   }
 
   function ukDate(d) { return new Date(d).toLocaleDateString('en-CA', { timeZone: 'Europe/London' }); }
@@ -124,7 +124,7 @@ window.Live = (function () {
 
   // ---- the pop-up ----
   /**
-   * The Live Stats pop-up (Football page): GOAL API calls left today, then two lists:
+   * The Watch Live pop-up (Football page): GOAL API calls left today, then two lists:
    *  - Live Games: games followed live (with the play button on their match pages), with their LIVE / FT badge.
    *  - Post-Match Games: finished games on the list (last 14 days), saved or not. Refresh loads the stats of the ones
    *    not saved yet (1 call per competition and day, 1 per game). No odds: finished games have none.
@@ -136,7 +136,7 @@ window.Live = (function () {
     var todo = finishedGames.filter(function (g) { return !g.saved; });
     modalEl.innerHTML =
       '<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable"><div class="modal-content">' +
-      '<div class="modal-header"><h2 class="modal-title h5">Live Stats</h2>' +
+      '<div class="modal-header"><h2 class="modal-title h5">Watch Live</h2>' +
       '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>' +
       '<div class="modal-body small"><div class="alert alert-info px-3 py-2 mb-3" data-status>Loading…</div>' +
       '<div data-live></div><div data-post-games></div></div>' +
@@ -151,8 +151,8 @@ window.Live = (function () {
       statusLines(q('data-status'), state);
       drawFollowed(q('data-live'), state);
     }).catch(function (e) {
-      q('data-status').textContent = 'Couldn\'t load Live Stats.';
-      notify('Couldn\'t load Live Stats: ' + e.message, 'danger');
+      q('data-status').textContent = 'Couldn\'t load the live games.';
+      notify('Couldn\'t load the live games: ' + e.message, 'danger');
     });
   }
   /** GOAL API calls Post-Match needs: 1 per competition and day, plus 1 per game. */
@@ -552,7 +552,7 @@ window.Live = (function () {
         : 'No timeline for this game: it\'s built while a game is followed live, so start following before kick-off.'));
     } else if (upTo.length) {
       view.appendChild(timelineBox(upTo, ev));
-    } else if (full) {   // the Live Stats pop-up, for a game with no timeline: who had shots
+    } else if (full) {   // the Watch Live pop-up, for a game with no timeline: who had shots
       var shots = shooters(full, true, ev);
       if (shots.childNodes.length) view.appendChild(shots);
     }

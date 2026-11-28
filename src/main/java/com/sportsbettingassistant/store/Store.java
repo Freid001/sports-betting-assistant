@@ -46,7 +46,7 @@ public class Store implements AutoCloseable {
 
     /** All tables. Times are milliseconds since 1970 (UTC) unless the column says _iso. */
     static final String SCHEMA = """
-        -- when something last finished: 'stats' (Refresh Stats), 'live', 'live-list', 'matches/PL/FINISHED'...
+        -- when something last finished: 'stats' (Refresh Matches), 'live', 'live-list', 'matches/PL/FINISHED'...
         CREATE TABLE IF NOT EXISTS refreshes (name TEXT PRIMARY KEY, finished_at INTEGER NOT NULL);
         -- app choices kept on the server, e.g. the bookmaker picked in Refresh Odds (pages and live odds both use it)
         CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT);
@@ -200,7 +200,7 @@ public class Store implements AutoCloseable {
             // 3: one identity per player. GOAL API numbers a player one way in squads and another in its scorer
             // lists: each is a row in player_sources ('goal' squad apiId, 'goal-scorer' playerKey) pointing at one
             // players row. Who plays for whom in team_players, season stats one row per stat (no JSON), scorers
-            // by player id (no copied names). Squads and scorers come back with the next Refresh Stats.
+            // by player id (no copied names). Squads and scorers come back with the next Refresh Matches.
             () -> """
                 CREATE TABLE players (id INTEGER PRIMARY KEY, name TEXT NOT NULL, position TEXT, age INTEGER, image TEXT);
                 CREATE TABLE player_sources (source TEXT NOT NULL, source_id TEXT NOT NULL,
@@ -572,7 +572,7 @@ public class Store implements AutoCloseable {
     /**
      * Clear Data: a backup copy of the database first ("…/sports-betting-assistant.before-clear-20261128-210512.db"),
      * then every table but KEPT_ON_CLEAR is emptied, at once. Each favourite team is kept by its name (matched to the
-     * new teams after Refresh Stats). Whatever keeps data in memory hears of it (DataCleared) and forgets it.
+     * new teams after Refresh Matches). Whatever keeps data in memory hears of it (DataCleared) and forgets it.
      * Returns the backup copy.
      */
     public synchronized Path clearData() {

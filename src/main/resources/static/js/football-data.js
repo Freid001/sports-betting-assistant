@@ -336,7 +336,7 @@ window.Football = (function () {
     canada: 'ca', japan: 'jp', 'south korea': 'kr', australia: 'au', morocco: 'ma', senegal: 'sn', nigeria: 'ng' };
 
   /**
-   * The blue box at the top of the Refresh Odds / Refresh Stats / Live Stats pop-ups, always the same rows:
+   * The blue box at the top of the Refresh Matches / Refresh Odds / Watch Live pop-ups, always the same rows:
    * API, Plan, Calls left, Limit, Resets, Last refreshed (plus an optional warning in red).
    * No API says which plan you're on, so the plan is worked out from the limit it reports.
    */

@@ -89,10 +89,10 @@ test('saving nothing says so, and failures are shown in red', async () => {
   assert.equal(down.w.notes[0].type, 'danger');
 });
 
-test('no saved teams yet points to Refresh Stats', async () => {
+test('no saved teams yet points to Refresh Matches', async () => {
   const { q } = open({ '/api/football/favourites': { teams: [] }, '/api/football/favourites/options': { groups: [] } });
   await settle();
-  assert.match(q('data-groups').textContent, /click Refresh Stats first/);
+  assert.match(q('data-groups').textContent, /click Refresh Matches first/);
 });
 
 test('find matches a favourite under any spelling, and nothing when there are none', async () => {

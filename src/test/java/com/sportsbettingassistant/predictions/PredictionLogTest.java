@@ -67,7 +67,7 @@ class PredictionLogTest {
 
     @Test
     void theResultComesFromItsGameOnceTheGameIsFinished() {
-        // Refresh Stats saved the fixture first (GOAL API's kick-off format differs a little)
+        // Refresh Matches saved the fixture first (GOAL API's kick-off format differs a little)
         store.update("INSERT INTO games (id, competition, kickoff_at, home_team_id, away_team_id, status) "
                 + "VALUES (9, 'PL', '2026-11-28T15:00:00.000Z', 1, 2, 'SCHEDULED')");
         log.save(prediction("PRE", 0.40), KO.minusSeconds(60));

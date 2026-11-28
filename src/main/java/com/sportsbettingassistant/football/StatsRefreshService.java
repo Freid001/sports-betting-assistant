@@ -15,7 +15,7 @@ import com.sportsbettingassistant.odds.OddsCacheService;
 import com.sportsbettingassistant.store.Store;
 
 /**
- * "Refresh Stats" on the Football page: fetches teams, season results, fixtures, league tables, top scorers and
+ * "Refresh Matches" on the Football page: fetches teams, season results, fixtures, league tables, top scorers and
  * squads from GOAL API (GoalStats) and saves them in the database tables (FootballTables). Runs in the
  * background; match pages then read the tables and make no calls (except head to head the first time).
  */
@@ -67,7 +67,7 @@ public class StatsRefreshService {
         return s;
     }
 
-    /** When Refresh Stats last finished, if it has. */
+    /** When Refresh Matches last finished, if it has. */
     public Optional<String> lastRefresh() {
         return store.refreshedAt("stats").map(Instant::toString);
     }

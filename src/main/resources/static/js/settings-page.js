@@ -857,7 +857,7 @@
         F.sendJson('/api/settings/storage/clear').then(function (r) {
           modal.hide();
           notify('Data cleared. Your keys, settings and favourites are kept; a backup copy is at ' + r.backup +
-            '. Next: Refresh Stats on the Football page.', 'success');
+            '. Next: Refresh Matches on the Football page.', 'success');
           drawStorage(r);
           usage();   // the usage boxes (no matches saved now)
         }).catch(function (e) { notify(e.message, 'danger'); })

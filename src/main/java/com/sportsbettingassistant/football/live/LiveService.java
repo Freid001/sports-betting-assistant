@@ -487,7 +487,7 @@ public class LiveService {
         }
     }
 
-    /** A finished game's score in games (so the prediction log has it before Refresh Stats brings it). */
+    /** A finished game's score in games (so the prediction log has it before Refresh Matches brings it). */
     private void saveResult(String id, Map<String, Object> f) {
         Long h = whole(f.get("homeScore")), a = whole(f.get("awayScore"));
         if (h == null || a == null) {

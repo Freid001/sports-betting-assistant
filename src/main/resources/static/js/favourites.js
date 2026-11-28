@@ -84,7 +84,7 @@ window.Favourites = (function () {
         });
         box.appendChild(grid);
       });
-      if (!any) box.appendChild(el('span', 'text-muted', groups.length ? 'No teams match that search.' : 'No teams saved yet: click Refresh Stats first.'));
+      if (!any) box.appendChild(el('span', 'text-muted', groups.length ? 'No teams match that search.' : 'No teams saved yet: click Refresh Matches first.'));
     }
     q('data-search').addEventListener('input', drawGroups);
     q('data-save').onclick = function () {

@@ -19,7 +19,7 @@ import com.sportsbettingassistant.json.Json;
 
 /**
  * Match-page stats (from GOAL API). Everything except head to head is saved by
- * "Refresh Stats" (StatsRefreshService) in the tables; these endpoints only read them.
+ * "Refresh Matches" (StatsRefreshService) in the tables; these endpoints only read them.
  * Head to head is one call the first time a match page needs it.
  */
 @RestController
@@ -41,7 +41,7 @@ public class FootballStatsController {
         this.tables = tables;
     }
 
-    // ---- Refresh Stats (background) ----
+    // ---- Refresh Matches (background) ----
 
     @PostMapping("/stats/refresh")
     public StatsRefreshService.Status startRefresh() {
@@ -62,7 +62,7 @@ public class FootballStatsController {
         return tables.teamResults(id).map(Json::ok).orElseGet(FootballStatsController::notSaved);
     }
 
-    /** A team's squad: every player and his position (saved by Refresh Stats; no calls). */
+    /** A team's squad: every player and his position (saved by Refresh Matches; no calls). */
     @GetMapping("/data/teams/{id}/squad")
     public ResponseEntity<String> teamSquad(@PathVariable long id) {
         return tables.squadJson(id).map(Json::ok).orElseGet(FootballStatsController::notSaved);
@@ -116,10 +116,10 @@ public class FootballStatsController {
                 : Json.ok("{\"aggregates\":{\"numberOfMatches\":0},\"matches\":[]}");
     }
 
-    /** 404 telling the page to click Refresh Stats. */
+    /** 404 telling the page to click Refresh Matches. */
     private static ResponseEntity<String> notSaved() {
         return Json.response(HttpStatus.NOT_FOUND,
-                "{\"message\":\"Refresh Stats\",\"notSaved\":true}");
+                "{\"message\":\"Refresh Matches\",\"notSaved\":true}");
     }
 
     private static void checkCode(String code) {

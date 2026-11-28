@@ -80,7 +80,7 @@
   // (drawn just after, so the Goals Profile table it adds a row to is there)
   ValueCheck.render = function (box, e, homeVenue, awayVenue) { views = { home: homeVenue, away: awayVenue }; setTimeout(draw, 0); };
   window.onTopScorers = function () { draw(); topScorers(); discipline(); };   // goalscorer checks need the scorer tables
-  // the stats couldn't load (e.g. Refresh Stats not run yet): Top Scorers says why, Recommended Bets says No Bet
+  // the stats couldn't load (e.g. Refresh Matches not run yet): Top Scorers says why, Recommended Bets says No Bet
   window.onNoStats = function (text) {
     noStats = true;
     $('topScorers').replaceChildren(el('span', 'text-muted', text));
@@ -444,7 +444,7 @@
 
   /**
    * A player's team and position: from the scorer tables (from the Top Scorers card), or else either team's squad
-   * (saved by Refresh Stats), so players who haven't scored yet get them too. Null if he's in neither.
+   * (saved by Refresh Matches), so players who haven't scored yet get them too. Null if he's in neither.
    */
   function scorerInfo(name) {
     var ts = window.TopScorers || {}, out = null;
@@ -465,7 +465,7 @@
   /**
    * Top Scorers, Top Foulers and Top Defenders: the top 10 players of both teams together, one table each like
    * Goalscorer (Player | Team | Pos | the numbers), names open the player pop-up. Scorers come from the scorer tables
-   * (and squads); fouls and defending from the squads' season stats (Refresh Stats). Waits for both teams.
+   * (and squads); fouls and defending from the squads' season stats (Refresh Matches). Waits for both teams.
    */
   function topScorers() {
     var ts = window.TopScorers || {};
@@ -482,7 +482,7 @@
       });
       return out;
     };
-    var noStats = 'No player stats yet: run Refresh Stats on the Football page.';
+    var noStats = 'No player stats yet: run Refresh Matches on the Football page.';
     // Top Scorers, with their shooting: goals and assists from the scorer tables, shots from the squads (GOAL API
     // gives total shots, not on target). Conversion only ranks players with 5+ shots, so 1 from 1 isn't top.
     var scorers = [];
@@ -1162,7 +1162,7 @@
     ];
     [[n[0], h], [n[1], w]].forEach(function (t) {
       var pr = t[1].profile;
-      if (!pr) { lines.push(t[0] + ': no squad stats (Refresh Stats), so recent goals only.'); return; }
+      if (!pr) { lines.push(t[0] + ': no squad stats (Refresh Matches), so recent goals only.'); return; }
       lines.push(t[0] + ' shots: ' + (t[1].shotsUsed ? pr.shotsPerGame.toFixed(1) + ' a game, blended ' + Math.round(C.SHOT_WEIGHT * 100) +
         '% with recent scoring (steadier than goals).' : 'not used (too many players without shots recorded in GOAL API).'));
       if (pr.keeperGoals !== null) lines.push(t[0] + ' keepers: shots faced suggest ' + pr.keeperGoals.toFixed(2) +
@@ -1430,7 +1430,7 @@
 
   /**
    * Discipline Profile: each team's season so far a game, side by side like Goals Profile: fouls, yellow cards,
-   * red cards, and penalties given away, from the squads' player stats (Refresh Stats). Prediction's Most cards and
+   * red cards, and penalties given away, from the squads' player stats (Refresh Matches). Prediction's Most cards and
    * Most fouls come from the same numbers.
    */
   function discipline() {
@@ -1450,7 +1450,7 @@
                 ['Penalties given away', 'penCommitted', 2]].map(function (d) {
       return { label: d[0], home: rate('home', d[1]), away: rate('away', d[1]), dp: d[2] };
     }).filter(function (r) { return r.home !== null || r.away !== null; });
-    if (!rows.length) { box.appendChild(el('span', 'text-muted', 'No player stats yet: run Refresh Stats on the Football page.')); return; }
+    if (!rows.length) { box.appendChild(el('span', 'text-muted', 'No player stats yet: run Refresh Matches on the Football page.')); return; }
     var t = el('table', 'table table-sm align-middle mb-0 stats-table profile-table');
     var hr = el('tr');
     hr.appendChild(el('th', 'text-start text-nowrap', shortTeam(ev.home_team)));
@@ -1500,7 +1500,7 @@
     ['predictedRow', 'shotsRow', 'injuredRow'].forEach(function (id) { var old = $(id); if (old) old.remove(); });
     var short = function (n) { return n.split(' ')[0]; };
     var inp = a.model.inputs || {}, hp = (inp.home || {}).profile, ap = (inp.away || {}).profile;
-    // The season data the model also uses (squad stats from Refresh Stats): shots per game and who's injured
+    // The season data the model also uses (squad stats from Refresh Matches): shots per game and who's injured
     function extraRow(id, text, tip, home, away) {
       var tr = el('tr');
       tr.id = id;
@@ -1668,7 +1668,7 @@
         },
         team: function (side) { var i = side === 'home' ? 0 : 1; return shortNames[i] || shortTeam(names[i]); },
         logo: function (side) { var i = side === 'home' ? 0 : 1; return teamsCache ? F.logo(teamsCache, names[i], 18, ids[i]) : null; },
-        photo: function (side, name) {   // from the squad (Refresh Stats), GOAL API's image server only
+        photo: function (side, name) {   // from the squad (Refresh Matches), GOAL API's image server only
           var p = squadOf(side).find(function (x) { return F.samePlayer(x.name, name); });
           var url = p && p.stats && p.stats.image;
           return /^https:\/\/media\.goal-api\.com\//.test(url || '') ? url : null;

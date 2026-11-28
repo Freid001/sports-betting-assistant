@@ -25,7 +25,7 @@ window.ValueCheck = (function () {
   function mean(arr, f) { return arr.length ? arr.reduce(function (t, v) { return t + f(v); }, 0) / arr.length : null; }
   var pois = F.pois, pmf = F.pmf, grid = F.grid, chanceTag = F.chanceTag, tagBadge = F.tagBadge;   // shared (football-data.js)
 
-  // ---- Team profile from the squad's season stats (GOAL API, saved by Refresh Stats) ----
+  // ---- Team profile from the squad's season stats (GOAL API, saved by Refresh Matches) ----
 
   var TEAM_SHOT_VALUE = 0.105;   // goals per shot, a typical league conversion (penalties included)
   var SOT_VALUE = 0.30;          // goals per shot on target faced, roughly

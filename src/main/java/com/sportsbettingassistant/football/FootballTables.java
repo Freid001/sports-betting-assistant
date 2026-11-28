@@ -465,7 +465,7 @@ public class FootballTables {
                     Map<String, Object> player = new LinkedHashMap<>();
                     player.put("id", rs.getLong("player_id"));   // our player id: the same in the squads
                     player.put("name", rs.getString("player"));
-                    player.put("position", rs.getString("position"));   // null until the next Refresh Stats
+                    player.put("position", rs.getString("position"));   // null until the next Refresh Matches
                     s.put("player", player);
                     Map<String, Object> team = new LinkedHashMap<>();
                     team.put("id", Store.longOrNull(rs, "team_id"));

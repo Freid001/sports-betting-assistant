@@ -116,7 +116,7 @@ public class PredictionLog {
     }
 
     /**
-     * Every prediction with its game's result once it's finished (from Refresh Stats, or the final score of a game
+     * Every prediction with its game's result once it's finished (from Refresh Matches, or the final score of a game
      * followed live), in the shape the pages sent it: [{matchId, point, kickoff, competition, home, away (as The Odds
      * API names them), homeTeamId, awayTeamId, version, confidence, minute, score, chances, view, ours, bookmaker, odds,
      * recommended, predictionRows, savedAt, result: {home, away, htHome, htAway} or null}], newest first.

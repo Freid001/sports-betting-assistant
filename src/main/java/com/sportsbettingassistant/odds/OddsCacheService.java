@@ -760,14 +760,14 @@ public class OddsCacheService {
 
     /**
      * The Football page's matches for one of my tournaments, in the same shape as {@link #read}: GOAL API's games
-     * (saved by Refresh Stats: its upcoming fixtures) from 12 hours ago to {@code days} ahead, each with our game id as
+     * (saved by Refresh Matches: its upcoming fixtures) from 12 hours ago to {@code days} ahead, each with our game id as
      * "id", The Odds API's id as "oddsId" and its saved odds when it's matched to an odds event (else no odds yet).
-     * Only GOAL API's games are listed: an odds event no game is matched to isn't (Refresh Stats brings the games).
+     * Only GOAL API's games are listed: an odds event no game is matched to isn't (Refresh Matches brings the games).
      * Empty if there are none. Free: nothing is fetched.
      */
     public Optional<String> readGames(String sport, int days) {
         OddsApiClient.safeId(sport);
-        games.linkOddsEvents();   // games saved by Refresh Stats since: matched to the odds events now
+        games.linkOddsEvents();   // games saved by Refresh Matches since: matched to the odds events now
         String code = com.sportsbettingassistant.football.Competitions.CODES.get(footballName(sport));
         Instant now = Instant.now();
         String from = now.minus(LIST_AFTER_KICKOFF).truncatedTo(ChronoUnit.SECONDS).toString();
@@ -821,7 +821,7 @@ public class OddsCacheService {
                 rs -> 1, code, from).isPresent();
     }
 
-    /** Whether a sport's saved odds have any matches (Refresh Stats only fetches for those). */
+    /** Whether a sport's saved odds have any matches (Refresh Matches only fetches for those). */
     public boolean hasFixtures(String sport) {
         return eventCount(sport) > 0;
     }

@@ -1,4 +1,4 @@
-// Match stats card: form, league positions, goals profile and head to head (GOAL API, saved by Refresh Stats and
+// Match stats card: form, league positions, goals profile and head to head (GOAL API, saved by Refresh Matches and
 // read through our /api/football/data endpoints). Needs football-data.js (window.Football).
 window.MatchStats = (function () {
   var F = window.Football, el = F.el;
@@ -120,7 +120,7 @@ window.MatchStats = (function () {
   function keyPlayers(box, team, comps, side) {
     box.appendChild(el('div', 'section-label', team.shortName || team.name));
     var list = el('div', 'text-muted', 'Loading…'); box.appendChild(list);
-    // The team's squad (saved by Refresh Stats) fills in positions the scorer tables leave out, and gives the
+    // The team's squad (saved by Refresh Matches) fills in positions the scorer tables leave out, and gives the
     // odds a team and position for players who haven't scored yet
     var squad = getJson('/api/football/data/teams/' + team.id + '/squad').then(function (d) {
       return (d.squad || []).map(function (p) {
@@ -206,7 +206,7 @@ window.MatchStats = (function () {
       top.forEach(function (p) {
         var tr = el('tr');
         var who = el('td', null, p.name);
-        if (p.position) {   // e.g. "Forward", once Refresh Stats has saved it
+        if (p.position) {   // e.g. "Forward", once Refresh Matches has saved it
           who.append(' ');
           who.appendChild(el('span', 'text-muted small', F.positionName(p.position)));
         }
@@ -220,7 +220,7 @@ window.MatchStats = (function () {
   }
 
   var NO_DATA = 'No data available for this game.';   // a team with no saved results
-  var NOT_SAVED = 'Refresh Stats';                     // nothing saved yet: Refresh Stats on the Football page
+  var NOT_SAVED = 'Refresh Matches';                     // nothing saved yet: Refresh Matches on the Football page
 
   function render(box, ev, homeTeam, awayTeam) {
     box.replaceChildren();

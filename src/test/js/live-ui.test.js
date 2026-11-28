@@ -19,16 +19,16 @@ test('LIVE badge shows the minute as of the last refresh and the score; FT when 
   assert.equal(Live.badge(fx('a', { status: 'FINISHED', homeScore: 'null' })).textContent, 'FT');
 });
 
-test('the Live Stats button gets a red dot while games are followed live', () => {
+test('the Watch Live button gets a red dot while games are followed live', () => {
   const w = load(['football-data.js', 'live.js']);
   const btn = w.document.createElement('button');
-  btn.textContent = 'Live Stats';
+  btn.textContent = 'Watch Live';
   w.Live.setButton(btn, state({ tracked: ['a'], fixtures: [fx('a')] }));
   assert.ok(btn.querySelector('.live-dot'));
   assert.match(btn.title, /following 1 game\(s\)/);
   w.Live.setButton(btn, state({ tracked: ['a'], fixtures: [fx('a', { status: 'FINISHED' })] }));
   assert.equal(btn.querySelector('.live-dot'), null);
-  assert.equal(btn.title, 'Live Stats: no games followed');
+  assert.equal(btn.title, 'Watch Live: no games followed');
 });
 
 test('getState explains when the app needs a restart', async () => {
