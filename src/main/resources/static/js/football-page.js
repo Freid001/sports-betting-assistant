@@ -368,7 +368,7 @@
   }
   $('refreshStats').addEventListener('click', function () {
     confirmRefresh('Refresh Matches',
-      'What it fetches',
+      null,
       [['Matches', 'The next 30 days, in your competitions'],
        ['Stats', 'Results, form, league tables and top scorers, for competitions with games coming up'],
        ['Squads', 'Players and their season stats, for teams playing in the next 2 weeks (each team at most every 3 days)']],
