@@ -54,6 +54,12 @@ public class FootballStatsController {
         return refresh.status();
     }
 
+    /** What Refresh Matches would cost now (no calls): competitions, those with games, squads due. */
+    @GetMapping("/stats/estimate")
+    public java.util.Map<String, Object> refreshEstimate() {
+        return refresh.estimate();
+    }
+
     // ---- Data for the match page ----
 
     /** A team's recent results, from the saved competition results (no calls). */

@@ -187,6 +187,20 @@ class StatsRefreshServiceTest {
     }
 
     @Test
+    void theEstimateCountsCompetitionsThenTheOnesWithGamesOnceMatchesAreSaved() throws Exception {
+        // nothing saved yet (after Clear Data): which have games isn't known, so stats counts every competition
+        assertThat(stats.estimate()).containsEntry("competitions", 1).containsEntry("active", 1L)
+                .containsEntry("squads", 0).containsEntry("gamesKnown", false).containsEntry("calls", 5L);
+        premierLeagueHasFixtures();
+        premierLeagueAnswers(goalTeams("England", "England"));
+        stats.start();
+        waitUntilDone(stats);
+        Map<String, Object> e = stats.estimate();
+        assertThat(e).containsEntry("competitions", 1).containsEntry("active", 1L).containsEntry("gamesKnown", true);
+        assertThat(api.count(PL + "/teams")).as("estimating makes no calls").isEqualTo(1);
+    }
+
+    @Test
     void theFootballPagesMatchesComeFromRefreshStatsWithoutAnyOddsSaved() throws Exception {
         premierLeagueHasFixtures();                       // no odds saved at all (after Clear Data, say)
         premierLeagueAnswers(goalTeams("England", "England"));

@@ -104,15 +104,50 @@ public class StatsRefreshService {
      * Per domestic league its clubs play in (e.g. Bundesliga for Bayern in the Champions League): results,
      * table (+ top scorers). Then squads of teams playing in the next 2 weeks (1 call each, kept for 3 days).
      */
+    /** My competitions GOAL API has (not only those with saved odds). */
+    private List<String> mine() {
+        List<String> mine = new ArrayList<>();
+        for (String sport : odds.tournaments()) {
+            String code = Competitions.CODES.get(OddsCacheService.footballName(sport));
+            if (code != null && Competitions.GOAL_LEAGUES.containsKey(code) && !mine.contains(code)) {
+                mine.add(code);
+            }
+        }
+        return mine;
+    }
+
+    /** Squads due: teams playing in the next 2 weeks whose squad is missing or older than 3 days. */
+    private List<Long> squadsDue() {
+        Instant soon = Instant.now();
+        return tables.teamsPlayingWithin(SQUAD_DAYS).stream()
+                .filter(id -> tables.squadSavedAt(id).map(t -> t.isBefore(soon.minus(SQUAD_KEEP))).orElse(true))
+                .filter(id -> tables.goalId(id).isPresent())
+                .toList();
+    }
+
+    /**
+     * What a refresh would cost now, from what's saved (no calls): competitions (2 calls each), those with games in the
+     * next 30 days (3 more each) and squads due (1 each). Before any matches are saved, which competitions have games
+     * and which squads are due isn't known yet (gamesKnown false): stats counts all of them, squads 0.
+     */
+    public Map<String, Object> estimate() {
+        List<String> mine = mine();
+        List<String> playing = tables.competitionsPlayingWithin(30);
+        boolean known = !playing.isEmpty();
+        long active = known ? mine.stream().filter(playing::contains).count() : mine.size();
+        int squads = known ? squadsDue().size() : 0;
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("competitions", mine.size());
+        out.put("active", active);
+        out.put("squads", squads);
+        out.put("gamesKnown", known);
+        out.put("calls", mine.size() * 2 + active * 3 + squads);
+        return out;
+    }
+
     private void run(Status s) {
         try {
-            List<String> mine = new ArrayList<>();   // my competitions GOAL API has (not only those with saved odds)
-            for (String sport : odds.tournaments()) {
-                String code = Competitions.CODES.get(OddsCacheService.footballName(sport));
-                if (code != null && Competitions.GOAL_LEAGUES.containsKey(code) && !mine.contains(code)) {
-                    mine.add(code);
-                }
-            }
+            List<String> mine = mine();
             s.total = mine.size() * 2;
             List<String> active = new ArrayList<>();   // those with games in the next 30 days
             for (String code : mine) {
@@ -150,11 +185,7 @@ public class StatsRefreshService {
 
             // Squads (players, positions and each player's games and goals so far) of the teams playing in the next
             // 2 weeks; fetched again after 3 days so the goals stay current. 1 call per team.
-            Instant soon = Instant.now();
-            List<Long> squads = tables.teamsPlayingWithin(SQUAD_DAYS).stream()
-                    .filter(id -> tables.squadSavedAt(id).map(t -> t.isBefore(soon.minus(SQUAD_KEEP))).orElse(true))
-                    .filter(id -> tables.goalId(id).isPresent())
-                    .toList();
+            List<Long> squads = squadsDue();
             s.total += squads.size();
             int n = 0;
             for (long id : squads) {

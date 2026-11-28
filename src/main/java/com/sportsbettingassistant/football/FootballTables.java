@@ -212,6 +212,14 @@ public class FootballTables {
                 rs -> rs.getLong(1), now.toString(), now.plus(java.time.Duration.ofDays(days)).toString());
     }
 
+    /** Competitions with a saved fixture (SCHEDULED or TIMED) kicking off between now and {@code days} from now. */
+    public List<String> competitionsPlayingWithin(int days) {
+        Instant now = Instant.now();
+        return store.query("SELECT DISTINCT competition FROM games WHERE status IN ('SCHEDULED', 'TIMED') "
+                        + "AND kickoff_at >= ? AND kickoff_at <= ? ORDER BY competition",
+                rs -> rs.getString(1), now.toString(), now.plus(java.time.Duration.ofDays(days)).toString());
+    }
+
     /** A player's role: "position" (e.g. "Attacker"), or "section" (e.g. "Centre-Forward") when position is empty. */
     static String position(Map<String, Object> player) {
         String position = Json.text(player.get("position"));
