@@ -445,11 +445,11 @@
     var talk = m && commentaryOn;
     var perRefresh = m ? 2 + (talk ? 1 : 0) : 0;
     var perMatch = !m ? 0 : Math.round((110 / m + 95 / m + 2 + 17 + 1 + (talk ? 95 / m + 1 : 0)) / 10) * 10;
-    // one API: its name and Low / Medium / High; its allowance used (bar); what a followed match costs and how many
-    // more the allowance left covers
-    function api(name, now, cost, perMatchCost, per, level) {
-      var d = el('div', 'mb-2');
-      var head = el('div', 'd-flex align-items-baseline gap-2');
+    // one API: its name and Low / Medium / High, then a small table: what each thing costs, per match, and how many
+    // matches the allowance covers (and how many more what's left of it covers)
+    function api(name, level, rows) {
+      var d = el('div', 'col-md-6');
+      var head = el('div', 'd-flex align-items-baseline gap-2 mb-1');
       head.appendChild(el('span', 'fw-semibold me-auto text-body', name));
       if (level) {
         var b = el('span', 'badge flex-shrink-0 ' + level[1], level[0]);
@@ -457,19 +457,39 @@
         head.appendChild(b);
       }
       d.appendChild(head);
-      var left = now && perMatchCost ? Math.floor(now.left / perMatchCost) : null;   // (its usage bar: under the key)
-      d.appendChild(el('div', 'mt-1', cost +
-        (left !== null ? ' · enough for about ' + left + ' more ' + per : '')));
+      var t = el('table', 'table table-sm table-borderless mb-0 small'), tb = el('tbody');
+      rows.forEach(function (r) {
+        if (!r) return;
+        var tr = el('tr');
+        tr.appendChild(el('td', 'ps-0 py-0 text-nowrap', r[0]));
+        var v = el('td', 'py-0 w-100' + (r[2] ? ' fw-semibold text-body' : ''), r[1]);
+        tr.appendChild(v);
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb);
+      d.appendChild(t);
       return d;
     }
-    box.replaceChildren(el('div', 'fw-semibold mb-2 text-body', 'Predicted API usage per match'),
-      api('The Odds API', actual.odds, pre + ' credit' + (pre === 1 ? '' : 's') + ' before kick-off + ' + odds + ' per bet window' +
-        (odds ? ' (' + oddsSplit[0] + ' match result + ' + oddsSplit[1] + ' extra market' + (oddsSplit[1] === 1 ? '' : 's') + ')' : '') +
-        ' × ' + windows + ' bet window' + (windows === 1 ? '' : 's') + ' = ' + oddsTotal + howMany(oddsTotal, (limits || {}).odds, 'a month'),
-        oddsTotal, 'this month', usageLevel(oddsTotal, (limits || {}).odds, 60, 25, 'a month', 'credits')),
-      api('GOAL API', actual.goal, perRefresh + ' call' + (perRefresh === 1 ? '' : 's') + ' per data refresh' +
-        (m ? ' + 1 per event (goal, card, sub etc.)' : '') + ' = about ' + perMatch + howMany(perMatch, (limits || {}).goal, 'a day'),
-        perMatch, 'today', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls')));
+    var pl = function (n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); };
+    var many = function (perMatchCost, allowance, per, now, perLeft) {
+      if (!perMatchCost || !allowance) return null;
+      var n = Math.floor(allowance / perMatchCost), more = now ? Math.floor(now.left / perMatchCost) : null;
+      return ['Matches', 'about ' + n + ' ' + per + (more !== null ? ' · ' + more + ' more ' + perLeft : '')];
+    };
+    var grid = el('div', 'row g-3');
+    grid.append(
+      api('The Odds API', usageLevel(oddsTotal, (limits || {}).odds, 60, 25, 'a month', 'credits'), [
+        ['Before kick-off', pl(pre, 'credit')],
+        ['Per bet window', pl(odds, 'credit') + (odds ? ' (' + oddsSplit[0] + ' match result + ' + pl(oddsSplit[1], 'extra market') + ')' : '')],
+        ['Bet windows', '× ' + windows],
+        ['Per match', pl(oddsTotal, 'credit'), true],
+        many(oddsTotal, (limits || {}).odds, 'a month', actual.odds, 'this month')]),
+      api('GOAL API', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
+        ['Per data refresh', pl(perRefresh, 'call') + (m ? ' (score, stats' + (talk ? ', commentary' : '') + ')' : '')],
+        ['Per event', m ? '1 call (goal, card, sub etc.)' : '0 calls'],
+        ['Per match', 'about ' + pl(perMatch, 'call'), true],
+        many(perMatch, (limits || {}).goal, 'a day', actual.goal, 'today')]));
+    box.replaceChildren(el('div', 'fw-semibold mb-2 text-body', 'Predicted API usage per match'), grid);
   }
 
   /**
