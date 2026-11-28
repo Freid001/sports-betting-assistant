@@ -98,23 +98,32 @@ public class StatsRefreshService {
     }
 
     /**
-     * Per competition with fixtures: teams, results (1-3 calls), fixtures, league table and top scorers.
+     * Each of my competitions GOAL API has: its teams and the next 30 days' fixtures (2 calls; these are the Football
+     * page's matches). Then for each with games coming up: results (1-3 calls), league table and top scorers (one
+     * out of season costs just the 2).
      * Per domestic league its clubs play in (e.g. Bundesliga for Bayern in the Champions League): results,
      * table (+ top scorers). Then squads of teams playing in the next 2 weeks (1 call each, kept for 3 days).
      */
     private void run(Status s) {
         try {
-            List<String> active = new ArrayList<>();
+            List<String> mine = new ArrayList<>();   // my competitions GOAL API has (not only those with saved odds)
             for (String sport : odds.tournaments()) {
                 String code = Competitions.CODES.get(OddsCacheService.footballName(sport));
-                if (code != null && odds.hasFixtures(sport) && !active.contains(code)) {
+                if (code != null && Competitions.GOAL_LEAGUES.containsKey(code) && !mine.contains(code)) {
+                    mine.add(code);
+                }
+            }
+            s.total = mine.size() * 2;
+            List<String> active = new ArrayList<>();   // those with games in the next 30 days
+            for (String code : mine) {
+                call(s, "Teams in " + code, () -> { goal.saveTeams(code); return 1; });
+                int[] coming = {0};
+                call(s, "Fixtures in " + code, () -> { coming[0] = goal.saveFixtures(code); return 1; });
+                if (coming[0] > 0) {
                     active.add(code);
                 }
             }
-            s.total = active.size() * 5;
-            for (String code : active) {
-                call(s, "Teams in " + code, () -> { goal.saveTeams(code); return 1; });
-            }
+            s.total += active.size() * 3;
             List<String> needed = new ArrayList<>();
             for (String code : active) {
                 for (String country : tables.countries(code)) {
@@ -128,7 +137,6 @@ public class StatsRefreshService {
 
             for (String code : active) {
                 call(s, "Results in " + code, () -> goal.saveResults(code));
-                call(s, "Fixtures in " + code, () -> { goal.saveFixtures(code); return 1; });
                 call(s, "Table for " + code, () -> { goal.saveStandings(code); return 1; });
                 call(s, "Top scorers in " + code, () -> { goal.saveScorers(code); return 1; });
             }

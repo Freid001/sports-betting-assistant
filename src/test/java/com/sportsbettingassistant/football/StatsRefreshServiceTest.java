@@ -76,11 +76,18 @@ class StatsRefreshServiceTest {
                 + "\"score\":{\"fullTime\":" + score + "}}";
     }
 
-    /** Odds saved for the Premier League with one fixture, so Refresh Stats treats it as active. */
+    private boolean plFixtures;
+
+    /** GOAL API lists a Premier League game in the next 30 days, so Refresh Stats treats it as active. */
     private void premierLeagueHasFixtures() {
-        odds.save("soccer_epl", "2026-11-19T12:00:00Z", 30, "h2h", "skybet", "2",
-                "[{\"id\":\"e1\",\"commence_time\":\"2026-11-21T15:00:00Z\",\"home_team\":\"A\",\"away_team\":\"B\"}]");
+        plFixtures = true;
     }
+
+    /** One upcoming game in GOAL API's fixtures shape. */
+    private static final String ONE_FIXTURE = "{\"data\":[{\"id\":\"f1\",\"apiId\":\"9001\",\"kickoffUtc\":\""
+            + java.time.Instant.now().plus(java.time.Duration.ofDays(3)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
+            + "\",\"homeTeamId\":\"g1\",\"awayTeamId\":\"g2\",\"homeTeamName\":\"Club 1\",\"awayTeamName\":\"Club 2\","
+            + "\"teamHomeBadge\":\"https://b/1_club.jpg\",\"teamAwayBadge\":\"https://b/2_club.jpg\",\"matchStatus\":\"Not Started\"}]}";
 
     /** GOAL API's team list: team i is "g{i}", id i, from the given country. */
     private static String goalTeams(String... countries) {
@@ -97,7 +104,7 @@ class StatsRefreshServiceTest {
     private void premierLeagueAnswers(String teams) {
         api.answer(PL + "/teams", 200, teams);
         api.answer(PL + "/results", 200, EMPTY);
-        api.answer(PL + "/fixtures", 200, EMPTY);
+        api.answer(PL + "/fixtures", 200, plFixtures ? ONE_FIXTURE : EMPTY);
         api.answer(PL + "/standings", 200, EMPTY);
         api.answer(PL + "/top-scorers", 200, EMPTY);
     }
@@ -157,22 +164,36 @@ class StatsRefreshServiceTest {
 
         StatsRefreshService.Status s = stats.status();
         assertThat(s.running).isFalse();
-        assertThat(s.total).isEqualTo(8);   // PL: teams, results, fixtures, table, scorers; BL1: results, table, scorers
-        assertThat(s.done).isEqualTo(8);
+        // PL: teams, fixtures, results, table, scorers; BL1: results, table, scorers; the 2 teams' squads (playing soon)
+        assertThat(s.total).isEqualTo(10);
+        assertThat(s.done).isEqualTo(10);
         assertThat(s.step).isEqualTo("Done");
-        assertThat(s.errors).hasSize(1);
-        assertThat(s.errors.get(0)).startsWith("Top scorers in BL1: ").contains("403");
+        assertThat(s.errors).anyMatch(e -> e.startsWith("Top scorers in BL1: ") && e.contains("403"));   // (the squads: no answer here)
         assertThat(api.count(PL + "/results")).isEqualTo(1);
         assertThat(stats.lastRefresh()).isPresent();
         assertThat(store.refreshedAt("stats")).isPresent();
     }
 
     @Test
-    void competitionsWithoutFixturesAreSkipped() throws Exception {
+    void aCompetitionWithNoGamesComingUpCostsJustItsTeamsAndFixtures() throws Exception {
+        premierLeagueAnswers(EMPTY);   // GOAL API lists no game in the next 30 days (out of season)
         assertThat(stats.start()).isTrue();
         waitUntilDone(stats);
-        assertThat(stats.status().total).isZero();
-        assertThat(api.requests).isEmpty();
+        assertThat(stats.status().total).isEqualTo(2);
+        assertThat(api.count(PL + "/teams")).isEqualTo(1);
+        assertThat(api.count(PL + "/fixtures")).isEqualTo(1);
+        assertThat(api.count(PL + "/results")).isZero();
+        assertThat(api.count(PL + "/standings")).isZero();
+    }
+
+    @Test
+    void theFootballPagesMatchesComeFromRefreshStatsWithoutAnyOddsSaved() throws Exception {
+        premierLeagueHasFixtures();                       // no odds saved at all (after Clear Data, say)
+        premierLeagueAnswers(goalTeams("England", "England"));
+        stats.start();
+        waitUntilDone(stats);
+        assertThat(odds.hasGames("soccer_epl")).isTrue();
+        assertThat(odds.readGames("soccer_epl", 30).orElseThrow()).contains("\"game_id\":").contains("\"oddsId\":null");
     }
 
     @Test
@@ -215,7 +236,7 @@ class StatsRefreshServiceTest {
         api.answer(PD + "/standings", 200, EMPTY);
         fewer.start();
         waitUntilDone(fewer);
-        assertThat(fewer.status().total).isEqualTo(7);   // PL x 5 + La Liga results and table (listed once)
+        assertThat(fewer.status().total).isEqualTo(9);   // PL x 5 + La Liga results and table (listed once) + 2 squads
         assertThat(api.count(PD + "/top-scorers")).isZero();
     }
 

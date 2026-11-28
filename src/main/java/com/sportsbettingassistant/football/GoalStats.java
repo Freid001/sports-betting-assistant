@@ -98,8 +98,8 @@ public class GoalStats {
         return calls;
     }
 
-    /** The next 30 days' fixtures (1 call). */
-    public void saveFixtures(String code) {
+    /** The next 30 days' fixtures (1 call). Returns how many there are. */
+    public int saveFixtures(String code) {
         LocalDate today = LocalDate.now(UK);
         List<Map<String, Object>> rows = new ArrayList<>();
         for (Map<String, Object> m : data(get("/leagues/" + league(code) + "/fixtures", Map.of(
@@ -109,6 +109,7 @@ public class GoalStats {
             }
         }
         tables.saveMatches(code, "SCHEDULED", matchesJson(code, rows, "SCHEDULED"));
+        return rows.size();
     }
 
     /** The league table, with every game this season (1 call). Nothing is saved if GOAL API has no table. */
