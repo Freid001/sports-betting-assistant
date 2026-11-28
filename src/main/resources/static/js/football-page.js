@@ -50,7 +50,7 @@
         var none = el('div', 'alert alert-light border');
         none.appendChild(el('div', 'fw-semibold', 'No upcoming matches'));
         var hint = el('div', 'small text-muted', 'Click ');
-        var go = el('a', 'text-muted', "'Refresh Stats'");
+        var go = el('a', 'text-muted', 'Refresh Stats');
         go.href = '#';
         go.addEventListener('click', function (e) { e.preventDefault(); $('refreshStats').click(); });
         hint.appendChild(go);
