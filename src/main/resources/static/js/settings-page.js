@@ -341,7 +341,8 @@
         });
         t.appendChild(tb2);
         // Odds Refresh off: nothing is spent during games, so no totals, just that
-        costCell.replaceChildren(window.LIVE_ODDS === false ? el('div', 'text-muted', 'Odds refresh is off: no credits spent during games.') : t);
+        costCell.replaceChildren(window.LIVE_ODDS === false || !liveRefreshNow
+          ? el('div', 'text-muted', (liveRefreshNow ? 'Odds refresh' : 'Data refresh') + ' is off: no credits spent during games.') : t);
         if (window.LIVE_ODDS !== false && !windows) costCell.appendChild(el('div', 'text-muted small mt-1', 'No bet windows picked, so none of this is spent.'));
         // always, at the top: what Refresh Odds (Football page) costs per match before kick-off: 1 per ticked extra
         // market (Home / Draw / Away is 2 per competition, for all its matches in one go)
@@ -358,7 +359,9 @@
         pre.appendChild(pb);
         costCell.prepend(pre);
         // the same total next to Odds Refresh (General card), while it's on
-        $('liveOddsNote').textContent = window.LIVE_ODDS === false
+        $('liveOddsNote').textContent = !liveRefreshNow
+          ? 'No bookmaker\'s in-play odds while data refresh is off · 0 Odds API credits per refresh'
+          : window.LIVE_ODDS === false
           ? 'No bookmaker\'s in-play odds · 0 Odds API credits per refresh'
           : 'Refreshes the bookmaker\'s in-play odds during each bet window · ' + perWindow + ' Odds API credit' +
             (perWindow === 1 ? '' : 's') + ' per refresh · ' + windows * perWindow + ' per match';
@@ -447,6 +450,8 @@
     function note(m) {
       liveRefreshNow = m;
       commentaryNote();   // its cost follows this rate
+      oddsButtons();      // no data refresh: no bet windows, so no in-play odds either
+      if (window.redrawLiveOddsCost) window.redrawLiveOddsCost();
       // a match: about 95 minutes of play and 15 of half time. Each refresh: the score and the stats (2 calls); at
       // half time only the score. Goals, cards and subs: 1 call when one needs its name (about 17 a match).
       var perMatch = Math.round((110 / (m || 1) + 95 / (m || 1) + 2 + 17 + 1) / 10) * 10;
@@ -492,6 +497,18 @@
       : !m ? 'No running commentary while data refresh is off · 0 GOAL API calls per refresh'
       : 'Reads the running commentary at each data refresh · 1 GOAL API call per refresh · about ' + Math.round(95 / m + 1) + ' per match';
   }
+  /**
+   * Data refresh off: there are no bet windows, so the Odds Refresh toggle shows Off and can't be changed (what was
+   * picked is kept, and comes back when data refresh is switched on again).
+   */
+  function oddsButtons() {
+    ['on', 'off'].forEach(function (k) {
+      var input = document.getElementById('live-odds-' + k);
+      if (!input) return;
+      input.disabled = !liveRefreshNow;
+      input.checked = !liveRefreshNow ? k === 'off' : (k === 'on') === (window.LIVE_ODDS !== false);
+    });
+  }
   /** Odds Refresh: On (at each bet window) | Off buttons, like Stake Bar. */
   function liveOdds(current) {
     window.LIVE_ODDS = current;
@@ -510,6 +527,7 @@
       label.htmlFor = input.id;
       group.append(input, label);
     });
+    oddsButtons();
   }
   /** Bet Windows: 30' HT 60' 80', each on or off (any number); the Odds card's Cost counts the ones picked. */
   var ALL_WINDOWS = ['30', 'HT', '60', '80'];
