@@ -181,6 +181,13 @@
     modal.show();
   }
 
+  // the Bookmaker set to Off in Settings: no odds are fetched, so Refresh Odds can't be pressed
+  F.getJson('/api/settings').then(function (s) {
+    if (s.odds !== false) return;
+    $('refresh').disabled = true;
+    $('refresh').title = 'Odds are off in Settings (Bookmaker: Off): no odds are fetched';
+  }).catch(function () {});
+
   $('refresh').addEventListener('click', function () {
     var btn = this;
     var all = allMarketsOption();

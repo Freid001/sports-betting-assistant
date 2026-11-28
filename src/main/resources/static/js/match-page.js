@@ -1114,6 +1114,12 @@
    * window would) right now, and shows them on the LIVE view: Markets and Recommended Bets use them (not saved on the
    * server, so the bet windows are untouched; gone on reload).
    */
+  // the Bookmaker set to Off in Settings: no odds are fetched
+  F.getJson('/api/settings').then(function (st) {
+    if (st.odds !== false) return;
+    $('testLiveOdds').disabled = true;
+    $('testLiveOdds').title = 'Odds are off in Settings (Bookmaker: Off)';
+  }).catch(function () {});
   $('testLiveOdds').addEventListener('click', function () {
     var btn = this;
     if (!ev) return;

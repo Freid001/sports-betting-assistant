@@ -43,6 +43,20 @@ public class OddsCacheService {
 
     private final com.sportsbettingassistant.football.Games games;
 
+    private com.sportsbettingassistant.settings.SettingsService settings;   // the Bookmaker's Off: no odds fetched
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSettings(com.sportsbettingassistant.settings.SettingsService settings) {
+        this.settings = settings;
+    }
+
+    /** Odds are off in Settings (the Bookmaker's Off): nothing that spends credits is asked for. */
+    private void requireOdds() {
+        if (settings != null && !settings.oddsOn()) {
+            throw new IllegalStateException("Odds are off in Settings (Bookmaker: Off), so no Odds API credits are spent.");
+        }
+    }
+
     public OddsCacheService(OddsApiClient client, Store store, Environment env) {
         this.client = client;
         this.store = store;
@@ -77,6 +91,7 @@ public class OddsCacheService {
      * (/sports) is free, so inactive tournaments cost nothing. Returns a JSON summary.
      */
     public String refreshAll(String markets, String bookmakers, int days) {
+        requireOdds();
         ResponseEntity<String> sports = client.get("/sports", Map.of());
         if (!sports.getStatusCode().is2xxSuccessful()) {
             throw new IllegalStateException("Could not load the sports list: " + sports.getBody());
@@ -112,6 +127,7 @@ public class OddsCacheService {
      * Cost = number of markets x regions (up to 10 bookmakers count as one region).
      */
     public ResponseEntity<String> refresh(String sport, String markets, String bookmakers, int days) {
+        requireOdds();
         OddsApiClient.safeId(sport);
         markets = checkList(markets, "markets");
         bookmakers = checkList(bookmakers, "bookmakers");
@@ -379,6 +395,7 @@ public class OddsCacheService {
     /** The same, for just the matches with these event ids (e.g. ones a favourite team plays in); null means all. */
     public Map<String, Object> refreshExtras(String sport, int days, String bookmaker, List<String> markets,
                                              java.util.Collection<String> onlyIds) {
+        requireOdds();
         OddsApiClient.safeId(sport);
         if (onlyIds != null) {
             onlyIds.forEach(OddsApiClient::safeId);
@@ -484,6 +501,7 @@ public class OddsCacheService {
     }
 
     private Map<String, Object> fetchLive(String sport, String eventId, String bookmaker, String point, List<String> only, boolean save) {
+        requireOdds();
         OddsApiClient.safeId(sport);
         OddsApiClient.safeId(eventId);
         if (save && !LIVE_POINTS.contains(point)) {

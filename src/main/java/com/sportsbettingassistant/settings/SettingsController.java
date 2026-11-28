@@ -102,6 +102,7 @@ public class SettingsController {
         out.put("liveRefresh", settings.liveRefreshMinutes());
         out.put("liveCommentary", settings.liveCommentary());
         out.put("liveOdds", settings.liveOdds());
+        out.put("odds", settings.oddsOn());
         out.put("betWindows", settings.betWindows());
         List<Map<String, Object>> themes = new ArrayList<>();
         SettingsService.THEMES.forEach(t -> themes.add(t.toMap()));   // as maps: Json.write doesn't write records
@@ -199,6 +200,14 @@ public class SettingsController {
     public ResponseEntity<String> liveCommentary(@RequestParam boolean on) {
         settings.setLiveCommentary(on);
         return Json.ok(Map.of("liveCommentary", on));
+    }
+
+    /** The Bookmaker's Off (on=false): no odds are fetched and no Odds API credits spent; saved odds still show. */
+    @PostMapping("/api/settings/odds")
+    @ResponseBody
+    public ResponseEntity<String> odds(@RequestParam boolean on) {
+        settings.setOddsOn(on);
+        return Json.ok(Map.of("odds", on));
     }
 
     @PostMapping("/api/settings/live-odds")

@@ -31,7 +31,7 @@ public class LiveOddsAtPoints {
 
     @EventListener
     public void onPoint(LiveService.PointSaved p) {
-        if (settings != null && (!settings.liveOdds() || !settings.betWindows().contains(p.point()))) {
+        if (settings != null && (!settings.oddsOn() || !settings.liveOdds() || !settings.betWindows().contains(p.point()))) {
             return;   // switched off, or not one of the bet windows picked in Settings: no credits spent
         }
         Thread.startVirtualThread(() -> fetchWithRetries(p, RETRIES, RETRY_EVERY));   // not inside the Live Stats refresh (it holds its lock)

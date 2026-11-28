@@ -112,6 +112,13 @@ class SettingsServiceTest {
     }
 
     @Test
+    void oddsAreOnUntilTheBookmakerIsSetToOff() {
+        assertThat(settings.oddsOn()).isTrue();
+        settings.setOddsOn(false);
+        assertThat(new SettingsService(store, null).oddsOn()).isFalse();
+    }
+
+    @Test
     void liveCommentaryIsOnUntilSwitchedOff() {
         assertThat(settings.liveCommentary()).isTrue();
         settings.setLiveCommentary(false);

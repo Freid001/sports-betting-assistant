@@ -265,6 +265,17 @@ public class SettingsService {
         saveOn("live-commentary", on);
     }
 
+    // ---------------------------------------------------------------- Odds (the Bookmaker's Off)
+
+    /** Odds: on unless the Bookmaker is set to Off in Settings; off, no Odds API credits are spent at all. */
+    public boolean oddsOn() {
+        return isOn("odds");
+    }
+
+    public void setOddsOn(boolean on) {
+        saveOn("odds", on);
+    }
+
     /** Live Odds: the bookmaker's in-play odds at each timeline point of a followed game (on unless off). */
     public boolean liveOdds() {
         return isOn("live-odds");

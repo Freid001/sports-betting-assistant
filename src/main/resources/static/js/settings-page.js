@@ -279,8 +279,10 @@
                  F.getJson('/api/odds/cache/extra-markets'), F.refreshOptions(),
                  // saved fixtures and favourites, for the Cost row (no API calls)
                  F.loadAll().then(function (d) { return d.matches; }).catch(function () { return []; }),
-                 Favourites.load().catch(function () { return []; })]).then(function (r) {
+                 Favourites.load().catch(function () { return []; }),
+                 F.getJson('/api/settings').catch(function () { return {}; })]).then(function (r) {
       var book = r[0], offered = r[1] || {}, opts = r[2], matches = r[3], favs = r[4];
+      window.ODDS_ON = (r[5] || {}).odds !== false;   // the Bookmaker's Off
       var soon = matches.filter(function (m) {
         var t = new Date(m.commence_time).getTime();
         return t > Date.now() && t < Date.now() + 30 * 86400000;
@@ -364,7 +366,9 @@
         oddsPerWindow = perWindow;
         oddsSplit = [result.cb.checked ? 1 : 0, ticked.length, mainLine];
         liveUsage();
-        $('liveOddsNote').textContent = !liveRefreshNow
+        $('liveOddsNote').textContent = !oddsOn()
+          ? 'No in-play odds while the bookmaker is off · 0 Odds API credits per refresh'
+          : !liveRefreshNow
           ? 'No bookmaker\'s in-play odds while data refresh is off · 0 Odds API credits per refresh'
           : window.LIVE_ODDS === false
           ? 'No bookmaker\'s in-play odds · 0 Odds API credits per refresh'
@@ -383,13 +387,19 @@
       // each tick's cost: a press of Refresh Odds, and (Live Odds on) each bet window of a followed game
       function update() {
         cost();
+        bookNote.textContent = oddsOn() ? 'Which bookmaker\'s odds the app uses, including live odds.'
+          : 'No odds are fetched and no Odds API credits spent. Odds already saved still show.';
+        // the bookmaker off: nothing below can be picked
+        document.querySelectorAll('input[name="extraScope"]').forEach(function (i) { i.disabled = !oddsOn(); });
+        result.cb.disabled = !oddsOn();
+        result.row.classList.toggle('opacity-50', !oddsOn());
         var live = window.LIVE_ODDS !== false;
         result.note.textContent = '· 2 credits per competition' + (live ? ', 1 per bet window' : '');
         var has = offered[book] || [], name = F.bookmakerName(book);
         rows.forEach(function (x) {
           var ok = has.indexOf(x.key) >= 0;
-          x.cb.disabled = opts.scope === 'off' || !ok;
-          x.row.classList.toggle('opacity-50', opts.scope === 'off' || !ok);
+          x.cb.disabled = !oddsOn() || opts.scope === 'off' || !ok;
+          x.row.classList.toggle('opacity-50', !oddsOn() || opts.scope === 'off' || !ok);
           x.note.textContent = ok ? '· 1 credit per match' + (live ? ', and per bet window' : '') : '· not at ' + name;
         });
       }
@@ -398,10 +408,21 @@
       table.appendChild(tb);
 
       var bookCell = row(tb, 'Bookmaker');
+      // Off: no odds are fetched at all (no Odds API credits); the bookmaker picked before is kept for when it's back
       bookCell.appendChild(toggle('bookmaker',
-        Object.keys(offered).map(function (k) { return [k, F.bookmakerName(k)]; }), book,
-        function (v) { book = v; F.setBookmaker(v); update(); }));
-      bookCell.appendChild(el('div', 'text-muted small mt-1', 'Which bookmaker\'s odds the app uses, including live odds.'));
+        Object.keys(offered).map(function (k) { return [k, F.bookmakerName(k)]; }).concat([['off', 'Off']]),
+        oddsOn() ? book : 'off',
+        function (v) {
+          var wasOn = oddsOn();
+          window.ODDS_ON = v !== 'off';
+          if (v !== 'off') { book = v; F.setBookmaker(v); }
+          if (wasOn !== oddsOn()) {
+            F.sendJson('/api/settings/odds?on=' + oddsOn()).catch(function (e) { notify(e.message, 'danger'); });
+          }
+          update(); oddsButtons(); windowButtons(); liveUsage();
+        }));
+      var bookNote = el('div', 'text-muted small mt-1');
+      bookCell.appendChild(bookNote);
 
       // Extra Markets: which matches get them (its own row), then every tick box together
       var extraCell = row(tb, 'Extra Markets');
@@ -438,6 +459,8 @@
 
   var liveRefreshNow = 5;   // the Data Refresh picked (Live Commentary follows it)
   var oddsPerWindow = null; // Odds API credits per bet window, from the Odds card's ticked markets
+  /** Odds on: the Bookmaker isn't set to Off (window.ODDS_ON, from Settings). */
+  function oddsOn() { return window.ODDS_ON !== false; }
   var oddsSplit = [0, 0, 0]; // of them: [match result (Home / Draw / Away), extra markets, the main goal line]
   var preMatchScope = 'all'; // Refresh Odds' extra markets for: all matches, favourite teams only ('favs') or none ('off')
   var preMatchCredits = 0;  // Refresh Odds before kick-off, per match: 1 per ticked extra market (match result: per competition)
@@ -450,8 +473,8 @@
     var box = $('liveUsage');
     if (!box) return;
     var m = liveRefreshNow, windows = m ? (window.BET_WINDOWS || []).length : 0;
-    var odds = m && window.LIVE_ODDS !== false && oddsPerWindow != null ? oddsPerWindow : 0;
-    var pre = preMatchCredits || 0, oddsTotal = pre + odds * windows;
+    var odds = m && window.LIVE_ODDS !== false && oddsOn() && oddsPerWindow != null ? oddsPerWindow : 0;
+    var pre = oddsOn() ? preMatchCredits || 0 : 0, oddsTotal = pre + odds * windows;
     var talk = m && commentaryOn;
     var perRefresh = m ? 2 + (talk ? 1 : 0) : 0;
     var perMatch = !m ? 0 : Math.round((110 / m + 95 / m + 2 + 17 + 1 + (talk ? 95 / m + 1 : 0)) / 10) * 10;
@@ -492,7 +515,8 @@
     };
     var grid = el('div', 'row g-3');
     grid.append(
-      api('The Odds API', usageLevel(oddsTotal, (limits || {}).odds, 60, 25, 'a month', 'credits'), [
+      api('The Odds API', usageLevel(oddsTotal, (limits || {}).odds, 60, 25, 'a month', 'credits'), !oddsOn()
+        ? [['Bookmaker', 'Off · no odds fetched'], ['Per match', '0 credits', true]] : [
         // Refresh Odds' extra markets: for every match, favourite teams' matches only, or none
         ['Before kick-off', preMatchScope === 'off' ? '0 credits (extra markets off)'
           : pl(pre, 'credit') + (pre ? ' (' + pl(pre, 'extra market') + (preMatchScope === 'favs' ? ', favourite teams only' : '') + ')' : '')],
@@ -605,8 +629,9 @@
     ['on', 'off'].forEach(function (k) {
       var input = document.getElementById('live-odds-' + k);
       if (!input) return;
-      input.disabled = !liveRefreshNow;
-      input.checked = !liveRefreshNow ? k === 'off' : (k === 'on') === (window.LIVE_ODDS !== false);
+      var locked = !liveRefreshNow || !oddsOn();   // no data refresh, or the bookmaker is Off
+      input.disabled = locked;
+      input.checked = locked ? k === 'off' : (k === 'on') === (window.LIVE_ODDS !== false);
     });
   }
   /** Live Odds: On (at each bet window) | Off buttons, like Stake Bar. */
@@ -638,7 +663,7 @@
    * none picked and can't be changed (what was picked is kept, and comes back when both are on again).
    */
   function windowButtons() {
-    var on = !!liveRefreshNow && window.LIVE_ODDS !== false;
+    var on = !!liveRefreshNow && window.LIVE_ODDS !== false && oddsOn();
     ALL_WINDOWS.forEach(function (w) {
       var input = document.getElementById('window-' + w);
       if (!input) return;
@@ -647,7 +672,7 @@
     });
     var note = $('betWindowsNote');
     if (note) note.textContent = on ? 'The points in a followed game where the in-play odds are fetched. Pick any.'
-      : 'No bet windows while ' + (liveRefreshNow ? 'live odds are' : 'data refresh is') + ' off.';
+      : 'No bet windows while ' + (!liveRefreshNow ? 'data refresh is' : !oddsOn() ? 'the bookmaker is' : 'live odds are') + ' off.';
   }
   function betWindows(current) {
     window.BET_WINDOWS = current.slice();
@@ -673,6 +698,7 @@
   F.getJson('/api/settings').then(function (s) {
     liveRefresh(s.liveRefresh != null ? s.liveRefresh : 5);
     liveCommentary(s.liveCommentary !== false);
+    window.ODDS_ON = s.odds !== false;   // the Bookmaker's Off
     liveOdds(s.liveOdds !== false);
     betWindows(s.betWindows || ALL_WINDOWS);
   }).catch(function () { liveRefresh(5); liveCommentary(true); liveOdds(true); betWindows(ALL_WINDOWS); });

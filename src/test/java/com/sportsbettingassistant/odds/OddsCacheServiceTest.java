@@ -138,6 +138,27 @@ class OddsCacheServiceTest {
     }
 
     @Test
+    void withTheBookmakerOffNoOddsAreAskedForButTheFreeMatchListStillWorks() {
+        var settings = new com.sportsbettingassistant.settings.SettingsService(store, tmp.resolve("no-such.env"));
+        cache.setSettings(settings);
+        settings.setOddsOn(false);
+        api.answer("/sports", 200, SPORTS);
+        api.answer("/sports/soccer_epl/events", 200, "[]");
+
+        assertThatThrownBy(() -> cache.refresh("soccer_epl", "h2h", "skybet", 30)).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Odds are off");
+        assertThatThrownBy(() -> cache.refreshAll("h2h", "skybet", 30)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> cache.refreshLive("soccer_epl", "e1", "skybet", "HT")).isInstanceOf(IllegalStateException.class);
+        assertThat(api.count("/sports/soccer_epl/odds")).isZero();
+        assertThat(api.count("/sports/soccer_epl/events/e1/odds")).isZero();
+        assertThat(cache.listMatches(30, true)).isNotEmpty();                         // free: still listed
+
+        settings.setOddsOn(true);
+        api.answer("/sports/soccer_epl/odds", 200, EVENTS, Map.of("x-requests-last", "1"));
+        assertThat(cache.refresh("soccer_epl", "h2h", "skybet", 30).getStatusCode().is2xxSuccessful()).isTrue();
+    }
+
+    @Test
     void refreshAllStopsIfTheSportsListFails() {
         api.answer("/sports", 401, "{\"message\":\"bad key\"}");
         assertThatThrownBy(() -> cache.refreshAll("h2h", "skybet", 30)).isInstanceOf(IllegalStateException.class)
