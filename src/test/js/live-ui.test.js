@@ -276,7 +276,8 @@ test('match card: with the timeline in the page header, the Load button goes the
   w.Live.setTimelineHost(host);
   await w.Live.renderCard(box, foot, state(), { sport_key: 'soccer_epl', home_team: 'Tottenham Hotspur', away_team: 'Ipswich Town', commence_time: past });
   assert.equal(box.querySelector('button'), null);
-  host.querySelector('button').click();
+  assert.deepEqual(host.querySelectorAll('button').map(b => b.textContent), ['Pre-Match', 'Post-Match'], 'played: Pre-Match stays');
+  host.querySelectorAll('button')[1].click();
   await settle();
   assert.deepEqual(host.querySelectorAll('button').map(b => b.textContent), ['Pre-Match', 'FT']);
 });

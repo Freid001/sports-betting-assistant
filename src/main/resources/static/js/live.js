@@ -395,7 +395,8 @@ window.Live = (function () {
   function notFollowed(box, footLeft, ev, state) {
     var started = new Date(ev.commence_time).getTime() <= Date.now();
     var played = new Date(ev.commence_time).getTime() < Date.now() - 2 * 3600000;
-    cards(started);
+    // played and not loaded: the pre-match cards stay (Pre-Match), with Post-Match beside it to load the game's stats
+    cards(started && !(played && tournamentOf(ev) && timelineHost));
     box.replaceChildren(el('div', 'text-muted', started ? 'No Live Stats' : 'Match Not Started'));
     hostsSay(started ? 'No Live Stats' : 'Match Not Started');
     footLeft.textContent = '';
@@ -424,7 +425,16 @@ window.Live = (function () {
           notify('Couldn\'t load the game\'s stats: ' + e.message, 'danger');
         });
       };
-      putTimeline(box, btn);   // where the timeline goes once it's loaded
+      if (timelineHost) {
+        var row = el('div', 'd-flex justify-content-center flex-wrap gap-1 mb-2 live-timeline');
+        var preBtn = el('button', 'btn btn-sm btn-outline-theme active', periodLabel('PRE'));
+        preBtn.type = 'button';
+        preBtn.setAttribute('data-period', 'PRE');
+        row.append(preBtn, btn);
+        timelineHost.replaceChildren(row);
+      } else {
+        putTimeline(box, btn);   // where the timeline goes once it's loaded
+      }
     } else if (timelineHost) {
       timelineHost.replaceChildren();
     }
