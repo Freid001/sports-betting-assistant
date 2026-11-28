@@ -448,15 +448,49 @@
     var talk = m && commentaryOn;
     var perRefresh = m ? 2 + (talk ? 1 : 0) : 0;
     var perMatch = !m ? 0 : Math.round((110 / m + 95 / m + 2 + 17 + 1 + (talk ? 95 / m + 1 : 0)) / 10) * 10;
-    var line = function (name, text) {
-      var d = el('div'); d.appendChild(el('span', 'fw-semibold', name + ': ')); d.appendChild(document.createTextNode(text)); return d;
+    var line = function (name, text, level) {
+      var d = el('div', 'd-flex align-items-baseline gap-2 flex-wrap');
+      if (level) {
+        var b = el('span', 'badge ' + level[1], level[0]);
+        b.title = level[2];
+        d.appendChild(b);
+      }
+      var t = el('span'); t.appendChild(el('span', 'fw-semibold', name + ': ')); t.appendChild(document.createTextNode(text));
+      d.appendChild(t);
+      return d;
     };
     box.replaceChildren(el('div', 'fw-semibold mb-1', 'Usage per followed match'),
       line('Odds API', odds + ' credit' + (odds === 1 ? '' : 's') + ' per bet window × ' + windows + ' bet window' +
-        (windows === 1 ? '' : 's') + ' · ' + odds * windows + ' per match'),
+        (windows === 1 ? '' : 's') + ' · ' + odds * windows + ' per match',
+        usageLevel(odds * windows, (limits || {}).odds, 60, 25, 'a month', 'credits')),
       line('GOAL API', perRefresh + ' call' + (perRefresh === 1 ? '' : 's') + ' per data refresh' +
-        (m ? ' + 1 per event (goal, card, sub etc.)' : '') + ' · about ' + perMatch + ' per match'));
+        (m ? ' + 1 per event (goal, card, sub etc.)' : '') + ' · about ' + perMatch + ' per match',
+        usageLevel(perMatch, (limits || {}).goal, 5, 3, 'a day', 'calls')));
   }
+  /**
+   * Low / Medium / High: how many followed matches the allowance covers at these settings (green: low or more;
+   * yellow: between; red: fewer than mid). [label, colour, tooltip], or null if the allowance isn't known.
+   */
+  function usageLevel(perMatch, allowance, low, mid, per, unit) {
+    if (!perMatch) return ['None', 'text-bg-secondary', 'Nothing used during games'];
+    if (!allowance) return null;
+    var matches = Math.floor(allowance / perMatch);
+    var tip = 'About ' + matches + ' followed match' + (matches === 1 ? '' : 'es') + ' ' + per + ' on your ' +
+      allowance.toLocaleString() + ' ' + unit;
+    return matches >= low ? ['Low', 'text-bg-success', tip] : matches >= mid ? ['Medium', 'text-bg-warning', tip] : ['High', 'text-bg-danger', tip];
+  }
+  // the allowances: GOAL API's calls a day (from the app's last count, no call) and The Odds API's credits a month
+  // (used + left, from the same free check the API Keys card makes)
+  var limits = { goal: null, odds: null };
+  F.getJson('/api/football/live').then(function (st) {
+    limits.goal = parseInt((st.usage || {}).limit, 10) || null;
+    liveUsage();
+  }).catch(function () {});
+  F.getJson('/api/odds/cache/quota').then(function (q) {
+    var total = (parseInt(q.remaining, 10) || 0) + (parseInt(q.used, 10) || 0);
+    limits.odds = total || null;
+    liveUsage();
+  }).catch(function () {});
   /** Data Refresh: how often followed games are refreshed while on (or Off); ~2 GOAL calls each time for one game. */
   function liveRefresh(current) {
     var group = $('liveRefresh');
