@@ -453,7 +453,7 @@
       $('liveRefreshNote').textContent = !m
         ? 'No live scores, stats, commentary or bet windows · 0 GOAL API calls per refresh'
         : 'Refreshes the live score and stats every ' + (m === 1 ? 'minute' : m + ' minutes') +
-          ' · 2 GOAL API calls per refresh, +1 when there\'s a goal, card or sub · about ' + perMatch + ' per match';
+          ' · 2 GOAL API calls per refresh · +1 GOAL API call per event (goal, card, sub etc.) · about ' + perMatch + ' per match';
     }
     note(current);
   }
