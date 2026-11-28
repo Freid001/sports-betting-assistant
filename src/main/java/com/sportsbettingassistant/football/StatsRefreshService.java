@@ -32,6 +32,7 @@ public class StatsRefreshService {
     private final Store store;
     private final List<String> leagues;
     private final boolean leagueScorers;
+    private final boolean otherLeagues;   // also the domestic leagues of the clubs (off: saves ~19 calls a refresh)
 
     private volatile Status status = new Status();
 
@@ -43,6 +44,7 @@ public class StatsRefreshService {
         this.tables = tables;
         this.store = store;
         this.leagueScorers = leagueScorers;
+        this.otherLeagues = env.getProperty("stats.other-leagues", Boolean.class, false);
         this.leagues = org.springframework.boot.context.properties.bind.Binder.get(env)
                 .bind("stats.leagues", org.springframework.boot.context.properties.bind.Bindable.listOf(String.class))
                 .orElse(DEFAULT_LEAGUES);
@@ -128,6 +130,9 @@ public class StatsRefreshService {
     /** The domestic leagues the clubs of these competitions play in (e.g. Bundesliga for Bayern), not already in them. */
     private List<String> neededLeagues(List<String> active) {
         List<String> needed = new ArrayList<>();
+        if (!otherLeagues) {
+            return needed;   // a team's history is its games in my competitions only (e.g. Champions League games)
+        }
         for (String code : active) {
             for (String country : tables.countries(code)) {
                 String league = Competitions.COUNTRY_LEAGUES.get(country);

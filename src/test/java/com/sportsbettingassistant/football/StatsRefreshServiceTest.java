@@ -47,7 +47,8 @@ class StatsRefreshServiceTest {
     }
 
     private StatsRefreshService service(boolean leagueScorers) {
-        MockEnvironment env = new MockEnvironment().withProperty("football.tournaments[0]", "epl");
+        MockEnvironment env = new MockEnvironment().withProperty("football.tournaments[0]", "epl")
+                .withProperty("stats.other-leagues", "true");   // most tests here check the other leagues' calls
         GoalStats goal = new GoalStats(new GoalApiClient("k", api.url()), tables, store);
         return new StatsRefreshService(goal, odds, tables, store, leagueScorers, env);
     }
@@ -239,6 +240,21 @@ class StatsRefreshServiceTest {
         assertThat(stats.start()).isFalse();
         waitUntilDone(stats);
         assertThat(stats.status().done).isEqualTo(5);
+    }
+
+    @Test
+    void otherLeaguesAreOffByDefaultSoAGermanClubCostsNoBundesligaCalls() throws Exception {
+        MockEnvironment env = new MockEnvironment().withProperty("football.tournaments[0]", "epl");
+        StatsRefreshService plain = new StatsRefreshService(new GoalStats(new GoalApiClient("k", api.url()), tables, store),
+                odds, tables, store, true, env);
+        premierLeagueHasFixtures();
+        premierLeagueAnswers(goalTeams("England", "Germany", "Narnia"));
+        plain.start();
+        waitUntilDone(plain);
+        assertThat(api.count(BL1 + "/results")).isZero();
+        assertThat(api.count(BL1 + "/standings")).isZero();
+        assertThat(plain.status().total).isEqualTo(7);   // PL x 5 + the 2 teams' squads
+        assertThat(plain.estimate()).containsEntry("otherLeagues", 0);
     }
 
     @Test

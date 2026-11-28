@@ -42,7 +42,10 @@ odds-api:
 # match (kept for a week).
 stats:
   league-scorers: true      # false = 1 call fewer per league; Key players then shows tournament goals only
-  leagues:                  # domestic leagues that may be fetched (only those needed are)
+  other-leagues: false      # true = also the clubs' domestic leagues (e.g. Bundesliga for Bayern in the Champions
+                            # League): more history for their form, ~19 more calls a refresh. Off: their games in my
+                            # competitions only
+  leagues:                  # domestic leagues that may be fetched with other-leagues on (only those needed are)
     - PL                    # Premier League
     - ELC                   # Championship
     - BL1                   # Bundesliga
