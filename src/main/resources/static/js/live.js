@@ -327,7 +327,7 @@ window.Live = (function () {
    * remembered in this browser.
    */
   var POST_MATCH_PARTS = [
-    { key: 'stats', title: 'Stats', text: 'Shots, possession, corners and the rest (the half-time figures come in the same call).', calls: 1, always: true },
+    { key: 'stats', title: 'Stats', text: 'Half-time and full-time: shots, possession, corners and the rest (one call brings both).', calls: 1, always: true },
     { key: 'events', title: 'Goals, cards and subs', text: 'Who scored, who was booked and who came on.', calls: 3 },
     { key: 'commentary', title: 'Commentary', text: 'The running commentary, to read back through the game.', calls: 1 }];
   var POST_MATCH_CALLS = POST_MATCH_PARTS.reduce(function (t, p) { return t + p.calls; }, 0);   // everything ticked
