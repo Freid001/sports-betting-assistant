@@ -480,6 +480,14 @@
   function commentaryNote() {
     var box = $('liveCommentaryNote'), m = liveRefreshNow;
     if (!box) return;
+    // data refresh off: no live data at all, so the toggle shows Off and can't be changed (what was picked is kept,
+    // and comes back when data refresh is switched on again)
+    ['on', 'off'].forEach(function (k) {
+      var input = document.getElementById('live-commentary-' + k);
+      if (!input) return;
+      input.disabled = !m;
+      input.checked = !m ? k === 'off' : (k === 'on') === commentaryOn;
+    });
     box.textContent = !commentaryOn ? 'No running commentary · 0 GOAL API calls per refresh'
       : !m ? 'No running commentary while data refresh is off · 0 GOAL API calls per refresh'
       : 'Reads the running commentary at each data refresh · 1 GOAL API call per refresh · about ' + Math.round(95 / m + 1) + ' per match';
