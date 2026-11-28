@@ -14,10 +14,8 @@
   try { localStorage.removeItem('football-shortlist'); } catch (e) { /* old star shortlist, replaced by Favourites */ }
 
   function load() {
-    // the matches coming up first (The Odds API's events list: free, at most every 30 minutes), so every match is
-    // listed before any odds are fetched and Refresh Odds knows what it will cost
-    return F.sendJson('/api/odds/cache/list-matches').catch(function () { /* the saved list will do */ })
-      .then(function () { return F.loadAll(); }).then(function (data) {
+    // only what's saved: opening the page calls no API (Refresh Stats and Refresh Odds do, when pressed)
+    return F.loadAll().then(function (data) {
       var ts = data.tournaments;
       var cached = ts.filter(function (t) { return t.cached; });
       matches = data.matches;
@@ -221,10 +219,10 @@
    * market per match (nothing where the bookmaker doesn't offer it); markets the bookmaker doesn't offer are skipped.
    */
   function allMarketsOption() {
-    // only the matches The Odds API lists can have odds fetched (and cost credits)
+    // GOAL API's games coming up: the most Refresh Odds can cost (a game The Odds API doesn't list costs nothing)
     var soon = matches.filter(function (m) {
       var t = new Date(m.commence_time).getTime();
-      return m.oddsId && t > Date.now() && t < Date.now() + 30 * 86400000;
+      return t > Date.now() && t < Date.now() + 30 * 86400000;
     });
     var scopes = { off: [], favs: soon.filter(isFav), all: soon };
     // Match result: one request per competition with fixtures, 2 credits each (h2h + totals)
@@ -260,8 +258,9 @@
       var link = el('a', 'text-muted', 'Change these in Settings');
       link.href = '/settings';
       box.appendChild(link);
-      state = { bookmaker: book, matchResult: !!opts.matchResult, markets: n ? markets : [],
-                ids: opts.scope === 'favs' ? chosen.map(function (m) { return m.oddsId; }) : null };   // The Odds API's ids
+      // favourites only: their matches' Odds API ids are worked out when it runs, after the match results have
+      // matched The Odds API's events to the games
+      state = { bookmaker: book, matchResult: !!opts.matchResult, markets: n ? markets : [], favsOnly: opts.scope === 'favs' };
       $('confirmOk').disabled = !sum;
     }).catch(function (e) { box.replaceChildren(el('span', 'text-muted', 'Couldn\'t load the Refresh Odds settings: ' + e.message)); });
 
@@ -280,12 +279,20 @@
         notify(name + ' match result odds refreshed. Used ' + credits + ' credit(s).', 'success');
       });
     })();
-    first.then(function () {
-      if (!markets.length) return load();
+    first.then(function () { return load(); }).then(function () {   // the list again: the odds events matched to games
+      if (!markets.length) return;
+      var favIds = null;
+      if (extra.favsOnly) {
+        favIds = matches.filter(function (m) {
+          var t = new Date(m.commence_time).getTime();
+          return isFav(m) && m.oddsId && t > Date.now() && t < Date.now() + 30 * 86400000;
+        }).map(function (m) { return m.oddsId; });   // The Odds API's ids
+        if (!favIds.length) { notify('No favourite team\'s match is listed by The Odds API yet: no extra markets fetched.', 'info'); return; }
+      }
       progress('odds', 'Fetching ' + markets.length + ' extra market(s), one request per match. This can take a minute…');
       return F.sendJson('/api/football/refresh-markets?bookmaker=' + encodeURIComponent(book) +
         '&markets=' + encodeURIComponent(markets.join(',')) +
-        (extra.ids ? '&ids=' + encodeURIComponent(extra.ids.join(',')) : '')).then(function (list) {
+        (favIds ? '&ids=' + encodeURIComponent(favIds.join(',')) : '')).then(function (list) {
         notify(allMarketsSummary(list, name), list.some(function (x) { return x.stopped || x.errors; }) ? 'warning' : 'success');
         return load();
       });
