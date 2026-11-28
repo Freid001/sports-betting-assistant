@@ -105,10 +105,13 @@ class SettingsServiceTest {
 
     @Test
     void liveRefreshIsFiveMinutesUntilAnotherIsPicked() {
-        assertThat(settings.liveRefreshMinutes()).isEqualTo(5);
+        assertThat(settings.liveRefreshSeconds()).isEqualTo(300);
         settings.setLiveRefreshMinutes(2);
-        assertThat(new SettingsService(store, null).liveRefreshMinutes()).isEqualTo(2);
+        assertThat(new SettingsService(store, null).liveRefreshMinutes()).isEqualTo(2.0);
+        settings.setLiveRefreshMinutes(0.5);                                   // every 30 seconds
+        assertThat(new SettingsService(store, null).liveRefreshSeconds()).isEqualTo(30);
         assertThatThrownBy(() -> settings.setLiveRefreshMinutes(3)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> settings.setLiveRefreshMinutes(0.25)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

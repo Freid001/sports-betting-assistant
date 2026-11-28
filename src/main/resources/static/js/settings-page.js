@@ -425,7 +425,9 @@
   }
   loadRefresh();
 
-  var liveRefreshNow = 5;   // the Data Refresh picked (Live Commentary follows it)
+  var liveRefreshNow = 5;   // the Data Refresh picked, in minutes (0.5: 30 seconds; Live Commentary follows it)
+  /** "30 seconds", "minute", "5 minutes": a Data Refresh rate in words. */
+  function everyText(m) { return m < 1 ? Math.round(m * 60) + ' seconds' : m === 1 ? 'minute' : m + ' minutes'; }
   var oddsPerWindow = null; // Odds API credits per bet window, from the Odds card's ticked markets
   var oddsSplit = [0, 0];    // of them: [match result (Home / Draw / Away), extra markets]
   var preMatchCredits = 0;  // Refresh Odds before kick-off, per match: 1 per ticked extra market (match result: per competition)
@@ -492,14 +494,14 @@
   function liveRefresh(current) {
     var group = $('liveRefresh');
     group.replaceChildren();
-    [1, 2, 5, 10, 0].forEach(function (m) {
+    [0.5, 1, 2, 5, 10, 0].forEach(function (m) {
       var input = el('input', 'btn-check');
-      input.type = 'radio'; input.name = 'liveRefresh'; input.id = 'live-' + m; input.checked = m === current;
+      input.type = 'radio'; input.name = 'liveRefresh'; input.id = 'live-' + String(m).replace('.', '-'); input.checked = m === current;
       input.addEventListener('change', function () {
         F.sendJson('/api/settings/live-refresh?minutes=' + m).then(function () { note(m); })
           .catch(function (e) { notify(e.message, 'danger'); });
       });
-      var label = el('label', 'btn btn-outline-theme', m ? m + '\'' : 'Off');
+      var label = el('label', 'btn btn-outline-theme', !m ? 'Off' : m < 1 ? m * 60 + 's' : m + '\'');
       label.htmlFor = input.id;
       group.append(input, label);
     });
@@ -514,7 +516,7 @@
       var perMatch = Math.round((110 / (m || 1) + 95 / (m || 1) + 2 + 17 + 1) / 10) * 10;
       $('liveRefreshNote').textContent = !m
         ? 'No live scores, stats, commentary or bet windows · 0 GOAL API calls per refresh'
-        : 'Refreshes the live score and stats every ' + (m === 1 ? 'minute' : m + ' minutes') +
+        : 'Refreshes the live score and stats every ' + everyText(m) +
           ' · 2 GOAL API calls per refresh · 1 GOAL API call per event (goal, card, sub etc.) · about ' + perMatch + ' per match';
     }
     note(current);
