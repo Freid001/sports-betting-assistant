@@ -331,19 +331,9 @@
         var has = offered[book] || [];
         var perWindow = (result.cb.checked ? 1 : 0) + rows.filter(function (x) { return x.cb.checked && has.indexOf(x.key) >= 0; }).length;
         var pl = function (x) { return x + ' credit' + (x === 1 ? '' : 's'); };
-        var t = el('table', 'table table-sm table-borderless mb-0 w-auto'), tb2 = el('tbody');
         var windows = (window.BET_WINDOWS || ['30', 'HT', '60', '80']).length;
-        [['Total credits per bet window', perWindow],
-         ['Total credits per match (' + windows + ' bet window' + (windows === 1 ? '' : 's') + ')', windows * perWindow]].forEach(function (r) {
-          var tr = el('tr');
-          tr.append(el('td', 'ps-0', r[0]), el('td', 'text-end fw-semibold text-nowrap ps-4', pl(r[1])));
-          tb2.appendChild(tr);
-        });
-        t.appendChild(tb2);
-        // Live Odds off: nothing is spent during games, so no totals, just that
-        costCell.replaceChildren(window.LIVE_ODDS === false || !liveRefreshNow
-          ? el('div', 'text-muted', (liveRefreshNow ? 'Live odds' : 'Data refresh') + ' is off: no credits spent during games.') : t);
-        if (window.LIVE_ODDS !== false && !windows) costCell.appendChild(el('div', 'text-muted small mt-1', 'No bet windows picked, so none of this is spent.'));
+        // the in-play cost (per bet window, per match) is in the Live Data card's footer; here only Refresh Odds
+        costCell.replaceChildren();
         // always, at the top: what Refresh Odds (Football page) costs per match before kick-off: 1 per ticked extra
         // market (Home / Draw / Away is 2 per competition, for all its matches in one go)
         var extras = opts.scope === 'off' ? 0 : rows.filter(function (x) { return x.cb.checked && has.indexOf(x.key) >= 0; }).length;
@@ -360,6 +350,7 @@
         costCell.prepend(pre);
         // the same total next to Live Odds (Live Data card), while it's on
         oddsPerWindow = perWindow;
+        oddsSplit = [result.cb.checked ? 1 : 0, perWindow - (result.cb.checked ? 1 : 0)];
         liveUsage();
         $('liveOddsNote').textContent = !liveRefreshNow
           ? 'No bookmaker\'s in-play odds while data refresh is off · 0 Odds API credits per refresh'
@@ -435,6 +426,7 @@
 
   var liveRefreshNow = 5;   // the Data Refresh picked (Live Commentary follows it)
   var oddsPerWindow = null; // Odds API credits per bet window, from the Odds card's ticked markets
+  var oddsSplit = [0, 0];    // of them: [match result (Home / Draw / Away), extra markets]
   /**
    * The Live Data card's footer: what one followed live game costs with these settings.
    * Odds API: credits per bet window × bet windows. GOAL API: calls per data refresh (score and stats, plus the
@@ -460,8 +452,9 @@
       return d;
     };
     box.replaceChildren(el('div', 'fw-semibold mb-1', 'Predicted API usage per match'),
-      line('Odds API', odds + ' credit' + (odds === 1 ? '' : 's') + ' per bet window × ' + windows + ' bet window' +
-        (windows === 1 ? '' : 's') + ' · ' + odds * windows + ' per match',
+      line('Odds API', odds + ' credit' + (odds === 1 ? '' : 's') + ' per bet window' +
+        (odds ? ' (' + oddsSplit[0] + ' match result + ' + oddsSplit[1] + ' extra market' + (oddsSplit[1] === 1 ? '' : 's') + ')' : '') +
+        ' × ' + windows + ' bet window' + (windows === 1 ? '' : 's') + ' · ' + odds * windows + ' per match',
         usageLevel(odds * windows, (limits || {}).odds, 60, 25, 'a month', 'credits')),
       line('GOAL API', perRefresh + ' call' + (perRefresh === 1 ? '' : 's') + ' per data refresh' +
         (m ? ' + 1 per event (goal, card, sub etc.)' : '') + ' · about ' + perMatch + ' per match',
