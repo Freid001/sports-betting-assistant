@@ -185,16 +185,26 @@
     body.replaceChildren();
     if (lead) body.appendChild(el('div', 'section-label mb-1', lead));   // optional heading
     if (points.length) {
-      // [label, text] pairs: a short bold label, then what it is
-      var rows = el('div', 'small');
+      // a box each, like the API boxes in Settings: { title, text, rows: [[label, value, bold]] }
+      var grid = el('div', 'row g-2');
       points.forEach(function (p) {
-        var row = el('div', 'd-flex gap-3 mb-2');
-        var label = el('div', 'fw-semibold flex-shrink-0', p[0]);
-        label.style.width = '5.5rem';
-        row.append(label, el('div', 'text-muted', p[1]));
-        rows.appendChild(row);
+        var col = el('div', 'col-md-4');
+        var d = el('div', 'border rounded px-2 py-1 h-100 small d-flex flex-column');
+        d.appendChild(el('div', 'fw-semibold text-body', p.title));
+        if (p.text) d.appendChild(el('div', 'text-muted mb-1', p.text));
+        var t = el('table', 'table table-sm table-borderless mb-0 mt-auto'), tb = el('tbody');   // costs line up at the bottom
+        (p.rows || []).forEach(function (r) {
+          var tr = el('tr');
+          tr.appendChild(el('td', 'ps-0 py-0 text-nowrap text-muted', r[0]));
+          tr.appendChild(el('td', 'py-0 w-100 text-end' + (r[2] ? ' fw-semibold text-body' : ''), r[1]));
+          tb.appendChild(tr);
+        });
+        t.appendChild(tb);
+        d.appendChild(t);
+        col.appendChild(d);
+        grid.appendChild(col);
       });
-      body.appendChild(rows);
+      body.appendChild(grid);
     }
     if ($('confirmFoot')) $('confirmFoot').textContent = foot || '';   // the small grey note by the buttons
     var modal = bootstrap.Modal.getOrCreateInstance($('confirmModal'));
@@ -369,9 +379,12 @@
   $('refreshStats').addEventListener('click', function () {
     confirmRefresh('Refresh Matches',
       null,
-      [['Matches', 'The next 30 days, in your competitions'],
-       ['Stats', 'Results, form, league tables and top scorers, for competitions with games coming up'],
-       ['Squads', 'Players and their season stats, for teams playing in the next 2 weeks (each team at most every 3 days)']],
+      [{ title: 'Matches', text: 'Fixtures for the next 30 days, in every competition',
+         rows: [['Cost', '2 calls per competition', true]] },
+       { title: 'Stats', text: 'Results, form, tables and top scorers, for competitions with games coming up',
+         rows: [['Cost', '3 calls per competition', true]] },
+       { title: 'Squads', text: 'Players and their season stats, for teams playing within 2 weeks',
+         rows: [['Updated', 'every 3 days'], ['Cost', '1 call per team', true]] }],
       function () {
         var btn = $('refreshStats');
         busy(btn, true);
