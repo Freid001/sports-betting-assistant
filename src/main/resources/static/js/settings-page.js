@@ -188,7 +188,7 @@
    * Usage bars under the keys, from what each API reported on its last answer (no calls for GOAL API; The Odds
    * API's figures come from its free sports list). Theme colour, orange past 75% used, red past 90%.
    */
-  function bar(box, used, limit, text) {
+  function bar(box, used, limit, text, right) {
     box.replaceChildren();
     if (!(limit > 0) || used === null || isNaN(used)) {
       box.appendChild(el('div', 'small text-muted', text || 'Usage shows after the first call.'));
@@ -203,7 +203,15 @@
     inner.style.width = pct + '%';
     if (pct <= 75) inner.style.background = 'var(--theme)';
     outer.appendChild(inner);
-    box.append(outer, el('div', 'small text-muted mt-1', text));
+    // under it: the usage on the left; on the right (if given) how many more matches it covers
+    var under = el('div', 'small text-muted mt-1 d-flex justify-content-between gap-3');
+    under.appendChild(el('span', '', text));
+    if (right) {
+      var r = el('span', 'fw-semibold text-body text-nowrap', right[0]);
+      r.title = right[1];
+      under.appendChild(r);
+    }
+    box.append(outer, under);
   }
   /**
    * Each API's allowance as it last reported it, for the API usage footer: The Odds API's credits this month (from
@@ -213,7 +221,7 @@
   /** The usage bar under a key (API Keys tab). */
   function drawBar(name, now, more) {
     var box = $('usage-' + name);
-    if (box) bar(box, now ? now.used : null, now ? now.limit : 0, now ? now.text + (more || '') : null);
+    if (box) bar(box, now ? now.used : null, now ? now.limit : 0, now ? now.text : null, more || null);
   }
   function usage() {
     F.getJson('/api/odds/cache/quota').then(function (q) {
@@ -221,7 +229,7 @@
       keyValid['odds-api'] = !!q.ok;
       actual.odds = !q.ok || isNaN(left) || isNaN(used) ? null : { used: used, limit: Math.round(left + used), left: left,
         text: Math.round(used).toLocaleString('en-GB') + ' of ' + Math.round(left + used).toLocaleString('en-GB') +
-          ' credits used this month · ' + Math.round(left).toLocaleString('en-GB') + ' left · resets on the 1st' };
+          ' credits used · ' + Math.round(left).toLocaleString('en-GB') + ' left · resets on the 1st' };
       limits.odds = actual.odds ? actual.odds.limit : null;
       drawBar('odds-api', actual.odds);
       liveUsage();
@@ -231,7 +239,7 @@
       var reset = u.reset ? new Date(parseFloat(u.reset) * 1000) : null;
       actual.goal = isNaN(limit) || isNaN(left) ? null : { used: limit - left, limit: limit, left: left,
         text: Math.round(limit - left).toLocaleString('en-GB') + ' of ' + limit.toLocaleString('en-GB') +
-          ' calls used today · ' + Math.round(left).toLocaleString('en-GB') + ' left' +
+          ' calls used · ' + Math.round(left).toLocaleString('en-GB') + ' left' +
           (reset && !isNaN(reset) ? ' · resets ' + reset.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '') };
       limits.goal = actual.goal ? actual.goal.limit : null;
       drawBar('goal-api', actual.goal);
@@ -470,11 +478,12 @@
       return col;
     }
     var pl = function (n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); };
-    // " · enough for 1 more match today (about 3 a day)"
+    // ["11 more matches today", "About 20 followed matches a day at these settings"]
     var many = function (perMatchCost, allowance, per, now, perLeft) {
-      if (!perMatchCost || !allowance || !now) return '';
+      if (!perMatchCost || !allowance || !now) return null;
       var n = Math.floor(allowance / perMatchCost), more = Math.floor(now.left / perMatchCost);
-      return ' · enough for ' + more + ' more match' + (more === 1 ? '' : 'es') + ' ' + perLeft + ' (about ' + n + ' ' + per + ')';
+      return [more + ' more match' + (more === 1 ? '' : 'es') + ' ' + perLeft,
+              'About ' + n + ' followed match' + (n === 1 ? '' : 'es') + ' ' + per + ' at these settings'];
     };
     var grid = el('div', 'row g-3');
     grid.append(
