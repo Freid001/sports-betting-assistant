@@ -359,6 +359,8 @@
         pre.appendChild(pb);
         costCell.prepend(pre);
         // the same total next to Live Odds (Live Data card), while it's on
+        oddsPerWindow = perWindow;
+        liveUsage();
         $('liveOddsNote').textContent = !liveRefreshNow
           ? 'No bookmaker\'s in-play odds while data refresh is off · 0 Odds API credits per refresh'
           : window.LIVE_ODDS === false
@@ -432,6 +434,29 @@
   loadRefresh();
 
   var liveRefreshNow = 5;   // the Data Refresh picked (Live Commentary follows it)
+  var oddsPerWindow = null; // Odds API credits per bet window, from the Odds card's ticked markets
+  /**
+   * The Live Data card's footer: what one followed live game costs with these settings.
+   * Odds API: credits per bet window × bet windows. GOAL API: calls per data refresh (score and stats, plus the
+   * commentary) and about how many a match (as the notes above work them out), plus 1 per event.
+   */
+  function liveUsage() {
+    var box = $('liveUsage');
+    if (!box) return;
+    var m = liveRefreshNow, windows = m ? (window.BET_WINDOWS || []).length : 0;
+    var odds = m && window.LIVE_ODDS !== false && oddsPerWindow != null ? oddsPerWindow : 0;
+    var talk = m && commentaryOn;
+    var perRefresh = m ? 2 + (talk ? 1 : 0) : 0;
+    var perMatch = !m ? 0 : Math.round((110 / m + 95 / m + 2 + 17 + 1 + (talk ? 95 / m + 1 : 0)) / 10) * 10;
+    var line = function (name, text) {
+      var d = el('div'); d.appendChild(el('span', 'fw-semibold', name + ': ')); d.appendChild(document.createTextNode(text)); return d;
+    };
+    box.replaceChildren(el('div', 'fw-semibold mb-1', 'Usage per followed match'),
+      line('Odds API', odds + ' credit' + (odds === 1 ? '' : 's') + ' per bet window × ' + windows + ' bet window' +
+        (windows === 1 ? '' : 's') + ' · ' + odds * windows + ' per match'),
+      line('GOAL API', perRefresh + ' call' + (perRefresh === 1 ? '' : 's') + ' per data refresh' +
+        (m ? ' + 1 per event (goal, card, sub etc.)' : '') + ' · about ' + perMatch + ' per match'));
+  }
   /** Data Refresh: how often followed games are refreshed while on (or Off); ~2 GOAL calls each time for one game. */
   function liveRefresh(current) {
     var group = $('liveRefresh');
@@ -494,6 +519,7 @@
       input.disabled = !m;
       input.checked = !m ? k === 'off' : (k === 'on') === commentaryOn;
     });
+    liveUsage();
     box.textContent = !commentaryOn ? 'No running commentary · 0 GOAL API calls per refresh'
       : !m ? 'No running commentary while data refresh is off · 0 GOAL API calls per refresh'
       : 'Reads the running commentary at each data refresh · 1 GOAL API call per refresh · about ' + Math.round(95 / m + 1) + ' per match';
