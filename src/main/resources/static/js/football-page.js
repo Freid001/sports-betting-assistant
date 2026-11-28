@@ -395,7 +395,7 @@
               parts[0].costEl.textContent = '2 × ' + pl(est.competitions, 'competition') + ' = ' + pl(2 * est.competitions, 'call');
               parts[1].costEl.textContent = (est.gamesKnown ? '' : 'Up to ') + '3 × ' + pl(est.active, 'competition') +
                 ' = ' + pl(3 * est.active, 'call');
-              parts[2].costEl.textContent = !est.gamesKnown ? '1 call per team (counted once matches are in)'
+              parts[2].costEl.textContent = !est.gamesKnown ? '1 call per team'
                 : est.squads ? '1 × ' + pl(est.squads, 'team') + ' = ' + pl(est.squads, 'call') : 'None due (0 calls)';
             }
             var limit = parseFloat(u.limit), left = parseFloat(u.remaining);
