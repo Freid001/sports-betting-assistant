@@ -1090,6 +1090,34 @@ public class LiveService {
      * Writes the games, ticks, latest stats, saved points, timelines and calls left to the live tables (small:
      * rewritten each time), by game (games.id). A GOAL API game not linked to a game isn't saved.
      */
+    /** Clear Data (Settings): forget every game and its live data held here, then save that (nothing). */
+    @org.springframework.context.event.EventListener
+    public synchronized void onCleared(com.sportsbettingassistant.store.Store.DataCleared e) {
+        fixtures.clear();
+        tracked.clear();
+        stats.clear();
+        snapshots.clear();
+        timeline.clear();
+        officialTried.clear();
+        lastOfficial.clear();
+        followedFrom.clear();
+        keepers.clear();
+        keepersTried.clear();
+        lastCommentary.clear();
+        halfTimeFrom.clear();
+        commentary.clear();
+        commentaryAt.clear();
+        commentaryHalves.clear();
+        lastPlayers.clear();
+        following.clear();
+        lookedUp.clear();
+        tries.clear();
+        lastRefresh = null;
+        lastList = null;
+        warning = null;
+        save();
+    }
+
     private void save() {
         try {
             store.transaction(() -> {

@@ -26,6 +26,12 @@ public class TeamLogoService {
     private final FootballTables tables;
     private final Set<String> failedToday = ConcurrentHashMap.newKeySet();   // tried once today: not on every page load
 
+    /** Clear Data (Settings): crests can be fetched again. */
+    @org.springframework.context.event.EventListener
+    public void onCleared(com.sportsbettingassistant.store.Store.DataCleared e) {
+        failedToday.clear();
+    }
+
     public TeamLogoService(GoalStats goal, FootballTables tables) {
         this.goal = goal;
         this.tables = tables;

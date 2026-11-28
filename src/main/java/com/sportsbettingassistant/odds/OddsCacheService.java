@@ -159,6 +159,12 @@ public class OddsCacheService {
     static final java.time.Duration LIST_EVERY = java.time.Duration.ofMinutes(30);
     private volatile Instant lastListed;
 
+    /** Clear Data (Settings): the matches are listed again next time (the list is free). */
+    @org.springframework.context.event.EventListener
+    public void onCleared(com.sportsbettingassistant.store.Store.DataCleared e) {
+        lastListed = null;
+    }
+
     /**
      * The matches coming up in each of my tournaments that's in season, within {@code days}: The Odds API's events list,
      * which is free (no credits). Saved like a Refresh Odds' matches but without odds, so the Football page lists

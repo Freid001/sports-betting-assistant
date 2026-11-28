@@ -538,6 +538,24 @@ class LiveServiceTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void clearDataMakesItForgetTheGamesItHeld() {
+        FakeApi api = new FakeApi();
+        api.answers.put("/leagues/" + LEAGUE + "/fixtures",
+                data(fixture("g1", Instant.now().plus(Duration.ofHours(5)), "SCHEDULED", false)));
+        LiveService live = service(api, 20);
+        live.loadFixtures(true);
+        live.track(List.of("g1"));
+        assertThat((List<Object>) live.state().get("fixtures")).isNotEmpty();
+
+        live.onCleared(new com.sportsbettingassistant.store.Store.DataCleared(null));
+
+        assertThat((List<Object>) live.state().get("fixtures")).isEmpty();
+        assertThat((List<Object>) live.state().get("tracked")).isEmpty();
+        assertThat(live.state().get("lastRefresh")).isNull();
+    }
+
+    @Test
     void pausesWhenFewCallsAreLeft() throws InterruptedException {
         FakeApi api = new FakeApi();
         api.restoreUsage(Map.of("remaining", "10", "limit", "1000"));

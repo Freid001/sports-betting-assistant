@@ -63,20 +63,28 @@ public class StorageService {
         out.put("next", next == null || next.equals(now) ? null : next.toString());
         out.put("suggested", Path.of(System.getProperty("user.home"), "Documents", "Sports Betting Assistant",
                 "sports-betting-assistant.db").toString());
-        out.put("clearAsked", store.clearAsked());
         return out;
     }
 
+    private org.springframework.context.ApplicationEventPublisher events;   // Clear Data: tells the live data to forget
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setEvents(org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
+    }
+
     /**
-     * Clear Data: empties everything but the keys, settings, call counts and favourites, when the app next starts
-     * (a backup copy first). on=false: not any more. Returns the status.
+     * Clear Data: empties everything but the keys, settings, call counts and favourites, now (a backup copy first;
+     * see Store.clearData). Returns the status with "backup": the copy's path.
      */
-    public Map<String, Object> clear(boolean on) {
-        if (store.file() == null) {
-            throw new IllegalStateException("Nothing is saved to a file yet.");
+    public Map<String, Object> clear() {
+        Path backup = store.clearData();
+        if (events != null) {
+            events.publishEvent(new Store.DataCleared(backup));
         }
-        store.askClear(on);
-        return status();
+        Map<String, Object> out = new LinkedHashMap<>(status());
+        out.put("backup", backup.toString());
+        return out;
     }
 
     /**

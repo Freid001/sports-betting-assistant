@@ -120,7 +120,7 @@
     </div></div>
 </div>
 
-<!-- Storage's Clear Data: asks first; done when the app next starts, with a backup copy first -->
+<!-- Storage's Clear Data: asks first; a backup copy first -->
 <div class="modal fade" id="clearData" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
         <div class="modal-header"><h2 class="modal-title h5">Clear your data?</h2>
@@ -130,14 +130,13 @@
                 markets, bet windows, refresh), today's API usage and your favourite teams.</div>
             <div class="mb-2"><span class="fw-semibold">Cleared:</span> matches, teams, tables, odds, live match data
                 (stats, bet windows, commentary, highlights) and the prediction log.</div>
-            <div class="alert alert-info px-3 py-2 mb-0">It happens when the app next starts, so restart it after
-                this. A backup copy of the database is made first, next to it
+            <div class="alert alert-info px-3 py-2 mb-0">A backup copy of the database is made first, next to it
                 (<code>….before-clear-<span class="text-nowrap">date-time</span>.db</code>). Then run
                 <span class="fw-semibold">Refresh Stats</span> on the Football page to fetch the matches and teams again.</div>
         </div>
         <div class="modal-footer">
             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-            <button type="button" class="btn btn-theme" id="clearDataOk">Clear on restart</button>
+            <button type="button" class="btn btn-theme" id="clearDataOk">Clear data</button>
         </div>
     </div></div>
 </div>

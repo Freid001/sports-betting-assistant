@@ -793,10 +793,6 @@
     tdIn.appendChild(el('div', 'text-muted small mt-1', !st.file ? 'Not saved to a file yet: the app keeps everything ' +
       'in memory until you press Save.' : (st.chosen ? '' : 'Now at ' + st.file + ' · ') +
       [mb, when ? 'last saved ' + when : ''].filter(Boolean).join(' · ')));
-    if (st.clearAsked) {
-      tdIn.appendChild(el('div', 'alert alert-warning px-3 py-2 mt-2 mb-0',
-        'Restart the app to clear the data: a backup copy is made first, and your keys, settings and favourites are kept.'));
-    }
     if (st.next) {
       var warn = el('div', 'alert alert-warning px-3 py-2 mt-2 mb-0');
       warn.appendChild(document.createTextNode('Restart the app to load this database. Until then it keeps saving to '));
@@ -808,11 +804,10 @@
     var save = el('button', 'btn btn-sm btn-theme', 'Save');
     save.type = 'button';
     save.title = 'Keep everything in this file: a new file gets a copy of your data (the old one is kept), an existing one is used as it is';
-    // Clear Data: empties the data but keeps the keys, settings and favourites (when the app next starts)
-    var clear = el('button', 'btn btn-sm btn-outline-theme', st.clearAsked ? 'Cancel Clear' : 'Clear Data');
+    // Clear Data: empties the data but keeps the keys, settings and favourites (asks first; a backup copy first)
+    var clear = el('button', 'btn btn-sm btn-outline-theme', 'Clear Data');
     clear.type = 'button';
-    clear.title = st.clearAsked ? 'Don\'t clear the data when the app restarts'
-      : 'Empties matches, odds, stats and live data but keeps your keys, settings and favourites (asks first)';
+    clear.title = 'Empties matches, odds, stats and live data but keeps your keys, settings and favourites (asks first)';
     clear.disabled = !st.chosen;
     var del = el('button', 'btn btn-sm btn-outline-theme', 'Delete');
     del.type = 'button';
@@ -841,20 +836,15 @@
       choose(v);
     };
     clear.onclick = function () {
-      if (st.clearAsked) {   // changed their mind
-        F.sendJson('/api/settings/storage/clear?on=false').then(function (r) {
-          notify('The data won\'t be cleared.', 'success');
-          drawStorage(r);
-        }).catch(function (e) { notify(e.message, 'danger'); });
-        return;
-      }
       var modal = bootstrap.Modal.getOrCreateInstance($('clearData'));
       $('clearDataOk').onclick = function () {
         $('clearDataOk').disabled = true;
-        F.sendJson('/api/settings/storage/clear?on=true').then(function (r) {
+        F.sendJson('/api/settings/storage/clear').then(function (r) {
           modal.hide();
-          notify('Restart the app to clear the data (a backup copy is made first).', 'success');
+          notify('Data cleared. Your keys, settings and favourites are kept; a backup copy is at ' + r.backup +
+            '. Next: Refresh Stats on the Football page.', 'success');
           drawStorage(r);
+          usage();   // the usage boxes (no matches saved now)
         }).catch(function (e) { notify(e.message, 'danger'); })
           .then(function () { $('clearDataOk').disabled = false; });
       };
