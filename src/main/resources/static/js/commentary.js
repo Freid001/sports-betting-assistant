@@ -1,5 +1,5 @@
 // Commentary card (match page): GOAL API's running commentary of a live game, one thin line per moment, newest on top.
-// The server reads it every 20 seconds while the game is live; this card re-reads the server's copy every 10 seconds
+// The server reads it every 20 seconds while the game is live; this card re-reads the server's copy every 5 seconds
 // (no API call). New lines slide in (unless animations are off in Settings or the computer asks for reduced motion).
 var Commentary = (function () {
   'use strict';
@@ -131,8 +131,9 @@ var Commentary = (function () {
 
   var timer = null;
   /**
-   * Keeps the card up to date: every 10 seconds reads /api/football/live/match/{id}/commentary (the server's copy,
-   * no API call). gameId() gives GOAL API's id of the game (null until it's known); live() whether it's being played.
+   * Keeps the card up to date: every 5 seconds reads /api/football/live/match/{id}/commentary (the server's copy,
+   * no API call). gameId() gives GOAL API's id of the game (null until it's known); live() whether it's being played;
+   * opts.onRead(answer, live) after each read (the page's refresh bar).
    */
   function start(box, foot, gameId, live, opts) {
     function read() {
@@ -144,10 +145,11 @@ var Commentary = (function () {
           empty: on ? 'Waiting for GOAL API\'s commentary (read every ' + (c.everySeconds || 20) + ' seconds).'
                     : 'No commentary saved for this game.' }));
         if (foot) foot.textContent = c.updatedAt ? 'Updated ' + new Date(c.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+        if (opts && opts.onRead) opts.onRead(c, on);
         if (!on && timer) { clearInterval(timer); timer = null; }
       }).catch(function () { /* keep what's shown */ });
     }
-    if (!timer) timer = setInterval(read, 10000);
+    if (!timer) timer = setInterval(read, 5000);   // the server's copy (free): a new read shows within 5 seconds
     return read();
   }
   function reset() { seen = null; lastDrawn = ''; }

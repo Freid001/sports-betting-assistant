@@ -1559,36 +1559,44 @@
   var liveTimer = null;
 
   /**
-   * A thin bar along the bottom of the top banner while a followed game is live: it fills from the server's last
-   * refresh to the next one (Refresh Data Live), then starts again when the new data arrives.
+   * Refresh bars: a thin bar under a live card's heading that fills up until that card's next refresh. Live Match
+   * Stats and the Timeline follow the stats (Refresh Data Live); the Commentary card its own refresh (20 seconds).
+   * When the stats bar is full the server is due to refresh, so the page looks for the new data every 5 seconds
+   * instead of waiting for the next 30-second re-read.
    */
-  var refreshBar = null, refreshTick = null, lastAt = 0, everyMs = 60000;
+  var bars = {}, barTick = null, waitingSince = 0;
+  function cardBar(id) {   // the bar under the heading of the card holding #id
+    var card = $(id).closest('.card'), b = card.querySelector('.card-refresh-bar');
+    if (!b) {
+      b = el('div', 'card-refresh-bar');
+      b.appendChild(el('div'));
+      card.querySelector('.card-header').after(b);
+    }
+    return b;
+  }
+  function setBar(key, ids, at, everyMs, on) {
+    bars[key] = { els: ids.map(cardBar), at: at, every: everyMs, on: on };
+    bars[key].els.forEach(function (b) { b.classList.toggle('d-none', !on); });
+    if (!barTick) barTick = setInterval(tickBars, 500);
+  }
+  function tickBars() {
+    Object.keys(bars).forEach(function (k) {
+      var x = bars[k];
+      if (!x.on) return;
+      var left = Math.max(0, x.at + x.every - Date.now());
+      x.els.forEach(function (b) {
+        b.firstChild.style.width = (100 * (1 - left / x.every)) + '%';
+        b.title = left > 0 ? 'Next refresh in ' + Math.ceil(left / 1000) + 's' : 'Refreshing…';
+      });
+      if (k !== 'stats') return;
+      if (left > 0) { waitingSince = 0; return; }
+      if (!waitingSince) waitingSince = Date.now();
+      if (Date.now() - waitingSince >= 5000) { waitingSince = Date.now(); showLive(); }
+    });
+  }
   function showRefreshBar(state, on) {
-    if (!on || !state.lastRefresh || state.refreshMinutes === 0) {   // 0: Refresh Data Live is Off
-      if (refreshBar) refreshBar.classList.add('d-none');
-      return;
-    }
-    if (!refreshBar) {
-      refreshBar = el('div', 'live-refresh-bar');
-      refreshBar.appendChild(el('div'));
-      document.querySelector('.site-bar').appendChild(refreshBar);
-    }
-    refreshBar.classList.remove('d-none');
-    lastAt = new Date(state.lastRefresh).getTime();
-    everyMs = (state.refreshMinutes || 1) * 60000;
-    if (!refreshTick) {
-      var waitingSince = 0;
-      refreshTick = setInterval(function () {
-        var left = Math.max(0, lastAt + everyMs - Date.now());
-        refreshBar.firstChild.style.width = (100 * (1 - left / everyMs)) + '%';
-        refreshBar.title = left > 0 ? 'Next refresh in ' + Math.ceil(left / 1000) + 's' : 'Refreshing…';
-        // full: the server is due to refresh, so look for the new data every 5 seconds instead of waiting for the
-        // next 30-second re-read (it starts again from empty once it's here)
-        if (left > 0) { waitingSince = 0; return; }
-        if (!waitingSince) waitingSince = Date.now();
-        if (Date.now() - waitingSince >= 5000) { waitingSince = Date.now(); showLive(); }
-      }, 500);
-    }
+    var off = !on || !state.lastRefresh || state.refreshMinutes === 0;   // 0: Refresh Data Live is Off
+    setBar('stats', ['liveStats', 'players'], off ? 0 : new Date(state.lastRefresh).getTime(), (state.refreshMinutes || 1) * 60000, !off);
   }
   var highlightsAsked = false;
   /** Full time: the game's highlights video if GOAL API has one (asked once per page; the server checks at most every 6h). */
@@ -1640,6 +1648,9 @@
       function () { return liveMatch && liveMatch.fixture ? liveMatch.fixture.id : null; },
       function () { return !!(liveMatch && liveMatch.fixture && Live.isLive(liveMatch.fixture)); },
       {
+        onRead: function (c, live) {   // its refresh bar: until the server's next read of the commentary
+          setBar('commentary', ['commentary'], c.updatedAt ? new Date(c.updatedAt).getTime() : 0, (c.everySeconds || 20) * 1000, live && !!c.updatedAt);
+        },
         team: function (side) { var i = side === 'home' ? 0 : 1; return shortNames[i] || shortTeam(names[i]); },
         logo: function (side) { var i = side === 'home' ? 0 : 1; return teamsCache ? F.logo(teamsCache, names[i], 18, ids[i]) : null; },
         photo: function (side, name) {   // from the squad (Refresh Stats), GOAL API's image server only
