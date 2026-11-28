@@ -107,8 +107,7 @@
     var group = el('div', 'input-group input-group-sm');
     group.appendChild(input); group.appendChild(show);
     var tdIn = el('td', 'w-100'); tdIn.appendChild(group);
-    // how much of the plan is used (filled in by usage() below)
-    var used = el('div', 'mt-2'); used.id = 'usage-' + k.name; tdIn.appendChild(used);
+    // (how much of each plan is used: in the APIs card's footer, API usage)
     tr.appendChild(tdIn);
 
     var save = el('button', 'btn btn-sm btn-theme', 'Save');
@@ -215,32 +214,37 @@
     outer.appendChild(inner);
     box.append(outer, el('div', 'small text-muted mt-1', text));
   }
+  /**
+   * Each API's allowance as it last reported it, for the API usage footer: The Odds API's credits this month (from
+   * its free sports list) and GOAL API's calls today (the app's last count: no call). Read again every minute.
+   */
+  var actual = { odds: null, goal: null };
   function usage() {
-    var odds = $('usage-odds-api'), goal = $('usage-goal-api');
-    if (odds) {
-      F.getJson('/api/odds/cache/quota').then(function (q) {
-        var left = parseFloat(q.remaining), used = parseFloat(q.used);
-        keyValid['odds-api'] = !!q.ok;
-        if (!q.ok || isNaN(left) || isNaN(used)) { bar(odds, null, 0); return; }
-        var total = Math.round(left + used);
-        bar(odds, used, total, Math.round(used).toLocaleString('en-GB') + ' of ' + total.toLocaleString('en-GB') +
-          ' credits used this month · ' + Math.round(left).toLocaleString('en-GB') + ' left · resets on the 1st');
-      }).catch(function () { bar(odds, null, 0); });
-    }
-    if (goal) {
-      F.getJson('/api/football/live').then(function (s) {
-        var u = s.usage || {}, limit = parseFloat(u.limit), left = parseFloat(u.remaining);
-        if (isNaN(limit) || isNaN(left)) { bar(goal, null, 0); return; }
-        var reset = u.reset ? new Date(parseFloat(u.reset) * 1000) : null;
-        bar(goal, limit - left, limit, Math.round(limit - left).toLocaleString('en-GB') + ' of ' + limit.toLocaleString('en-GB') +
+    F.getJson('/api/odds/cache/quota').then(function (q) {
+      var left = parseFloat(q.remaining), used = parseFloat(q.used);
+      keyValid['odds-api'] = !!q.ok;
+      actual.odds = !q.ok || isNaN(left) || isNaN(used) ? null : { used: used, limit: Math.round(left + used), left: left,
+        text: Math.round(used).toLocaleString('en-GB') + ' of ' + Math.round(left + used).toLocaleString('en-GB') +
+          ' credits used this month · ' + Math.round(left).toLocaleString('en-GB') + ' left · resets on the 1st' };
+      limits.odds = actual.odds ? actual.odds.limit : null;
+      liveUsage();
+    }).catch(function () { actual.odds = null; liveUsage(); });
+    F.getJson('/api/football/live').then(function (st) {
+      var u = st.usage || {}, limit = parseFloat(u.limit), left = parseFloat(u.remaining);
+      var reset = u.reset ? new Date(parseFloat(u.reset) * 1000) : null;
+      actual.goal = isNaN(limit) || isNaN(left) ? null : { used: limit - left, limit: limit, left: left,
+        text: Math.round(limit - left).toLocaleString('en-GB') + ' of ' + limit.toLocaleString('en-GB') +
           ' calls used today · ' + Math.round(left).toLocaleString('en-GB') + ' left' +
           (reset && !isNaN(reset) ? ' · resets ' + reset.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '') +
-          // GOAL API's own count, from its answer to our last call (not counted by the app): say how old it is
+          // GOAL API's own count, from its answer to our last call: say how old it is
           (u.checkedAt && !isNaN(new Date(u.checkedAt)) ? ' · as of ' +
-            new Date(u.checkedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''));
-      }).catch(function () { bar(goal, null, 0); });
-    }
+            new Date(u.checkedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '') };
+      limits.goal = actual.goal ? actual.goal.limit : null;
+      liveUsage();
+    }).catch(function () { actual.goal = null; liveUsage(); });
   }
+  setInterval(usage, 60000);
+
 
   var wasReady = true;   // both keys saved when the page loaded
   function load() {
@@ -443,29 +447,36 @@
     var talk = m && commentaryOn;
     var perRefresh = m ? 2 + (talk ? 1 : 0) : 0;
     var perMatch = !m ? 0 : Math.round((110 / m + 95 / m + 2 + 17 + 1 + (talk ? 95 / m + 1 : 0)) / 10) * 10;
-    var line = function (name, text, level) {
-      var d = el('div', 'd-flex align-items-baseline gap-2');
-      var t = el('span', 'me-auto'); t.appendChild(el('span', 'fw-semibold', name + ': ')); t.appendChild(document.createTextNode(text));
-      d.appendChild(t);
-      if (level) {   // on the right
+    // one API: its name and Low / Medium / High; its allowance used (bar); what a followed match costs and how many
+    // more the allowance left covers
+    function api(name, now, cost, perMatchCost, per, level) {
+      var d = el('div', 'mb-2');
+      var head = el('div', 'd-flex align-items-baseline gap-2');
+      head.appendChild(el('span', 'fw-semibold me-auto text-body', name));
+      if (level) {
         var b = el('span', 'badge flex-shrink-0 ' + level[1], level[0]);
         b.title = level[2];
-        d.appendChild(b);
+        head.appendChild(b);
       }
+      d.appendChild(head);
+      var barBox = el('div', 'mt-1');
+      bar(barBox, now ? now.used : null, now ? now.limit : 0, now ? now.text : 'Usage shows after the first call.');
+      d.appendChild(barBox);
+      var left = now && perMatchCost ? Math.floor(now.left / perMatchCost) : null;
+      d.appendChild(el('div', 'mt-1', 'Per followed match: ' + cost +
+        (left !== null ? ' · enough for about ' + left + ' more ' + per : '')));
       return d;
-    };
-    box.replaceChildren(el('div', 'fw-semibold mb-1', 'Predicted API usage per match'),
-      line('Odds API', pre + ' credit' + (pre === 1 ? '' : 's') + ' before kick-off + ' +
-        odds + ' per bet window' +
+    }
+    box.replaceChildren(el('div', 'fw-semibold mb-2 text-body', 'API usage'),
+      api('The Odds API', actual.odds, pre + ' credit' + (pre === 1 ? '' : 's') + ' before kick-off + ' + odds + ' per bet window' +
         (odds ? ' (' + oddsSplit[0] + ' match result + ' + oddsSplit[1] + ' extra market' + (oddsSplit[1] === 1 ? '' : 's') + ')' : '') +
-        ' × ' + windows + ' bet window' + (windows === 1 ? '' : 's') + ' · ' + oddsTotal + ' per match' +
-        howMany(oddsTotal, (limits || {}).odds, 'a month'),
-        usageLevel(oddsTotal, (limits || {}).odds, 60, 25, 'a month', 'credits')),
-      line('GOAL API', perRefresh + ' call' + (perRefresh === 1 ? '' : 's') + ' per data refresh' +
-        (m ? ' + 1 per event (goal, card, sub etc.)' : '') + ' · about ' + perMatch + ' per match' +
-        howMany(perMatch, (limits || {}).goal, 'a day'),
-        usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls')));   // 1': High · 2': Medium · 5' / 10': Low
+        ' × ' + windows + ' bet window' + (windows === 1 ? '' : 's') + ' = ' + oddsTotal + howMany(oddsTotal, (limits || {}).odds, 'a month'),
+        oddsTotal, 'this month', usageLevel(oddsTotal, (limits || {}).odds, 60, 25, 'a month', 'credits')),
+      api('GOAL API', actual.goal, perRefresh + ' call' + (perRefresh === 1 ? '' : 's') + ' per data refresh' +
+        (m ? ' + 1 per event (goal, card, sub etc.)' : '') + ' = about ' + perMatch + howMany(perMatch, (limits || {}).goal, 'a day'),
+        perMatch, 'today', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls')));
   }
+
   /**
    * Low / Medium / High: how many followed matches the allowance covers at these settings (green: low or more;
    * yellow: between; red: fewer than mid). [label, colour, tooltip], or null if the allowance isn't known.
@@ -484,18 +495,7 @@
       allowance.toLocaleString() + ' ' + unit;
     return matches >= low ? ['Low', 'text-bg-success', tip] : matches >= mid ? ['Medium', 'text-bg-warning', tip] : ['High', 'text-bg-danger', tip];
   }
-  // the allowances: GOAL API's calls a day (from the app's last count, no call) and The Odds API's credits a month
-  // (used + left, from the same free check the API Keys card makes)
-  var limits = { goal: null, odds: null };
-  F.getJson('/api/football/live').then(function (st) {
-    limits.goal = parseInt((st.usage || {}).limit, 10) || null;
-    liveUsage();
-  }).catch(function () {});
-  F.getJson('/api/odds/cache/quota').then(function (q) {
-    var total = (parseInt(q.remaining, 10) || 0) + (parseInt(q.used, 10) || 0);
-    limits.odds = total || null;
-    liveUsage();
-  }).catch(function () {});
+  var limits = { goal: null, odds: null };   // each API's allowance (filled in by usage())
   /** Data Refresh: how often followed games are refreshed while on (or Off); ~2 GOAL calls each time for one game. */
   function liveRefresh(current) {
     var group = $('liveRefresh');

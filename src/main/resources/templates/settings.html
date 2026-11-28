@@ -23,19 +23,21 @@
         <div class="card-body small" id="storage"><span class="text-muted">Loading…</span></div>
     </div>
 
+    <!-- The APIs: the keys, what's fetched before kick-off (Odds) and during games (Live Data), one tab each; the
+         footer is the usage of both APIs: what's left, and what a followed match costs with these settings -->
     <div class="card shadow-sm mb-3">
-        <div class="card-header py-2 fw-semibold">API Keys</div>
-        <div class="card-body small" id="keys"><span class="text-muted">Loading…</span></div>
-    </div>
-
-    <div class="card shadow-sm mb-3">
-        <div class="card-header py-2 fw-semibold">Odds</div>
-        <div class="card-body small" id="refreshBox"><span class="text-muted">Loading…</span></div>
-    </div>
-
-    <div class="card shadow-sm mb-3">
-        <div class="card-header py-2 fw-semibold">Live Data</div>
-        <div class="card-body small">
+        <div class="card-header py-2 d-flex align-items-center flex-wrap gap-2">
+            <span class="fw-semibold me-auto">APIs</span>
+            <ul class="nav nav-pills small" role="tablist">
+                <li class="nav-item" role="presentation"><button class="nav-link active py-0 px-2" data-bs-toggle="tab" data-bs-target="#keys" type="button" role="tab" aria-controls="keys" aria-selected="true">API Keys</button></li>
+                <li class="nav-item" role="presentation"><button class="nav-link py-0 px-2" data-bs-toggle="tab" data-bs-target="#refreshBox" type="button" role="tab" aria-controls="refreshBox" aria-selected="false">Odds</button></li>
+                <li class="nav-item" role="presentation"><button class="nav-link py-0 px-2" data-bs-toggle="tab" data-bs-target="#liveData" type="button" role="tab" aria-controls="liveData" aria-selected="false">Live Data</button></li>
+            </ul>
+        </div>
+        <div class="tab-content">
+            <div class="card-body small tab-pane fade show active" id="keys" role="tabpanel"><span class="text-muted">Loading…</span></div>
+            <div class="card-body small tab-pane fade" id="refreshBox" role="tabpanel"><span class="text-muted">Loading…</span></div>
+            <div class="card-body small tab-pane fade" id="liveData" role="tabpanel">
             <table class="table table-sm align-top mb-0"><tbody>
                 <tr>
                     <td class="text-nowrap fw-semibold pt-2">Data Refresh</td>
@@ -62,8 +64,9 @@
                     </td>
                 </tr>
             </tbody></table>
+            </div>
         </div>
-        <!-- what a followed live game costs with the settings above (settings-page.js: liveUsage) -->
+        <!-- API usage: what's left of each API's allowance, and what a followed match costs (settings-page.js: liveUsage) -->
         <div class="card-footer bg-transparent py-2 small text-muted" id="liveUsage"></div>
     </div>
 
