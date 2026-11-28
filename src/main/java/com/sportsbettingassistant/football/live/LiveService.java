@@ -88,8 +88,8 @@ public class LiveService {
         if (settings == null) {
             return COMMENTARY_EVERY;
         }
-        int secs = refreshSeconds();
-        return !settings.liveCommentary() || secs <= 0 ? null : Duration.ofSeconds(secs);
+        int m = refreshMinutes();
+        return !settings.liveCommentary() || m <= 0 ? null : Duration.ofMinutes(m);
     }
     private final Map<String, Instant> lastCommentary = new java.util.HashMap<>();
     private final Set<String> keepersTried = new LinkedHashSet<>();   // line-ups read once a game (for the keepers)
@@ -126,9 +126,9 @@ public class LiveService {
         this.settings = settings;
     }
 
-    /** Seconds between refreshes of followed games: Settings' Data Refresh, else goal-api.refresh-minutes. */
-    int refreshSeconds() {
-        return settings != null ? settings.liveRefreshSeconds() : refreshMinutes * 60;
+    /** Minutes between refreshes of followed games: Settings' Live Refresh, else goal-api.refresh-minutes. */
+    int refreshMinutes() {
+        return settings != null ? settings.liveRefreshMinutes() : refreshMinutes;
     }
     private String warning;
 
@@ -154,7 +154,7 @@ public class LiveService {
     public synchronized Map<String, Object> state() {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("configured", api.configured());
-        out.put("refreshMinutes", refreshSeconds() / 60.0);   // 0.5: every 30 seconds
+        out.put("refreshMinutes", refreshMinutes());
         out.put("maxGames", maxGames);
         out.put("reserveCalls", reserve);
         out.put("usage", api.usage());
@@ -203,7 +203,7 @@ public class LiveService {
         out.put("snapshots", snapshotList(id));
         out.put("events", timeline.getOrDefault(id, List.of()));
         out.put("lastRefresh", Json.text(lastRefresh));
-        out.put("refreshMinutes", refreshSeconds() / 60.0);   // 0.5: every 30 seconds
+        out.put("refreshMinutes", refreshMinutes());
         return out;
     }
 
@@ -595,11 +595,11 @@ public class LiveService {
         if (on.isEmpty()) {
             return;
         }
-        if (refreshSeconds() <= 0) {   // Data Refresh: Off
+        if (refreshMinutes() <= 0) {   // Data Refresh: Off
             return;
         }
         commentaryDue(on, now);
-        if (lastRefresh != null && lastRefresh.plus(Duration.ofSeconds(refreshSeconds())).isAfter(now)) {
+        if (lastRefresh != null && lastRefresh.plus(Duration.ofMinutes(refreshMinutes())).isAfter(now)) {
             return;
         }
         long left = api.remaining();

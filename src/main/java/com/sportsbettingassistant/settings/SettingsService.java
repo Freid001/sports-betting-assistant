@@ -231,30 +231,23 @@ public class SettingsService {
 
     // ---------------------------------------------------------------- Data Refresh
 
-    /** How often followed games are refreshed while they're on, in seconds (30s, 1, 2, 5 or 10 minutes); 0: Off. */
-    public static final List<Integer> LIVE_REFRESH_SECONDS = List.of(30, 60, 120, 300, 600, 0);
+    /** How often followed games are refreshed while they're on, in minutes; 0: Off (not refreshed at all). */
+    public static final List<Integer> LIVE_REFRESH = List.of(1, 2, 5, 10, 0);
 
-    /** Data Refresh in seconds (saved as minutes: "0.5", "1", "5"...); 5 minutes until picked. */
-    public int liveRefreshSeconds() {
+    public int liveRefreshMinutes() {
         try {
-            int s = (int) Math.round(Double.parseDouble(saved("live-refresh").orElse("5")) * 60);
-            return LIVE_REFRESH_SECONDS.contains(s) ? s : 300;
+            int m = Integer.parseInt(saved("live-refresh").orElse("5"));
+            return LIVE_REFRESH.contains(m) ? m : 5;
         } catch (NumberFormatException e) {
-            return 300;
+            return 5;
         }
     }
 
-    /** Data Refresh in minutes (0.5 for 30 seconds). */
-    public double liveRefreshMinutes() {
-        return liveRefreshSeconds() / 60.0;
-    }
-
-    public void setLiveRefreshMinutes(double minutes) {
-        int s = (int) Math.round(minutes * 60);
-        if (!LIVE_REFRESH_SECONDS.contains(s) || Math.abs(minutes * 60 - s) > 1e-9) {
-            throw new IllegalArgumentException("Data Refresh is 30 seconds, 1, 2, 5 or 10 minutes, or 0 for Off");
+    public void setLiveRefreshMinutes(int minutes) {
+        if (!LIVE_REFRESH.contains(minutes)) {
+            throw new IllegalArgumentException("Data Refresh is 1, 2, 5 or 10 minutes, or 0 for Off");
         }
-        save("live-refresh", s % 60 == 0 ? String.valueOf(s / 60) : String.valueOf(s / 60.0));
+        save("live-refresh", String.valueOf(minutes));
     }
 
     // ---------------------------------------------------------------- Live Commentary
