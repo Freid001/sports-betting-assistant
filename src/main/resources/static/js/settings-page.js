@@ -133,7 +133,7 @@
       save.disabled = true;
       send(v).then(function () {
         keyValid[k.name] = true;
-        notify(k.label + ' key works and is saved.', 'success');
+        notify(k.label + ' key is valid.', 'success');
       }).catch(function (e) { notify(k.label + ': ' + e.message, 'danger'); })
         .then(function () { save.disabled = false; });
     };
