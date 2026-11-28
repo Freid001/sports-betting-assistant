@@ -488,28 +488,7 @@
         ['Per event', m ? '1 call (goal, card, sub etc.)' : '0 calls'],
         ['Per match', 'about ' + pl(perMatch, 'call'), true],
         many(perMatch, (limits || {}).goal, 'a day', actual.goal, 'today')]));
-    // the other tabs: one short line per API (the full tables would need scrolling under their settings)
-    var short = el('div', 'row g-2');
-    function brief(name, level, text) {
-      var col = el('div', 'col-md-6');
-      var d = el('div', 'border rounded px-2 py-1 h-100 d-flex align-items-baseline gap-2');
-      col.appendChild(d);
-      var t = el('span', 'me-auto'); t.appendChild(el('span', 'fw-semibold text-body', name + ': ')); t.appendChild(document.createTextNode(text));
-      d.appendChild(t);
-      if (level) { var b = el('span', 'badge flex-shrink-0 ' + level[1], level[0]); b.title = level[2]; d.appendChild(b); }
-      return col;
-    }
-    var oddsN = (limits || {}).odds && oddsTotal ? Math.floor(limits.odds / oddsTotal) : null;
-    var goalN = (limits || {}).goal && perMatch ? Math.floor(limits.goal / perMatch) : null;
-    short.append(
-      brief('The Odds API', usageLevel(oddsTotal, (limits || {}).odds, 60, 25, 'a month', 'credits'),
-        pl(oddsTotal, 'credit') + ' per match' + (oddsN !== null ? ' · about ' + oddsN + ' a month' : '')),
-      brief('GOAL API', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'),
-        'about ' + pl(perMatch, 'call') + ' per match' + (goalN !== null ? ' · about ' + goalN + ' a day' : '')));
-    var keysTab = !document.getElementById('keys') || document.getElementById('keys').classList.contains('active');
-    grid.classList.toggle('d-none', !keysTab);
-    short.classList.toggle('d-none', keysTab);
-    box.replaceChildren(grid, short);   // (what a followed match is predicted to use)
+    box.replaceChildren(grid);   // (what a followed match is predicted to use; the same on every tab)
   }
 
   /**
@@ -531,8 +510,6 @@
     return matches >= low ? ['Low', 'text-bg-success', tip] : matches >= mid ? ['Medium', 'text-bg-warning', tip] : ['High', 'text-bg-danger', tip];
   }
   var limits = { goal: null, odds: null };   // each API's allowance (filled in by usage())
-  // the usage footer: full tables on the API Keys tab, one line per API on the others
-  document.addEventListener('shown.bs.tab', function () { liveUsage(); });
   /** Data Refresh: how often followed games are refreshed while on (or Off); ~2 GOAL calls each time for one game. */
   function liveRefresh(current) {
     var group = $('liveRefresh');
