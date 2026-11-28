@@ -761,12 +761,13 @@ public class OddsCacheService {
     /**
      * The Football page's matches for one of my tournaments, in the same shape as {@link #read}: GOAL API's games
      * (saved by Refresh Stats: its upcoming fixtures) from 12 hours ago to {@code days} ahead, each with our game id as
-     * "id", The Odds API's id as "oddsId" and its saved odds when it's matched to an odds event (else no odds yet). An
-     * odds event no game is matched to is listed too, under its own id (as before). Empty if there's nothing at all.
-     * Free: nothing is fetched.
+     * "id", The Odds API's id as "oddsId" and its saved odds when it's matched to an odds event (else no odds yet).
+     * Only GOAL API's games are listed: an odds event no game is matched to isn't (Refresh Stats brings the games).
+     * Empty if there are none. Free: nothing is fetched.
      */
     public Optional<String> readGames(String sport, int days) {
         OddsApiClient.safeId(sport);
+        games.linkOddsEvents();   // games saved by Refresh Stats since: matched to the odds events now
         String code = com.sportsbettingassistant.football.Competitions.CODES.get(footballName(sport));
         Instant now = Instant.now();
         String from = now.minus(LIST_AFTER_KICKOFF).truncatedTo(ChronoUnit.SECONDS).toString();
@@ -803,15 +804,6 @@ public class OddsCacheService {
                         return null;
                     }, code, from, to);
         }
-        // odds events no game in the list is matched to (not in GOAL API's games yet): as before, under their own id
-        odds.values().forEach(e -> {
-            String kickoff = String.valueOf(e.get("commence_time"));
-            if (kickoff.compareTo(from) >= 0) {
-                Map<String, Object> ev = new LinkedHashMap<>(e);
-                ev.put("oddsId", e.get("id"));
-                list.add(ev);
-            }
-        });
         if (list.isEmpty()) {
             return Optional.empty();
         }
@@ -821,11 +813,11 @@ public class OddsCacheService {
         return Optional.of(Json.write(out));
     }
 
-    /** Whether one of my tournaments has games to list (GOAL API's, or odds events). */
+    /** Whether one of my tournaments has GOAL API games to list. */
     public boolean hasGames(String sport) {
         String code = com.sportsbettingassistant.football.Competitions.CODES.get(footballName(sport));
         String from = Instant.now().minus(LIST_AFTER_KICKOFF).truncatedTo(ChronoUnit.SECONDS).toString();
-        return eventCount(sport) > 0 || code != null && store.first("SELECT 1 FROM games WHERE competition = ? AND kickoff_at >= ?",
+        return code != null && store.first("SELECT 1 FROM games WHERE competition = ? AND kickoff_at >= ?",
                 rs -> 1, code, from).isPresent();
     }
 

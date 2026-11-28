@@ -83,13 +83,12 @@ public class FootballController {
     @GetMapping("/api/football/tournaments")
     @ResponseBody
     public List<Map<String, Object>> tournaments() {
-        List<String> cached = cache.cachedSports();
         List<Map<String, Object>> out = new ArrayList<>();
         for (String key : cache.tournaments()) {
             Map<String, Object> t = new LinkedHashMap<>();
             t.put("name", OddsCacheService.footballName(key));
             t.put("key", key);
-            t.put("cached", cached.contains(key) || cache.hasGames(key));   // matches to list (GOAL API's games or odds)
+            t.put("cached", cache.hasGames(key));   // GOAL API's games to list (Refresh Stats saves them)
             out.add(t);
         }
         return out;

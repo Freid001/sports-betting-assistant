@@ -47,7 +47,7 @@
       return (!comp || m.comp === comp) && (!onlyFavs || isFav(m)) && phases[phaseOf(m)];
     });
     if (!shown.length) {
-      list.appendChild(el('div', 'alert alert-light border', matches.length ? (onlyFavs && !favs.length ? 'No favourites yet: click Favourites to pick your teams.' : 'No matches match these filters.') : 'No matches cached yet. Click Refresh.'));
+      list.appendChild(el('div', 'alert alert-light border', matches.length ? (onlyFavs && !favs.length ? 'No favourites yet: click Favourites to pick your teams.' : 'No matches match these filters.') : 'No matches yet: click Refresh Stats to fetch the upcoming matches from GOAL API.'));
       return;
     }
     var day = null, tbody = null;

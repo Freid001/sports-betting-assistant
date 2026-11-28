@@ -93,10 +93,15 @@ class FootballControllerTest {
     }
 
     @Test
-    void tournamentsSayWhichHaveSavedOdds() throws Exception {
-        odds.save("soccer_epl", "2026-11-19T12:00:00Z", 30, "h2h", "skybet", "2", "[]");
+    void tournamentsSayWhichHaveGoalApiGamesToList() throws Exception {
+        odds.save("soccer_epl", "2026-11-19T12:00:00Z", 30, "h2h", "skybet", "2", "[]");   // odds alone: not listed
         assertThat(controller.tournaments()).extracting(t -> t.get("name") + ":" + t.get("cached"))
-                .containsExactly("epl:true", "fifa_world_cup:false");
+                .containsExactly("epl:false", "fifa_world_cup:false");
+        String ko = java.time.Instant.now().plus(java.time.Duration.ofDays(1)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
+        tables.saveMatches("PL", "SCHEDULED", "{\"matches\":[{\"id\":201,\"utcDate\":\"" + ko + "\",\"status\":\"SCHEDULED\","
+                + "\"homeTeam\":{\"id\":57,\"name\":\"Arsenal FC\"},\"awayTeam\":{\"id\":61,\"name\":\"Chelsea FC\"}}]}");
+        assertThat(controller.tournaments()).extracting(t -> t.get("name") + ":" + t.get("cached"))
+                .containsExactly("epl:true", "fifa_world_cup:false");                          // GOAL API's games: listed
     }
 
     @Test
