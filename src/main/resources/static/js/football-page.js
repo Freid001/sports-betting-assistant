@@ -73,7 +73,7 @@
         // Same column widths in every day's card, so the columns line up from one day to the next
         var table = el('table', 'table table-sm table-hover align-middle mb-0 small match-list');
         var cols = el('colgroup');
-        ['1.5rem', '3.5rem', '7rem', '10rem', 'auto', '5.5rem', '5.5rem', '5.5rem'].forEach(function (w) {
+        ['1.5rem', '3.5rem', '6rem', '10rem', 'auto', '5.5rem', '5.5rem', '5.5rem'].forEach(function (w) {
           var c = el('col'); if (w !== 'auto') c.style.width = w; cols.appendChild(c);
         });
         table.appendChild(cols);
@@ -95,7 +95,7 @@
       td0.title = fav ? 'Favourite team playing' : 'No favourite team playing (set them in Favourites)';
       tr.appendChild(td0);
       tr.appendChild(el('td', 'text-nowrap', start.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })));
-      // Status: empty until kick-off, then LIVE 10' 1–0 / HT 1–0 / FT 2–1 (score and minute as of GOAL API's last
+      // Status: Pre-Match until kick-off, then LIVE 10' 1–0 / HT 1–0 / FT 2–1 (score and minute as of GOAL API's last
       // refresh), or, without GOAL API's data for it, the clock's 10' / HT / FT
       var statusCell = el('td', 'text-nowrap');
       var lb = Live.badge(Live.findFor(liveState, m));
@@ -106,7 +106,7 @@
         ft.append(F.statusBadge('FT'), el('span', 'fw-semibold live-score', m.result));
         statusCell.appendChild(ft);
       }
-      else if (clock) statusCell.appendChild(F.statusBadge(clock));   // same colours as live ones
+      else statusCell.appendChild(F.statusBadge(clock || 'Pre-Match'));   // same colours as live ones; not started yet: Pre-Match
       tr.appendChild(statusCell);
       // the competition in its own column (cut short with … if it's too long; the full name on hover)
       var compCell = el('td', 'text-muted text-truncate', m.comp || '');
