@@ -185,22 +185,14 @@
     body.replaceChildren();
     if (lead) body.appendChild(el('div', 'section-label mb-1', lead));   // optional heading
     if (points.length) {
-      // a box each, like the API boxes in Settings: { title, text, rows: [[label, value, bold]] }
+      // a box each, like the API boxes in Settings: { title, text, cost }
       var grid = el('div', 'row g-2');
       points.forEach(function (p) {
         var col = el('div', 'col-md-4');
         var d = el('div', 'border rounded px-2 py-1 h-100 small d-flex flex-column');
         d.appendChild(el('div', 'fw-semibold text-body', p.title));
         if (p.text) d.appendChild(el('div', 'text-muted mb-1', p.text));
-        var t = el('table', 'table table-sm table-borderless mb-0 mt-auto'), tb = el('tbody');   // costs line up at the bottom
-        (p.rows || []).forEach(function (r) {
-          var tr = el('tr');
-          tr.appendChild(el('td', 'ps-0 py-0 text-nowrap text-muted', r[0]));
-          tr.appendChild(el('td', 'py-0 w-100 text-end' + (r[2] ? ' fw-semibold text-body' : ''), r[1]));
-          tb.appendChild(tr);
-        });
-        t.appendChild(tb);
-        d.appendChild(t);
+        if (p.cost) d.appendChild(el('div', 'fw-semibold text-body mt-auto', p.cost));   // costs line up at the bottom
         col.appendChild(d);
         grid.appendChild(col);
       });
@@ -380,11 +372,11 @@
     confirmRefresh('Refresh Matches',
       null,
       [{ title: 'Matches', text: 'Fixtures for the next 30 days, in every competition',
-         rows: [['Cost', '2 calls per competition', true]] },
+         cost: '2 calls per competition' },
        { title: 'Stats', text: 'Results, form, tables and top scorers, for competitions with games coming up',
-         rows: [['Cost', '3 calls per competition', true]] },
+         cost: '3 calls per competition' },
        { title: 'Squads', text: 'Players and their season stats, for teams playing within 2 weeks',
-         rows: [['Updated', 'every 3 days'], ['Cost', '1 call per team', true]] }],
+         cost: '1 call per team, every 3 days' }],
       function () {
         var btn = $('refreshStats');
         busy(btn, true);
