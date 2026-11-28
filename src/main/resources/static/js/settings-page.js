@@ -459,7 +459,7 @@
       d.appendChild(t);
       return d;
     };
-    box.replaceChildren(el('div', 'fw-semibold mb-1', 'Usage per followed match'),
+    box.replaceChildren(el('div', 'fw-semibold mb-1', 'Predicted API usage per match'),
       line('Odds API', odds + ' credit' + (odds === 1 ? '' : 's') + ' per bet window × ' + windows + ' bet window' +
         (windows === 1 ? '' : 's') + ' · ' + odds * windows + ' per match',
         usageLevel(odds * windows, (limits || {}).odds, 60, 25, 'a month', 'credits')),
