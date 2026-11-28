@@ -172,11 +172,15 @@
    * lead: one sentence; points: short facts shown as a list;
    * status: function returning a Promise of lines for the grey box at the top (when it was last refreshed, credits...).
    */
-  function confirmRefresh(title, lead, points, onYes, status) {
+  function confirmRefresh(title, lead, points, onYes, status, foot) {
     $('confirmTitle').textContent = title;
     var sb = $('confirmStatus');
+    sb.className = 'alert alert-info px-3 py-2 mb-3 small';
     sb.replaceChildren(el('span', 'text-muted', 'Checking…'));
-    status().then(function (info) { F.infoBox(sb, info); }).catch(function () { sb.replaceChildren(el('span', 'text-muted', 'Couldn\'t check the current status.')); });
+    status().then(function (info) {
+      if (info.usage) { sb.className = 'border rounded px-3 py-2 mb-3'; F.usageBox(sb, info.usage); }   // the Settings look
+      else F.infoBox(sb, info);
+    }).catch(function () { sb.replaceChildren(el('span', 'text-muted', 'Couldn\'t check the current status.')); });
     var body = $('confirmBody');
     body.replaceChildren();
     if (lead) body.appendChild(el('div', 'section-label mb-1', lead));   // optional heading
@@ -185,6 +189,7 @@
       points.forEach(function (p) { ul.appendChild(el('li', 'mb-1', p)); });
       body.appendChild(ul);
     }
+    if (foot) body.appendChild(el('div', 'small text-muted mt-2', foot));
     var modal = bootstrap.Modal.getOrCreateInstance($('confirmModal'));
     $('confirmOk').disabled = false;   // Refresh Odds disables it while nothing is ticked
     $('confirmOk').onclick = function () { modal.hide(); onYes(); };
@@ -355,10 +360,10 @@
   }
   $('refreshStats').addEventListener('click', function () {
     confirmRefresh('Refresh Matches',
-      'Upcoming Matches, Results, Tables and Top Scorers',
-      ['The next 30 days of matches, plus results, form, league tables, top scorers and squads from GOAL API.',
-       '2 calls per competition, 3 more for those with games coming up, a few per league their clubs play in, and 1 per squad the first time.',
-       'Runs in the background, so you can keep using the app.'],
+      'What it fetches',
+      ['The next 30 days of matches in your competitions.',
+       'Results, form, league tables and top scorers for those with games coming up.',
+       'Squads for the teams playing in the next 2 weeks (the first time only).'],
       function () {
         var btn = $('refreshStats');
         busy(btn, true);
@@ -368,17 +373,20 @@
         return Promise.all([F.getJson('/api/football/stats/refresh').catch(function () { return {}; }),
                             F.getJson('/api/football/live').catch(function () { return {}; })])
           .then(function (r) {
-            var st = r[0], usage = r[1].usage || {};
-            return {
-              api: 'https://api.goal-api.com/v1',
-              plan: 'Free',
-              left: usage.remaining ? usage.remaining + ' calls today' : 'Not known yet',
-              limit: '1,000 calls a day',
-              reset: 'Every day',
-              last: st.running ? 'running now' : st.finishedAt ? F.ago(st.finishedAt) : 'not yet'
-            };
+            var st = r[0], u = r[1].usage || {};
+            var limit = parseFloat(u.limit), left = parseFloat(u.remaining);
+            var reset = u.reset ? new Date(parseFloat(u.reset) * 1000) : null;
+            var cost = st.total > 0 ? st.total : 0;   // the last refresh's count this run of the app, else unknown
+            return { usage: {
+              api: 'GOAL API', plan: limit > 1000 ? 'Paid' : 'Free',
+              used: isNaN(limit) || isNaN(left) ? null : limit - left, limit: isNaN(limit) ? 1000 : limit,
+              unit: 'calls', period: 'today',
+              reset: reset && !isNaN(reset) ? reset.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : null,
+              cost: cost || 60, costText: cost ? 'This refresh: about ' + cost + ' calls' : 'This refresh: about 30–60 calls',
+              last: st.running ? 'running now' : st.finishedAt ? F.ago(st.finishedAt) : null
+            } };
           });
-      });
+      }, 'Runs in the background, so you can keep using the app.');
   });
   // ---- Live Stats: pop-up listing the games followed live (from their match pages) and the APIs' usage; list badges
   //      come from the saved copy (no API calls) ----

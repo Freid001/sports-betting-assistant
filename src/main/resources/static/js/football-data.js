@@ -351,6 +351,50 @@ window.Football = (function () {
     if (info.warning) box.appendChild(el('div', 'text-danger mt-1', info.warning));
   }
 
+  /**
+   * An API's allowance the way Settings shows it: name and plan, a thin bar of what's used, with this refresh's cost
+   * as a lighter piece on the end, then "used · left · resets" and on the right what this refresh will cost.
+   * u: { api, plan, used, limit, unit ('calls'/'credits'), period ('today'/'this month'), reset, cost, costText, last }.
+   */
+  function usageBox(box, u) {
+    box.replaceChildren();
+    var head = el('div', 'd-flex justify-content-between align-items-baseline gap-3 mb-1');
+    head.appendChild(el('span', 'fw-semibold', u.api));
+    if (u.plan) head.appendChild(el('span', 'small text-muted', u.plan + ' plan'));
+    box.appendChild(head);
+    var known = u.limit > 0 && u.used !== null && u.used !== undefined && !isNaN(u.used);
+    if (known) {
+      var pct = Math.max(0, Math.min(100, 100 * u.used / u.limit));
+      var extra = u.cost > 0 ? Math.max(0, Math.min(100 - pct, 100 * u.cost / u.limit)) : 0;
+      var outer = el('div', 'progress');
+      outer.style.height = '.4rem';
+      outer.setAttribute('role', 'progressbar');
+      outer.setAttribute('aria-valuenow', String(Math.round(pct)));
+      var now = el('div', 'progress-bar' + (pct > 90 ? ' bg-danger' : pct > 75 ? ' bg-warning' : ''));
+      now.style.width = pct + '%';
+      if (pct <= 75) now.style.background = 'var(--theme)';
+      outer.appendChild(now);
+      if (extra) {
+        var next = el('div', 'progress-bar');
+        next.style.width = extra + '%';
+        next.style.background = 'color-mix(in srgb, var(--theme) 35%, #fff)';
+        next.title = 'This refresh';
+        outer.appendChild(next);
+      }
+      box.appendChild(outer);
+    }
+    var under = el('div', 'small text-muted mt-1 d-flex justify-content-between gap-3');
+    var fmt = function (n) { return Math.round(n).toLocaleString('en-GB'); };
+    under.appendChild(el('span', '', known
+      ? fmt(u.used) + ' of ' + fmt(u.limit) + ' ' + u.unit + ' used ' + u.period + ' · ' + fmt(u.limit - u.used) + ' left' +
+        (u.reset ? ' · resets ' + u.reset : '')
+      : 'Usage shows after the first call.'));
+    if (u.costText) under.appendChild(el('span', 'fw-semibold text-body text-nowrap', u.costText));
+    box.appendChild(under);
+    if (u.last) box.appendChild(el('div', 'small text-muted', 'Last refreshed ' + u.last));
+    if (u.warning) box.appendChild(el('div', 'small text-danger mt-1', u.warning));
+  }
+
   /** Lower-case, no accents, no club words, so "Paris Saint-Germain FC" matches "Paris Saint Germain". */
   function norm(name) {
     return (name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -571,7 +615,7 @@ window.Football = (function () {
   return { pois: pois, pmf: pmf, grid: grid, chanceTag: chanceTag, tagBadge: tagBadge, chanceBadge: chanceBadge,
            loadTeams: loadTeams, findTeam: findTeam, logo: logo, el: el, title: title, ago: ago, day: day, time: time, loadAll: loadAll, fairChances: fairChances, fraction: fraction, nearestFraction: nearestFraction, fractionAtLeast: fractionAtLeast, clockStatus: clockStatus, statusBadge: statusBadge,
            oddsBadge: oddsBadge, chanceClass: chanceClass, legend: legend,
-           stake: stake, stakeInput: stakeInput, STAKE_BANDS: STAKE_BANDS, money: money, norm: norm, infoBox: infoBox,
+           stake: stake, stakeInput: stakeInput, STAKE_BANDS: STAKE_BANDS, money: money, norm: norm, infoBox: infoBox, usageBox: usageBox,
            getJson: getJson, sendJson: sendJson, modalFrame: modalFrame,
            bookmaker: bookmaker, setBookmaker: setBookmaker, bookmakerName: bookmakerName, pickBook: pickBook,
            MARKET_NAMES: MARKET_NAMES, samePlayer: samePlayer, positionName: positionName,
