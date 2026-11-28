@@ -25,7 +25,7 @@ var Commentary = (function () {
   };
   var MAX_LINES = 120;
 
-  var CSS = '.cm-list{max-height:340px;overflow-y:auto}' +
+  var CSS = '.cm-list{max-height:560px;overflow-y:auto}' +   // about as tall as the Stats tab, then it scrolls
     '.cm-line{display:flex;align-items:center;gap:.5rem;padding:.2rem .4rem;border-left:3px solid transparent;border-bottom:1px solid rgba(127,127,127,.12);line-height:1.25;white-space:nowrap}' +
     '.cm-min{width:2.6rem;flex-shrink:0;text-align:right;font-variant-numeric:tabular-nums;color:var(--bs-secondary-color)}' +
     '.cm-face{width:20px;height:20px;border-radius:50%;flex-shrink:0;object-fit:cover;background:rgba(127,127,127,.18);font-size:.6rem;font-weight:600;display:inline-flex;align-items:center;justify-content:center;overflow:hidden}' +
