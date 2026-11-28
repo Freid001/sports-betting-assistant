@@ -137,3 +137,28 @@ test('Commentary: off in Settings, the footer says so and the card still shows g
   assert.equal(foot.textContent, 'Commentary off (Settings) · goals, cards and subs only');
   assert.match(box.textContent, /Ipswich goal · L\. Davis 2–2/);
 });
+
+test('a point picked on the timeline: the commentary up to then (HT includes first-half stoppage time)', () => {
+  const w = load(['commentary.js']);
+  const C = w.Commentary;
+  assert.equal(C.cutoff('HT'), 199999);
+  assert.equal(C.cutoff('30'), 101800);
+  assert.equal(C.cutoff('60'), 203600);
+  assert.equal(C.cutoff('FT'), null, 'full time: all of it');
+  assert.equal(C.cutoff('LIVE'), null);
+  const box = w.document.createElement('div');
+  const lines = [
+    { minute: "20'", sec: 101140, side: null, kind: 'other', text: 'Corner' },
+    { minute: "45+2'", sec: 102760, side: null, kind: 'other', text: 'Free kick' },
+    { minute: "45'", sec: 199999, side: null, kind: 'other', text: 'Half time' },
+    { minute: "70'", sec: 204150, side: null, kind: 'other', text: 'Offside' },
+    { minute: 'FT', sec: 299999, side: null, kind: 'other', text: 'Full time' }];
+  let point = 'HT';
+  C.render(box, lines, { upTo: () => C.cutoff(point) });
+  const shown = () => box.querySelectorAll('.cm-what').map(x => x.textContent);
+  assert.deepEqual(shown(), ['Half time', 'Free kick', 'Corner']);
+  point = 'FT';
+  C.redraw();
+  assert.deepEqual(shown(), ['Full time', 'Offside', 'Half time', 'Free kick', 'Corner']);
+  assert.equal(box.querySelectorAll('.cm-pill').length, 0, 'going back and forth marks nothing as new');
+});

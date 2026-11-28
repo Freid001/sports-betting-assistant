@@ -65,6 +65,7 @@
     // the header always shows the game as it is now (score, 46', HT, FT): picking a bet window doesn't change it
     if (snap.period === 'PRE' && ev && new Date(ev.commence_time) > new Date()) showScore('', countdown(ev.commence_time));   // not started
     draw();   // Markets and Recommended Bets switch to this point
+    if (window.Commentary) Commentary.redraw();   // the commentary up to this point
   };
   function showScore(score, status) {
     if (!ev) return;
@@ -1701,6 +1702,8 @@
       function () { return !!(liveMatch && liveMatch.fixture && Live.isLive(liveMatch.fixture)); },
       {
         events: function () { return (liveMatch && liveMatch.events) || []; },   // the goals (who scored), cards and subs
+        // a point picked on the timeline (HT, 60'...): the commentary up to then; LIVE and FT: all of it
+        upTo: function () { return liveView && !liveView.live ? Commentary.cutoff(String(liveView.period)) : null; },
         paused: halfTime,
         onRead: function (c, live) {   // its refresh bar: until the server's next read of the commentary (none at half time)
           setBar('commentary', ['commentary'], c.updatedAt ? new Date(c.updatedAt).getTime() : 0, (c.everySeconds || 60) * 1000, live && !!c.updatedAt && !c.off && !halfTime());

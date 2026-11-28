@@ -191,7 +191,10 @@ var Commentary = (function () {
   function render(box, lines, opts) {
     opts = opts || {};
     styles();
+    last = { box: box, lines: lines, opts: opts };   // for redraw (a point picked on the timeline)
+    var upTo = opts.upTo ? opts.upTo() : null;   // a point in the match (HT, 60'...): only what had happened by then
     lines = merge(lines, opts.events ? opts.events() : null)
+      .filter(function (l) { return upTo === null || upTo === undefined || (l.sec || 0) <= upTo; })
       .sort(function (a, b) { return (b.sec || 0) - (a.sec || 0); }).slice(0, MAX_LINES);
     var sig = lines.map(key).join('\n');
     if (sig === lastDrawn && box.firstChild) return 0;
@@ -266,7 +269,26 @@ var Commentary = (function () {
     return read();
   }
   function reset() { seen = null; lastDrawn = ''; }
+  var last = null;
+  /** Draws the last lines again (a different point picked: its cut-off), without marking any as new. */
+  function redraw() {
+    if (!last) return;
+    var wasSeen = seen;
+    seen = null;   // nothing slides in or gets a NEW pill when going back and forth
+    render(last.box, last.lines, last.opts);
+    seen = Object.assign(wasSeen || {}, seen);
+  }
+  /**
+   * The commentary's order key (half * 100000 + seconds on the clock) at the end of a point in the match: 30' and
+   * other minutes, HT (the end of the first half, its stoppage time too); null for LIVE, FT and Pre-Match (everything).
+   */
+  function cutoff(point) {
+    if (point === 'HT') return 199999;
+    var m = parseInt(point, 10);
+    if (isNaN(m)) return null;
+    return m <= 45 ? 100000 + m * 60 : 200000 + m * 60;
+  }
 
-  return { render: render, start: start, reset: reset, merge: merge, ago: ago, KINDS: KINDS };
+  return { render: render, start: start, reset: reset, redraw: redraw, cutoff: cutoff, merge: merge, ago: ago, KINDS: KINDS };
 })();
 if (typeof window !== 'undefined') window.Commentary = Commentary;
