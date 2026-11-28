@@ -1082,6 +1082,8 @@ public class LiveService {
         snapshots.keySet().retainAll(fixtures.keySet());
         timeline.keySet().retainAll(fixtures.keySet());
         lastPlayers.keySet().retainAll(fixtures.keySet());
+        commentary.keySet().retainAll(fixtures.keySet());   // kept as long as the game's other live data
+        commentaryAt.keySet().retainAll(fixtures.keySet());
     }
 
     // ---------------------------------------------------------------- saved copy
@@ -1121,7 +1123,8 @@ public class LiveService {
     private void save() {
         try {
             store.transaction(() -> {
-                for (String table : new String[] {"live_events", "live_point_stats", "live_points", "live_shooters", "live_state"}) {
+                for (String table : new String[] {"live_events", "live_point_stats", "live_points", "live_shooters",
+                        "live_commentary", "live_commentary_reads", "live_state"}) {
                     store.update("DELETE FROM " + table);
                 }
                 Map<String, Long> ids = new LinkedHashMap<>();
@@ -1178,6 +1181,24 @@ public class LiveService {
                                 game, seq++, GoalData.text(e, "kind"), GoalData.text(e, "side"), GoalData.text(e, "player"),
                                 GoalData.text(e, "assist"), GoalData.text(e, "info"), GoalData.text(e, "score"), GoalData.text(e, "minute"),
                                 e.get("half"), e.get("elapsed"), e.get("order"), GoalData.text(e, "source"), GoalData.text(e, "at"));
+                    }
+                });
+                // the commentary: its lines, and when it was last read
+                commentary.forEach((id, lines) -> {
+                    Long game = ids.get(id);
+                    if (game == null) {
+                        return;
+                    }
+                    int seq = 0;
+                    for (Map<String, Object> l : lines) {
+                        store.update("INSERT INTO live_commentary (game_id, seq, clock, half, minute, sort_order, side, player, "
+                                + "kind, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                game, seq++, GoalData.text(l, "clock"), l.get("half"), GoalData.text(l, "minute"), l.get("sec"),
+                                GoalData.text(l, "side"), GoalData.text(l, "player"), GoalData.text(l, "kind"), GoalData.text(l, "text"));
+                    }
+                    Instant read = commentaryAt.get(id);
+                    if (read != null) {
+                        store.update("INSERT INTO live_commentary_reads (game_id, read_at) VALUES (?, ?)", game, read.toString());
                     }
                 });
                 store.update("DELETE FROM live_follow");
@@ -1353,6 +1374,32 @@ public class LiveService {
                 timeline.computeIfAbsent(id, k -> new ArrayList<>()).add(e);
             }
         }
+        for (Map<String, Object> l : store.query("SELECT * FROM live_commentary ORDER BY game_id, seq", rs -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("game", rs.getLong("game_id"));
+            m.put("clock", rs.getString("clock"));
+            m.put("half", rs.getInt("half"));
+            m.put("minute", rs.getString("minute"));
+            m.put("sec", rs.getInt("sort_order"));
+            m.put("side", rs.getString("side"));
+            m.put("player", rs.getString("player"));
+            m.put("kind", rs.getString("kind"));
+            m.put("text", rs.getString("text"));
+            return m;
+        })) {
+            String id = fixtureOf.get((Long) l.remove("game"));
+            if (id != null) {
+                commentary.computeIfAbsent(id, k -> new ArrayList<>()).add(l);
+            }
+        }
+        store.query("SELECT game_id, read_at FROM live_commentary_reads", rs -> {
+            String id = fixtureOf.get(rs.getLong("game_id"));
+            Instant at = GoalData.instant(rs.getString("read_at"));
+            if (id != null && at != null) {
+                commentaryAt.put(id, at);
+            }
+            return null;
+        });
         following.addAll(store.query("SELECT f.game_id FROM live_follow f JOIN games g ON g.id = f.game_id ORDER BY g.kickoff_at",
                 rs -> rs.getLong(1)));
         lastRefresh = store.refreshedAt("live").orElse(null);

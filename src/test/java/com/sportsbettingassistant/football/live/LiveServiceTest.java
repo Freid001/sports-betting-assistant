@@ -740,6 +740,36 @@ class LiveServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    void theCommentarySurvivesARestart() throws InterruptedException {
+        FakeApi api = new FakeApi();
+        Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofMinutes(20)), "LIVE", true);
+        api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
+        api.answers.put("/fixtures/date/" + f.get("matchDate"), data(f));
+        api.answers.put("/fixtures/g1/statistics", statsBody());
+        api.answers.put("/fixtures/g1/commentary", Json.parse("{\"data\":["
+                + "{\"time\":\"01:34\",\"text\":\"Ipswich dangerous attack\",\"state\":\"N Jackson,\"},"
+                + "{\"time\":\"00:40\",\"text\":\"Tottenham in possession\",\"state\":\"\"}]}"));
+        LiveService live = service(api, 20);
+        live.loadFixtures(true);
+        live.track(List.of("g1"));
+        waitFor(() -> api.callsTo("/commentary") == 1 && api.callsTo("/statistics") == 1);
+        waitFor(() -> live.state().get("lastRefresh") != null);
+        Object readAt = live.commentary("g1").get("updatedAt");
+
+        LiveService restarted = service(new FakeApi(), 20);   // (it used to be in memory only: a restart lost it)
+        List<Map<String, Object>> lines = (List<Map<String, Object>>) restarted.commentary("g1").get("lines");
+        assertThat(lines).extracting(l -> l.get("text")).containsExactly("in possession", "dangerous attack");
+        assertThat(lines.get(1)).containsEntry("side", "away").containsEntry("player", "N Jackson")
+                .containsEntry("kind", "danger").containsEntry("minute", "2'").containsEntry("half", 1);
+        assertThat(lines.get(0).get("sec")).isEqualTo(100_040);
+        assertThat(restarted.commentary("g1").get("updatedAt")).isEqualTo(readAt);
+
+        restarted.onCleared(new com.sportsbettingassistant.store.Store.DataCleared(null));   // Clear Data: gone too
+        assertThat((List<Object>) restarted.commentary("g1").get("lines")).isEmpty();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void statsAndCallsLeftSurviveARestart() throws InterruptedException {
         FakeApi api = new FakeApi();
         Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofMinutes(20)), "LIVE", true);

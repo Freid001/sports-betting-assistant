@@ -457,6 +457,14 @@ public class Store implements AutoCloseable {
                 DROP TABLE odds_prices;
                 ALTER TABLE odds_prices_new RENAME TO odds_prices;
                 ALTER TABLE odds_events RENAME COLUMN kickoff TO kickoff_at;
+                """,
+            // 8: the commentary is kept (it was only in memory, so a restart lost it): one row per line of a followed
+            // game's commentary, and when it was last read. Rewritten with the other live tables.
+            () -> """
+                CREATE TABLE live_commentary (game_id INTEGER NOT NULL REFERENCES games (id), seq INTEGER NOT NULL,
+                    clock TEXT, half INTEGER, minute TEXT, sort_order INTEGER, side TEXT, player TEXT, kind TEXT, text TEXT,
+                    PRIMARY KEY (game_id, seq));
+                CREATE TABLE live_commentary_reads (game_id INTEGER PRIMARY KEY REFERENCES games (id), read_at TEXT NOT NULL);
                 """);
 
     /** One schema change: its SQL (statements separated by ';'), and Java for anything SQL can't do. */
