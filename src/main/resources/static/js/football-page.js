@@ -391,15 +391,10 @@
             var st = r[0], u = r[1].usage || {}, est = r[2];
             var pl = function (n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); };
             if (est) {
-              // each box's cost worked out from what's saved: calls × how many = total
-              parts[0].costEl.textContent = '2 × ' + pl(est.competitions, 'competition') + ' = ' + pl(2 * est.competitions, 'call');
-              // results (1 call per 100 games saved), table and top scorers (before any matches are saved, all count)
-              // results (only the new ones, 1 call), table and top scorers: 3 each
-              var extra = est.statsCalls - 3 * est.active;   // whole seasons still to download (once)
-              parts[1].costEl.textContent = '3 × ' + pl(est.active, 'competition') + (extra > 0 ? ' + ' + extra + ' (first full season)' : '') +
-                ' = ' + pl(est.statsCalls, 'call');
-              parts[2].costEl.textContent = !est.gamesKnown ? '1 call per team'
-                : est.squads ? '1 × ' + pl(est.squads, 'team') + ' = ' + pl(est.squads, 'call') : 'None due (0 calls)';
+              // each box's cost worked out from what's saved: just the total (the description says what it fetches)
+              parts[0].costEl.textContent = pl(2 * est.competitions, 'call');
+              parts[1].costEl.textContent = pl(est.statsCalls, 'call');
+              parts[2].costEl.textContent = !est.gamesKnown ? '1 call per team' : pl(est.squads, 'call');
             }
             var limit = parseFloat(u.limit), left = parseFloat(u.remaining);
             var reset = u.reset ? new Date(parseFloat(u.reset) * 1000) : null;
