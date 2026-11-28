@@ -360,8 +360,8 @@
         // the same total next to Odds Refresh (General card), while it's on
         $('liveOddsNote').textContent = window.LIVE_ODDS === false
           ? 'No bookmaker\'s in-play odds · 0 Odds API credits per refresh'
-          : 'Refreshes the bookmaker\'s in-play odds during each bet window · ' + windows * perWindow + ' Odds API credit' +
-            (windows * perWindow === 1 ? '' : 's') + ' per match';
+          : 'Refreshes the bookmaker\'s in-play odds during each bet window · ' + perWindow + ' Odds API credit' +
+            (perWindow === 1 ? '' : 's') + ' per refresh · ' + windows * perWindow + ' per match';
       }
       var costCell = null;
 
