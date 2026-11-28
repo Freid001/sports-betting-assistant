@@ -265,7 +265,7 @@ window.Live = (function () {
 
   /**
    * Not followed: before kick-off or while it's being played, Pre-Match and a ▶ button to follow it live (a game in
-   * progress is picked up straight away); a game already played offers to load its stats once (Post-Match, about 7 GOAL
+   * progress is picked up straight away); a game already played offers to load its stats once (Post-Match, 1 to 5 GOAL
    * API calls).
    */
   function notFollowed(box, footLeft, ev, state) {
@@ -288,16 +288,16 @@ window.Live = (function () {
       return Promise.resolve(null);
     }
     if (played && tournament) {
-      var btn = el('button', 'btn btn-sm btn-outline-theme' + (timelineHost ? '' : ' d-block mx-auto mt-2'), 'Post-Match');
+      // FT, like the timeline once loaded (Pre-Match, HT, FT): not loaded yet, so it asks first (the Post-Match pop-up)
+      var btn = el('button', 'btn btn-sm btn-outline-theme' + (timelineHost ? '' : ' d-block mx-auto mt-2'), 'FT');
       btn.type = 'button';
-      btn.title = 'Loads this game\'s stats, events and commentary once: about ' + POST_MATCH_CALLS + ' GOAL API calls';
       btn.onclick = function () {
         // first a pop-up with the GOAL API usage and what it'll cost (like the Football page's refreshes)
-        confirmPostMatch(ev, function () { load(); });
+        confirmPostMatch(ev, function (choice) { load(choice); });
       };
-      var load = function () {
+      var load = function (choice) {
         btn.disabled = true;
-        replay(ev).then(function (m) {
+        replay(ev, choice).then(function (m) {
           drawCard(box, footLeft, m, m.fixture, ev);
           notify('Loaded the stats for ' + ev.home_team + ' v ' + ev.away_team + '.', 'success');
         }).catch(function (e) {
@@ -322,49 +322,85 @@ window.Live = (function () {
   }
 
   /**
-   * What loading a finished game costs (Post-Match on its match page): the day's games (to find it) and its stats,
-   * then once its goals, cards and subs, line-ups and commentary (match() reads them for a finished game).
+   * Post-Match on a finished game's match page: its stats always (1 call: half time and full time come together),
+   * and, ticked, its goals, cards and subs (3: who scored, who was booked) and its commentary (1). The ticks are
+   * remembered in this browser.
    */
   var POST_MATCH_PARTS = [
-    { title: 'Stats', text: 'Half-time and full-time stats: shots, possession, corners and the rest.', calls: 2 },
-    { title: 'Events', text: 'Goals (who scored), cards and substitutions.', calls: 3 },
-    { title: 'Commentary', text: 'The running commentary, and the line-ups (for the keepers\' saves).', calls: 2 }];
-  var POST_MATCH_CALLS = POST_MATCH_PARTS.reduce(function (t, p) { return t + p.calls; }, 0);
+    { key: 'stats', title: 'Stats', text: 'Shots, possession, corners and the rest (the half-time figures come in the same call).', calls: 1, always: true },
+    { key: 'events', title: 'Goals, cards and subs', text: 'Who scored, who was booked and who came on.', calls: 3 },
+    { key: 'commentary', title: 'Commentary', text: 'The running commentary, to read back through the game.', calls: 1 }];
+  var POST_MATCH_CALLS = POST_MATCH_PARTS.reduce(function (t, p) { return t + p.calls; }, 0);   // everything ticked
+  /** The parts ticked last time ({events, commentary}); both by default. */
+  function postMatchChoice() {
+    try {
+      var c = JSON.parse(localStorage.getItem('postMatchParts') || 'null');
+      if (c) return { events: c.events !== false, commentary: c.commentary !== false };
+    } catch (e) { /* defaults */ }
+    return { events: true, commentary: true };
+  }
+  function postMatchCost(choice) {
+    return POST_MATCH_PARTS.reduce(function (t, p) { return t + (p.always || choice[p.key] ? p.calls : 0); }, 0);
+  }
 
-  /** The Post-Match pop-up: GOAL API's usage today, what it fetches and costs; Load runs onYes. */
+  /** The Post-Match pop-up: GOAL API's usage today, what it fetches (tick what's wanted) and costs; Load runs onYes(choice). */
   function confirmPostMatch(ev, onYes) {
     var modalEl = document.getElementById('postMatchModal');
     if (!modalEl) {
       modalEl = el('div', 'modal fade');
       modalEl.id = 'postMatchModal';
       modalEl.setAttribute('tabindex', '-1');
-      modalEl.setAttribute('aria-label', 'Post-Match');
+      modalEl.setAttribute('aria-label', 'Post-Match Analysis');
       document.body.appendChild(modalEl);
     }
-    var frame = F.modalFrame(modalEl, { title: 'Post-Match', note: 'data-pm-note',
+    var frame = F.modalFrame(modalEl, { title: 'Post-Match Analysis', note: 'data-pm-note',
       body: '<div class="border rounded px-3 py-2 mb-3" style="font-size:1rem" data-pm-usage>Checking…</div><div class="row g-2" data-pm-parts></div>' });
+    var choice = postMatchChoice(), usage = null;
     var parts = frame.q('data-pm-parts');
     POST_MATCH_PARTS.forEach(function (p) {
       var col = el('div', 'col-md-4'), d = el('div', 'border rounded px-2 py-1 h-100 small d-flex flex-column');
-      d.append(el('div', 'fw-semibold text-body', p.title), el('div', 'text-muted mb-1', p.text),
-        el('div', 'fw-semibold text-body mt-auto pt-2', p.calls + ' calls'));
+      var head = el('div', 'fw-semibold text-body');
+      if (p.always) {
+        head.textContent = p.title;
+      } else {   // a tick box with its title
+        var box = el('input', 'form-check-input me-1');
+        box.type = 'checkbox';
+        box.checked = !!choice[p.key];
+        box.setAttribute('data-pm-' + p.key, '');
+        box.addEventListener('change', function () { choice[p.key] = box.checked; drawUsage(); });
+        var lab = el('label', 'form-check-label', p.title);
+        lab.prepend(box);
+        head.appendChild(lab);
+      }
+      d.append(head, el('div', 'text-muted mb-1', p.text),
+        el('div', 'fw-semibold text-body mt-auto pt-2', p.calls === 1 ? '1 call' : p.calls + ' calls'));
       col.appendChild(d);
       parts.appendChild(col);
     });
-    getState().then(function (state) {
-      var u = state.usage || {}, limit = parseFloat(u.limit), left = parseFloat(u.remaining);
+    function drawUsage() {
+      var cost = postMatchCost(choice);
+      if (!usage) return;
+      var u = usage, limit = parseFloat(u.limit), left = parseFloat(u.remaining);
       var reset = u.reset && !isNaN(u.reset) ? new Date(Number(u.reset) * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : null;
       F.usageBox(frame.q('data-pm-usage'), { api: 'GOAL API', plan: isNaN(limit) ? null : limit > 1000 ? 'Paid' : 'Free',
         used: isNaN(limit) || isNaN(left) ? null : limit - left, limit: isNaN(limit) ? 1000 : limit, unit: 'calls', period: 'today',
-        reset: reset, cost: POST_MATCH_CALLS, costText: 'Estimated cost: ' + POST_MATCH_CALLS + ' calls' });
-    }).catch(function () { frame.q('data-pm-usage').textContent = 'Couldn\'t check the GOAL API usage.'; });
+        reset: reset, cost: cost, costText: 'Estimated cost: ' + cost + (cost === 1 ? ' call' : ' calls') });
+    }
+    getState().then(function (state) { usage = state.usage || {}; drawUsage(); })
+      .catch(function () { frame.q('data-pm-usage').textContent = 'Couldn\'t check the GOAL API usage.'; });
     var load = frame.q('data-save');
     load.textContent = 'Load';
-    load.onclick = function () { frame.modal.hide(); onYes(); };
+    load.onclick = function () {
+      try { localStorage.setItem('postMatchParts', JSON.stringify(choice)); } catch (e) { /* not remembered */ }
+      frame.modal.hide();
+      onYes(choice);
+    };
   }
 
-  function replay(ev) {
-    return F.sendJson('/api/football/live/replay?eventId=' + encodeURIComponent(ev.id));
+  function replay(ev, choice) {
+    choice = choice || { events: true, commentary: true };
+    return F.sendJson('/api/football/live/replay?eventId=' + encodeURIComponent(ev.id) +
+      '&events=' + !!choice.events + '&commentary=' + !!choice.commentary);
   }
 
   /**

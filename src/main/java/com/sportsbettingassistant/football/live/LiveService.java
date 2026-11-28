@@ -41,8 +41,8 @@ import com.sportsbettingassistant.store.Store;
  * 0.12, each shot outside the box 0.035, each penalty 0.76 (typical average values).
  * <p>
  * Snapshots: a game's stats at points in the match ('30', 'HT', '60', '80', 'FT') for the match page's timeline.
- * {@link #replay} loads a past game once (2 calls: the day's games, its stats) as HT and FT snapshots; showing it then
- * reads its goals, cards, subs, line-ups and commentary once (5 more, see match). Games with snapshots are kept 14 days.
+ * {@link #replay} loads a past game once (Post-Match: its stats, 1 call, as HT and FT snapshots; optionally its goals,
+ * cards and subs, 3, and commentary, 1). Games with snapshots are kept 14 days.
  */
 @Service
 public class LiveService {
@@ -70,8 +70,6 @@ public class LiveService {
     private final Map<String, Map<String, Map<String, Object>>> snapshots = new LinkedHashMap<>();  // id -> period -> snapshot
     /** What happened in each followed game, worked out refresh by refresh (goals, cards, shots on target...). */
     private final Map<String, List<Map<String, Object>>> timeline = new LinkedHashMap<>();
-    /** Games whose official goals and cards were already asked for this run (finished games: once). */
-    private final Set<String> officialTried = new LinkedHashSet<>();
     private final Map<String, Instant> lastOfficial = new java.util.HashMap<>();   // when a game's official feeds were last read
     /**
      * The match minute a game was picked up at, if it was already being played (0: before kick-off). A bet window
@@ -192,12 +190,6 @@ public class LiveService {
 
     /** One game's summary and its latest stats (null if none yet). */
     public synchronized Map<String, Object> match(String id) {
-        Map<String, Object> f0 = fixtures.get(id);
-        if (f0 != null && GoalData.isFinished(f0) && !hasOfficial(id) && officialTried.add(id)) {
-            if (refreshOfficial(id)) {   // a game that wasn't followed (or finished before): its goals and cards, 2 calls once
-                save();
-            }
-        }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("fixture", fixtures.get(id));
         out.put("tracked", tracked.contains(id));
@@ -454,18 +446,68 @@ public class LiveService {
      * eventId: The Odds API's id for the game.
      */
     public synchronized Map<String, Object> replay(String eventId) {
+        return replay(eventId, true, true);
+    }
+
+    /**
+     * Post-Match: a finished game's stats (1 call: HT and FT come together), and if asked its goals, cards and subs
+     * (3 calls: who scored, who was booked) and its commentary (1). A game Refresh Matches saved as finished needs no
+     * look-up (its GOAL API id and scores are saved); otherwise its day's games are read first (1 call).
+     */
+    public synchronized Map<String, Object> replay(String eventId, boolean events, boolean withCommentary) {
         long game = gameOf(eventId);
         String tournament = tournamentOf(game);
-        String date = LocalDate.ofInstant(GoalData.instant(games.get(game).orElseThrow().get("kickoffAt")), UK).toString();
-        loadDay(tournament, leagues.get(tournament), date);
+        Map<String, Object> g = games.get(game).orElseThrow();
+        String date = LocalDate.ofInstant(GoalData.instant(g.get("kickoffAt")), UK).toString();
+        String known = games.sourceId(game, Games.GOAL).orElse(null);
+        if (known != null && !fixtures.containsKey(known) && "FINISHED".equals(g.get("status")) && g.get("homeGoals") != null) {
+            put(savedFixture(known, game, g, tournament, date));   // no look-up: the game as Refresh Matches saved it
+        }
         String id = fixtureOf(game);
+        if (id == null) {
+            loadDay(tournament, leagues.get(tournament), date);
+            id = fixtureOf(game);
+        }
         if (id == null) {
             throw new IllegalArgumentException("Couldn't find this game on " + date + " in GOAL API.");
         }
         loadStats(id, fixtures.get(id));
         tracked.add(id);
+        if (events || withCommentary) {
+            if (refreshOfficial(id, events ? new LinkedHashSet<>(PARTS) : new LinkedHashSet<>(), withCommentary)) {
+                lastOfficial.put(id, Instant.now());
+            }
+        }
         save();
         return match(id);
+    }
+
+    /** A finished game as GOAL API's day list would give it, from what Refresh Matches saved (no call). */
+    private Map<String, Object> savedFixture(String id, long game, Map<String, Object> g, String tournament, String date) {
+        Map<String, Object> f = new LinkedHashMap<>();
+        f.put("id", id);
+        f.put("tournament", tournament);
+        f.put("leagueId", leagues.get(tournament));
+        f.put("date", date);
+        f.put("kickoff", g.get("kickoffAt"));
+        f.put("home", teamName((Long) g.get("homeTeamId")));
+        f.put("away", teamName((Long) g.get("awayTeamId")));
+        f.put("homeScore", text((Long) g.get("homeGoals")));
+        f.put("awayScore", text((Long) g.get("awayGoals")));
+        f.put("status", "FINISHED");
+        f.put("live", false);
+        f.put("minute", "FT");
+        f.put("period", "FULL_TIME");
+        f.put("htHome", text((Long) g.get("htHome")));
+        f.put("htAway", text((Long) g.get("htAway")));
+        f.put("updatedAt", Instant.now().toString());
+        return f;
+    }
+
+    /** A team's short name (GOAL API's naming, as the live cards show it), else its name. */
+    private String teamName(Long teamId) {
+        return teamId == null ? null : store.first("SELECT COALESCE(short_name, name) FROM teams WHERE id = ?",
+                rs -> rs.getString(1), teamId).orElse(null);
     }
 
     /** One game's stats (1 call), saved as its latest stats plus HT and FT points where it's got that far. */
@@ -928,7 +970,11 @@ public class LiveService {
                 official.addAll(MatchTimeline.officialSubs(api.getJson("/fixtures/" + id + "/substitutions", Map.of())));
                 kinds.add("sub");
             }
-            if (!keepers.containsKey(id) && keepersTried.add(id)) {   // the line-ups, once: each side's goalkeeper (for the saves)
+            Map<String, Object> fx = fixtures.get(id);
+            boolean over = fx != null && GoalData.isFinished(fx);
+            // the line-ups, once, while it's played: each side's goalkeeper, to name him on the saves the refreshes spot
+            // (a finished game loaded by Post-Match has none of those, so no call)
+            if (!over && !keepers.containsKey(id) && keepersTried.add(id)) {
                 String[] gk = MatchTimeline.keepersOf(api.getJson("/fixtures/" + id + "/lineups", Map.of()));
                 if (gk[0] != null || gk[1] != null) {
                     keepers.put(id, gk);
@@ -1101,7 +1147,6 @@ public class LiveService {
         stats.clear();
         snapshots.clear();
         timeline.clear();
-        officialTried.clear();
         lastOfficial.clear();
         followedFrom.clear();
         keepers.clear();

@@ -20,7 +20,8 @@ import com.sportsbettingassistant.json.Json;
  * POST /api/football/live/fixtures     load today's games (1 call per competition, reused 3 hours)
  * POST /api/football/live/track        {"ids":[...]} save the ticked games
  * GET  /api/football/live/match/{id}   one game's latest stats and snapshots (no API calls)
- * POST /api/football/live/replay       load one game once, even a finished one (2 calls, then 5 more once for its events):
+ * POST /api/football/live/replay       Post-Match: a finished game's stats (1 call); &events: its goals, cards and subs (3),
+ *                                      &commentary: its commentary (1); its day's games first (1) if it wasn't saved:
  *                                      ?tournament=epl&date=2026-11-21&kickoff=...&home=...&away=...
  */
 @RestController
@@ -70,9 +71,10 @@ public class LiveStatsController {
     }
 
     @PostMapping("/replay")
-    public ResponseEntity<String> replay(@RequestParam String eventId) {
+    public ResponseEntity<String> replay(@RequestParam String eventId, @RequestParam(defaultValue = "true") boolean events,
+                                         @RequestParam(defaultValue = "true") boolean commentary) {
         try {
-            return Json.ok(live.replay(eventId));
+            return Json.ok(live.replay(eventId, events, commentary));
         } catch (IllegalArgumentException e) {
             return Json.message(404, e.getMessage());
         } catch (RuntimeException e) {

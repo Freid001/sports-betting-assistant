@@ -130,14 +130,14 @@ test('match card: a played game not followed offers to load its stats once (afte
   const ev = { id: 'e9', sport_key: 'soccer_epl', home_team: 'Tottenham Hotspur', away_team: 'Ipswich Town', commence_time: past };
   await w.Live.renderCard(box, foot, state(), ev);
   const btn = box.querySelector('button');
-  assert.equal(btn.textContent, 'Post-Match');
+  assert.equal(btn.textContent, 'FT');
   btn.click();
   await settle();
   w.document.getElementById('postMatchModal').querySelector('[data-save]').click();   // Load, in the pop-up
   await settle();
   const call = w.calls.find(c => c.url.startsWith('/api/football/live/replay'));
   assert.equal(call.method, 'POST');
-  assert.equal(call.url, '/api/football/live/replay?eventId=e9');
+  assert.equal(call.url, '/api/football/live/replay?eventId=e9&events=true&commentary=true');   // (both ticked by default)
   assert.ok(box.querySelector('.live-timeline'), 'the timeline is shown');
   assert.equal(w.notes[0].type, 'success');
 });
@@ -270,20 +270,29 @@ test('match card: with the timeline in the page header, the Load button goes the
   w.Live.setTimelineHost(host);
   await w.Live.renderCard(box, foot, state(), { sport_key: 'soccer_epl', home_team: 'Tottenham Hotspur', away_team: 'Ipswich Town', commence_time: past });
   assert.equal(box.querySelector('button'), null);
-  assert.deepEqual(host.querySelectorAll('button').map(b => b.textContent), ['Pre-Match', 'Post-Match'], 'played: Pre-Match stays');
-  assert.match(host.querySelectorAll('button')[1].title, /about 7 GOAL API calls/);
+  assert.deepEqual(host.querySelectorAll('button').map(b => b.textContent), ['Pre-Match', 'FT'], 'played: Pre-Match, and FT to load it');
+  assert.ok(!host.querySelectorAll('button')[1].title, 'no hover text: the pop-up explains');
   host.querySelectorAll('button')[1].click();
   await settle();
   // first a pop-up: GOAL API's usage, what it fetches and costs; nothing is fetched until Load
   const pop = w.document.getElementById('postMatchModal');
   assert.ok(pop, 'the Post-Match pop-up');
-  assert.match(pop.querySelector('[data-pm-usage]').textContent, /^GOAL APIFree plan.*27 of 1,000 calls used today.*Estimated cost: 7 calls/);
+  const usage = () => pop.querySelector('[data-pm-usage]').textContent;
+  assert.match(usage(), /^GOAL APIFree plan.*27 of 1,000 calls used today.*Estimated cost: 5 calls/, 'everything ticked: 1 + 3 + 1');
   assert.deepEqual(pop.querySelectorAll('[data-pm-parts] .fw-semibold').map(x => x.textContent),
-    ['Stats', '2 calls', 'Events', '3 calls', 'Commentary', '2 calls']);
+    ['Stats', '1 call', 'Goals, cards and subs', '3 calls', 'Commentary', '1 call']);
+  // untick goals, cards and subs: stats and commentary, 2 calls
+  pop.querySelector('[data-pm-events]').click();
+  assert.match(usage(), /Estimated cost: 2 calls/);
+  pop.querySelector('[data-pm-commentary]').click();
+  assert.match(usage(), /Estimated cost: 1 call$/, 'stats only');
+  pop.querySelector('[data-pm-commentary]').click();
   assert.ok(!w.calls.some(c => c.url.startsWith('/api/football/live/replay')), 'not loaded yet');
   pop.querySelector('[data-save]').click();
   await settle();
-  assert.ok(w.calls.some(c => c.url.startsWith('/api/football/live/replay') && c.method === 'POST'));
+  const call = w.calls.find(c => c.url.startsWith('/api/football/live/replay') && c.method === 'POST');
+  assert.ok(call.url.endsWith('&events=false&commentary=true'), 'what was ticked');
+  assert.equal(w.store.postMatchParts, '{"events":false,"commentary":true}', 'remembered for next time');
   assert.deepEqual(host.querySelectorAll('button').map(b => b.textContent), ['Pre-Match', 'FT']);
 });
 

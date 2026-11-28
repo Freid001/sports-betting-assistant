@@ -878,9 +878,10 @@ class LiveServiceTest {
 
         Map<String, Object> m = live.replay("e1");
 
-        // the day's games, the stats, then the official feeds for the Timeline (goals, cards, subs, line-ups, commentary)
+        // not saved as finished yet: the day's games to find it, the stats, then goals, cards, subs and the commentary
+        // (no line-ups: they only name the keeper on saves spotted while it's played)
         assertThat(api.calls).containsExactly("/fixtures/date/" + date, "/fixtures/g1/statistics", "/fixtures/g1/events",
-                "/fixtures/g1/cards", "/fixtures/g1/substitutions", "/fixtures/g1/lineups", "/fixtures/g1/commentary");
+                "/fixtures/g1/cards", "/fixtures/g1/substitutions", "/fixtures/g1/commentary");
         assertThat(((Map<String, Object>) m.get("fixture")).get("id")).isEqualTo("g1");
         assertThat(m.get("tracked")).isEqualTo(true);
         List<Map<String, Object>> snaps = (List<Map<String, Object>>) m.get("snapshots");
@@ -890,6 +891,45 @@ class LiveServiceTest {
         List<Double> htXg = (List<Double>) snaps.get(0).get("xg");
         assertThat(htXg.get(0)).isCloseTo(11 * 0.12 + 2 * 0.035, within(0.01));
         assertThat(((Map<String, Object>) m.get("stats")).get("final")).isEqualTo(true);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void postMatchOfAGameRefreshMatchesSavedIsOneCallForItsStats() {
+        FakeApi api = new FakeApi();
+        Instant ko = Instant.now().minus(Duration.ofDays(2));
+        odds("e1", ko, "Tottenham Hotspur", "Ipswich Town");
+        long game = store.first("SELECT game_id FROM game_sources WHERE source = 'odds'", rs -> rs.getLong(1)).orElseThrow();
+        // Refresh Matches saved it finished, with GOAL API's id and the scores
+        store.update("UPDATE games SET status = 'FINISHED', home_goals = 2, away_goals = 0, ht_home = 1, ht_away = 0 WHERE id = ?", game);
+        new com.sportsbettingassistant.football.Games(store).alsoKnownAs(game, com.sportsbettingassistant.football.Games.GOAL, "g1");
+        api.answers.put("/fixtures/g1/statistics", statsWithHalves());
+        LiveService live = service(api, 20);
+
+        Map<String, Object> m = live.replay("e1", false, false);
+
+        assertThat(api.calls).as("no day look-up, no feeds").containsExactly("/fixtures/g1/statistics");
+        Map<String, Object> f = (Map<String, Object>) m.get("fixture");
+        assertThat(f).containsEntry("id", "g1").containsEntry("homeScore", "2").containsEntry("awayScore", "0")
+                .containsEntry("status", "FINISHED");
+        List<Map<String, Object>> snaps = (List<Map<String, Object>>) m.get("snapshots");
+        assertThat(snaps).extracting(x -> x.get("period")).containsExactly("HT", "FT");   // both halves, one call
+        assertThat(snaps.get(0).get("homeScore")).isEqualTo("1");
+        assertThat(live.match("g1")).isNotNull();
+        assertThat(api.calls).as("opening its page again: no hidden calls").hasSize(1);
+    }
+
+    @Test
+    void postMatchWithCommentaryOnlyIsTwoCalls() {
+        FakeApi api = new FakeApi();
+        Instant ko = Instant.now().minus(Duration.ofDays(2));
+        odds("e1", ko, "Tottenham Hotspur", "Ipswich Town");
+        long game = store.first("SELECT game_id FROM game_sources WHERE source = 'odds'", rs -> rs.getLong(1)).orElseThrow();
+        store.update("UPDATE games SET status = 'FINISHED', home_goals = 2, away_goals = 0 WHERE id = ?", game);
+        new com.sportsbettingassistant.football.Games(store).alsoKnownAs(game, com.sportsbettingassistant.football.Games.GOAL, "g1");
+        api.answers.put("/fixtures/g1/statistics", statsWithHalves());
+        service(api, 20).replay("e1", false, true);
+        assertThat(api.calls).containsExactly("/fixtures/g1/statistics", "/fixtures/g1/commentary");
     }
 
     @Test
