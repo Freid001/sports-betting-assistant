@@ -371,8 +371,8 @@
   }
   $('refreshStats').addEventListener('click', function () {
     var parts = [{ title: 'Matches', text: 'Fixtures for the next 30 days, in every competition.', cost: '2 calls per competition' },
-       { title: 'Stats', text: 'Results, form, league tables and top scorers, for competitions with games coming up.',
-         cost: '3 calls per competition' },
+       { title: 'Stats', text: 'Results, form, league tables and top scorers, for competitions with games coming up (results 100 per call).',
+         cost: '3+ calls per competition' },
        { title: 'Squads', text: 'Players and their season stats, for teams playing within 2 weeks (every 3 days).',
          cost: '1 call per team' }];
     confirmRefresh('Refresh Matches',
@@ -393,8 +393,10 @@
             if (est) {
               // each box's cost worked out from what's saved: calls × how many = total
               parts[0].costEl.textContent = '2 × ' + pl(est.competitions, 'competition') + ' = ' + pl(2 * est.competitions, 'call');
-              parts[1].costEl.textContent = (est.gamesKnown ? '' : 'Up to ') + '3 × ' + pl(est.active, 'competition') +
-                ' = ' + pl(3 * est.active, 'call');
+              // table, top scorers and 1 call per 100 results each, so 3 or more per competition
+              // before any matches are saved, which competitions have games isn't known: the most it can be
+              parts[1].costEl.textContent = est.gamesKnown ? pl(est.active, 'competition') + ' = ' + pl(est.statsCalls, 'call')
+                : 'Up to ' + pl(est.statsCalls, 'call') + ', if all ' + est.active + ' have games';
               parts[2].costEl.textContent = !est.gamesKnown ? '1 call per team'
                 : est.squads ? '1 × ' + pl(est.squads, 'team') + ' = ' + pl(est.squads, 'call') : 'None due (0 calls)';
             }

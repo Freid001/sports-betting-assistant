@@ -127,21 +127,26 @@ public class StatsRefreshService {
 
     /**
      * What a refresh would cost now, from what's saved (no calls): competitions (2 calls each), those with games in the
-     * next 30 days (3 more each) and squads due (1 each). Before any matches are saved, which competitions have games
+     * next 30 days (table, top scorers and 1 call per 100 results, so 3 or more each) and squads due (1 each). Before any matches are saved, which competitions have games
      * and which squads are due isn't known yet (gamesKnown false): stats counts all of them, squads 0.
      */
     public Map<String, Object> estimate() {
         List<String> mine = mine();
         List<String> playing = tables.competitionsPlayingWithin(30);
         boolean known = !playing.isEmpty();
-        long active = known ? mine.stream().filter(playing::contains).count() : mine.size();
+        List<String> withGames = known ? mine.stream().filter(playing::contains).toList() : mine;
+        long active = withGames.size();
+        // stats per competition: table + top scorers + its results, 100 a page (pages from the results saved so far)
+        long statsCalls = withGames.stream()
+                .mapToLong(c -> 2 + Math.min(GoalStats.MAX_PAGES, tables.finishedGames(c) / GoalStats.PAGE + 1)).sum();
         int squads = known ? squadsDue().size() : 0;
         Map<String, Object> out = new java.util.LinkedHashMap<>();
         out.put("competitions", mine.size());
         out.put("active", active);
         out.put("squads", squads);
         out.put("gamesKnown", known);
-        out.put("calls", mine.size() * 2 + active * 3 + squads);
+        out.put("statsCalls", statsCalls);
+        out.put("calls", mine.size() * 2 + statsCalls + squads);
         return out;
     }
 
@@ -158,7 +163,7 @@ public class StatsRefreshService {
                     active.add(code);
                 }
             }
-            s.total += active.size() * 3;
+            s.total += active.size() * 3;   // (results can take more than 1 call: the bar grows as they come)
             List<String> needed = new ArrayList<>();
             for (String code : active) {
                 for (String country : tables.countries(code)) {
