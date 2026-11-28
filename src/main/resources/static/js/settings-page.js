@@ -449,14 +449,14 @@
     var perRefresh = m ? 2 + (talk ? 1 : 0) : 0;
     var perMatch = !m ? 0 : Math.round((110 / m + 95 / m + 2 + 17 + 1 + (talk ? 95 / m + 1 : 0)) / 10) * 10;
     var line = function (name, text, level) {
-      var d = el('div', 'd-flex align-items-baseline gap-2 flex-wrap');
-      if (level) {
-        var b = el('span', 'badge ' + level[1], level[0]);
+      var d = el('div', 'd-flex align-items-baseline gap-2');
+      var t = el('span', 'me-auto'); t.appendChild(el('span', 'fw-semibold', name + ': ')); t.appendChild(document.createTextNode(text));
+      d.appendChild(t);
+      if (level) {   // on the right
+        var b = el('span', 'badge flex-shrink-0 ' + level[1], level[0]);
         b.title = level[2];
         d.appendChild(b);
       }
-      var t = el('span'); t.appendChild(el('span', 'fw-semibold', name + ': ')); t.appendChild(document.createTextNode(text));
-      d.appendChild(t);
       return d;
     };
     box.replaceChildren(el('div', 'fw-semibold mb-1', 'Predicted API usage per match'),
