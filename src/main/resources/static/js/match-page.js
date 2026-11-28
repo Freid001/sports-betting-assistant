@@ -1560,7 +1560,7 @@
 
   /**
    * Refresh bars: a thin bar under a live card's heading that fills up until that card's next refresh. Live Match
-   * Stats and the Timeline follow the stats (Refresh Data Live); the Commentary card its own refresh (every minute).
+   * Stats and the Timeline follow the stats (Data Refresh); the Commentary card its own refresh (every minute).
    * When the stats bar is full the server is due to refresh, so the page looks for the new data every 5 seconds
    * instead of waiting for the next 30-second re-read.
    */
@@ -1595,7 +1595,7 @@
     });
   }
   function showRefreshBar(state, on) {
-    var off = !on || !state.lastRefresh || state.refreshMinutes === 0;   // 0: Refresh Data Live is Off
+    var off = !on || !state.lastRefresh || state.refreshMinutes === 0;   // 0: Data Refresh is Off
     setBar('stats', ['liveStats'], off ? 0 : new Date(state.lastRefresh).getTime(), (state.refreshMinutes || 1) * 60000, !off);
   }
   var highlightsAsked = false;
@@ -1672,11 +1672,11 @@
     Live.setHosts({ checklist: $('checklist'), players: $('players') });   // their own cards   // the match points sit under the score, as the page's navigation
     Live.getState().then(function (state) {
       return Live.renderCard($('liveStats'), $('liveNote'), state, ev).then(function (m) {
-        // Re-read often (no API calls: the server refreshes followed games at the Refresh Data Live rate) while a followed
+        // Re-read often (no API calls: the server refreshes followed games at the Data Refresh rate) while a followed
         // game isn't finished, or a game waiting to be listed kicks off within 3 hours
         var soon = new Date(ev.commence_time) - Date.now() < 3 * 3600000;
         var on = m ? m.fixture && !Live.finished(m.fixture) : !!Live.followingFor(state, ev) && soon;
-        // every 30 seconds (half the fastest Refresh Data Live), so the page is never far behind the server's last refresh
+        // every 30 seconds (half the fastest Data Refresh), so the page is never far behind the server's last refresh
         if (on && !liveTimer) liveTimer = setInterval(showLive, Math.min(30000, (state.refreshMinutes || 1) * 30000));
         if (!on && liveTimer) { clearInterval(liveTimer); liveTimer = null; }
         // the in-play odds saved at each point (60', 80'...) without reloading; a window's odds a few seconds after it

@@ -18,7 +18,7 @@ public class LiveOddsAtPoints {
     private static final Logger log = LoggerFactory.getLogger(LiveOddsAtPoints.class);
 
     private final OddsCacheService odds;
-    private com.sportsbettingassistant.settings.SettingsService settings;   // Refresh Odds Live: On (at each bet window) or Off
+    private com.sportsbettingassistant.settings.SettingsService settings;   // Odds Refresh: On (at each bet window) or Off
 
     public LiveOddsAtPoints(OddsCacheService odds) {
         this.odds = odds;
@@ -43,7 +43,7 @@ public class LiveOddsAtPoints {
 
     /**
      * Fetches a point's prices; if none came back (suspended markets, an error), tries again every minute, up to
-     * {@code retries} more times. A try that gets nothing costs nothing. Stops if Refresh Odds Live is switched off.
+     * {@code retries} more times. A try that gets nothing costs nothing. Stops if Odds Refresh is switched off.
      */
     boolean fetchWithRetries(LiveService.PointSaved p, int retries, java.time.Duration every) {
         for (int i = 0; ; i++) {

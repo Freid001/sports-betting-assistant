@@ -83,7 +83,7 @@ public class LiveService {
     /** GOAL API's commentary of each live followed game is read this often (1 call each time), without Settings. */
     static final Duration COMMENTARY_EVERY = Duration.ofMinutes(1);
 
-    /** How often the commentary is read: at the Refresh Data Live rate, if Live Commentary is on; null: not read. */
+    /** How often the commentary is read: at the Data Refresh rate, if Live Commentary is on; null: not read. */
     Duration commentaryEvery() {
         if (settings == null) {
             return COMMENTARY_EVERY;
@@ -595,7 +595,7 @@ public class LiveService {
         if (on.isEmpty()) {
             return;
         }
-        if (refreshMinutes() <= 0) {   // Refresh Data Live: Off
+        if (refreshMinutes() <= 0) {   // Data Refresh: Off
             return;
         }
         commentaryDue(on, now);

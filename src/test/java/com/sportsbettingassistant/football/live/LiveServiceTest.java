@@ -514,7 +514,7 @@ class LiveServiceTest {
         assertThat(live.commentary("g1")).containsEntry("off", true).containsEntry("everySeconds", 0L);
 
         settings.setLiveCommentary(true);
-        settings.setLiveRefreshMinutes(5);                                 // Refresh Data Live every 5 minutes
+        settings.setLiveRefreshMinutes(5);                                 // Data Refresh every 5 minutes
         live.commentaryDue(on, Instant.now());
         live.commentaryDue(on, Instant.now().plusSeconds(120));
         assertThat(api.callsTo("/commentary")).isEqualTo(1);

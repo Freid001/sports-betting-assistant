@@ -229,7 +229,7 @@ public class SettingsService {
         });
     }
 
-    // ---------------------------------------------------------------- Refresh Data Live
+    // ---------------------------------------------------------------- Data Refresh
 
     /** How often followed games are refreshed while they're on, in minutes; 0: Off (not refreshed at all). */
     public static final List<Integer> LIVE_REFRESH = List.of(1, 2, 5, 10, 0);
@@ -245,7 +245,7 @@ public class SettingsService {
 
     public void setLiveRefreshMinutes(int minutes) {
         if (!LIVE_REFRESH.contains(minutes)) {
-            throw new IllegalArgumentException("Refresh Data Live is 1, 2, 5 or 10 minutes, or 0 for Off");
+            throw new IllegalArgumentException("Data Refresh is 1, 2, 5 or 10 minutes, or 0 for Off");
         }
         save("live-refresh", String.valueOf(minutes));
     }
@@ -253,7 +253,7 @@ public class SettingsService {
     // ---------------------------------------------------------------- Live Commentary
 
     /**
-     * Live Commentary: a followed live game's commentary is read at each Refresh Data Live refresh (1 GOAL API call
+     * Live Commentary: a followed live game's commentary is read at each Data Refresh (1 GOAL API call
      * each time); on unless switched off.
      */
     public boolean liveCommentary() {
@@ -265,7 +265,7 @@ public class SettingsService {
         saveOn("live-commentary", on);
     }
 
-    /** Refresh Odds Live: the bookmaker's in-play odds at each timeline point of a followed game (on unless off). */
+    /** Odds Refresh: the bookmaker's in-play odds at each timeline point of a followed game (on unless off). */
     public boolean liveOdds() {
         return isOn("live-odds");
     }
@@ -277,7 +277,7 @@ public class SettingsService {
     /** The bet windows there are, in match order. */
     public static final List<String> BET_WINDOWS = List.of("30", "HT", "60", "80");
 
-    /** Bet Windows: which of them fetch the in-play odds (Refresh Odds Live); all of them until picked. */
+    /** Bet Windows: which of them fetch the in-play odds (Odds Refresh); all of them until picked. */
     public List<String> betWindows() {
         if (saved("bet-windows-picked").isEmpty()) {
             return BET_WINDOWS;
