@@ -113,3 +113,16 @@ test('Commentary: the app\'s own Second half line, so a quiet feed after half ti
   assert.match(rows[1], /Half time$/);
   assert.match(rows[2], /^0'Kick-off$/);
 });
+
+test('Commentary: a goal GOAL API\'s feeds never named still shows, as unnamed', () => {
+  const w = load(['football-data.js', 'commentary.js']);
+  const box = w.document.createElement('div');
+  w.Commentary.render(box, [], Object.assign({ events: () => [
+    { kind: 'goal', side: 'home', player: null, score: '2–2', minute: "70'", elapsed: 70, half: 2, order: 207000, source: 'seen' },
+    { kind: 'yellow', side: 'away', player: null, minute: "60'", elapsed: 60, half: 2, order: 206000, source: 'seen' },
+    { kind: 'yellow', side: 'away', player: 'J McGinn', minute: "61'", elapsed: 61, half: 2, order: 206100, source: 'api' }] }, OPTS));
+  const rows = box.querySelectorAll('.cm-line').map(r => r.textContent);
+  assert.equal(rows.length, 2, 'the card seen in the stats and named by GOAL API shows once');
+  assert.match(rows[0], /70'.*Ipswich goal · unnamed 2–2/);
+  assert.match(rows[1], /61'.*Aston Villa yellow card · J McGinn/);
+});

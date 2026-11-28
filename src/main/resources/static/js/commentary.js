@@ -106,6 +106,7 @@ var Commentary = (function () {
       var what = el('span', 'cm-what');
       what.appendChild(el('span', '', (team ? team + ' ' : '') + (kind ? kind.label.toLowerCase() : l.text)));
       if (l.player) what.appendChild(el('span', l.official ? 'fw-semibold' : 'cm-who', ' · ' + l.player));
+      else if (l.official) what.appendChild(el('span', 'cm-who fst-italic', ' · unnamed'));
       if (l.official && l.text) what.appendChild(el('span', 'cm-who', ' ' + l.text));   // the score; "for X" off
       row.appendChild(what);
     } else {
@@ -125,7 +126,14 @@ var Commentary = (function () {
    * events: the Timeline's events ({kind, side, player, info, score, minute "16'", elapsed, order}).
    */
   function merge(lines, events) {
-    var own = (events || []).filter(function (e) { return OFFICIAL.indexOf(e.kind) >= 0 && e.side && e.source !== 'seen'; });
+    var named = (events || []).filter(function (e) { return OFFICIAL.indexOf(e.kind) >= 0 && e.side && e.source !== 'seen'; });
+    // a goal or card the app saw (the score or the stats' count went up) that GOAL API's feeds haven't named: it goes in
+    // anyway, as "unnamed" (the app stops asking after 3 more tries, to save calls)
+    var close = function (a, b) { return a.kind === b.kind && a.side === b.side && Math.abs((a.elapsed || 0) - (b.elapsed || 0)) <= 2; };
+    var own = named.concat((events || []).filter(function (e) {
+      return ['goal', 'yellow', 'red'].indexOf(e.kind) >= 0 && e.side && e.source === 'seen'
+        && !named.some(function (n) { return close(n, e); });
+    }));
     // a commentary line for a goal, card or substitution makes way for the named one (same side, within 2 minutes)
     var out = (lines || []).filter(function (l) {
       if (['goal', 'yellow', 'red', 'sub'].indexOf(l.kind) < 0) return true;
