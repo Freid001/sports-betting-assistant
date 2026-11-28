@@ -1623,6 +1623,9 @@
     });
   });
   function tickBars() {
+    // the Stats tab's "Updated x ago" stays current between re-reads
+    var note = $('liveNote'), at = note && note.getAttribute('data-updated');
+    if (at) note.textContent = Live.updatedText(at);
     Object.keys(bars).forEach(function (k) {
       var x = bars[k];
       if (!x.on) return;

@@ -116,6 +116,20 @@ window.Live = (function () {
 
   function ukDate(d) { return new Date(d).toLocaleDateString('en-CA', { timeZone: 'Europe/London' }); }
 
+  /** "Updated 2 minutes ago": the same wording as the Commentary tab's footer (both use agoText). */
+  function updatedText(iso) {
+    return 'Updated ' + agoText(Date.now() - new Date(iso).getTime());
+  }
+  /** "just now", "40 seconds ago", "2 minutes ago", "1 hour ago". */
+  function agoText(ms) {
+    var secs = Math.max(0, Math.round(ms / 1000));
+    if (secs < 5) return 'just now';
+    if (secs < 60) return secs + ' seconds ago';
+    var mins = Math.floor(secs / 60);
+    if (mins < 60) return mins === 1 ? '1 minute ago' : mins + ' minutes ago';
+    var hours = Math.floor(mins / 60);
+    return hours === 1 ? '1 hour ago' : hours + ' hours ago';
+  }
   function ago(iso) {
     if (!iso) return 'not yet';
     var mins = Math.round((Date.now() - new Date(iso)) / 60000);
@@ -454,7 +468,13 @@ window.Live = (function () {
     gameEvents = m.events || [];
     box.replaceChildren();
     box.classList.remove('text-muted');
+    // the footer: when these stats were last refreshed ("Updated 2 minutes ago", kept current by the match page)
     footLeft.textContent = '';
+    footLeft.removeAttribute('data-updated');
+    if (s && s.updatedAt) {
+      footLeft.setAttribute('data-updated', s.updatedAt);
+      footLeft.textContent = updatedText(s.updatedAt);
+    }
     // The score and minute go in the page header (under the competition)
     if (window.onLiveFixture) window.onLiveFixture({ status: status(f), score: score(f), cards: cardCounts(s && s.rows) });
     var view = el('div');
@@ -591,7 +611,10 @@ window.Live = (function () {
     var row = el('div', 'mb-1');
     var top = el('div', 'd-flex justify-content-between small');
     top.appendChild(el('span', 'fw-semibold', hp + '%'));
-    top.appendChild(el('span', 'text-muted', title + ': ' + momentumLabel(m, names)));
+    // just who's on top, easy to read; what it covers (since HT, the match so far) on hover
+    var what = el('span', 'text-muted', momentumLabel(m, names));
+    what.title = title;
+    top.appendChild(what);
     top.appendChild(el('span', 'fw-semibold', (100 - hp) + '%'));
     row.appendChild(top);
     var bar = el('div', 'progress momentum-bar');
@@ -798,5 +821,5 @@ window.Live = (function () {
   return { getState: getState, findFor: findFor, isTracked: isTracked, monitoring: monitoring, isLive: isLive,
            finished: finished, followingFor: followingFor, badge: badge, status: status, setTimelineHost: setTimelineHost, setHosts: setHosts, setTeamNames: setTeamNames, score: score, setButton: setButton, openModal: openModal, cardCounts: cardCounts, renderCard: renderCard,
            checklist: checklist, eventsUpTo: eventsUpTo, timelineBox: timelineBox, windowFor: windowFor, pointFor: pointFor, setup: setup, momentum: momentum, since: since,
-           momentumLabel: momentumLabel };
+           momentumLabel: momentumLabel, updatedText: updatedText, agoText: agoText };
 })();

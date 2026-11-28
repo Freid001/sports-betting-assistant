@@ -83,16 +83,16 @@ test('match card: live stats table with xG first, the bigger number in bold, and
   assert.ok(rows[1].children[2].classList.contains('fw-semibold'));
   assert.match(c.box.textContent, /Kane 3 \(4\) ⚽/);
   assert.match(c.box.textContent, /Shots on target/);
-  assert.equal(c.foot.textContent, '');
+  assert.match(c.foot.textContent, /^Updated /, 'when the stats were last refreshed');
 });
 
-test('match card: full time is noted in the footer', async () => {
+test('match card: the footer says when the stats were last refreshed (full time too)', async () => {
   const done = fx('a', { status: 'FINISHED', homeScore: 2, awayScore: 2 });
   const c = card({ '/api/football/live/match/a': { fixture: done, refreshMinutes: 5,
     stats: { updatedAt: new Date(Date.now() - 20 * 60000).toISOString(), final: 'true', rows: [{ label: 'Shots', home: '9', away: '9' }], homePlayers: [], awayPlayers: [] } } },
     state({ tracked: ['a'], fixtures: [done] }));
   await c.run();
-  assert.equal(c.foot.textContent, '', 'no "Updated … ago" note');
+  assert.equal(c.foot.textContent, 'Updated 20 minutes ago', 'the same wording as the Commentary tab');
   assert.doesNotMatch(c.box.textContent, /FT2–2/, 'the score is in the page header');
 });
 
@@ -216,11 +216,15 @@ test('match card: one momentum bar, since the last point (or the match so far wh
   await c.run();
   const bars = c.box.querySelectorAll('.momentum-bar');
   assert.equal(bars.length, 1);
-  assert.match(c.box.textContent, /Since HT: Even/);   // 49 v 59 pressure: close, after smoothing
-  assert.doesNotMatch(c.box.textContent, /Match so far/);
+  // just who's on top (easy to read); what it covers on hover
+  const label = () => c.box.querySelector('.momentum-bar').parentNode.querySelectorAll('span')[1];
+  assert.equal(label().textContent, 'Even');   // 49 v 59 pressure: close, after smoothing
+  assert.equal(label().title, 'Since HT');
+  assert.doesNotMatch(c.box.textContent, /Since HT|Match so far/, 'not in the text');
   c.box.querySelectorAll('.live-timeline button[data-period="HT"]')[0].click();   // HT: no earlier point
   assert.equal(c.box.querySelectorAll('.momentum-bar').length, 1);
-  assert.match(c.box.textContent, /Match so far: Tottenham Hotspur on top/);
+  assert.equal(label().textContent, 'Tottenham Hotspur on top');
+  assert.equal(label().title, 'Match so far');
 });
 
 test('status: the minute while live, FT when finished, nothing before kick-off; the match page header gets it', async () => {
@@ -554,4 +558,13 @@ test('a match is found live by our game id (the Football page\'s), or by The Odd
   assert.equal(w.Live.findFor(st, { id: '8', oddsId: null }), null);
   assert.ok(w.Live.followingFor(st, { id: '9' }));
   assert.equal(w.Live.followingFor(st, { id: '10' }), null);
+});
+
+test('the Stats and Commentary tabs say "Updated x ago" the same way', () => {
+  const w = load(['football-data.js', 'live.js', 'commentary.js']);
+  [2000, 40000, 60000, 3 * 60000, 3600000, 3 * 3600000].forEach(ms => {
+    assert.equal(w.Commentary.ago(ms), w.Live.agoText(ms));
+  });
+  assert.equal(w.Live.agoText(3 * 60000), '3 minutes ago');
+  assert.equal(w.Live.updatedText(new Date(Date.now() - 40000).toISOString()), 'Updated 40 seconds ago');
 });

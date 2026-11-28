@@ -217,8 +217,10 @@ var Commentary = (function () {
   }
 
   var timer = null, ageTimer = null, updatedAt = null, footer = null, paused = null, off = false;
-  /** "Updated 12 seconds ago", "Updated 3 minutes ago" (from the server's last read of the commentary). */
+  /** "Updated 12 seconds ago", "Updated 3 minutes ago" (from the server's last read of the commentary): the Stats tab's
+   *  wording (live.js), so both tabs read the same. */
   function ago(ms) {
+    if (window.Live && Live.agoText) return Live.agoText(ms);
     var secs = Math.max(0, Math.round(ms / 1000));
     if (secs < 5) return 'just now';
     if (secs < 60) return secs + ' seconds ago';
