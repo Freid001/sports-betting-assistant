@@ -66,7 +66,7 @@ function results(id, n, lose) {
   }
   return { matches };
 }
-function withHistory(n, noOdds) {
+function withHistory(n, noOdds, extra) {
   const ev = noOdds ? game({ commence_time: new Date(Date.now() + 20 * HOUR).toISOString() }) : game({ commence_time: new Date(Date.now() + 20 * HOUR).toISOString(), bookmakers: [{ key: 'skybet', title: 'Sky Bet',
     markets: [{ key: 'h2h', outcomes: [{ name: 'Milton Keynes Dons', price: 2.5 }, { name: 'Draw', price: 3.2 }, { name: 'Notts County', price: 2.9 }] }] }] });
   return load(['football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
@@ -75,7 +75,7 @@ function withHistory(n, noOdds) {
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
       '/api/football/teams/england_league1': { teams: [{ id: 1, name: 'Milton Keynes Dons' }, { id: 2, name: 'Notts County' }] },
       '/api/football/data/teams/1/matches': results(1, n), '/api/football/data/teams/2/matches': results(2, n, noOdds),
-      '/api/football/live': { usage: {}, tracked: [], fixtures: [] }
+      '/api/football/live': { usage: {}, tracked: [], fixtures: [] }, ...(extra || {})
     } });
 }
 
@@ -101,4 +101,50 @@ test('no odds saved yet: Team Profile\'s Goals tab still has Predicted Goals, wi
   assert.ok(predicted, 'the Predicted Goals row');
   assert.ok(rows.some(r => r.querySelector('.fw-bold')), 'the better side of a row in bold');
   assert.equal($(w, 'bestBets').textContent, 'No odds to check yet.');
+});
+
+// ---- Consistency: these rules hold on every match page (keep them when changing the cards) ----
+
+/** A Goals tab row's cells as [home, label, away], with * on the bold side. */
+function goalsRow(w, label) {
+  const tr = $(w, 'stats').querySelectorAll('tr').find(r => r.children.length === 3 && r.children[1].textContent.trim() === label);
+  return tr && tr.children.map(td => (td.classList.contains('fw-bold') ? '*' : '') + td.textContent.trim());
+}
+
+test('Goals tab: the better side of each row is bold (more scored, fewer conceded, fewer failures to score)', async () => {
+  const w = withHistory(16, true);   // home side wins every game 1-0, the away side loses every game 0-1
+  await settle(); await settle();
+  assert.match(goalsRow(w, 'Avg scored')[0], /^\*/, 'more scored');
+  assert.match(goalsRow(w, 'Avg conceded')[0], /^\*/, 'fewer conceded is better');
+  assert.match(goalsRow(w, 'Clean sheets')[0], /^\*/, 'more clean sheets');
+  assert.match(goalsRow(w, 'Failed to score')[0], /^\*/, 'failing to score less often is better');
+  assert.doesNotMatch(goalsRow(w, 'Avg scored')[2], /^\*/, 'only one side bold');
+});
+
+test('Goals tab: Predicted Goals is there with odds too', async () => {
+  const w = withHistory(16);
+  await settle(); await settle();
+  assert.ok(goalsRow(w, 'Predicted Goals'), 'the Predicted Goals row');
+});
+
+test('Prediction: a settled call is coloured all through, percentages and player names included', async () => {
+  const kickoff = new Date(Date.now() - 20 * HOUR).toISOString();
+  const fixture = { id: 'g1', gameId: '191', eventId: null, home: 'Milton Keynes Dons', away: 'Notts County', tournament: 'england_league1',
+    kickoff, status: 'FINISHED', live: false, homeScore: '2', awayScore: '0', saved: true };
+  const w = withHistory(16, false, {
+    '/api/football/live': { usage: {}, tracked: [], fixtures: [fixture] },
+    '/api/football/live/match/g1': { fixture, refreshMinutes: 5, events: [],
+      stats: { updatedAt: kickoff, final: true, rows: [], homePlayers: [], awayPlayers: [] },
+      snapshots: [{ period: 'FT', homeScore: '2', awayScore: '0', rows: [] }] }
+  });
+  await settle(); await settle(); await settle();
+  const lines = $(w, 'prediction').querySelectorAll('td div').filter(d => /[✓✗]$/.test(d.textContent));
+  assert.ok(lines.length > 0, 'some calls are settled');
+  lines.forEach(d => {
+    assert.ok(d.classList.contains('text-success') || d.classList.contains('text-danger'), d.textContent + ': green or red');
+    d.querySelectorAll('a').forEach(a => {
+      assert.ok(!a.classList.contains('link-body-emphasis'), d.textContent + ': its links aren\'t forced black');
+      assert.equal(a.style.color, 'inherit', d.textContent + ': its links take the line\'s colour');
+    });
+  });
 });
