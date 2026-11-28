@@ -81,3 +81,11 @@ test('Commentary: half time comes after the first half\'s stoppage time, and the
   assert.match(rows[2], /45\+2'.*goal · Watkins/);
   assert.match(rows[3], /45\+1'.*Ipswich in possession/);
 });
+
+test('Commentary: the footer says how long ago it was updated', () => {
+  const w = load(['football-data.js', 'commentary.js']);
+  assert.equal(w.Commentary.ago(2000), 'just now');
+  assert.equal(w.Commentary.ago(42000), '42 seconds ago');
+  assert.equal(w.Commentary.ago(65000), '1 minute ago');
+  assert.equal(w.Commentary.ago(5 * 60000 + 10000), '5 minutes ago');
+});

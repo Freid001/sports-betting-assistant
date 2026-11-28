@@ -160,7 +160,22 @@ var Commentary = (function () {
     return fresh;
   }
 
-  var timer = null;
+  var timer = null, ageTimer = null, updatedAt = null, footer = null;
+  /** "Updated 12 seconds ago", "Updated 3 minutes ago" (from the server's last read of the commentary). */
+  function ago(ms) {
+    var secs = Math.max(0, Math.round(ms / 1000));
+    if (secs < 5) return 'just now';
+    if (secs < 60) return secs + ' seconds ago';
+    var mins = Math.floor(secs / 60);
+    if (mins < 60) return mins === 1 ? '1 minute ago' : mins + ' minutes ago';
+    var hours = Math.floor(mins / 60);
+    return hours === 1 ? '1 hour ago' : hours + ' hours ago';
+  }
+  function showAge() {
+    if (!footer) return;
+    footer.textContent = updatedAt ? 'Updated ' + ago(Date.now() - updatedAt) : '';
+    if (updatedAt) footer.title = new Date(updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
   /**
    * Keeps the card up to date: every 5 seconds reads /api/football/live/match/{id}/commentary (the server's copy,
    * no API call). gameId() gives GOAL API's id of the game (null until it's known); live() whether it's being played;
@@ -175,16 +190,19 @@ var Commentary = (function () {
         render(box, c.lines, Object.assign({}, opts, { live: on,
           empty: on ? 'Waiting for GOAL API\'s commentary (read every ' + (c.everySeconds || 60) + ' seconds).'
                     : 'No commentary saved for this game.' }));
-        if (foot) foot.textContent = c.updatedAt ? 'Updated ' + new Date(c.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+        updatedAt = c.updatedAt ? new Date(c.updatedAt).getTime() : null;
+        footer = foot;
+        showAge();
         if (opts && opts.onRead) opts.onRead(c, on);
         if (!on && timer) { clearInterval(timer); timer = null; }
       }).catch(function () { /* keep what's shown */ });
     }
+    if (!ageTimer) ageTimer = setInterval(showAge, 1000);   // "Updated 12 seconds ago" counts up
     if (!timer) timer = setInterval(read, 5000);   // the server's copy (free): a new read shows within 5 seconds
     return read();
   }
   function reset() { seen = null; lastDrawn = ''; }
 
-  return { render: render, start: start, reset: reset, merge: merge, KINDS: KINDS };
+  return { render: render, start: start, reset: reset, merge: merge, ago: ago, KINDS: KINDS };
 })();
 if (typeof window !== 'undefined') window.Commentary = Commentary;
