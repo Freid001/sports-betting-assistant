@@ -525,7 +525,7 @@ window.Live = (function () {
     if (snap.live && !(snap.rows && snap.rows.length)) {   // kicked off, but no stats from GOAL API yet
       view.appendChild(el('div', 'text-muted', 'Kicked off · no stats from GOAL API yet (they usually appear a few minutes in).'));
       hostsSay('No Live Stats yet');
-      cards(false);
+      cards(true);   // the live cards from kick-off (Team Profile has nothing to say once it has started)
       if (window.onLiveView) window.onLiveView(snap);
       return;
     }

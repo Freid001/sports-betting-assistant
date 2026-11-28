@@ -513,3 +513,14 @@ test('Timeline card: newest first, home left / away right, and only what had hap
   assert.match(players.textContent, /Delap/);
   assert.doesNotMatch(players.textContent, /Kudus|FT2/);
 });
+
+test('match card: kicked off with no stats from GOAL API yet still shows the live cards, not the pre-match ones', async () => {
+  const live = fx('g1', { live: true, status: 'LIVE', elapsed: '1', homeScore: 0, awayScore: 0 });
+  const c = card({ '/api/football/live/match/g1': { fixture: live, refreshMinutes: 1, stats: null, snapshots: [] } },
+    state({ tracked: ['g1'], fixtures: [live] }));
+  const shown = [];
+  c.w.onLiveCards = x => shown.push(x);
+  await c.run();
+  assert.deepEqual(shown, [true]);
+  assert.match(c.box.textContent, /no stats from GOAL API yet/);
+});
