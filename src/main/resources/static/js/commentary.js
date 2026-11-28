@@ -161,7 +161,7 @@ var Commentary = (function () {
     return fresh;
   }
 
-  var timer = null, ageTimer = null, updatedAt = null, footer = null;
+  var timer = null, ageTimer = null, updatedAt = null, footer = null, paused = null;
   /** "Updated 12 seconds ago", "Updated 3 minutes ago" (from the server's last read of the commentary). */
   function ago(ms) {
     var secs = Math.max(0, Math.round(ms / 1000));
@@ -174,13 +174,15 @@ var Commentary = (function () {
   }
   function showAge() {
     if (!footer) return;
-    footer.textContent = updatedAt ? 'Updated ' + ago(Date.now() - updatedAt) : '';
-    if (updatedAt) footer.title = new Date(updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    // half time: the server doesn't read the commentary again until the second half
+    footer.textContent = paused && paused() ? 'Paused for half time' : updatedAt ? 'Updated ' + ago(Date.now() - updatedAt) : '';
+    if (updatedAt) footer.title = 'Last read ' + new Date(updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   }
   /**
    * Keeps the card up to date: every 5 seconds reads /api/football/live/match/{id}/commentary (the server's copy,
    * no API call). gameId() gives GOAL API's id of the game (null until it's known); live() whether it's being played;
-   * opts.onRead(answer, live) after each read (the page's refresh bar).
+   * opts.onRead(answer, live) after each read (the page's refresh bar); opts.paused() true at half time (the footer
+   * says so).
    */
   function start(box, foot, gameId, live, opts) {
     function read() {
@@ -193,6 +195,7 @@ var Commentary = (function () {
                     : 'No commentary saved for this game.' }));
         updatedAt = c.updatedAt ? new Date(c.updatedAt).getTime() : null;
         footer = foot;
+        paused = opts && opts.paused;
         showAge();
         if (opts && opts.onRead) opts.onRead(c, on);
         if (!on && timer) { clearInterval(timer); timer = null; }

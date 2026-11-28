@@ -90,3 +90,13 @@ test('Commentary: the footer says how long ago it was updated', () => {
   assert.equal(w.Commentary.ago(65000), '1 minute ago');
   assert.equal(w.Commentary.ago(5 * 60000 + 10000), '5 minutes ago');
 });
+
+test('Commentary: at half time the footer says it\'s paused (the server doesn\'t read it then)', async () => {
+  const w = load(['football-data.js', 'commentary.js'], { routes: {
+    '/api/football/live/match/g1/commentary': { lines: [], updatedAt: new Date(Date.now() - 6 * 60000).toISOString(), everySeconds: 60 } } });
+  const box = w.document.createElement('div'), foot = w.document.createElement('span');
+  w.Commentary.start(box, foot, () => 'g1', () => true, Object.assign({ paused: () => true }, OPTS));
+  await settle();
+  assert.equal(foot.textContent, 'Paused for half time');
+  assert.match(foot.title, /^Last read /);
+});

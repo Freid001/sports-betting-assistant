@@ -1640,6 +1640,11 @@
       });
     }).catch(function () { /* keep what we have */ });
   }
+  /** Half time in the game being watched (the server reads no stats or commentary then, only the score). */
+  function halfTime() {
+    var f = liveMatch && liveMatch.fixture;
+    return !!f && /HALF.?TIME/i.test(String(f.status) + ' ' + String(f.period)) || !!f && /^(HT|Half Time)$/i.test(String(f.minute).trim());
+  }
   /** The Commentary card: GOAL API's running commentary (read by the server every minute), one line a moment. */
   function startCommentary() {
     var names = [ev.home_team, ev.away_team], ids = [ev.home_team_id, ev.away_team_id];
@@ -1649,8 +1654,9 @@
       function () { return !!(liveMatch && liveMatch.fixture && Live.isLive(liveMatch.fixture)); },
       {
         events: function () { return (liveMatch && liveMatch.events) || []; },   // the goals (who scored), cards and subs
-        onRead: function (c, live) {   // its refresh bar: until the server's next read of the commentary
-          setBar('commentary', ['commentary'], c.updatedAt ? new Date(c.updatedAt).getTime() : 0, (c.everySeconds || 60) * 1000, live && !!c.updatedAt);
+        paused: halfTime,
+        onRead: function (c, live) {   // its refresh bar: until the server's next read of the commentary (none at half time)
+          setBar('commentary', ['commentary'], c.updatedAt ? new Date(c.updatedAt).getTime() : 0, (c.everySeconds || 60) * 1000, live && !!c.updatedAt && !halfTime());
         },
         team: function (side) { var i = side === 'home' ? 0 : 1; return shortNames[i] || shortTeam(names[i]); },
         logo: function (side) { var i = side === 'home' ? 0 : 1; return teamsCache ? F.logo(teamsCache, names[i], 18, ids[i]) : null; },
