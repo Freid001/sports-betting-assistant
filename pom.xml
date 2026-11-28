@@ -8,6 +8,8 @@
   <packaging>jar</packaging>
   <properties>
     <java.version>25</java.version>
+    <!-- the Windows program's version (-Pwindows / -Pinstaller): numbers only, e.g. 1.0.0 -->
+    <app.version>1.0.0</app.version>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <spring.boot.version>4.0.0</spring.boot.version>
@@ -46,8 +48,48 @@
     </dependency>
   </dependencies>
   <build>
+    <pluginManagement>
+      <plugins>
+        <!-- -Pwindows: the program, with its icon and its own Java -->
+        <plugin>
+          <groupId>org.panteleyev</groupId>
+          <artifactId>jpackage-maven-plugin</artifactId>
+          <version>1.6.6</version>
+          <configuration>
+            <type>${jpackage.type}</type>
+            <name>${project.build.finalName}</name>
+            <appVersion>${app.version}</appVersion>
+            <vendor>Sports Betting Assistant</vendor>
+            <description>Betting research: odds, stats and live matches</description>
+            <input>${project.build.directory}/jpackage-input</input>
+            <mainJar>${project.build.finalName}.jar</mainJar>
+            <icon>${project.basedir}/packaging/icon.ico</icon>
+            <destination>${project.build.directory}/dist</destination>
+            <removeDestination>true</removeDestination>
+            <javaOptions>
+              <javaOption>-Dsba.desktop=true</javaOption>
+            </javaOptions>
+            <!-- the installer: a desktop shortcut and a Start menu entry, installed for the user (no admin), and
+                 a new version replaces the old one (same upgrade id) -->
+            <winShortcut>true</winShortcut>
+            <winMenu>true</winMenu>
+            <winPerUserInstall>true</winPerUserInstall>
+            <winUpgradeUuid>7c0e6477-f434-41c8-accb-f6734858ddb1</winUpgradeUuid>
+          </configuration>
+          <executions>
+            <execution>
+              <id>jpackage</id>
+              <phase>package</phase>
+              <goals>
+                <goal>jpackage</goal>
+              </goals>
+            </execution>
+          </executions>
+        </plugin>
+      </plugins>
+    </pluginManagement>
     <!-- target/Sports Betting Assistant.jar: double-click it to run the app as a desktop program
-         (packaging/build-windows.ps1 also makes a .exe with the icon from it) -->
+         (mvn package -Pwindows also makes a .exe with the icon from it, see the profiles at the end) -->
     <finalName>Sports Betting Assistant</finalName>
     <plugins>
       <plugin>
@@ -112,4 +154,39 @@
       </plugin>
     </plugins>
   </build>
+
+  <!--
+    The Windows program, made from the jar by jpackage (part of the JDK; it bundles its own Java, so no Java is needed
+    to run it). It opens the browser at the app and puts an icon by the clock (see DesktopMode).
+      mvn package -Pwindows                       target/dist/Sports Betting Assistant/Sports Betting Assistant.exe
+                                                  (copy the whole folder)
+      mvn package -Pwindows -Djpackage.type=MSI   target/dist/Sports Betting Assistant-1.0.0.msi: an installer that
+                                                  adds a desktop shortcut and a Start menu entry, for your user only
+                                                  (no admin). Needs the WiX Toolset on the PATH (wixtoolset.org).
+    jpackage only makes programs for the system it runs on, so build these on Windows.
+  -->
+  <profiles>
+    <profile>
+      <id>windows</id>
+      <properties>
+        <jpackage.type>APP_IMAGE</jpackage.type>
+      </properties>
+      <build>
+        <plugins>
+          <!-- the app's jar goes in target/jpackage-input, where jpackage takes it from -->
+          <plugin>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-maven-plugin</artifactId>
+            <configuration>
+              <outputDirectory>${project.build.directory}/jpackage-input</outputDirectory>
+            </configuration>
+          </plugin>
+          <plugin>
+            <groupId>org.panteleyev</groupId>
+            <artifactId>jpackage-maven-plugin</artifactId>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

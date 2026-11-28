@@ -57,23 +57,38 @@ Requires **Java 25+** and **Maven 3.8+**. Node.js 22+ is only needed to run the 
 
 ## Run it as a desktop program (Windows)
 
-Build it once:
+**Just the jar** (needs Java 25+ installed):
 
 ```bat
-packaging\build-windows.bat
+mvn package
 ```
 
-(add `-SkipTests` to skip the tests). It needs a JDK 25+ and Maven, and makes:
+makes `target\Sports Betting Assistant.jar`. Double-click it (or copy it anywhere first). A .jar always shows Java's
+icon; for your own icon on the desktop make a shortcut to it and pick `packaging\icon.ico` in its Properties.
 
-- **`dist\Sports Betting Assistant\Sports Betting Assistant.exe`**: the program, with its icon and its own Java
-  (copy the whole folder to share it: no Java needed to run it), plus a **shortcut on your desktop**.
-- **`dist\Sports Betting Assistant.jar`**: the same app as one file. Double-click it to run it (needs Java 25+).
-  A .jar always shows Java's icon; the shortcut and the .exe have the app's.
+**The Windows program** (its own icon, its own Java: nothing else needed to run it):
 
-Started either way, it opens your browser at http://localhost:8080 and puts an icon by the clock: **Open** to
+```bat
+mvn package -Pwindows
+```
+
+makes `target\dist\Sports Betting Assistant\Sports Betting Assistant.exe` (copy the whole folder).
+
+**An installer** (adds a desktop shortcut and a Start menu entry, for your user only, no admin; a newer one replaces
+the old version). Needs the [WiX Toolset](https://wixtoolset.org) on the PATH:
+
+```bat
+mvn package -Pwindows -Djpackage.type=MSI
+```
+
+makes `target\dist\Sports Betting Assistant-1.0.0.msi` (the version is `app.version` in `pom.xml`).
+
+Started any of these ways, it opens your browser at http://localhost:8080 and puts an icon by the clock: **Open** to
 open the browser again, **Quit** to stop it. Starting it again while it's running just opens the browser. There's
 no console window, so its log goes to `%USERPROFILE%\.sports-betting-assistant\app.log`. Your data stays in the
 database chosen on the Settings page. `mvn spring-boot:run` still runs it the usual way (no browser, no icon).
+Add `-DskipTests` to any of these to build without running the tests. Stop a running `mvn spring-boot:run` first:
+building clears `target`.
 
 ## Data sources and limits
 
