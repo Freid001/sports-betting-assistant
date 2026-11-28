@@ -918,8 +918,17 @@
     var base = from === 'LIVE' ? liveView : liveSnaps.find(function (x) { return x.period === from; });
     var baseGoals = base ? (parseInt(base.homeScore, 10) || 0) + (parseInt(base.awayScore, 10) || 0) : 0;
     var label = r[0];
+    // A score is lost as soon as either side has more goals than it says (goals can't be taken back)
+    var beyond = function (sh, sw) { return sh > +nums[1] || sw > +nums[2]; };
     if (label === 'HT Score' && nums && htSnap) r.settled = +nums[1] === +htSnap.homeScore && +nums[2] === +htSnap.awayScore;
+    else if (label === 'HT Score' && nums) {
+      // before half time: the score now while it's the first half, else the first-half goals in the Timeline
+      var firstHalf = (parseInt(fx.elapsed, 10) || 0) <= 45 && !events.some(function (e) { return e.half === 2; });
+      var half1 = function (sd) { return events.filter(function (e) { return e.kind === 'goal' && e.half === 1 && e.side === sd; }).length; };
+      if (beyond(firstHalf ? Math.max(h, half1('home')) : half1('home'), firstHalf ? Math.max(w, half1('away')) : half1('away'))) r.settled = false;
+    }
     else if (label === 'FT Score' && nums && ft) r.settled = +nums[1] === h && +nums[2] === w;
+    else if (label === 'FT Score' && nums && beyond(h, w)) r.settled = false;
     else if (label === 'Result' && ft) r.settled = /^Draw/.test(text) ? h === w : side === 'home' ? h > w : side === 'away' ? w > h : null;
     else if (label === 'Goals') {
       var g = /(Over|Under)\s+([\d.]+)/.exec(text);
