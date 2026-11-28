@@ -391,7 +391,7 @@ test('Live Stats pop-up: GOAL API calls left and the games followed live', async
     '/api/football/live': st, '/api/odds/cache/quota': { remaining: '420', used: '80', ok: true } } });
   const modal = w.document.createElement('div');
   await w.Live.openModal(modal);
-  assert.match(modal.textContent, /973 of 1,000 today/);
+  assert.match(modal.textContent, /27 of 1,000 calls used today · 973 left/);
   assert.doesNotMatch(modal.textContent, /Odds API/);
   const rows = modal.querySelectorAll('tbody tr').map(r => r.textContent);
   assert.equal(rows.length, 2);

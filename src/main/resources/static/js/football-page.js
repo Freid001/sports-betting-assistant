@@ -50,7 +50,7 @@
         var none = el('div', 'alert alert-light border');
         none.appendChild(el('div', 'fw-semibold', 'No upcoming matches'));
         var hint = el('div', 'small text-muted', 'Click ');
-        var go = el('a', 'text-muted', 'Refresh Matches');
+        var go = el('a', 'text-muted', 'refresh matches');
         go.href = '#';
         go.addEventListener('click', function (e) { e.preventDefault(); $('refreshStats').click(); });
         hint.appendChild(go);
@@ -210,18 +210,18 @@
       null, [],
       function () { if (all.picked()) refreshOdds(btn, all.picked()); },
       function () {
-        return F.getJson('/api/odds/cache/quota').catch(function () { return {}; })
-          .then(function (q) {
-            var known = q.remaining !== undefined && q.remaining !== null;
-            var total = known ? Math.round(q.remaining) + Math.round(q.used || 0) : 500;
-            return {
-              api: 'https://api.the-odds-api.com/v4',
-              plan: known ? (total <= 500 ? 'Free' : 'Paid') : 'Free (assumed)',
-              left: known ? Math.round(q.remaining) + ' of ' + total + ' this month' : 'unknown until the first refresh',
-              limit: total + ' credits a month',
-              reset: 'On the 1st of each month',
-              last: lastOddsAt ? ago(lastOddsAt) : 'not yet'
-            };
+        return Promise.all([F.getJson('/api/odds/cache/quota').catch(function () { return {}; }), all.cost])
+          .then(function (r) {
+            var q = r[0], cost = r[1];
+            var left = parseFloat(q.remaining), used = parseFloat(q.used);
+            var known = !isNaN(left) && !isNaN(used);
+            var limit = known ? Math.round(left + used) : 500;
+            return { usage: {
+              api: 'The Odds API', plan: limit > 500 ? 'Paid' : 'Free',
+              used: known ? used : null, limit: limit, unit: 'credits', period: 'this month', reset: 'on the 1st',
+              cost: cost, costText: cost === null ? null : cost ? 'This refresh: up to ' + cost + ' credits' : 'Nothing to fetch',
+              last: lastOddsAt ? ago(lastOddsAt) : null
+            } };
           });
       });
     $('confirmBody').append(all.box);   // what Settings says to fetch, and its cost
@@ -247,6 +247,7 @@
     var resultCredits = 2 * comps, book = F.bookmaker(), state = null;
     var box = el('div', 'small');
     box.appendChild(el('span', 'text-muted', 'Checking…'));
+    var costDone, cost = new Promise(function (res) { costDone = res; });   // the most it can cost, for the usage bar
 
     function line(label, text) {
       var d = el('div', 'mb-2');
@@ -271,7 +272,7 @@
         : !markets.length ? 'None ticked'
         : scopeName + ' (' + n + '): ' + markets.map(function (m) { return EXTRA_MARKET_NAMES[m] || m; }).join(', ') +
           ' · up to ' + extraCredits + ' credits'));
-      box.appendChild(el('div', 'fw-semibold mb-2', sum ? 'Up to ' + sum + ' credits in total.' : 'Nothing to fetch.'));
+      costDone(sum);
       var link = el('a', 'text-muted', 'Change these in Settings');
       link.href = '/settings';
       box.appendChild(link);
@@ -279,9 +280,9 @@
       // matched The Odds API's events to the games
       state = { bookmaker: book, matchResult: !!opts.matchResult, markets: n ? markets : [], favsOnly: opts.scope === 'favs' };
       $('confirmOk').disabled = !sum;
-    }).catch(function (e) { box.replaceChildren(el('span', 'text-muted', 'Couldn\'t load the Refresh Odds settings: ' + e.message)); });
+    }).catch(function (e) { costDone(null); box.replaceChildren(el('span', 'text-muted', 'Couldn\'t load the Refresh Odds settings: ' + e.message)); });
 
-    return { box: box, picked: function () { return state; } };
+    return { box: box, cost: cost, picked: function () { return state; } };
   }
 
   /** Refresh Odds: the match result for every match (if ticked), then the ticked extra markets for each match. */

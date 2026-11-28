@@ -138,7 +138,7 @@ window.Live = (function () {
       '<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable"><div class="modal-content">' +
       '<div class="modal-header"><h2 class="modal-title h5">Watch Live</h2>' +
       '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>' +
-      '<div class="modal-body small"><div class="alert alert-info px-3 py-2 mb-3" data-status>Loading…</div>' +
+      '<div class="modal-body small"><div class="border rounded px-3 py-2 mb-3" style="font-size:1rem" data-status>Loading…</div>' +
       '<div data-live></div><div data-post-games></div></div>' +
       '<div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>' +
       '<button type="button" class="btn btn-theme" data-post>Refresh</button></div>' +
@@ -148,7 +148,7 @@ window.Live = (function () {
     drawPostMatch(q('data-post-games'), finishedGames, todo);
     refreshButton(q('data-post'), todo, opts.onDone);
     return getState().then(function (state) {
-      statusLines(q('data-status'), state);
+      statusLines(q('data-status'), state, todo);
       drawFollowed(q('data-live'), state);
     }).catch(function (e) {
       q('data-status').textContent = 'Couldn\'t load the live games.';
@@ -181,18 +181,21 @@ window.Live = (function () {
       });
     };
   }
-  function statusLines(box, state) {
+  /** The GOAL API usage box (the Settings look); the lighter piece is what Refresh (Post-Match) would use. */
+  function statusLines(box, state, todo) {
     var u = state.usage || {};
-    var limit = Number(u.limit || 1000).toLocaleString('en-GB');
+    var limit = parseFloat(u.limit), left = parseFloat(u.remaining);
     // Reset time comes as seconds since 1970 (midnight UTC): show it as a UK time
     var reset = u.reset && !isNaN(u.reset) ? new Date(Number(u.reset) * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : '00:00';
-    F.infoBox(box, {
-      api: 'https://api.goal-api.com/v1',
-      plan: !u.limit ? 'Free (assumed)' : Number(u.limit) <= 1000 ? 'Free' : 'Paid',
-      left: u.remaining ? Number(u.remaining).toLocaleString('en-GB') + ' of ' + limit + ' today' : 'unknown',
-      limit: limit + ' calls a day',
-      reset: 'Daily at ' + reset,
-      last: state.lastRefresh ? ago(state.lastRefresh) : 'not yet',
+    var cost = todo && todo.length ? postMatchCalls(todo) : 0;
+    var n = (state.tracked || []).length;
+    F.usageBox(box, {
+      api: 'GOAL API', plan: limit > 1000 ? 'Paid' : 'Free',
+      used: isNaN(limit) || isNaN(left) ? null : limit - left, limit: isNaN(limit) ? 1000 : limit,
+      unit: 'calls', period: 'today', reset: reset,
+      cost: cost,
+      costText: cost ? 'Post-Match refresh: about ' + cost + ' calls' : n ? 'Following ' + n + ' game' + (n === 1 ? '' : 's') + ' live' : null,
+      last: state.lastRefresh ? ago(state.lastRefresh) : null,
       warning: !state.configured ? 'No GOAL API key: add it on the Settings page.' : state.warning
     });
   }
