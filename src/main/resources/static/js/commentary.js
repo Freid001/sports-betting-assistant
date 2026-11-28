@@ -20,7 +20,8 @@ var Commentary = (function () {
     offside:    { label: 'Offside', cls: 'cm-set' },
     yellow:     { label: 'Yellow card', cls: 'cm-yellow' },
     red:        { label: 'Red card', cls: 'cm-red' },
-    sub:        { label: 'Substitution', cls: 'cm-sub' }
+    sub:        { label: 'Substitution', cls: 'cm-sub' },
+    mark:       { label: '', cls: 'cm-mark' }
   };
   var MAX_LINES = 120;
 
@@ -37,19 +38,29 @@ var Commentary = (function () {
     '.cm-attack{border-left-color:var(--bs-warning)}' +
     '.cm-ball{border-left-color:rgba(127,127,127,.35);color:var(--bs-secondary-color)}' +
     '.cm-set{border-left-color:var(--bs-info)}' +
+    '.cm-mark{border-left-color:var(--theme);font-weight:600;background:rgba(var(--theme-rgb),.06)}' +
     '.cm-yellow{border-left-color:#f2c12e}' +
     '.cm-red{border-left-color:var(--bs-danger);font-weight:600;background:rgba(220,53,69,.08)}' +
     '.cm-yellow{background:rgba(242,193,46,.10)}' +
     '.cm-sub{border-left-color:var(--bs-info);background:rgba(13,202,240,.07)}' +
     '.cm-away{flex-direction:row}' +
-    '.cm-new{animation:cm-in .45s ease-out both}' +
-    '.cm-new.cm-danger,.cm-new.cm-goal,.cm-new.cm-shot{animation:cm-in .45s ease-out both,cm-flash 1.6s ease-out .1s}' +
+    // new since the last read: slides in (one after another), glows in the theme's colour for a few seconds, and
+    // carries a NEW pill; goals, cards, shots and dangerous attacks flash three times too
+    '.cm-new{animation:cm-in .5s ease-out both,cm-glow 8s ease-out backwards}' +
+    '.cm-new.cm-danger,.cm-new.cm-goal,.cm-new.cm-shot,.cm-new.cm-yellow,.cm-new.cm-red{animation:cm-in .5s ease-out both,cm-flash .7s ease-in-out .5s 3,cm-glow 8s ease-out 2.6s backwards}' +
+    '.cm-pill{margin-left:auto;flex-shrink:0;font-size:.6rem;font-weight:700;letter-spacing:.03em;padding:.05rem .4rem;border-radius:1rem;background:var(--theme);color:var(--theme-text);animation:cm-pill 12s ease-in forwards}' +
+    '.cm-count{font-size:.7rem;font-weight:600;padding:.05rem .45rem;border-radius:1rem;background:color-mix(in srgb, var(--theme) 55%, #fff);color:#fff;animation:cm-pop .4s ease-out both,cm-pill 12s ease-in forwards}' +
+    '@keyframes cm-glow{0%,20%{background:color-mix(in srgb, var(--theme) 22%, transparent)}100%{background:transparent}}' +
+    '@keyframes cm-pill{0%,75%{opacity:1}100%{opacity:0}}' +
+    '@keyframes cm-pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}' +
     '.cm-latest .cm-min::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--bs-danger);margin-right:4px;vertical-align:middle;animation:cm-blink 1.2s ease-in-out infinite}' +
     '@keyframes cm-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}' +
-    '@keyframes cm-flash{0%{background:rgba(var(--bs-warning-rgb),.35)}100%{background:transparent}}' +
+    '@keyframes cm-flash{0%,100%{background:transparent}50%{background:rgba(var(--bs-warning-rgb),.45)}}' +
     '@keyframes cm-blink{50%{opacity:.2}}' +
-    '.cm-still .cm-new,.cm-still .cm-latest .cm-min::before{animation:none}' +
-    '@media (prefers-reduced-motion:reduce){.cm-new,.cm-latest .cm-min::before{animation:none}}';
+    // animations off: no movement, but the new lines still stand out (a still tint and the NEW pill)
+    '.cm-still .cm-new,.cm-still .cm-latest .cm-min::before,.cm-still .cm-pill{animation:none}' +
+    '.cm-still .cm-new{background:color-mix(in srgb, var(--theme) 14%, transparent)}' +
+    '@media (prefers-reduced-motion:reduce){.cm-new,.cm-latest .cm-min::before,.cm-pill,.cm-count{animation:none}.cm-new{background:color-mix(in srgb, var(--theme) 14%, transparent)}}';
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -98,8 +109,9 @@ var Commentary = (function () {
       if (l.official && l.text) what.appendChild(el('span', 'cm-who', ' ' + l.text));   // the score; "for X" off
       row.appendChild(what);
     } else {
-      row.appendChild(el('span', 'cm-what text-muted', capital(l.text)));   // "Half time", "Second half started"...
+      row.appendChild(el('span', 'cm-what' + (l.kind === 'mark' ? '' : ' text-muted'), capital(l.text)));   // "Half time", "Second half started"...
     }
+    if (fresh) row.appendChild(el('span', 'cm-pill', 'NEW'));
     row.title = (l.clock ? l.clock + ' · ' : '') + (l.side ? (opts.team ? opts.team(l.side) + ' ' : '') + l.text : l.text) + (l.player ? ' · ' + l.player : '');
     return row;
   }
@@ -120,6 +132,19 @@ var Commentary = (function () {
       var m = parseInt(l.minute, 10);   // 45+1' counts as 45
       return !own.some(function (e) { return e.kind === l.kind && e.side === l.side && Math.abs((e.elapsed || 0) - m) <= 2; });
     });
+    // the app's own Kick-off, Second half and Full time (it sees the status change), so a quiet feed doesn't look stuck
+    var MARKS = { kickoff: [100000, 'Kick-off', "0'", /kick.?off|first half (start|begin)/i],
+                  second: [200000, 'Second half', "46'", /second half/i], ft: [299999, 'Full time', 'FT', /full.?time|match (ended|finished)/i] };
+    var marked = {};
+    (lines || []).forEach(function (l) {   // GOAL API wrote its own: ours isn't needed
+      Object.keys(MARKS).forEach(function (k) { if (!l.side && MARKS[k][3].test(l.text || '')) marked[k] = true; });
+    });
+    (events || []).forEach(function (e) {
+      var m = MARKS[e.kind];
+      if (!m || marked[e.kind]) return;
+      marked[e.kind] = true;
+      out.push({ minute: m[2], sec: m[0], side: null, player: null, kind: 'mark', text: m[1] });
+    });
     own.forEach(function (e) {
       var o = e.order || 0, half = Math.floor(o / 100000), min = Math.floor((o % 100000) / 100), extra = Math.round((o % 100) / 2);
       var el = (min || e.elapsed || 0) + extra;   // 45+2' is the 47th minute
@@ -130,6 +155,22 @@ var Commentary = (function () {
                      : e.kind === 'sub' ? (e.info || '') : (e.info || '') });
     });
     return out;
+  }
+
+  /** "+3 new" by the card's heading for a few seconds; the NEW pills go too (also when animations are off). */
+  var countTimer = null;
+  function newCount(box, n) {
+    var card = box.closest ? box.closest('.card') : null, head = card && card.querySelector('.card-header');
+    if (!head) return;
+    var old = head.querySelector('.cm-count');
+    if (old) old.remove();
+    var badge = el('span', 'cm-count ms-2', '+' + n + ' new');
+    head.appendChild(badge);
+    clearTimeout(countTimer);
+    countTimer = setTimeout(function () {
+      badge.remove();
+      box.querySelectorAll('.cm-pill').forEach(function (p) { p.remove(); });
+    }, 12000);
   }
 
   var seen = null;   // the lines already drawn (null: none yet, so the first lot doesn't animate)
@@ -153,11 +194,14 @@ var Commentary = (function () {
     var list = el('div', 'cm-list' + (animationsOn() ? '' : ' cm-still'));
     lines.forEach(function (l, i) {
       var k = key(l), isNew = !first && !seen[k];
+      var row = line(l, opts, isNew, i === 0 && !!opts.live);
+      if (isNew) row.style.animationDelay = (fresh * 120) + 'ms';   // one after another, newest first
       if (isNew) fresh++;
       seen[k] = true;
-      list.appendChild(line(l, opts, isNew, i === 0 && !!opts.live));
+      list.appendChild(row);
     });
     box.replaceChildren(list);
+    if (fresh) newCount(box, fresh);
     return fresh;
   }
 

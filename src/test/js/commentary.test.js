@@ -30,7 +30,8 @@ test('Commentary: only lines not seen before slide in, and the newest is marked 
   assert.equal(w.Commentary.render(box, more, Object.assign({ live: true }, OPTS)), 1);
   const fresh = box.querySelectorAll('.cm-new');
   assert.equal(fresh.length, 1);
-  assert.match(fresh[0].textContent, /Ipswich attack · L Davis/);
+  assert.match(fresh[0].textContent, /Ipswich attack · L Davis.*NEW/);
+  assert.equal(box.querySelectorAll('.cm-pill').length, 1, 'only the new line has the NEW pill');
   assert.ok(box.querySelectorAll('.cm-line')[0].classList.contains('cm-latest'));
   assert.equal(w.Commentary.render(box, more, Object.assign({ live: true }, OPTS)), 0, 'nothing new: not redrawn');
 });
@@ -99,4 +100,16 @@ test('Commentary: at half time the footer says it\'s paused (the server doesn\'t
   await settle();
   assert.equal(foot.textContent, 'Paused for half time');
   assert.match(foot.title, /^Last read /);
+});
+
+test('Commentary: the app\'s own Second half line, so a quiet feed after half time doesn\'t look stuck', () => {
+  const w = load(['football-data.js', 'commentary.js']);
+  const box = w.document.createElement('div');
+  w.Commentary.render(box, [{ minute: "45'", sec: 199999, side: null, kind: 'other', text: 'Half time' }],
+    Object.assign({ events: () => [{ kind: 'second', source: 'seen', order: 200000 }, { kind: 'kickoff', source: 'seen', order: 0 }] }, OPTS));
+  const rows = box.querySelectorAll('.cm-line').map(r => r.textContent);
+  assert.equal(rows.length, 3);
+  assert.match(rows[0], /^46'Second half$/);
+  assert.match(rows[1], /Half time$/);
+  assert.match(rows[2], /^0'Kick-off$/);
 });
