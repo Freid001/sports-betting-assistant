@@ -170,6 +170,11 @@ final class GoalData {
                 rows.add(row(o[1], v[0], v[1]));
             }
         }
+        // substitutions made (not shown): when it goes up, the substitutions feed is read for the names
+        String[] subs = byType.containsKey("Substitution") ? byType.get("Substitution") : byType.get("Substitutions");
+        if (subs != null) {
+            out.put("subs", List.of(num(subs[0]), num(subs[1])));
+        }
         out.put("rows", rows);
         return out;
     }

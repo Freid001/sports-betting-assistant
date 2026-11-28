@@ -80,10 +80,10 @@ public class LiveService {
     /** How long after a bet window's minute it's still saved (a refresh can come a few minutes late). */
     static final int WINDOW_GRACE = 5;
     private final Map<String, String[]> keepers = new java.util.HashMap<>();       // each game's goalkeepers [home, away]
-    static final Duration OFFICIAL_EVERY = Duration.ofMinutes(5);
     /** GOAL API's commentary of each live followed game is read this often (1 call each time). A setting later. */
     static final Duration COMMENTARY_EVERY = Duration.ofMinutes(1);
     private final Map<String, Instant> lastCommentary = new java.util.HashMap<>();
+    private final Set<String> keepersTried = new LinkedHashSet<>();   // line-ups read once a game (for the keepers)
     /** When each game was first seen at half time: one read of its stats and commentary then, none until the restart. */
     private final Map<String, Instant> halfTimeFrom = new java.util.HashMap<>();
     /** Each game's commentary as last read: every line, for the Commentary card (kept in memory only). */
@@ -757,13 +757,66 @@ public class LiveService {
         }
         list.addAll(found);
         boolean big = found.stream().anyMatch(e -> List.of("goal", "yellow", "red", "penalty", "ft").contains(e.get("kind")));
-        // GOAL API's own goals, cards, substitutions and commentary (4 calls): after a goal or card, and every 5
-        // minutes anyway (substitutions and commentary moments aren't seen in the stats)
-        Instant last = lastOfficial.computeIfAbsent(id, k -> Instant.now());   // the first: 5 minutes from now
-        if (big || last.plus(OFFICIAL_EVERY).isBefore(Instant.now())) {
-            refreshOfficial(id, false);
+        // GOAL API's own goals, cards and substitutions (who scored, who was booked, who came on): only the feed
+        // that's behind the score and the stats, 1 call each; all three once at full time
+        boolean ft = found.stream().anyMatch(e -> "ft".equals(e.get("kind")));
+        boolean ht = found.stream().anyMatch(e -> "ht".equals(e.get("kind")));
+        Set<String> parts = ft ? new LinkedHashSet<>(PARTS) : behind(id, f, s);
+        if (ht && s != null && s.get("subs") == null) {
+            parts.add("subs");   // no substitution count in the stats: read them at half time (and full time)
+        }
+        if (!parts.isEmpty()) {
+            refreshOfficial(id, parts, false);
             lastOfficial.put(id, Instant.now());
         }
+    }
+
+    /** GOAL API's own feeds of match events: goals (/events), cards (/cards), substitutions (/substitutions). */
+    static final List<String> PARTS = List.of("goals", "cards", "subs");
+    /** How many times a feed is read for the same count (the first read, then a retry each minute while a name is missing). */
+    static final int TRIES = 4;
+    /** Reads made per game, feed and count it was behind ("g1|goals|3" -> 2), so a missing name is retried 3 times. */
+    private final Map<String, Integer> tries = new java.util.HashMap<>();
+
+    /**
+     * The feeds behind what the score and the stats say: fewer named goals than the score, fewer named cards than the
+     * yellow and red cards, fewer named substitutions than the substitutions made. Each is read once when it falls
+     * behind and again each minute while it still is, at most 4 times for the same count.
+     */
+    Set<String> behind(String id, Map<String, Object> f, Map<String, Object> s) {
+        List<Map<String, Object>> list = timeline.getOrDefault(id, List.of());
+        java.util.function.Predicate<Map<String, Object>> named = e -> "api".equals(e.get("source")) && e.get("player") != null;
+        int goals = GoalData.num(Json.text(f.get("homeScore"))) + GoalData.num(Json.text(f.get("awayScore")));
+        int cards = statTotal(s, "Yellow cards") + statTotal(s, "Red cards");
+        int subs = s == null || !(s.get("subs") instanceof List<?> l) ? 0 : l.stream().mapToInt(v -> GoalData.num(String.valueOf(v))).sum();
+        Map<String, int[]> want = new LinkedHashMap<>();
+        want.put("goals", new int[] {goals, (int) list.stream().filter(named).filter(e -> "goal".equals(e.get("kind"))).count()});
+        want.put("cards", new int[] {cards, (int) list.stream().filter(named).filter(e -> List.of("yellow", "red").contains(e.get("kind"))).count()});
+        want.put("subs", new int[] {subs, (int) list.stream().filter(named).filter(e -> "sub".equals(e.get("kind"))).count()});
+        Set<String> out = new LinkedHashSet<>();
+        want.forEach((part, v) -> {
+            if (v[0] > v[1]) {
+                String k = id + "|" + part + "|" + v[0];
+                int n = tries.getOrDefault(k, 0);
+                if (n < TRIES) {
+                    tries.put(k, n + 1);
+                    out.add(part);
+                }
+            }
+        });
+        return out;
+    }
+
+    private static int statTotal(Map<String, Object> s, String label) {
+        if (s == null) {
+            return 0;
+        }
+        for (Map<String, Object> r : Json.maps(s.get("rows"))) {
+            if (label.equals(r.get("label"))) {
+                return GoalData.num(Json.text(r.get("home"))) + GoalData.num(Json.text(r.get("away")));
+            }
+        }
+        return 0;
     }
 
     // ---------------------------------------------------------------- highlights video
@@ -832,20 +885,30 @@ public class LiveService {
      * stays unless an official penalty goal for that side is within 5 minutes (a missed one). Returns true if it got them.
      */
     boolean refreshOfficial(String id) {
-        return refreshOfficial(id, true);
+        return refreshOfficial(id, new LinkedHashSet<>(PARTS), true);
     }
 
     /**
-     * withCommentary false: the live refresh's goals, cards and substitutions only (3 calls), as the commentary is
-     * read every minute on its own (commentaryDue).
+     * Reads the given feeds (goals, cards, subs: 1 call each) and, withCommentary, the commentary. While a game is
+     * live only the feeds behind the score and stats are read (see behind); the commentary has its own minute.
      */
-    boolean refreshOfficial(String id, boolean withCommentary) {
+    boolean refreshOfficial(String id, Set<String> parts, boolean withCommentary) {
         List<Map<String, Object>> official = new ArrayList<>();
+        Set<String> kinds = new java.util.HashSet<>();
         try {
-            official.addAll(MatchTimeline.officialGoals(api.getJson("/fixtures/" + id + "/events", Map.of())));
-            official.addAll(MatchTimeline.officialCards(api.getJson("/fixtures/" + id + "/cards", Map.of())));
-            official.addAll(MatchTimeline.officialSubs(api.getJson("/fixtures/" + id + "/substitutions", Map.of())));
-            if (!keepers.containsKey(id)) {   // the line-ups, once: each side's goalkeeper (for the saves)
+            if (parts.contains("goals")) {
+                official.addAll(MatchTimeline.officialGoals(api.getJson("/fixtures/" + id + "/events", Map.of())));
+                kinds.add("goal");
+            }
+            if (parts.contains("cards")) {
+                official.addAll(MatchTimeline.officialCards(api.getJson("/fixtures/" + id + "/cards", Map.of())));
+                kinds.addAll(List.of("yellow", "red"));
+            }
+            if (parts.contains("subs")) {
+                official.addAll(MatchTimeline.officialSubs(api.getJson("/fixtures/" + id + "/substitutions", Map.of())));
+                kinds.add("sub");
+            }
+            if (!keepers.containsKey(id) && keepersTried.add(id)) {   // the line-ups, once: each side's goalkeeper (for the saves)
                 String[] gk = MatchTimeline.keepersOf(api.getJson("/fixtures/" + id + "/lineups", Map.of()));
                 if (gk[0] != null || gk[1] != null) {
                     keepers.put(id, gk);
@@ -862,10 +925,14 @@ public class LiveService {
         }
         List<Map<String, Object>> list = timeline.computeIfAbsent(id, k -> new ArrayList<>());
         boolean haveOfficial = !official.isEmpty();
-        // the commentary's moments stay until the commentary is read again (every minute while it's live)
-        list.removeIf(e -> "api".equals(e.get("source")) && (withCommentary || !"commentary".equals(e.get("info"))));
+        // what was read replaces what we had of it; the commentary's moments stay until the commentary is read again
+        list.removeIf(e -> "api".equals(e.get("source")) && ("commentary".equals(e.get("info")) ? withCommentary : kinds.contains(e.get("kind"))));
         if (haveOfficial) {
-            list.removeIf(e -> List.of("goal", "yellow", "red").contains(e.get("kind")));
+            // goals and cards spotted from the counts make way for the named ones, for the feeds read that had any
+            boolean goalsIn = official.stream().anyMatch(e -> "goal".equals(e.get("kind")));
+            boolean cardsIn = official.stream().anyMatch(e -> List.of("yellow", "red").contains(e.get("kind")));
+            list.removeIf(e -> !"api".equals(e.get("source"))
+                    && ("goal".equals(e.get("kind")) && goalsIn || List.of("yellow", "red").contains(e.get("kind")) && cardsIn));
             // a penalty spotted from the team's count that the commentary names (same side, within 2')
             list.removeIf(e -> "penalty".equals(e.get("kind")) && e.get("player") == null && official.stream().anyMatch(o -> "penalty".equals(o.get("kind"))
                     && String.valueOf(o.get("side")).equals(e.get("side"))

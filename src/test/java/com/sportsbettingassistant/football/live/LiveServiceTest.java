@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
@@ -450,6 +451,49 @@ class LiveServiceTest {
         assertThat(secondHalf).extracting(l -> l.get("text")).containsExactly("in possession", "Half time", "attack");
         assertThat(secondHalf.get(0)).containsEntry("half", 1).containsEntry("minute", "45+1'");   // seen at half time
         assertThat(secondHalf.get(2)).containsEntry("half", 2).containsEntry("minute", "46'");     // new in the second half
+    }
+
+    @Test
+    void onlyTheFeedBehindTheScoreOrStatsIsReadAndAMissingNameIsTriedThreeTimesMore() {
+        FakeApi api = new FakeApi();
+        LiveService live = service(api, 20);
+        Map<String, Object> f = new LinkedHashMap<>(Map.of("homeScore", "1", "awayScore", "0"));
+        Map<String, Object> s = new LinkedHashMap<>();
+        s.put("rows", List.of(Map.of("label", "Yellow cards", "home", "0", "away", "0")));
+
+        Set<String> first = live.behind("g1", f, s);
+        assertThat(first).containsExactly("goals");                               // a goal: only /events
+        live.refreshOfficial("g1", first, false);                                 // GOAL API has no scorer yet
+        for (int i = 0; i < 5; i++) {
+            Set<String> parts = live.behind("g1", f, s);
+            if (!parts.isEmpty()) {
+                live.refreshOfficial("g1", parts, false);
+            }
+        }
+        assertThat(api.callsTo("/events")).isEqualTo(4);                          // the first read and 3 more, then it waits
+        assertThat(api.callsTo("/cards")).isZero();
+        assertThat(api.callsTo("/substitutions")).isZero();
+
+        f.put("homeScore", "2");                                                  // another goal: read again, and named
+        api.answers.put("/fixtures/g1/events", Json.parse("{\"data\":["
+                + "{\"time\":\"5\",\"type\":\"GOAL\",\"homeScorer\":\"H. Kane\",\"score\":\"1 - 0\",\"scoreInfoTime\":\"1st Half\"},"
+                + "{\"time\":\"50\",\"type\":\"GOAL\",\"homeScorer\":\"Son\",\"score\":\"2 - 0\",\"scoreInfoTime\":\"2nd Half\"}]}"));
+        live.refreshOfficial("g1", live.behind("g1", f, s), false);
+        assertThat(live.behind("g1", f, s)).isEmpty();                            // both named: nothing more to read
+        assertThat(api.callsTo("/events")).isEqualTo(5);
+    }
+
+    @Test
+    void aCardOrASubstitutionInTheStatsReadsJustThatFeed() {
+        LiveService live = service(new FakeApi(), 20);
+        Map<String, Object> f = Map.of("homeScore", "0", "awayScore", "0");
+        Map<String, Object> s = new LinkedHashMap<>();
+        s.put("rows", List.of(Map.of("label", "Yellow cards", "home", "0", "away", "1")));
+        assertThat(live.behind("g1", f, s)).containsExactly("cards");
+        s.put("subs", List.of(1, 0));
+        assertThat(live.behind("g2", f, s)).containsExactly("cards", "subs");
+        assertThat(live.behind("g3", f, Map.of("rows", List.of()))).isEmpty();     // nothing happened: no calls
+        assertThat(GoalData.statsFromRows(List.of(row("Substitution", "2", "1"))).get("subs")).isEqualTo(List.of(2, 1));
     }
 
     @Test
