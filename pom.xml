@@ -46,6 +46,9 @@
     </dependency>
   </dependencies>
   <build>
+    <!-- target/Sports Betting Assistant.jar: double-click it to run the app as a desktop program
+         (packaging/build-windows.ps1 also makes a .exe with the icon from it) -->
+    <finalName>Sports Betting Assistant</finalName>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
@@ -71,6 +74,8 @@
           <excludes>
             <!-- Only starts the app; nothing to test. -->
             <exclude>com/sportsbettingassistant/SportsBettingAssistantApplication.class</exclude>
+            <!-- The desktop start (browser, icon by the clock): needs a screen, tried by hand. -->
+            <exclude>com/sportsbettingassistant/desktop/**</exclude>
           </excludes>
         </configuration>
         <executions>

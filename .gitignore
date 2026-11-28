@@ -13,3 +13,6 @@ target/
 
 # The database (everything the app saves, incl. favourites): local only
 data/
+
+# Desktop program builds (packaging/build-windows.ps1)
+dist/
