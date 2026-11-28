@@ -265,7 +265,7 @@ public class SettingsService {
         saveOn("live-commentary", on);
     }
 
-    /** Odds Refresh: the bookmaker's in-play odds at each timeline point of a followed game (on unless off). */
+    /** Live Odds: the bookmaker's in-play odds at each timeline point of a followed game (on unless off). */
     public boolean liveOdds() {
         return isOn("live-odds");
     }
@@ -277,7 +277,7 @@ public class SettingsService {
     /** The bet windows there are, in match order. */
     public static final List<String> BET_WINDOWS = List.of("30", "HT", "60", "80");
 
-    /** Bet Windows: which of them fetch the in-play odds (Odds Refresh); all of them until picked. */
+    /** Bet Windows: which of them fetch the in-play odds (Live Odds); all of them until picked. */
     public List<String> betWindows() {
         if (saved("bet-windows-picked").isEmpty()) {
             return BET_WINDOWS;

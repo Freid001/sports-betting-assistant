@@ -323,7 +323,7 @@
       }
       /** Cost row: credits per match for the ticked extra markets, and the most one Refresh Odds can cost now. */
       /**
-       * Cost: the credits Odds Refresh spends on a followed game: each bet window fetches Home / Draw / Away if
+       * Cost: the credits Live Odds spends on a followed game: each bet window fetches Home / Draw / Away if
        * ticked plus every ticked extra market the bookmaker has (1 credit each), at each bet window picked in General.
        */
       function cost() {
@@ -340,9 +340,9 @@
           tb2.appendChild(tr);
         });
         t.appendChild(tb2);
-        // Odds Refresh off: nothing is spent during games, so no totals, just that
+        // Live Odds off: nothing is spent during games, so no totals, just that
         costCell.replaceChildren(window.LIVE_ODDS === false || !liveRefreshNow
-          ? el('div', 'text-muted', (liveRefreshNow ? 'Odds refresh' : 'Data refresh') + ' is off: no credits spent during games.') : t);
+          ? el('div', 'text-muted', (liveRefreshNow ? 'Live odds' : 'Data refresh') + ' is off: no credits spent during games.') : t);
         if (window.LIVE_ODDS !== false && !windows) costCell.appendChild(el('div', 'text-muted small mt-1', 'No bet windows picked, so none of this is spent.'));
         // always, at the top: what Refresh Odds (Football page) costs per match before kick-off: 1 per ticked extra
         // market (Home / Draw / Away is 2 per competition, for all its matches in one go)
@@ -358,7 +358,7 @@
           (opts.scope === 'favs' ? ' · Favourite Teams only' : ''), extras);
         pre.appendChild(pb);
         costCell.prepend(pre);
-        // the same total next to Odds Refresh (General card), while it's on
+        // the same total next to Live Odds (Live Data card), while it's on
         $('liveOddsNote').textContent = !liveRefreshNow
           ? 'No bookmaker\'s in-play odds while data refresh is off · 0 Odds API credits per refresh'
           : window.LIVE_ODDS === false
@@ -375,7 +375,7 @@
         cost();
         F.saveRefreshOptions(opts).catch(function (e) { notify('Couldn\'t save: ' + e.message, 'danger'); });
       }
-      // each tick's cost: a press of Refresh Odds, and (Odds Refresh on) each bet window of a followed game
+      // each tick's cost: a press of Refresh Odds, and (Live Odds on) each bet window of a followed game
       function update() {
         cost();
         var live = window.LIVE_ODDS !== false;
@@ -425,7 +425,7 @@
 
       costCell = row(tb, 'Cost');
       box.replaceChildren(table);
-      window.redrawLiveOddsCost = update;   // Odds Refresh's On / Off redraws it (only once the tick boxes are here)
+      window.redrawLiveOddsCost = update;   // Live Odds's On / Off redraws it (only once the tick boxes are here)
       update();
     }).catch(function (e) { $('refreshBox').replaceChildren(el('span', 'text-muted', 'Couldn\'t load: ' + e.message)); });
   }
@@ -498,7 +498,7 @@
       : 'Reads the running commentary at each data refresh · 1 GOAL API call per refresh · about ' + Math.round(95 / m + 1) + ' per match';
   }
   /**
-   * Data refresh off: there are no bet windows, so the Odds Refresh toggle shows Off and can't be changed (what was
+   * Data refresh off: there are no bet windows, so the Live Odds toggle shows Off and can't be changed (what was
    * picked is kept, and comes back when data refresh is switched on again).
    */
   function oddsButtons() {
@@ -509,7 +509,7 @@
       input.checked = !liveRefreshNow ? k === 'off' : (k === 'on') === (window.LIVE_ODDS !== false);
     });
   }
-  /** Odds Refresh: On (at each bet window) | Off buttons, like Stake Bar. */
+  /** Live Odds: On (at each bet window) | Off buttons, like Stake Bar. */
   function liveOdds(current) {
     window.LIVE_ODDS = current;
     if (window.redrawLiveOddsCost) window.redrawLiveOddsCost();
