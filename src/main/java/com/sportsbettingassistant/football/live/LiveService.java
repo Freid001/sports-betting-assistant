@@ -473,6 +473,7 @@ public class LiveService {
         }
         loadStats(id, fixtures.get(id));
         tracked.add(id);
+        withCommentary = withCommentary && (settings == null || settings.liveCommentary());   // Live Commentary off: not read
         if (events || withCommentary) {
             if (refreshOfficial(id, events ? new LinkedHashSet<>(PARTS) : new LinkedHashSet<>(), withCommentary)) {
                 lastOfficial.put(id, Instant.now());

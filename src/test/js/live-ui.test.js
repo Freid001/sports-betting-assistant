@@ -534,3 +534,24 @@ test('Post-Match Analysis: a game whose result Refresh Matches hasn\'t saved cos
   await settle();
   assert.match(saved.document.getElementById('postMatchModal').querySelector('[data-pm-usage]').textContent, /Estimated cost: 5 calls/);
 });
+
+test('Post-Match Analysis follows Settings: Live Commentary off greys out Commentary and it isn\'t asked for', async () => {
+  const past = '2026-11-21T15:00:00Z';
+  const w = load(['football-data.js', 'live.js'], { routes: { '/api/football/live': state(), '/api/settings': { liveCommentary: false },
+    '/api/football/live/replay*': { fixture: fx('g1', { status: 'FINISHED', kickoff: past }), stats: null, snapshots: [] } } });
+  const host = w.document.createElement('div');
+  w.Live.setTimelineHost(host);
+  await w.Live.renderCard(w.document.createElement('div'), w.document.createElement('span'), state(),
+    { id: 'e9', result: '2–0', sport_key: 'soccer_epl', home_team: 'Tottenham Hotspur', away_team: 'Ipswich Town', commence_time: past });
+  host.querySelectorAll('button')[1].click();
+  await settle();
+  const pop = w.document.getElementById('postMatchModal'), talk = pop.querySelector('[data-pm-commentary]');
+  assert.equal(talk.checked, false);
+  assert.equal(talk.disabled, true);
+  assert.ok(talk.closest('label').classList.contains('opacity-50'), 'greyed out');
+  assert.match(talk.closest('label').textContent, /CommentaryOff in Settings/);
+  assert.match(pop.querySelector('[data-pm-usage]').textContent, /Estimated cost: 4 calls/, '1 + 3, no commentary');
+  pop.querySelector('[data-save]').click();
+  await settle();
+  assert.ok(w.calls.find(c => c.url.startsWith('/api/football/live/replay')).url.endsWith('&commentary=false'));
+});

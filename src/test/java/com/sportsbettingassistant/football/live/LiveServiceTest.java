@@ -920,6 +920,24 @@ class LiveServiceTest {
     }
 
     @Test
+    void postMatchFollowsLiveCommentaryInSettings() {
+        FakeApi api = new FakeApi();
+        Instant ko = Instant.now().minus(Duration.ofDays(2));
+        odds("e1", ko, "Tottenham Hotspur", "Ipswich Town");
+        long game = store.first("SELECT game_id FROM game_sources WHERE source = 'odds'", rs -> rs.getLong(1)).orElseThrow();
+        store.update("UPDATE games SET status = 'FINISHED', home_goals = 2, away_goals = 0 WHERE id = ?", game);
+        new com.sportsbettingassistant.football.Games(store).alsoKnownAs(game, com.sportsbettingassistant.football.Games.GOAL, "g1");
+        api.answers.put("/fixtures/g1/statistics", statsWithHalves());
+        LiveService live = service(api, 20);
+        var settings = new com.sportsbettingassistant.settings.SettingsService(store, null);
+        live.setSettings(settings);
+        settings.setLiveCommentary(false);
+        settings.setLiveRefreshMinutes(0);   // (Data Refresh off doesn't matter here: Post-Match is by hand)
+        live.replay("e1", false, true);
+        assertThat(api.calls).as("Live Commentary off: no commentary call").containsExactly("/fixtures/g1/statistics");
+    }
+
+    @Test
     void postMatchWithCommentaryOnlyIsTwoCalls() {
         FakeApi api = new FakeApi();
         Instant ko = Instant.now().minus(Duration.ofDays(2));

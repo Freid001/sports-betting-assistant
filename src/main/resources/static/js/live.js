@@ -359,7 +359,7 @@ window.Live = (function () {
     }
     var frame = F.modalFrame(modalEl, { title: 'Post-Match Analysis', note: 'data-pm-note',
       body: '<div class="border rounded px-3 py-2 mb-3" style="font-size:1rem" data-pm-usage>Checking…</div><div class="row g-2" data-pm-parts></div>' });
-    var choice = postMatchChoice(), usage = null;
+    var choice = postMatchChoice(), usage = null, tiles = {}, off = {};   // off: turned off in Settings
     var parts = frame.q('data-pm-parts');
     // each part as a tick tile, like Settings' Extra Markets: the whole tile ticks, its cost beside its name; Stats is
     // always fetched (ticked, can't be unticked)
@@ -377,7 +377,9 @@ window.Live = (function () {
       if (!p.always) cb.addEventListener('change', function () { choice[p.key] = cb.checked; drawUsage(); });
       var calls = p.key === 'stats' ? statsCalls(ev) : p.calls;
       var name = el('div', 'fw-semibold text-body', p.title);
-      name.appendChild(el('span', 'text-muted small fw-normal ms-1', calls === 1 ? '1 call' : calls + ' calls'));
+      var note = el('span', 'text-muted small fw-normal ms-1', calls === 1 ? '1 call' : calls + ' calls');
+      name.appendChild(note);
+      tiles[p.key] = { tile: tile, cb: cb, note: note };
       var text = p.key === 'stats' && calls > 1
         ? p.text + ' Its result isn\'t saved yet (Refresh Matches since it finished), so 1 more call finds it.' : p.text;
       var words = el('div');
@@ -386,8 +388,11 @@ window.Live = (function () {
       col.appendChild(tile);
       parts.appendChild(col);
     });
+    var asked = function () {   // what Load asks for: the ticks, less anything off in Settings
+      return { events: !!choice.events, commentary: !!choice.commentary && !off.commentary };
+    };
     function drawUsage() {
-      var cost = postMatchCost(choice, ev);
+      var cost = postMatchCost(asked(), ev);
       if (!usage) return;
       var u = usage, limit = parseFloat(u.limit), left = parseFloat(u.remaining);
       var reset = u.reset && !isNaN(u.reset) ? new Date(Number(u.reset) * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : null;
@@ -395,6 +400,18 @@ window.Live = (function () {
         used: isNaN(limit) || isNaN(left) ? null : limit - left, limit: isNaN(limit) ? 1000 : limit, unit: 'calls', period: 'today',
         reset: reset, cost: cost, costText: 'Estimated cost: ' + cost + (cost === 1 ? ' call' : ' calls') });
     }
+    // Live Commentary off in Settings: its tile is greyed out and not fetched (the choice kept for when it's back on)
+    F.getJson('/api/settings').then(function (s) {
+      if (s.liveCommentary !== false || !tiles.commentary) return;
+      var t = tiles.commentary;
+      t.cb.checked = false;
+      t.cb.disabled = true;
+      t.tile.classList.add('opacity-50');
+      t.tile.style.cursor = 'default';
+      t.note.textContent = 'Off in Settings';
+      off.commentary = true;
+      drawUsage();
+    }).catch(function () { /* as ticked */ });
     getState().then(function (state) { usage = state.usage || {}; drawUsage(); })
       .catch(function () { frame.q('data-pm-usage').textContent = 'Couldn\'t check the GOAL API usage.'; });
     var load = frame.q('data-save');
@@ -402,7 +419,7 @@ window.Live = (function () {
     load.onclick = function () {
       try { localStorage.setItem('postMatchParts', JSON.stringify(choice)); } catch (e) { /* not remembered */ }
       frame.modal.hide();
-      onYes(choice);
+      onYes(asked());
     };
   }
 
