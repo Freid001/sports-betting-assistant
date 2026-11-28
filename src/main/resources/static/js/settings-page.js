@@ -816,14 +816,14 @@
     var tdB = el('td', 'text-nowrap'); save.classList.add('ms-1'); tdB.appendChild(save);
     tr.appendChild(tdB);
     tb.appendChild(tr);
-    // Clear Data and Delete: a row each, the button first and what it does under it
+    // Clear Data and Delete: a row each, what it does and then the button
     function actionRow(button, note, cls) {
       var r = el('tr');
       r.appendChild(el('td'));   // (no name: the button says it; lined up under the database path)
       var td = el('td', 'pt-2');
       td.setAttribute('colspan', '2');
+      td.appendChild(el('div', 'small mb-1 ' + (cls || 'text-muted'), note));   // what it does, then the button
       td.appendChild(button);
-      td.appendChild(el('div', 'small mt-1 ' + (cls || 'text-muted'), note));
       r.appendChild(td);
       tb.appendChild(r);
     }
