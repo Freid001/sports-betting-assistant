@@ -192,7 +192,7 @@
         var d = el('div', 'border rounded px-2 py-1 h-100 small d-flex flex-column');
         d.appendChild(el('div', 'fw-semibold text-body', p.title));
         if (p.text) d.appendChild(el('div', 'text-muted mb-1', p.text));
-        if (p.cost) d.appendChild(el('div', 'fw-semibold text-body mt-auto', p.cost));   // costs line up at the bottom
+        if (p.cost) d.appendChild(el('div', 'fw-semibold text-body mt-auto pt-2', p.cost));   // costs line up at the bottom
         col.appendChild(d);
         grid.appendChild(col);
       });
@@ -371,11 +371,11 @@
   $('refreshStats').addEventListener('click', function () {
     confirmRefresh('Refresh Matches',
       null,
-      [{ title: 'Matches', text: 'Fixtures for the next 30 days, in every competition',
+      [{ title: 'Matches', text: 'Fixtures for the next 30 days, in every competition.',
          cost: '2 calls per competition' },
-       { title: 'Stats', text: 'Results, form, tables and top scorers, for competitions with games coming up',
+       { title: 'Stats', text: 'Results, form, tables and top scorers, for competitions with games coming up.',
          cost: '3 calls per competition' },
-       { title: 'Squads', text: 'Players and their season stats, for teams playing within 2 weeks',
+       { title: 'Squads', text: 'Players and their season stats, for teams playing within 2 weeks.',
          cost: '1 call per team, every 3 days' }],
       function () {
         var btn = $('refreshStats');
