@@ -480,8 +480,9 @@
     grid.append(
       api('The Odds API', usageLevel(oddsTotal, (limits || {}).odds, 60, 25, 'a month', 'credits'), [
         ['Before kick-off', pl(pre, 'credit')],
-        ['Per bet window', pl(odds, 'credit') + (odds ? ' (' + oddsSplit[0] + ' match result + ' + pl(oddsSplit[1], 'extra market') + ')' : '')],
-        ['Bet windows', '× ' + windows],
+        // "4 windows × 4 credits (1 match result + 3 extra markets)"
+        ['Bet windows', pl(windows, 'window') + ' × ' + pl(odds, 'credit') +
+          (odds ? ' (' + oddsSplit[0] + ' match result + ' + pl(oddsSplit[1], 'extra market') + ')' : '')],
         ['Per match', pl(oddsTotal, 'credit'), true]]),
       api('GOAL API', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
         ['Per data refresh', pl(perRefresh, 'call') + (m ? ' (score, stats' + (talk ? ', commentary' : '') + ')' : '')],
