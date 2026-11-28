@@ -161,13 +161,17 @@ final class MatchTimeline {
             String[] mmss = clock.split(":");
             int mm = GoalData.num(mmss[0]), ss = mmss.length == 2 ? GoalData.num(mmss[1]) : 0;
             boolean halfTime = side == null && what.toLowerCase(java.util.Locale.ROOT).matches("half.?time.*|first half (ended|over).*");
-            int half = mm < 45 || halfTime ? 1 : halves.computeIfAbsent(clock + "|" + text + "|" + (player == null ? "" : player), k -> phase);
+            // GOAL API stamps its Full time line with the clock it was written at (e.g. 90+1'), before stoppage time's
+            // later lines: it goes last, like Half time at the end of the first half
+            boolean fullTime = side == null && what.toLowerCase(java.util.Locale.ROOT)
+                    .matches("full.?time.*|match (ended|finished|over).*|second half (ended|over).*");
+            int half = halfTime || mm < 45 && !fullTime ? 1 : fullTime ? 2 : halves.computeIfAbsent(clock + "|" + text + "|" + (player == null ? "" : player), k -> phase);
             Map<String, Object> l = new LinkedHashMap<>();
             l.put("clock", clock);
             l.put("half", half);
-            l.put("minute", (half == 1 && mm >= 45 ? (mm == 45 && ss == 0 && halfTime ? "45" : "45+" + (mm - 44))
+            l.put("minute", fullTime ? "FT" : (half == 1 && mm >= 45 ? (mm == 45 && ss == 0 && halfTime ? "45" : "45+" + (mm - 44))
                     : mm + 1 > 90 ? "90+" + (mm + 1 - 90) : String.valueOf(mm + 1)) + "'");
-            l.put("sec", halfTime ? 199_999 : half * 100_000 + mm * 60 + ss);
+            l.put("sec", halfTime ? 199_999 : fullTime ? 299_999 : half * 100_000 + mm * 60 + ss);
             l.put("side", side);
             l.put("player", player == null || player.isEmpty() ? null : player);
             l.put("kind", kind);

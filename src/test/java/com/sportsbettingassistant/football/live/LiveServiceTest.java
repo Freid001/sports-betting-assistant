@@ -454,6 +454,18 @@ class LiveServiceTest {
     }
 
     @Test
+    void fullTimeComesLastEvenWhenGoalApiStampsItBeforeTheStoppageTimeLines() {
+        var lines = MatchTimeline.commentaryLines(Json.parse("{\"data\":["
+                + "{\"time\":\"90:30\",\"text\":\"Full time\",\"state\":\"\"},"
+                + "{\"time\":\"93:10\",\"text\":\"AFC Wimbledon yellow card\",\"state\":\"S. Seddon\"},"
+                + "{\"time\":\"92:40\",\"text\":\"Barnsley in possession\",\"state\":\"J Shepherd\"}]}"),
+                "AFC Wimbledon", "Barnsley", 2, new java.util.HashMap<>());
+        assertThat(lines).extracting(l -> l.get("text")).containsExactly("in possession", "yellow card", "Full time");
+        assertThat(lines.get(2)).containsEntry("minute", "FT").containsEntry("half", 2).containsEntry("sec", 299_999);
+        assertThat(lines.get(1)).containsEntry("minute", "90+4'");
+    }
+
+    @Test
     void onlyTheFeedBehindTheScoreOrStatsIsReadAndAMissingNameIsTriedThreeTimesMore() {
         FakeApi api = new FakeApi();
         LiveService live = service(api, 20);
