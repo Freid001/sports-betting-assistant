@@ -224,7 +224,7 @@
             var known = !isNaN(left) && !isNaN(used);
             var limit = known ? Math.round(left + used) : 500;
             return { usage: {
-              api: 'The Odds API', plan: limit > 500 ? 'Paid' : 'Free',
+              api: 'The Odds API', plan: !known ? null : limit > 500 ? 'Paid' : 'Free',
               used: known ? used : null, limit: limit, unit: 'credits', period: 'this month', reset: 'on the 1st',
               cost: cost, costText: cost === null ? null : cost ? 'Up to ' + cost + ' credits' : 'Nothing to fetch',
               last: lastOddsAt ? ago(lastOddsAt) : null
@@ -386,7 +386,7 @@
             var reset = u.reset ? new Date(parseFloat(u.reset) * 1000) : null;
             var cost = st.total > 0 ? st.total : 0;   // the last refresh's count this run of the app, else unknown
             return { usage: {
-              api: 'GOAL API', plan: limit > 1000 ? 'Paid' : 'Free',
+              api: 'GOAL API', plan: isNaN(limit) ? null : limit > 1000 ? 'Paid' : 'Free',
               used: isNaN(limit) || isNaN(left) ? null : limit - left, limit: isNaN(limit) ? 1000 : limit,
               unit: 'calls', period: 'today',
               reset: reset && !isNaN(reset) ? reset.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : null,

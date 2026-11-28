@@ -360,7 +360,8 @@ window.Football = (function () {
     box.replaceChildren();
     var head = el('div', 'd-flex justify-content-between align-items-baseline gap-3 mb-1');
     head.appendChild(el('span', 'fw-semibold', u.api));
-    if (u.plan) head.appendChild(el('span', 'small text-muted', u.plan + ' plan'));
+    // the plan from the allowance the API reported (no API names it); not checked yet until the first call
+    head.appendChild(el('span', 'small text-muted', u.plan ? u.plan + ' plan' : 'Plan not checked yet'));
     box.appendChild(head);
     var known = u.limit > 0 && u.used !== null && u.used !== undefined && !isNaN(u.used);
     if (known) {

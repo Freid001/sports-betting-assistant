@@ -190,7 +190,7 @@ window.Live = (function () {
     var cost = todo && todo.length ? postMatchCalls(todo) : 0;
     var n = (state.tracked || []).length;
     F.usageBox(box, {
-      api: 'GOAL API', plan: limit > 1000 ? 'Paid' : 'Free',
+      api: 'GOAL API', plan: isNaN(limit) ? null : limit > 1000 ? 'Paid' : 'Free',
       used: isNaN(limit) || isNaN(left) ? null : limit - left, limit: isNaN(limit) ? 1000 : limit,
       unit: 'calls', period: 'today', reset: reset,
       cost: cost,
