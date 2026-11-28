@@ -394,7 +394,7 @@
               last: st.running ? 'running now' : st.finishedAt ? F.ago(st.finishedAt) : null
             } };
           });
-      }, 'Runs in the background: you can keep using the app.');
+      });
   });
   // ---- Live Stats: pop-up listing the games followed live (from their match pages) and the APIs' usage; list badges
   //      come from the saved copy (no API calls) ----
