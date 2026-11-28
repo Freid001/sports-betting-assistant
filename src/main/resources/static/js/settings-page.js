@@ -232,10 +232,7 @@
       actual.goal = isNaN(limit) || isNaN(left) ? null : { used: limit - left, limit: limit, left: left,
         text: Math.round(limit - left).toLocaleString('en-GB') + ' of ' + limit.toLocaleString('en-GB') +
           ' calls used today · ' + Math.round(left).toLocaleString('en-GB') + ' left' +
-          (reset && !isNaN(reset) ? ' · resets ' + reset.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '') +
-          // GOAL API's own count, from its answer to our last call: say how old it is
-          (u.checkedAt && !isNaN(new Date(u.checkedAt)) ? ' · as of ' +
-            new Date(u.checkedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '') };
+          (reset && !isNaN(reset) ? ' · resets ' + reset.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '') };
       limits.goal = actual.goal ? actual.goal.limit : null;
       drawBar('goal-api', actual.goal);
       liveUsage();
