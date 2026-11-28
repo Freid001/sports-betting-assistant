@@ -384,25 +384,14 @@ window.Football = (function () {
       }
       box.appendChild(outer);
     }
-    // under the bar, a key for its two colours: what's used so far, then (bold) what this refresh will use
+    var under = el('div', 'small text-muted mt-1 d-flex justify-content-between gap-3');
     var fmt = function (n) { return Math.round(n).toLocaleString('en-GB'); };
-    var key = function (colour, text, cls) {
-      var line = el('div', 'd-flex align-items-center gap-2 ' + cls);
-      var dot = el('span', 'rounded-circle flex-shrink-0');
-      dot.style.width = dot.style.height = '.5rem';
-      dot.style.display = 'inline-block';
-      dot.style.background = colour;
-      line.append(dot, el('span', '', text));
-      return line;
-    };
-    var keys = el('div', 'small text-muted mt-1');
-    keys.appendChild(known
-      ? key('var(--theme)', fmt(u.used) + ' of ' + fmt(u.limit) + ' ' + u.unit + ' used ' + u.period + ' · ' +
-          fmt(u.limit - u.used) + ' left' + (u.reset ? ' · resets ' + u.reset : ''), '')
-      : el('div', '', 'Usage shows after the first call.'));
-    if (u.costText) keys.appendChild(key(u.cost > 0 ? 'color-mix(in srgb, var(--theme) 35%, #fff)' : 'transparent',
-      u.costText, 'fw-semibold text-body'));
-    box.appendChild(keys);
+    under.appendChild(el('span', '', known
+      ? fmt(u.used) + ' of ' + fmt(u.limit) + ' ' + u.unit + ' used ' + u.period + ' · ' + fmt(u.limit - u.used) + ' left' +
+        (u.reset ? ' · resets ' + u.reset : '')
+      : 'Usage shows after the first call.'));
+    if (u.costText) under.appendChild(el('span', 'fw-semibold text-body text-nowrap', u.costText));
+    box.appendChild(under);
     if (u.last) box.appendChild(el('div', 'small text-muted', 'Last refreshed ' + u.last));
     if (u.warning) box.appendChild(el('div', 'small text-danger mt-1', u.warning));
   }
