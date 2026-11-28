@@ -78,7 +78,7 @@ makes `target\dist\Sports Betting Assistant\Sports Betting Assistant.exe` (copy 
 the old version). Needs the [WiX Toolset](https://wixtoolset.org) on the PATH:
 
 ```bat
-mvn package -Pwindows -Djpackage.type=MSI
+mvn package -Pinstaller
 ```
 
 makes `target\dist\Sports Betting Assistant-1.0.0.msi` (the version is `app.version` in `pom.xml`).

@@ -50,7 +50,7 @@
   <build>
     <pluginManagement>
       <plugins>
-        <!-- -Pwindows: the program, with its icon and its own Java -->
+        <!-- -Pwindows / -Pinstaller: the program, with its icon and its own Java -->
         <plugin>
           <groupId>org.panteleyev</groupId>
           <artifactId>jpackage-maven-plugin</artifactId>
@@ -69,12 +69,6 @@
             <javaOptions>
               <javaOption>-Dsba.desktop=true</javaOption>
             </javaOptions>
-            <!-- the installer: a desktop shortcut and a Start menu entry, installed for the user (no admin), and
-                 a new version replaces the old one (same upgrade id) -->
-            <winShortcut>true</winShortcut>
-            <winMenu>true</winMenu>
-            <winPerUserInstall>true</winPerUserInstall>
-            <winUpgradeUuid>7c0e6477-f434-41c8-accb-f6734858ddb1</winUpgradeUuid>
           </configuration>
           <executions>
             <execution>
@@ -158,11 +152,10 @@
   <!--
     The Windows program, made from the jar by jpackage (part of the JDK; it bundles its own Java, so no Java is needed
     to run it). It opens the browser at the app and puts an icon by the clock (see DesktopMode).
-      mvn package -Pwindows                       target/dist/Sports Betting Assistant/Sports Betting Assistant.exe
-                                                  (copy the whole folder)
-      mvn package -Pwindows -Djpackage.type=MSI   target/dist/Sports Betting Assistant-1.0.0.msi: an installer that
-                                                  adds a desktop shortcut and a Start menu entry, for your user only
-                                                  (no admin). Needs the WiX Toolset on the PATH (wixtoolset.org).
+      mvn package -Pwindows     target/dist/Sports Betting Assistant/Sports Betting Assistant.exe (copy the whole folder)
+      mvn package -Pinstaller   target/dist/Sports Betting Assistant-1.0.0.msi: an installer that adds a desktop
+                                shortcut and a Start menu entry, for your user only (no admin). Needs the WiX Toolset
+                                on the PATH (wixtoolset.org).
     jpackage only makes programs for the system it runs on, so build these on Windows.
   -->
   <profiles>
@@ -184,6 +177,35 @@
           <plugin>
             <groupId>org.panteleyev</groupId>
             <artifactId>jpackage-maven-plugin</artifactId>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <profile>
+      <id>installer</id>
+      <properties>
+        <jpackage.type>MSI</jpackage.type>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-maven-plugin</artifactId>
+            <configuration>
+              <outputDirectory>${project.build.directory}/jpackage-input</outputDirectory>
+            </configuration>
+          </plugin>
+          <plugin>
+            <groupId>org.panteleyev</groupId>
+            <artifactId>jpackage-maven-plugin</artifactId>
+            <!-- a desktop shortcut and a Start menu entry, installed for the user (no admin); a newer installer
+                 replaces the old version (same upgrade id) -->
+            <configuration>
+              <winShortcut>true</winShortcut>
+              <winMenu>true</winMenu>
+              <winPerUserInstall>true</winPerUserInstall>
+              <winUpgradeUuid>7c0e6477-f434-41c8-accb-f6734858ddb1</winUpgradeUuid>
+            </configuration>
           </plugin>
         </plugins>
       </build>
