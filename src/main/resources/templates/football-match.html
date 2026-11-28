@@ -80,25 +80,28 @@
                 <div class="card-body p-0"><div class="ratio ratio-16x9" id="highlights"></div></div>
                 <div class="card-footer bg-transparent py-1 small text-muted text-end">Source: <a class="text-muted" href="https://goal-api.com" target="_blank" rel="noopener noreferrer">goal-api.com</a> · YouTube</div>
             </div>
-            <div class="card shadow-sm">
-                <div class="card-header py-2 fw-semibold">Live Match Stats</div>
-                <div class="card-body small text-muted" id="liveStats">Loading…</div>
+            <!-- Live Match: the live stats and GOAL API's running commentary (commentary.js), one per tab (Bootstrap tabs);
+                 the footer's note and the refresh bar under the heading follow the tab shown (match-page.js) -->
+            <div class="card shadow-sm" id="liveCard">
+                <div class="card-header py-2 d-flex align-items-center flex-wrap gap-2">
+                    <span class="fw-semibold me-auto">Live Match</span>
+                    <ul class="nav nav-pills small" role="tablist">
+                        <li class="nav-item" role="presentation"><button class="nav-link active py-0 px-2" data-bs-toggle="tab" data-bs-target="#liveStats" type="button" role="tab" aria-controls="liveStats" aria-selected="true">Stats</button></li>
+                        <li class="nav-item" role="presentation"><button class="nav-link py-0 px-2" data-bs-toggle="tab" data-bs-target="#commentary" type="button" role="tab" aria-controls="commentary" aria-selected="false">Commentary</button></li>
+                    </ul>
+                </div>
+                <div class="tab-content">
+                    <div class="card-body small text-muted tab-pane fade show active" id="liveStats" role="tabpanel">Loading…</div>
+                    <div class="card-body small p-0 tab-pane fade" id="commentary" role="tabpanel"><div class="text-muted p-3">Follow the game live (▶) to see GOAL API's commentary.</div></div>
+                </div>
                 <div class="card-footer bg-transparent py-1 small text-muted d-flex justify-content-between gap-2">
                     <span id="liveNote"></span>
-                    <span>Source: <a class="text-muted" href="https://goal-api.com" target="_blank" rel="noopener noreferrer">goal-api.com</a></span>
+                    <span id="commentaryNote" class="d-none"></span>
+                    <span class="ms-auto">Source: <a class="text-muted" href="https://goal-api.com" target="_blank" rel="noopener noreferrer">goal-api.com</a></span>
                 </div>
             </div>
-            <!-- The old Timeline card: still filled by live.js, not shown (the Commentary card has its events) -->
+            <!-- The old Timeline card: still filled by live.js, not shown (the Commentary tab has its events) -->
             <div class="d-none"><span id="timelineFilter"></span><div id="players"></div></div>
-            <!-- GOAL API's running commentary while it's live, one line per moment (commentary.js) -->
-            <div class="card shadow-sm">
-                <div class="card-header py-2 fw-semibold">Commentary</div>
-                <div class="card-body small p-0" id="commentary"><div class="text-muted p-3">Follow the game live (▶) to see GOAL API's commentary.</div></div>
-                <div class="card-footer bg-transparent py-1 small text-muted d-flex justify-content-between gap-2">
-                    <span id="commentaryNote"></span>
-                    <span>Source: <a class="text-muted" href="https://goal-api.com" target="_blank" rel="noopener noreferrer">goal-api.com</a></span>
-                </div>
-            </div>
             <!-- Team Profile: form & league position, goals, discipline and head to head, one per tab (Bootstrap tabs) -->
             <div class="card shadow-sm">
                 <div class="card-header py-2 d-flex align-items-center flex-wrap gap-2">

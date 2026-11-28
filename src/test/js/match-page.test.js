@@ -10,8 +10,14 @@ const IDS = ['header', 'homeLogo', 'awayLogo', 'meta', 'teams', 'score', 'kickof
   'liveStats', 'liveNote', 'checklist', 'players', 'commentary', 'commentaryNote', 'form', 'stats', 'discipline', 'h2h',
   'topScorers', 'topFoulers', 'topDefenders', 'testLiveOdds', 'marketModal', 'marketModalBody', 'marketModalTitle',
   'playerModal', 'playerModalBody', 'playerModalSub', 'playerModalTitle', 'navStake', 'keyPlayers', 'valueCheck', 'timelineFilter'];
-const html = (id) => '<div id="page" data-match-id="' + id + '">' +
-  IDS.map(x => '<div class="card"><div id="' + x + '"></div></div>').join('') + '</div>';
+const LIVE_CARD = '<div class="card" id="liveCard"><div class="card-header">Live Match' +
+  '<button class="nav-link active" data-bs-toggle="tab" data-bs-target="#liveStats">Stats</button>' +
+  '<button class="nav-link" data-bs-toggle="tab" data-bs-target="#commentary">Commentary</button></div>' +
+  '<div id="liveStats"></div><div id="commentary"></div>' +
+  '<div class="card-footer"><span id="liveNote"></span><span id="commentaryNote" class="d-none"></span></div></div>';
+const html = (id) => '<div id="page" data-match-id="' + id + '">' + LIVE_CARD +
+  IDS.filter(x => !['liveStats', 'commentary', 'liveNote', 'commentaryNote'].includes(x))
+    .map(x => '<div class="card"><div id="' + x + '"></div></div>').join('') + '</div>';
 
 const HOUR = 3600000;
 function game(extra) {
@@ -147,4 +153,20 @@ test('Prediction: a settled call is coloured all through, percentages and player
       assert.equal(a.style.color, 'inherit', d.textContent + ': its links take the line\'s colour');
     });
   });
+});
+
+test('Live Match: Stats and Commentary are tabs of one card; the footer note follows the tab shown', async () => {
+  const w = page(game({ result: '0–0' }));
+  await settle();
+  assert.equal($(w, 'liveStats').closest('.card'), $(w, 'commentary').closest('.card'), 'one card');
+  const [statsTab, talkTab] = $(w, 'liveCard').querySelectorAll('[data-bs-toggle="tab"]');
+  // (Bootstrap moves "active" and fires shown.bs.tab)
+  statsTab.classList.remove('active'); talkTab.classList.add('active');
+  talkTab.dispatchEvent(new w.Event('shown.bs.tab'));
+  assert.ok($(w, 'liveNote').classList.contains('d-none'));
+  assert.ok(!$(w, 'commentaryNote').classList.contains('d-none'));
+  talkTab.classList.remove('active'); statsTab.classList.add('active');
+  statsTab.dispatchEvent(new w.Event('shown.bs.tab'));
+  assert.ok(!$(w, 'liveNote').classList.contains('d-none'));
+  assert.ok($(w, 'commentaryNote').classList.contains('d-none'));
 });

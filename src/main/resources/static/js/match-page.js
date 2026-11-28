@@ -1587,20 +1587,41 @@
    * instead of waiting for the next 30-second re-read.
    */
   var bars = {}, barTick = null, waitingSince = 0;
-  function cardBar(id) {   // the bar under the heading of the card holding #id
-    var card = $(id).closest('.card'), b = card.querySelector('.card-refresh-bar');
+  function cardBar(id) {   // the bar under the heading of the card holding #id (one per tab: data-for)
+    var card = $(id).closest('.card'), b = card.querySelector('.card-refresh-bar[data-for="' + id + '"]');
     if (!b) {
       b = el('div', 'card-refresh-bar');
+      b.setAttribute('data-for', id);
       b.appendChild(el('div'));
       card.querySelector('.card-header').after(b);
     }
     return b;
   }
+  /** In a card with tabs, only the tab shown has its bar (and its footer note); a card without tabs: always. */
+  function tabShown(id) {
+    var tab = document.querySelector('[data-bs-target="#' + id + '"]');
+    return !tab || tab.classList.contains('active');
+  }
   function setBar(key, ids, at, everyMs, on) {
-    bars[key] = { els: ids.map(cardBar), at: at, every: everyMs, on: on };
-    bars[key].els.forEach(function (b) { b.classList.toggle('d-none', !on); });
+    bars[key] = { ids: ids, els: ids.map(cardBar), at: at, every: everyMs, on: on };
+    showBars();
     if (!barTick) barTick = setInterval(tickBars, 500);
   }
+  function showBars() {
+    Object.keys(bars).forEach(function (k) {
+      var x = bars[k];
+      x.els.forEach(function (b, i) { b.classList.toggle('d-none', !x.on || !tabShown(x.ids[i])); });
+    });
+  }
+  // Live Match's tabs: the bar and the footer note follow the tab shown
+  document.querySelectorAll('#liveCard [data-bs-toggle="tab"]').forEach(function (tab) {
+    tab.addEventListener('shown.bs.tab', function () {
+      var talk = tab.getAttribute('data-bs-target') === '#commentary';
+      $('liveNote').classList.toggle('d-none', talk);
+      $('commentaryNote').classList.toggle('d-none', !talk);
+      showBars();
+    });
+  });
   function tickBars() {
     Object.keys(bars).forEach(function (k) {
       var x = bars[k];

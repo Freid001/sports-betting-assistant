@@ -170,6 +170,9 @@ var Commentary = (function () {
   function newCount(box, n) {
     var card = box.closest ? box.closest('.card') : null, head = card && card.querySelector('.card-header');
     if (!head) return;
+    // on the Commentary tab when the card has tabs (Live Match), else by the heading
+    var tab = box.id && card.querySelector('[data-bs-target="#' + box.id + '"]');
+    if (tab) head = tab;
     var old = head.querySelector('.cm-count');
     if (old) old.remove();
     var badge = el('span', 'cm-count ms-2', '+' + n + ' new');
