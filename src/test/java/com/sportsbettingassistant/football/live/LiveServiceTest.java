@@ -497,7 +497,7 @@ class LiveServiceTest {
     }
 
     @Test
-    void liveCommentaryOffInSettingsMakesNoCommentaryCalls() {
+    void liveCommentaryOffMakesNoCommentaryCallsAndOnItFollowsRefreshDataLive() {
         FakeApi api = new FakeApi();
         LiveService live = service(api, 20);
         var settings = new com.sportsbettingassistant.settings.SettingsService(store, null);
@@ -508,12 +508,13 @@ class LiveServiceTest {
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> on = (List<Map<String, Object>>) live.state().get("fixtures");
 
-        settings.setLiveCommentaryMinutes(0);
+        settings.setLiveCommentary(false);
         live.commentaryDue(on, Instant.now());
         assertThat(api.callsTo("/commentary")).isZero();
         assertThat(live.commentary("g1")).containsEntry("off", true).containsEntry("everySeconds", 0L);
 
-        settings.setLiveCommentaryMinutes(5);                              // every 5 minutes
+        settings.setLiveCommentary(true);
+        settings.setLiveRefreshMinutes(5);                                 // Refresh Data Live every 5 minutes
         live.commentaryDue(on, Instant.now());
         live.commentaryDue(on, Instant.now().plusSeconds(120));
         assertThat(api.callsTo("/commentary")).isEqualTo(1);

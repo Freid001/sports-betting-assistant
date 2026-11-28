@@ -112,13 +112,12 @@ class SettingsServiceTest {
     }
 
     @Test
-    void liveCommentaryIsEveryMinuteUntilAnotherIsPickedAndCanBeOff() {
-        assertThat(settings.liveCommentaryMinutes()).isEqualTo(1);
-        settings.setLiveCommentaryMinutes(0);
-        assertThat(new SettingsService(store, null).liveCommentaryMinutes()).isZero();
-        settings.setLiveCommentaryMinutes(5);
-        assertThat(settings.liveCommentaryMinutes()).isEqualTo(5);
-        assertThatThrownBy(() -> settings.setLiveCommentaryMinutes(3)).isInstanceOf(IllegalArgumentException.class);
+    void liveCommentaryIsOnUntilSwitchedOff() {
+        assertThat(settings.liveCommentary()).isTrue();
+        settings.setLiveCommentary(false);
+        assertThat(new SettingsService(store, null).liveCommentary()).isFalse();
+        settings.setLiveCommentary(true);
+        assertThat(settings.liveCommentary()).isTrue();
     }
 
     @Test

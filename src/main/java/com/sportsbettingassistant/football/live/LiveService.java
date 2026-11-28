@@ -83,13 +83,13 @@ public class LiveService {
     /** GOAL API's commentary of each live followed game is read this often (1 call each time), without Settings. */
     static final Duration COMMENTARY_EVERY = Duration.ofMinutes(1);
 
-    /** How often the commentary is read (Settings: Live Commentary); null: Off. */
+    /** How often the commentary is read: at the Refresh Data Live rate, if Live Commentary is on; null: not read. */
     Duration commentaryEvery() {
         if (settings == null) {
             return COMMENTARY_EVERY;
         }
-        int m = settings.liveCommentaryMinutes();
-        return m <= 0 ? null : Duration.ofMinutes(m);
+        int m = refreshMinutes();
+        return !settings.liveCommentary() || m <= 0 ? null : Duration.ofMinutes(m);
     }
     private final Map<String, Instant> lastCommentary = new java.util.HashMap<>();
     private final Set<String> keepersTried = new LinkedHashSet<>();   // line-ups read once a game (for the keepers)

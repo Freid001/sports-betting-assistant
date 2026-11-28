@@ -426,6 +426,7 @@
   }
   loadRefresh();
 
+  var liveRefreshNow = 5;   // the Refresh Data Live picked (Live Commentary follows it)
   /** Refresh Data Live: how often followed games are refreshed while on (or Off); ~2 GOAL calls each time for one game. */
   function liveRefresh(current) {
     var group = $('liveRefresh');
@@ -442,6 +443,8 @@
       group.append(input, label);
     });
     function note(m) {
+      liveRefreshNow = m;
+      commentaryNote();   // its cost follows this rate
       // a match: about 95 minutes of play and 15 of half time. Each refresh: the score and the stats (2 calls); at
       // half time only the score. Goals, cards and subs: 1 call when one needs its name (about 17 a match).
       var perMatch = Math.round((110 / (m || 1) + 95 / (m || 1) + 2 + 17 + 1) / 10) * 10;
@@ -453,28 +456,34 @@
     }
     note(current);
   }
-  /** Live Commentary: how often a live game's commentary is read (1 GOAL API call each time), or Off. */
+  /** Live Commentary: On | Off. On: read at every Refresh Data Live refresh (1 GOAL API call each time). */
+  var commentaryOn = true;
   function liveCommentary(current) {
+    commentaryOn = current;
     var group = $('liveCommentary');
     group.replaceChildren();
-    [1, 2, 5, 10, 0].forEach(function (m) {
+    [[true, 'On'], [false, 'Off']].forEach(function (o) {
       var input = el('input', 'btn-check');
-      input.type = 'radio'; input.name = 'liveCommentary'; input.id = 'commentary-' + m; input.checked = m === current;
+      input.type = 'radio'; input.name = 'liveCommentary'; input.id = 'live-commentary-' + (o[0] ? 'on' : 'off'); input.checked = o[0] === current;
       input.addEventListener('change', function () {
-        F.sendJson('/api/settings/live-commentary?minutes=' + m).then(function () { note(m); })
+        F.sendJson('/api/settings/live-commentary?on=' + o[0]).then(function () { commentaryOn = o[0]; commentaryNote(); })
           .catch(function (e) { notify(e.message, 'danger'); });
       });
-      var label = el('label', 'btn btn-outline-theme', m ? m + '\'' : 'Off');
+      var label = el('label', 'btn btn-outline-theme', o[1]);
       label.htmlFor = input.id;
       group.append(input, label);
     });
-    function note(m) {
-      $('liveCommentaryNote').textContent = !m
-        ? 'No running commentary: the Commentary card still shows goals, cards, subs, half time and full time · no GOAL API calls.'
-        : 'Reads the running commentary every ' + (m === 1 ? 'minute' : m + ' minutes') + ' (not at half time) · 1 GOAL API' +
-          ' call each time · about ' + Math.round(95 / m + 1) + ' per match.';
-    }
-    note(current);
+    commentaryNote();
+  }
+  /** What Live Commentary costs at the Refresh Data Live rate picked. */
+  function commentaryNote() {
+    var box = $('liveCommentaryNote'), m = liveRefreshNow;
+    if (!box) return;
+    box.textContent = !commentaryOn
+      ? 'No running commentary: the Commentary card still shows goals, cards, subs, half time and full time · no GOAL API calls.'
+      : !m ? 'Read at each Refresh Data Live refresh: Refresh Data Live is Off, so not read.'
+      : 'Reads the running commentary at each Refresh Data Live refresh (every ' + (m === 1 ? 'minute' : m + ' minutes') +
+        ', not at half time) · 1 GOAL API call each time · about ' + Math.round(95 / m + 1) + ' per match.';
   }
   /** Refresh Odds Live: On (at each bet window) | Off buttons, like Stake Bar. */
   function liveOdds(current) {
@@ -519,10 +528,10 @@
   }
   F.getJson('/api/settings').then(function (s) {
     liveRefresh(s.liveRefresh != null ? s.liveRefresh : 5);
-    liveCommentary(s.liveCommentary != null ? s.liveCommentary : 1);
+    liveCommentary(s.liveCommentary !== false);
     liveOdds(s.liveOdds !== false);
     betWindows(s.betWindows || ALL_WINDOWS);
-  }).catch(function () { liveRefresh(5); liveCommentary(1); liveOdds(true); betWindows(ALL_WINDOWS); });
+  }).catch(function () { liveRefresh(5); liveCommentary(true); liveOdds(true); betWindows(ALL_WINDOWS); });
 
   /** Stake Bar: On | Off buttons like Live Refresh; shown or hidden straight away, and on every page from now on. */
   function stakeBar(current) {
