@@ -73,13 +73,13 @@
         // Same column widths in every day's card, so the columns line up from one day to the next
         var table = el('table', 'table table-sm table-hover align-middle mb-0 small match-list');
         var cols = el('colgroup');
-        ['1.5rem', '3.5rem', '6rem', '10rem', 'auto', '5.5rem', '5.5rem', '5.5rem'].forEach(function (w) {
+        ['1.5rem', '3.5rem', '10rem', 'auto', '5.5rem', '5.5rem', '5.5rem', '6.5rem'].forEach(function (w) {
           var c = el('col'); if (w !== 'auto') c.style.width = w; cols.appendChild(c);
         });
         table.appendChild(cols);
         var head = el('tr', 'text-muted');
-        ['', 'Time', 'Status', 'Competition', 'Match', 'Home', 'Draw', 'Away'].forEach(function (h, i) {
-          head.appendChild(el('th', i >= 5 ? 'text-center' : null, h));
+        ['', 'Time', 'Competition', 'Match', 'Home', 'Draw', 'Away', 'Status'].forEach(function (h, i) {
+          head.appendChild(el('th', i >= 4 ? 'text-center' : null, h));
         });
         var thead = el('thead'); thead.appendChild(head); table.appendChild(thead);
         tbody = el('tbody'); table.appendChild(tbody);
@@ -97,7 +97,7 @@
       tr.appendChild(el('td', 'text-nowrap', start.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })));
       // Status: Pre-Match until kick-off, then LIVE 10' 1–0 / HT 1–0 / FT 2–1 (score and minute as of GOAL API's last
       // refresh), or, without GOAL API's data for it, the clock's 10' / HT / FT
-      var statusCell = el('td', 'text-nowrap');
+      var statusCell = el('td', 'text-nowrap text-center');   // the last column, after the odds
       var lb = Live.badge(Live.findFor(liveState, m));
       var clock = F.clockStatus(m.commence_time);
       if (lb) { lb.classList.remove('ms-1'); statusCell.appendChild(lb); }
@@ -107,7 +107,6 @@
         statusCell.appendChild(ft);
       }
       else statusCell.appendChild(F.statusBadge(clock || 'Pre-Match'));   // same colours as live ones; not started yet: Pre-Match
-      tr.appendChild(statusCell);
       // the competition in its own column (cut short with … if it's too long; the full name on hover)
       var compCell = el('td', 'text-muted text-truncate', m.comp || '');
       compCell.title = m.comp || '';
@@ -126,6 +125,7 @@
       [ph, pd, pa].forEach(function (p, i) {
         var td = el('td', 'text-center'); td.appendChild(F.oddsBadge(p, chances[i])); tr.appendChild(td);
       });
+      tr.appendChild(statusCell);
       // Value check: best-value outcome + confidence, worked out from saved results (same as the match page)
       // Click anywhere on the row to open the match page
       var href = '/football/match/' + encodeURIComponent(m.id);
