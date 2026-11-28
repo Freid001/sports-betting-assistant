@@ -663,7 +663,6 @@ window.Live = (function () {
     offside:  ['OFFSIDE', OUTLINE + 'text-secondary', 'Offside (GOAL API has no player for it)'],
     goalkick: ['GK',      OUTLINE + 'text-secondary', 'Goal kick (GOAL API\'s commentary: some, not all)'],
     attack:   ['ATTACK',  'bg-transparent text-body-tertiary fw-normal', 'Attack (GOAL API\'s commentary: some, not all)'],
-    possession: ['BALL',  'bg-transparent text-body-tertiary fw-normal', 'In possession (GOAL API\'s commentary: some, not all)'],
     kickoff:  ['KO',      'text-bg-secondary', 'Kick-off'],
     ht:       ['HT',      'text-bg-secondary', 'Half time'],
     second:   ['2H',      'text-bg-secondary', 'Second half'],
@@ -674,7 +673,9 @@ window.Live = (function () {
    * Goals show the new score; HT and FT the score then. Cards and penalties have no player (GOAL API only counts them).
    */
   /** The small stuff (grey): hidden when the Timeline is set to Key events. */
-  var MINOR = ['shot', 'miss', 'save', 'corner', 'offside', 'freekick', 'danger', 'attack', 'possession', 'goalkick'];
+  var MINOR = ['shot', 'miss', 'save', 'corner', 'offside', 'freekick', 'danger', 'attack', 'goalkick'];
+  /** Commentary too thin to tell anything (in possession): no longer saved; older games' are hidden. */
+  var DROPPED = ['possession'];
   var timelineKeyOnly = false;
   try { timelineKeyOnly = localStorage.getItem('timelineKeyOnly') === '1'; } catch (e) { /* All */ }
   /**
@@ -694,7 +695,7 @@ window.Live = (function () {
     var thead = el('thead'); thead.appendChild(hr); table.appendChild(thead);
     var tb = el('tbody');
     // newest first; events in the same minute in reverse too (the later one in the list happened after: yellow, then red)
-    events.map(function (e, i) { return { e: e, i: i }; })
+    events.filter(function (e) { return DROPPED.indexOf(e.kind) < 0; }).map(function (e, i) { return { e: e, i: i }; })
       .sort(function (a, b) { return orderOf(b.e) - orderOf(a.e) || b.i - a.i; })
       .map(function (x) { return x.e; }).forEach(function (e) {
       var tag = EVENT_TAGS[e.kind] || [String(e.kind).toUpperCase(), 'text-bg-secondary', ''];

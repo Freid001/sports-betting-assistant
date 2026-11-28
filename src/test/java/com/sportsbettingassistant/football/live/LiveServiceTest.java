@@ -254,8 +254,10 @@ class LiveServiceTest {
                 + "{\"time\":\"12:40\",\"text\":\"Chelsea free kick\",\"state\":\"C Palmer\"},"
                 + "{\"time\":\"05:22\",\"text\":\"Nottingham goal\",\"state\":\"\"},"
                 + "{\"time\":\"20:01\",\"text\":\"Chelsea in possession\",\"state\":\"M Caicedo\"},"
+                + "{\"time\":\"21:10\",\"text\":\"Chelsea attack\",\"state\":\"C Palmer\"},"
+                + "{\"time\":\"22:30\",\"text\":\"Chelsea dangerous attack\",\"state\":\"C Palmer\"},"
                 + "{\"time\":\"30:00\",\"text\":\"Chelsea shot on goal\",\"state\":\"\"}]}"), "Nottingham", "Chelsea");
-        assertThat(said).extracting(e -> e.get("kind")).containsExactly("shot", "freekick", "possession");   // only with a player
+        assertThat(said).extracting(e -> e.get("kind")).containsExactly("shot", "freekick", "attack", "danger");   // only with a player; not possession
         assertThat(said.get(0)).containsEntry("side", "home").containsEntry("player", "J McAtee")
                 .containsEntry("minute", "54'").containsEntry("half", 2);
         assertThat(said.get(1)).containsEntry("side", "away").containsEntry("half", 1);

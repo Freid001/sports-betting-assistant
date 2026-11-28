@@ -68,12 +68,13 @@ final class MatchTimeline {
     /**
      * GOAL API's live commentary: [{time "53:09", text "Nottingham shot on goal", state "J McAtee,"}]. Only some moments
      * are in it (not every shot), but each names the player: every kind with a player except the ones the official
-     * feeds have in full (goals, cards, substitutions). Longer names first ("dangerous attack" before "attack").
+     * feeds have in full (goals, cards, substitutions). Longer names first ("dangerous attack" before "attack"); possession is left out.
      */
     static List<Map<String, Object>> commentary(Map<String, Object> body, String home, String away) {
         List<Map<String, Object>> out = new ArrayList<>();
+        // not "in possession": too common and too thinly sampled to tell anything
         String[][] kinds = {{"shot on goal", "shot"}, {"free kick", "freekick"}, {"dangerous attack", "danger"},
-            {"attack", "attack"}, {"in possession", "possession"}, {"goal kick", "goalkick"}, {"penalty", "penalty"}};
+            {"attack", "attack"}, {"goal kick", "goalkick"}, {"penalty", "penalty"}};
         for (Map<String, Object> x : Json.maps(body.get("data"))) {
             String text = String.valueOf(x.get("text")), player = Json.text(x.get("state"));
             player = player == null ? "" : player.replaceAll("[,\\s]+$", "").trim();

@@ -524,3 +524,18 @@ test('match card: kicked off with no stats from GOAL API yet still shows the liv
   assert.deepEqual(shown, [true]);
   assert.match(c.box.textContent, /no stats from GOAL API yet/);
 });
+
+test('Timeline: in-possession lines are left out (older games saved them)', () => {
+  const w = load(['football-data.js', 'live.js']);
+  const ev = { home_team: 'Ipswich', away_team: 'Aston Villa' };
+  const box = w.Live.timelineBox([
+    { kind: 'possession', side: 'home', player: 'J Enciso', minute: "3'", order: 100300 },
+    { kind: 'attack', side: 'home', player: 'E Palacios', minute: "3'", order: 100300 },
+    { kind: 'danger', side: 'away', player: 'N Jackson', minute: "2'", order: 100200 },
+    { kind: 'goal', side: 'away', player: 'Alysson', score: '0–1', minute: "16'", order: 101600 }], ev);
+  const text = box.textContent;
+  assert.match(text, /DANGER/);
+  assert.match(text, /ATTACK.*Palacios/s);
+  assert.match(text, /GOAL/);
+  assert.doesNotMatch(text, /BALL|Enciso/);
+});
