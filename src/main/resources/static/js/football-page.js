@@ -228,7 +228,7 @@
             return { usage: {
               api: 'The Odds API', plan: !known ? null : limit > 500 ? 'Paid' : 'Free',
               used: known ? used : null, limit: limit, unit: 'credits', period: 'this month', reset: 'on the 1st',
-              cost: cost, costText: cost === null ? null : cost ? 'Will use up to ' + cost + ' credits' : 'Nothing to fetch',
+              cost: cost, costText: cost === null ? null : cost ? 'Estimated cost: up to ' + cost + ' credits' : 'Nothing to fetch',
               last: lastOddsAt ? ago(lastOddsAt) : null
             } };
           });
@@ -395,7 +395,7 @@
               used: isNaN(limit) || isNaN(left) ? null : limit - left, limit: isNaN(limit) ? 1000 : limit,
               unit: 'calls', period: 'today',
               reset: reset && !isNaN(reset) ? reset.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : null,
-              cost: cost || 60, costText: cost ? 'Will use about ' + cost + ' calls' : 'Will use about 30–60 calls',
+              cost: cost || 60, costText: cost ? 'Estimated cost: ' + cost + ' calls' : 'Estimated cost: 30–60 calls',
               last: st.running ? 'running now' : st.finishedAt ? F.ago(st.finishedAt) : null
             } };
           });
