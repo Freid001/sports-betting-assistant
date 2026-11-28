@@ -22,6 +22,7 @@ import com.sportsbettingassistant.odds.OddsApiClient;
  * GET  /settings                          the Settings page
  * GET  /api/settings                      keys (for the page's masked boxes), theme and the themes to pick from
  * POST /api/settings/keys/{name}          {"key":"..."} saves a key ("" removes it)
+ * POST /api/settings/keys/{name}         saves a key once it's been tried (not kept if it doesn't work); "" removes it
  * POST /api/settings/keys/{name}/check    tries the key: The Odds API's sports list (free), GOAL API (1 call)
  * POST /api/settings/theme?key=black      picks a theme
  * POST /api/settings/stake-bar?on=false   shows or hides the Stake Bar (the top bar's £ stake buttons)
@@ -111,7 +112,19 @@ public class SettingsController {
     @PostMapping("/api/settings/keys/{name}")
     @ResponseBody
     public ResponseEntity<String> saveKey(@PathVariable String name, @RequestBody String body) {
-        settings.setApiKey(name, Json.text(Json.parse(body).get("key")));
+        String key = Json.text(Json.parse(body).get("key"));
+        if (key != null && !key.isBlank()) {
+            // tried first (The Odds API: free; GOAL API: 1 call): a key that doesn't work isn't kept
+            String before = settings.apiKey(name);
+            settings.setApiKey(name, key);
+            Map<String, Object> works = tryKey(name);
+            if (!Boolean.TRUE.equals(works.get("ok"))) {
+                settings.setApiKey(name, before);
+                return Json.message(422, "That key didn't work, so it wasn't saved: " + works.get("message"));
+            }
+        } else {
+            settings.setApiKey(name, key);   // removed
+        }
         Map<String, Object> out = new LinkedHashMap<>(settings.keyStatus(name));
         out.put("ready", settings.ready());
         return Json.ok(out);
@@ -120,6 +133,11 @@ public class SettingsController {
     @PostMapping("/api/settings/keys/{name}/check")
     @ResponseBody
     public ResponseEntity<String> checkKey(@PathVariable String name) {
+        return Json.ok(tryKey(name));
+    }
+
+    /** Tries the saved key: {ok, message, left}. The Odds API's sports list (free); GOAL API: 1 call. */
+    private Map<String, Object> tryKey(String name) {
         SettingsService.find(name);
         Map<String, Object> out = new LinkedHashMap<>();
         try {
@@ -138,7 +156,7 @@ public class SettingsController {
             out.put("ok", false);
             out.put("message", e.getMessage());
         }
-        return Json.ok(out);
+        return out;
     }
 
     @PostMapping("/api/settings/theme")

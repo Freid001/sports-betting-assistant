@@ -31,7 +31,7 @@
   };
   var INFO_ICON = ['M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16',
                    'm8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0'];
-  // false once a key is known not to work (Validate, or the usage check failing); a saved key counts as valid until then
+  // false once a key is known not to work (Save tries it; or the usage check failing); a saved key counts as valid until then
   var keyValid = {};
   function showInfo(k) {
     var info = INFO[k.name] || { uses: [], plans: [] };
@@ -111,13 +111,12 @@
     tr.appendChild(tdIn);
 
     var save = el('button', 'btn btn-sm btn-theme', 'Save');
-    var check = el('button', 'btn btn-sm btn-outline-theme', 'Validate');
-    check.title = k.name === 'goal-api' ? 'Checks the key works (1 GOAL API call)' : 'Checks the key works (free: no credits used)';
-    check.disabled = !k.set;
+    save.title = 'Checks the key works, then saves it (' + (k.name === 'goal-api' ? '1 GOAL API call' : 'free: no credits used') +
+      '); a key that doesn\'t work isn\'t saved';
     var remove = el('button', 'btn btn-sm btn-outline-theme', 'Remove');
     remove.title = 'Removes this key';
     remove.disabled = !k.set;
-    var tdB = el('td', 'text-nowrap'); [save, check, remove].forEach(function (b) { tdB.appendChild(b); b.classList.add('ms-1'); });
+    var tdB = el('td', 'text-nowrap'); [save, remove].forEach(function (b) { tdB.appendChild(b); b.classList.add('ms-1'); });
     tr.appendChild(tdB);
 
     function send(value) {
@@ -130,14 +129,13 @@
     save.onclick = function () {
       var v = input.value.trim();
       if (!v) { notify('Paste a key first.', 'warning'); return; }
+      // the server tries the key first and only keeps one that works
+      save.disabled = true;
       send(v).then(function () {
-        // saved: try it straight away, so a wrong key shows now rather than on the next refresh
-        return F.sendJson('/api/settings/keys/' + k.name + '/check').then(function (c) {
-          keyValid[k.name] = !!c.ok;
-          notify(c.ok ? k.label + ' key saved and working.' : k.label + ' key saved, but it didn\'t work: ' + c.message,
-                 c.ok ? 'success' : 'danger');
-        });
-      }).catch(function (e) { notify(e.message, 'danger'); });
+        keyValid[k.name] = true;
+        notify(k.label + ' key works and is saved.', 'success');
+      }).catch(function (e) { notify(k.label + ': ' + e.message, 'danger'); })
+        .then(function () { save.disabled = false; });
     };
     input.addEventListener('keydown', function (e) { if (e.key === 'Enter') save.onclick(); });
     remove.onclick = function () {
@@ -155,14 +153,6 @@
           .catch(function (e) { notify(e.message, 'danger'); });
       };
       modal.show();
-    };
-    check.onclick = function () {
-      check.disabled = true;
-      F.sendJson('/api/settings/keys/' + k.name + '/check').then(function (r) {
-        keyValid[k.name] = !!r.ok;
-        notify(k.label + ': ' + r.message + (r.left ? ' ' + r.left + ' left.' : ''), r.ok ? 'success' : 'danger');
-      }).catch(function (e) { notify(e.message, 'danger'); })
-        .then(function () { check.disabled = false; });
     };
     return tr;
   }
