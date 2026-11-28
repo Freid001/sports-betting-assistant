@@ -445,7 +445,9 @@
     // one API: its name and Low / Medium / High, then a small table: what each thing costs, per match, and how many
     // matches the allowance covers (and how many more what's left of it covers)
     function api(name, level, rows) {
-      var d = el('div', 'col-md-6');
+      var col = el('div', 'col-md-6');
+      var d = el('div', 'border rounded px-2 py-1 h-100');   // a box, like the Extra Markets tiles
+      col.appendChild(d);
       var head = el('div', 'd-flex align-items-baseline gap-2 mb-1');
       head.appendChild(el('span', 'fw-semibold me-auto text-body', name));
       if (level) {
@@ -465,7 +467,7 @@
       });
       t.appendChild(tb);
       d.appendChild(t);
-      return d;
+      return col;
     }
     var pl = function (n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); };
     var many = function (perMatchCost, allowance, per, now, perLeft) {
@@ -489,11 +491,13 @@
     // the other tabs: one short line per API (the full tables would need scrolling under their settings)
     var short = el('div', 'row g-2');
     function brief(name, level, text) {
-      var d = el('div', 'col-md-6 d-flex align-items-baseline gap-2');
+      var col = el('div', 'col-md-6');
+      var d = el('div', 'border rounded px-2 py-1 h-100 d-flex align-items-baseline gap-2');
+      col.appendChild(d);
       var t = el('span', 'me-auto'); t.appendChild(el('span', 'fw-semibold text-body', name + ': ')); t.appendChild(document.createTextNode(text));
       d.appendChild(t);
       if (level) { var b = el('span', 'badge flex-shrink-0 ' + level[1], level[0]); b.title = level[2]; d.appendChild(b); }
-      return d;
+      return col;
     }
     var oddsN = (limits || {}).odds && oddsTotal ? Math.floor(limits.odds / oddsTotal) : null;
     var goalN = (limits || {}).goal && perMatch ? Math.floor(limits.goal / perMatch) : null;
