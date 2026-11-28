@@ -458,16 +458,24 @@
       line('Odds API', pre + ' credit' + (pre === 1 ? '' : 's') + ' before kick-off + ' +
         odds + ' per bet window' +
         (odds ? ' (' + oddsSplit[0] + ' match result + ' + oddsSplit[1] + ' extra market' + (oddsSplit[1] === 1 ? '' : 's') + ')' : '') +
-        ' × ' + windows + ' bet window' + (windows === 1 ? '' : 's') + ' · ' + oddsTotal + ' per match',
+        ' × ' + windows + ' bet window' + (windows === 1 ? '' : 's') + ' · ' + oddsTotal + ' per match' +
+        howMany(oddsTotal, (limits || {}).odds, 'a month'),
         usageLevel(oddsTotal, (limits || {}).odds, 60, 25, 'a month', 'credits')),
       line('GOAL API', perRefresh + ' call' + (perRefresh === 1 ? '' : 's') + ' per data refresh' +
-        (m ? ' + 1 per event (goal, card, sub etc.)' : '') + ' · about ' + perMatch + ' per match',
+        (m ? ' + 1 per event (goal, card, sub etc.)' : '') + ' · about ' + perMatch + ' per match' +
+        howMany(perMatch, (limits || {}).goal, 'a day'),
         usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls')));   // 1': High · 2': Medium · 5' / 10': Low
   }
   /**
    * Low / Medium / High: how many followed matches the allowance covers at these settings (green: low or more;
    * yellow: between; red: fewer than mid). [label, colour, tooltip], or null if the allowance isn't known.
    */
+  /** " (about 3 matches a day)": how many followed matches the allowance covers ("" if it isn't known or nothing's used). */
+  function howMany(perMatch, allowance, per) {
+    if (!perMatch || !allowance) return '';
+    var n = Math.floor(allowance / perMatch);
+    return ' (about ' + n + ' match' + (n === 1 ? '' : 'es') + ' ' + per + ')';
+  }
   function usageLevel(perMatch, allowance, low, mid, per, unit) {
     if (!perMatch) return ['None', 'text-bg-secondary', 'Nothing used during games'];
     if (!allowance) return null;
