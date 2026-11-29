@@ -302,17 +302,17 @@ test('Settings: Before kick-off is one total with the split, e.g. "67 credits (1
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   const src = js.slice(js.indexOf('function beforeKickOff'), js.indexOf('function liveUsage'));
   const beforeKickOff = new Function(src + '; return beforeKickOff;')();
-  assert.strictEqual(beforeKickOff(5, 57), '67 credits (10 match market credits + 57 extra market credits)');
-  assert.strictEqual(beforeKickOff(6, 0), '12 credits (12 match market credits)');
+  assert.strictEqual(beforeKickOff(5, 57), '67 credits (10 match result credits + 57 extra market credits)');
+  assert.strictEqual(beforeKickOff(6, 0), '12 credits (12 match result credits)');
 });
 
-test('Settings: the Home / Draw / Away tile is called Match Markets (and the bet windows say "1 match market")', () => {
+test('Settings: the Home / Draw / Away tile is called Match Result (and the bet windows say "1 match result")', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /tick\('matchResult', 'Match Markets',/);
-  assert.match(js, /' match market \+ '/);
+  assert.match(js, /tick\('matchResult', 'Match Result',/);
+  assert.match(js, /' match result \+ '/);
 });
 
-test('Settings: the Match Markets tile says the total for the competitions on ("· 10 credits" for 5)', () => {
+test('Settings: the Match Result tile says the total for the competitions on ("· 10 credits" for 5)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   const src = js.slice(js.indexOf('function matchMarketsNote'), js.indexOf('function liveUsage'));
   const note = function (competitions) { return new Function('competitions', src + '; return matchMarketsNote();')(competitions); };
