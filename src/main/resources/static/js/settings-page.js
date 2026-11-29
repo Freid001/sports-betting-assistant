@@ -1030,4 +1030,20 @@
   }
   storage();
   load();
+
+  // General's Reset Settings: asks first, then every setting back to the defaults (keys, favourites and data kept);
+  // the page loads again with them
+  (function () {
+    var btn = $('resetSettings');
+    if (!btn) return;
+    btn.onclick = function () {
+      var modal = bootstrap.Modal.getOrCreateInstance($('resetSettingsModal'));
+      $('resetSettingsOk').onclick = function () {
+        $('resetSettingsOk').disabled = true;
+        F.sendJson('/api/settings/reset').then(function () { location.reload(); })
+          .catch(function (e) { $('resetSettingsOk').disabled = false; notify('Couldn\'t reset: ' + e.message, 'danger'); });
+      };
+      modal.show();
+    };
+  })();
 })();

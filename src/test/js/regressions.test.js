@@ -404,3 +404,13 @@ test('Settings: the usage bar is green, yellow at 75%+, red at 90%+ (all used: a
   assert.strictEqual(barColour(95), 'bg-danger');
   assert.strictEqual(barColour(100), 'bg-danger');
 });
+
+test('Settings: Visual is now General, with a Reset Settings button (asks first, POST /api/settings/reset)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
+  assert.match(html, /<span class="fw-semibold me-auto">General<\/span>/);
+  assert.doesNotMatch(html, />Visual</);
+  assert.match(html, /id="resetSettings"/);
+  assert.match(html, /id="resetSettingsModal"/);
+  assert.match(js, /F\.sendJson\('\/api\/settings\/reset'\)/);
+});

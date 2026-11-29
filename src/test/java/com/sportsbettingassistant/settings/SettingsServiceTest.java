@@ -128,6 +128,27 @@ class SettingsServiceTest {
     }
 
     @Test
+    void resetSettingsPutsEverySettingBackButKeepsTheKeys() {
+        settings.setApiKey("odds-api", "abc123");
+        settings.setLiveRefreshMinutes(10);
+        settings.setBetWindows(List.of("30"));
+        settings.setLiveOdds(false);
+        settings.setLiveCommentary(false);
+        settings.setCompetitionsOff(List.of("soccer_epl"));
+        settings.setRefreshOptions(true, "favs", List.of("btts"));
+        settings.setOddsOn(false);
+        settings.resetToDefaults();
+        assertThat(settings.apiKey("odds-api")).as("the key's kept").isEqualTo("abc123");
+        assertThat(settings.liveRefreshMinutes()).isEqualTo(2);
+        assertThat(settings.betWindows()).containsExactly("HT", "60", "80");
+        assertThat(settings.liveOdds()).isTrue();
+        assertThat(settings.liveCommentary()).isTrue();
+        assertThat(settings.competitionsOff()).isEmpty();
+        assertThat(settings.refreshOptions()).containsEntry("scope", "off").containsEntry("markets", List.of());
+        assertThat(settings.oddsOn()).isTrue();
+    }
+
+    @Test
     void theDefaultsAreMediumUsageTwoMinutesHtSixtyEightyLiveOddsAndCommentaryOn() {
         assertThat(settings.liveRefreshMinutes()).isEqualTo(2);
         assertThat(settings.betWindows()).containsExactly("HT", "60", "80");

@@ -167,6 +167,14 @@ public class SettingsController {
         return out;
     }
 
+    /** Reset Settings: every setting back to the defaults (the API keys, favourites and data stay). */
+    @PostMapping("/api/settings/reset")
+    @ResponseBody
+    public ResponseEntity<String> reset() {
+        settings.resetToDefaults();
+        return Json.ok(Map.of("reset", true));
+    }
+
     @PostMapping("/api/settings/theme")
     @ResponseBody
     public ResponseEntity<String> theme(@RequestParam String key) {
