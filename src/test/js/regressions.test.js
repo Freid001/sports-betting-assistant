@@ -1,0 +1,117 @@
+// Regression guards: things that were fixed, broke again, or were changed on purpose and must stay that way.
+// Each test names what it protects. Page layout comes from the templates themselves (read as text), behaviour from
+// the scripts in the fake DOM.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { load } = require('./load-scripts');
+
+const TEMPLATES = path.join(__dirname, '..', '..', 'main', 'resources', 'templates');
+const template = name => fs.readFileSync(path.join(TEMPLATES, name), 'utf8');
+const OPTS = { team: s => (s === 'home' ? 'Arsenal' : 'Man City'), photo: () => null };
+
+// ---------------------------------------------------------------- the match page's layout (football-match.html)
+
+test('match page: the Live Match card has exactly two tabs, Stats and Timeline (not Commentary)', () => {
+  const html = template('football-match.html');
+  const card = html.slice(html.indexOf('id="liveCard"'), html.indexOf('</ul>', html.indexOf('id="liveCard"')));
+  const tabs = [...card.matchAll(/data-bs-toggle="tab"[^>]*>([^<]+)</g)].map(m => m[1].trim());
+  assert.deepEqual(tabs, ['Stats', 'Timeline']);
+});
+
+test('match page: the Prediction card has no Rest of game tab', () => {
+  assert.doesNotMatch(template('football-match.html'), /Rest of game/);
+});
+
+test('match page: the Bets card footer has the "Updated" note and the source', () => {
+  const html = template('football-match.html');
+  assert.match(html, /id="marketsNote"/);
+  assert.match(html, /the-odds-api\.com/);
+});
+
+test('match page: the player pop-up header is one line (name, then team) with the Match | Season tabs in it', () => {
+  const html = template('football-match.html');
+  const head = html.slice(html.indexOf('id="playerModal"'), html.indexOf('modal-body', html.indexOf('id="playerModal"')));
+  assert.match(head, /d-flex align-items-baseline[^"]*">\s*<h2[^>]*id="playerModalTitle"[^>]*><\/h2>\s*<span[^>]*id="playerModalSub"/,
+    'name and team side by side');
+  assert.match(head, /id="playerModalTabs"/, 'the tabs sit in the red header');
+});
+
+// ---------------------------------------------------------------- the Football page's layout (football.html)
+
+test('Football page: Refresh Matches comes before Refresh Odds, and there is no Watch Live button', () => {
+  const html = template('football.html');
+  assert.ok(html.indexOf('Refresh Matches') >= 0 && html.indexOf('Refresh Matches') < html.indexOf('Refresh Odds'));
+  assert.doesNotMatch(html, /Watch Live/);
+});
+
+// ---------------------------------------------------------------- the Timeline (commentary.js)
+
+const at = (min, o) => Object.assign({ minute: min + "'", sec: 100000 + min * 60, player: null, text: '' }, o);
+function rows(lines, opts) {
+  const w = load(['football-data.js', 'commentary.js']);
+  const box = w.document.createElement('div');
+  w.Commentary.render(box, lines, Object.assign({}, OPTS, opts || {}));
+  return box.querySelectorAll('.cm-line').map(r => r.textContent);
+}
+
+test('Timeline: newest first, with Half time above every first-half line and below every second-half line', () => {
+  const r = rows([
+    at(44, { side: 'home', kind: 'attack', text: 'attack' }),
+    { minute: "45+2'", sec: 102700, half: 1, side: 'away', kind: 'attack', text: 'attack' },
+    { minute: "45+2'", sec: 199999, half: 1, side: null, kind: 'other', text: 'Half time' },
+    { minute: "47'", sec: 202800, half: 2, side: 'home', kind: 'attack', text: 'attack' }]);
+  assert.match(r[0], /^47'/);
+  assert.match(r[1], /^45\+2'.*Half time/);
+  assert.match(r[2], /^45\+2'.*Man City attack/);
+});
+
+test('Timeline: Full time is at the last stoppage minute, the feeds\' goals included (90+6\' after a 90+5\' line)', () => {
+  const r = rows([
+    { minute: "90+5'", sec: 205700, half: 2, side: 'home', kind: 'attack', text: 'attack' },
+    { minute: "90+5'", sec: 299999, half: 2, side: null, kind: 'other', text: 'Full time' }],
+  { events: () => [{ kind: 'goal', side: 'away', player: 'E. Haaland', minute: "90+6'", order: 209012, half: 2, source: 'api', score: '1 - 2' }] });
+  assert.match(r[0], /^90\+6'.*Full time/, 'Full time last, at 90+6\'');
+  assert.match(r[1], /^90\+6'.*Man City goal · E\. Haaland/);
+});
+
+test('Timeline: a disallowed goal is only the commentary\'s, never a goal the goals feed named', () => {
+  const r = rows([at(10, { side: 'home', kind: 'goal', text: 'goal' }), at(40, { side: 'away', kind: 'attack', text: 'attack' })],
+    { score: () => ({ home: 1, away: 0 }),
+      events: () => [{ kind: 'goal', side: 'home', player: 'K. Havertz', minute: "20'", order: 102000, half: 1, source: 'api', score: '1 - 0' }] });
+  assert.ok(r.some(x => /10'.*Arsenal goal disallowed/.test(x)), 'the 10\' one didn\'t count: the score is the named 20\' goal');
+  assert.ok(r.some(x => /20'.*Arsenal goal · K\. Havertz/.test(x)), 'the named goal stays a goal');
+});
+
+test('Timeline: shots read "shot on goal" / "shot off goal", GOAL API\'s misspellings included', () => {
+  const r = rows([at(5, { side: 'home', kind: 'shot', text: 'shot on goal' }), at(6, { side: 'away', kind: 'miss', text: 'shot off goal' }),
+    at(7, { side: 'away', kind: 'other', text: 'shot off gsoal' })]);
+  assert.match(r[2], /Arsenal shot on goal/);
+  assert.match(r[1], /Man City shot off goal/);
+  assert.match(r[0], /Man City shot off goal/);
+  assert.ok(r.every(x => !/target/.test(x)), 'not "on target" / "off target"');
+});
+
+test('Timeline: new lines stay lit for several seconds (the glow runs 15s and holds most of the first half of it)', () => {
+  const w = load(['football-data.js', 'commentary.js']);
+  w.Commentary.render(w.document.createElement('div'), [at(1, { side: 'home', kind: 'attack', text: 'attack' })], OPTS);
+  const css = w.document.getElementById('commentaryCss').textContent;
+  assert.match(css, /\.cm-new\{animation:cm-in \.5s ease-out both,cm-glow 15s/);
+  assert.match(css, /@keyframes cm-glow\{0%,45%\{/);
+});
+
+test('Timeline: a line drawn without the team (a player\'s own moments) starts with a capital: "Shot on goal"', () => {
+  const w = load(['football-data.js', 'commentary.js']);
+  const row = w.Commentary.row(at(73, { side: 'home', kind: 'shot', player: 'J Diamond', text: 'shot on goal' }),
+    { team: () => '', photo: () => null });
+  assert.match(row.textContent, /^73'.*Shot on goal · J Diamond$/);
+});
+
+test('Timeline: goals, cards and subs GOAL API never named say (unknown); a line that never names anyone doesn\'t', () => {
+  const r = rows([at(5, { side: 'home', kind: 'sub', text: 'substitution' }), at(6, { side: 'away', kind: 'red', text: 'red card' }),
+    at(7, { side: 'home', kind: 'corner', text: 'corner' })]);
+  assert.match(r[2], /substitution · \(unknown\)/);
+  assert.match(r[1], /red card · \(unknown\)/);
+  assert.doesNotMatch(r[0], /unknown/);
+});

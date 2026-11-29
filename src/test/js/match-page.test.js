@@ -154,7 +154,7 @@ test('Prediction: a settled call is coloured all through, percentages and player
     '/api/football/live': { usage: {}, tracked: [], fixtures: [fixture] },
     '/api/football/live/match/g1': { fixture, refreshMinutes: 5, events: [],
       stats: { updatedAt: kickoff, final: true, rows: [], homePlayers: [], awayPlayers: [] },
-      snapshots: [{ period: 'FT', homeScore: '2', awayScore: '0', rows: [] }] }
+      snapshots: [{ period: '30', homeScore: '1', awayScore: '0', rows: [] }, { period: 'FT', homeScore: '2', awayScore: '0', rows: [] }] }
   });
   await settle(); await settle(); await settle();
   const lines = $(w, 'prediction').querySelectorAll('td div').filter(d => /[✓✗]$/.test(d.textContent));
@@ -170,6 +170,19 @@ test('Prediction: a settled call is coloured all through, percentages and player
   const groups = $(w, 'prediction').querySelectorAll('[data-group]').map(g => g.textContent);
   assert.deepEqual(groups.filter(g => ['Score', 'Goals', 'Cards & fouls'].includes(g)), groups, 'only these headings');
   assert.equal(groups[0], 'Score');
+  // the 30' window's in-play lines sit in their group, not at the end; each group in its reading order
+  const ORDER = ['HT Score', 'FT Score', 'Result', 'Goals', 'Both teams to score', 'Another goal', 'Next goal', 'Likely scorers',
+    'Most cards', 'Another yellow card', 'Likely booked', 'Most fouls'];
+  const labels = $(w, 'prediction').querySelectorAll('tr').filter(tr => !tr.querySelector('[data-group]'))
+    .map(tr => tr.children[0].childNodes[0].textContent).filter(l => ORDER.includes(l));
+  assert.ok(labels.includes('Another goal'), 'the 30\' lines are there: ' + labels.join(', '));
+  assert.deepEqual(labels, ORDER.filter(l => labels.includes(l)), 'in reading order');
+  // which prediction each line is: a plain label ("Pre-Match", "30'"), not "(30' Prediction)"
+  const tags = $(w, 'prediction').querySelectorAll('[data-from]').map(t => t.textContent);
+  assert.ok(tags.includes('Pre-Match') && tags.includes('30\''), tags.join(', '));
+  assert.ok(tags.every(t => !/Prediction|\(/.test(t)), 'just the point');
+  // no explanation note under the card
+  assert.doesNotMatch($(w, 'prediction').textContent, /Going into|How the prediction finished|Rest of game/);
 });
 
 test('Live Match: Stats and Commentary are tabs of one card; the footer note follows the tab shown', async () => {
