@@ -354,15 +354,24 @@
     var num = function (v) { var n = parseInt(v, 10); return isNaN(n) ? 0 : n; };
     var rows = [];
     // [what, the number or minute, a note under it]
-    // every stat, 0 too; shots from the stats call (everyone with a shot is saved, so not listed is none)
+    // every stat, 0 too; shots from the stats call: not listed is none, unless his side's listed shots don't add up
+    // to its total (a game saved when only the top 5 were kept): then not known, "–"
+    var sideShots = function (sd) {
+      var r = (st.rows || []).find(function (x) { return x.label === 'Shots'; });
+      return r ? num(r[sd]) : null;
+    };
+    var listed = function (sd) {
+      return (st[sd + 'Players'] || []).reduce(function (t, x) { return t + num(x.shots); }, 0);
+    };
+    var known = !!shooter || !side || sideShots(side) === null || listed(side) >= sideShots(side);
     var shots = shooter ? num(shooter.shots) : 0, target = shooter ? num(shooter.onTarget) : 0;
     var yellows = cards.filter(function (e) { return e.kind === 'yellow'; });
     var reds = cards.filter(function (e) { return e.kind === 'red'; });
     rows.push(['Goals', goals.length]);
     rows.push(['Assists', assists.length]);
-    rows.push(['Shots', shots]);
-    rows.push(['On target', target]);
-    rows.push(['Off target', Math.max(0, shots - target)]);
+    rows.push(['Shots', known ? shots : '–']);
+    rows.push(['On target', known ? target : '–']);
+    rows.push(['Off target', known ? Math.max(0, shots - target) : '–']);
     rows.push(['Yellow cards', yellows.length]);   // (the minutes are in his Commentary moments)
     rows.push(['Red cards', reds.length]);
     on.forEach(function (e) { rows.push(['Came on', e.minute, e.info || '']); });
@@ -388,7 +397,7 @@
       if (r[2]) tile.appendChild(el('div', 'small text-muted text-truncate', r[2]));   // the minutes, who for
       strip.appendChild(tile);
     });
-    var review = matchReview(p, { goals: goals.length, assists: assists.length, shots: shots, yellows: yellows.length,
+    var review = matchReview(p, { goals: goals.length, assists: assists.length, shots: known ? shots : null, yellows: yellows.length,
       reds: reds.length, on: on[0], off: off[0], seen: !!(shots || goals.length || assists.length || cards.length || on.length || off.length || moments.length) });
     // Match Performance and his Commentary moments side by side (a row each on a narrow screen)
     // (both always shown: an empty one says why)
@@ -402,7 +411,7 @@
     half(review);
     var mb = el('div', 'border rounded');
     mb.setAttribute('data-moments', '');
-    mb.appendChild(el('div', 'small fw-semibold px-2 pt-1 mb-1', 'Moments'));
+    mb.appendChild(el('div', 'small fw-semibold px-2 pt-1 mb-1', 'Commentary Moments'));
     if (!moments.length) {
       mb.appendChild(el('div', 'small text-muted px-2 pb-1', 'GOAL API\'s commentary doesn\'t name him in this game.'));
     } else {
@@ -450,7 +459,7 @@
     // [what, this game, his usual, more is better]
     var lines = [['Goals', g.goals, usual('goals'), true], ['Assists', g.assists, usual('assists'), true],
                  ['Shots', g.shots, usual('shotsTotal'), true], ['Yellow cards', g.yellows, usual('yellowCards'), false]]
-      .filter(function (l) { return l[2] !== null; });
+      .filter(function (l) { return l[1] !== null && l[2] !== null; });   // (shots not known: left out)
     if (!lines.length) return empty('GOAL API has no season stats for him to compare with.');
     var score = 0;
     // the season tab's labels and colours

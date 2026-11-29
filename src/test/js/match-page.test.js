@@ -193,7 +193,8 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
       '/api/football/live': { usage: {}, tracked: ['g1'], fixtures: [fixture] },
       '/api/football/live/match/g1/commentary': { updatedAt: null, lines: [{ minute: "8'", sec: 100480, side: 'home', player: 'B Jones', kind: 'attack', text: 'attack' }, { minute: "12'", sec: 100720, side: 'home', player: 'A Smith', kind: 'attack', text: 'attack' }, { minute: "20'", sec: 101200, side: 'home', player: 'A Smith', kind: 'danger', text: 'danger' }, { minute: "40'", sec: 102400, side: 'home', player: 'A Smith', kind: 'shot', text: 'shot' }, { minute: "45'", sec: 102700, side: 'home', player: 'A Smith', kind: 'miss', text: 'miss' }, { minute: "60'", sec: 103600, side: 'away', player: 'A Smith', kind: 'attack', text: 'attack' }] },
       '/api/football/live/match/g1': { fixture, events, snapshots: [], refreshMinutes: 5,
-        stats: { final: true, rows: [], homePlayers: [{ name: 'A. Smith', shots: 4, onTarget: 2, goals: 1 }], awayPlayers: [] } }
+        // (saved when only the top shooters were kept: 4 of the side's 10 shots listed)
+        stats: { final: true, rows: [{ label: 'Shots', home: '10', away: '3' }], homePlayers: [{ name: 'A. Smith', shots: 4, onTarget: 2, goals: 1 }], awayPlayers: [] } }
     } });
   const him = { name: 'Alex Smith', position: 'Attacker', stats: { matchPlayed: '10', goals: '3', shotsTotal: '15', yellowCards: '1', image: 'https://media.goal-api.com/p/1.png' } };
   const jones = { name: 'Ben Jones', position: 'Midfielder', stats: { matchPlayed: '5' } };   // set up the goal, didn't score
@@ -251,10 +252,11 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   $(w, 'commentary').querySelectorAll('a[data-player]').find(x => x.textContent === 'B Jones').click();
   // Match Performance and Moments are always there; without enough to go on, they say why
   assert.match(body.querySelector('[data-review]').textContent, /^Match PerformanceGOAL API has no season stats for him to compare with\.$/);
-  assert.match(body.querySelector('[data-moments]').textContent, /^Moments8'/);
+  assert.match(body.querySelector('[data-moments]').textContent, /^Commentary Moments8'/);
   // no picture: a circle with his initials
   assert.equal(body.querySelector('[data-initials]').textContent, 'BJ');
   assert.deepEqual(body.querySelectorAll('[data-facts] tr').map(r => r.textContent), ['PositionMidfielder', 'Games5']);
   assert.deepEqual(body.querySelectorAll('[data-stat]').map(r => r.textContent),
-    ['0Goals', '1Assists', '0Shots', '0On target', '0Off target', '0Yellow cards', '0Red cards']);
+    ['0Goals', '1Assists', '–Shots', '–On target', '–Off target', '0Yellow cards', '0Red cards'],
+    'not listed, but his side\'s listed shots don\'t add up to its total: not known, not 0');
 });
