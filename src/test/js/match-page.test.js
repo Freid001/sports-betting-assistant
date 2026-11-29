@@ -207,7 +207,7 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   // two tabs: This match shown first, This season a click away
   const tabs = $(w, 'playerModalTabs').querySelectorAll('[data-tab]');   // in the header, like Live Match's
   assert.ok(!$(w, 'playerModalTabs').classList.contains('d-none'));
-  assert.deepEqual(tabs.map(t => t.textContent), ['This match', 'This season']);
+  assert.deepEqual(tabs.map(t => t.textContent), ['Match', 'Season']);
   assert.ok(tabs[0].classList.contains('active'));
   const seasonPane = body.querySelector('[data-section]').parentNode.parentNode.parentNode;
   assert.ok(seasonPane.classList.contains('d-none'), 'This season hidden at first');

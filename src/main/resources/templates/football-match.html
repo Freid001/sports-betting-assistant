@@ -151,9 +151,10 @@
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
         <div class="modal-content">
             <div class="modal-header">
-                <div>
+                <!-- his name, then his team, position, number and age on the same line (a thin header, like the cards') -->
+                <div class="d-flex align-items-baseline flex-wrap column-gap-2 text-truncate">
                     <h2 class="modal-title h5 mb-0" id="playerModalTitle"></h2>
-                    <div class="small text-muted" id="playerModalSub"></div>
+                    <span class="small text-muted" id="playerModalSub"></span>
                 </div>
                 <!-- This match | This season, like the Live Match card's tabs (filled in once the game's under way) -->
                 <ul class="nav nav-pills small ms-auto me-3 d-none" id="playerModalTabs" role="tablist"></ul>

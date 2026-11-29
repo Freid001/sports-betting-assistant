@@ -536,7 +536,7 @@
           tabs.querySelector('[data-tab="' + k + '"]').classList.toggle('active', k === which);
         });
       };
-      [['match', 'This match'], ['season', 'This season']].forEach(function (t) {
+      [['match', 'Match'], ['season', 'Season']].forEach(function (t) {
         var li = el('li', 'nav-item'), b = el('button', 'nav-link py-0 px-2', t[1]);
         b.type = 'button';
         b.setAttribute('data-tab', t[0]);
