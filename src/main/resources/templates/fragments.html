@@ -31,9 +31,9 @@
       :root { --theme:#1f2326; --theme-hover:#3a3f45; --theme-rgb:31,35,38; --theme-text:#fff; --theme-text-rgb:255,255,255; }   /* Black (Settings can change it) */
       .theme-bg { background:var(--theme) !important; color:var(--theme-text); }
       /* pills inside a card (e.g. Top Players' Scorers / Foulers / Defenders): the theme colour, not Bootstrap blue */
-      .card-header .nav-pills { --bs-nav-link-color:rgba(var(--theme-text-rgb),.8); --bs-nav-link-hover-color:var(--theme-text);
+      .card-header .nav-pills, .modal-header .nav-pills { --bs-nav-link-color:rgba(var(--theme-text-rgb),.8); --bs-nav-link-hover-color:var(--theme-text);
         --bs-nav-pills-link-active-bg:rgba(var(--theme-text-rgb),.2); --bs-nav-pills-link-active-color:var(--theme-text); }
-      .card-header .nav-pills .nav-link:not(.active):hover { background:rgba(var(--theme-text-rgb),.1); }
+      .card-header .nav-pills .nav-link:not(.active):hover, .modal-header .nav-pills .nav-link:not(.active):hover { background:rgba(var(--theme-text-rgb),.1); }
       .btn-theme { --bs-btn-color:var(--theme-text); --bs-btn-bg:var(--theme); --bs-btn-border-color:var(--theme);
                    --bs-btn-hover-color:var(--theme-text); --bs-btn-hover-bg:var(--theme-hover); --bs-btn-hover-border-color:var(--theme-hover);
                    --bs-btn-active-color:var(--theme-text); --bs-btn-active-bg:var(--theme-hover); --bs-btn-active-border-color:var(--theme-hover);

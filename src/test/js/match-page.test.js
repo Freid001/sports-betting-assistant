@@ -9,7 +9,7 @@ const IDS = ['header', 'homeLogo', 'awayLogo', 'meta', 'teams', 'score', 'kickof
   'highlightsCard', 'prediction', 'predictionTabs', 'predictionTitle', 'markets', 'marketsNote', 'marketsTitle', 'bestBets',
   'liveStats', 'liveNote', 'checklist', 'players', 'commentary', 'commentaryNote', 'form', 'stats', 'discipline', 'h2h',
   'topScorers', 'topFoulers', 'topDefenders', 'testLiveOdds', 'marketModal', 'marketModalBody', 'marketModalTitle',
-  'playerModal', 'playerModalBody', 'playerModalSub', 'playerModalTitle', 'navStake', 'keyPlayers', 'valueCheck', 'timelineFilter'];
+  'playerModal', 'playerModalBody', 'playerModalTabs', 'playerModalSub', 'playerModalTitle', 'navStake', 'keyPlayers', 'valueCheck', 'timelineFilter'];
 const LIVE_CARD = '<div class="card" id="liveCard"><div class="card-header">Live Match' +
   '<button class="nav-link active" data-bs-toggle="tab" data-bs-target="#liveStats">Stats</button>' +
   '<button class="nav-link" data-bs-toggle="tab" data-bs-target="#commentary">Commentary</button></div>' +
@@ -191,20 +191,22 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
       '/api/football/teams/england_league1': { teams: [] },
       '/api/football/live': { usage: {}, tracked: ['g1'], fixtures: [fixture] },
-      '/api/football/live/match/g1/commentary': { updatedAt: null, lines: [{ minute: "12'", sec: 100720, side: 'home', player: 'A Smith', kind: 'attack', text: 'attack' }, { minute: "20'", sec: 101200, side: 'home', player: 'A Smith', kind: 'danger', text: 'danger' }, { minute: "40'", sec: 102400, side: 'home', player: 'A Smith', kind: 'shot', text: 'shot' }, { minute: "45'", sec: 102700, side: 'home', player: 'A Smith', kind: 'miss', text: 'miss' }, { minute: "60'", sec: 103600, side: 'away', player: 'A Smith', kind: 'attack', text: 'attack' }] },
+      '/api/football/live/match/g1/commentary': { updatedAt: null, lines: [{ minute: "8'", sec: 100480, side: 'home', player: 'B Jones', kind: 'attack', text: 'attack' }, { minute: "12'", sec: 100720, side: 'home', player: 'A Smith', kind: 'attack', text: 'attack' }, { minute: "20'", sec: 101200, side: 'home', player: 'A Smith', kind: 'danger', text: 'danger' }, { minute: "40'", sec: 102400, side: 'home', player: 'A Smith', kind: 'shot', text: 'shot' }, { minute: "45'", sec: 102700, side: 'home', player: 'A Smith', kind: 'miss', text: 'miss' }, { minute: "60'", sec: 103600, side: 'away', player: 'A Smith', kind: 'attack', text: 'attack' }] },
       '/api/football/live/match/g1': { fixture, events, snapshots: [], refreshMinutes: 5,
         stats: { final: true, rows: [], homePlayers: [{ name: 'A. Smith', shots: 4, onTarget: 2, goals: 1 }], awayPlayers: [] } }
     } });
   const him = { name: 'Alex Smith', position: 'Attacker', stats: { matchPlayed: '10', goals: '3' } };
-  w.TopScorers = { home: { team: 'MK Dons', squad: [him] }, away: { team: 'Notts County', squad: [] } };
+  const jones = { name: 'Ben Jones', position: 'Midfielder', stats: { matchPlayed: '5' } };   // set up the goal, didn't score
+  w.TopScorers = { home: { team: 'MK Dons', squad: [him, jones] }, away: { team: 'Notts County', squad: [] } };
   await settle(); await settle();
   const body = $(w, 'playerModalBody');
   const q = w.document.querySelector.bind(w.document);   // (the fake DOM has no :not(): no other pop-up is open)
   w.document.querySelector = sel => (sel.startsWith('.modal.show') ? null : q(sel));
   // his name in the commentary opens his pop-up
-  $(w, 'commentary').querySelector('a[data-player]').click();
+  $(w, 'commentary').querySelectorAll('a[data-player]').find(x => x.textContent === 'A Smith').click();
   // two tabs: This match shown first, This season a click away
-  const tabs = body.querySelectorAll('[data-tab]');
+  const tabs = $(w, 'playerModalTabs').querySelectorAll('[data-tab]');   // in the header, like Live Match's
+  assert.ok(!$(w, 'playerModalTabs').classList.contains('d-none'));
   assert.deepEqual(tabs.map(t => t.textContent), ['This match', 'This season']);
   assert.ok(tabs[0].classList.contains('active'));
   const seasonPane = body.querySelector('[data-section]').parentNode.parentNode.parentNode;
@@ -223,4 +225,7 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   // his lines in the Commentary card, his side only, with the feeds' goal, card and sub, in match order
   assert.match(body.textContent, /Commentary moments12'Attack20'Dangerous attack31'Goal 1 - 040'Shot on target45'Shot off target55'Yellow card70'Went off for C Brown/);
   assert.doesNotMatch(body.textContent, /60'Attack/, 'their A Smith');
+  // a player who didn't score still has his Goals box, at 0 (and his assist)
+  $(w, 'commentary').querySelectorAll('a[data-player]').find(x => x.textContent === 'B Jones').click();
+  assert.deepEqual(body.querySelectorAll('[data-stat]').map(r => r.textContent), ['0Goals', '1Assists31\'']);
 });

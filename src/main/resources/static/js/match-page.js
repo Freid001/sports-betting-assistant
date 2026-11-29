@@ -355,7 +355,7 @@
     var mins = function (list) { return list.map(function (e) { return e.minute; }).join(', '); };
     var rows = [];
     // [what, the number or minute, a note under it]
-    if (goals.length) rows.push(['Goals', goals.length, mins(goals)]);
+    rows.push(['Goals', goals.length, mins(goals)]);   // always, 0 too
     if (assists.length) rows.push(['Assists', assists.length, mins(assists)]);
     if (shooter) {
       var shots = num(shooter.shots), target = num(shooter.onTarget);
@@ -372,10 +372,6 @@
       return l.side && (his(l.player, l.side) || subOff(l));
     }) : [];
     var box = el('div', 'mb-2');
-    if (!rows.length && !moments.length) {
-      box.appendChild(el('div', 'small text-muted', 'Nothing for him in this game\'s data from GOAL API.'));
-      return box;
-    }
     var grid = el('div', 'row g-2');
     box.appendChild(grid);
     // each stat a small box, like the Football page's pop-ups: the number big, what it is under it
@@ -529,7 +525,9 @@
     }
     if (thisMatch) {
       // two tabs: This match (first) and This season
-      var tabs = el('ul', 'nav nav-tabs mb-3');
+      var tabs = $('playerModalTabs') || el('ul', 'nav nav-pills small');   // in the red header, like Live Match's
+      tabs.replaceChildren();
+      tabs.classList.remove('d-none');
       var panes = { match: thisMatch, season: season };
       var pick = function (which) {
         Object.keys(panes).forEach(function (k) {
@@ -538,16 +536,18 @@
         });
       };
       [['match', 'This match'], ['season', 'This season']].forEach(function (t) {
-        var li = el('li', 'nav-item'), b = el('button', 'nav-link', t[1]);
+        var li = el('li', 'nav-item'), b = el('button', 'nav-link py-0 px-2', t[1]);
         b.type = 'button';
         b.setAttribute('data-tab', t[0]);
         b.addEventListener('click', function () { pick(t[0]); });
         li.appendChild(b);
         tabs.appendChild(li);
       });
-      body.append(tabs, thisMatch, season);
+      if (!$('playerModalTabs')) body.appendChild(tabs);
+      body.append(thisMatch, season);
       pick('match');
     } else {
+      if ($('playerModalTabs')) $('playerModalTabs').classList.add('d-none');   // no game yet: just the season
       body.appendChild(season);
     }
     // From another pop-up (e.g. Show all): close it first, then come back to it when the player pop-up closes
