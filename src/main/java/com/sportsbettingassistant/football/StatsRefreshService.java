@@ -25,7 +25,9 @@ public class StatsRefreshService {
     static final int SQUAD_DAYS = 14;                          // squads for teams playing within 2 weeks
     static final Duration SQUAD_KEEP = Duration.ofDays(3);
     static final int TOP_SCORERS = 20;                         // GOAL API's top scorers list: 20 a competition
-    static final Duration GAME_LENGTH = Duration.ofHours(2);   // kick-off to full time, about (a game is over by then)     // ...fetched again after 3 days (goals so far)
+    static final Duration GAME_LENGTH = Duration.ofHours(2);   // kick-off to full time, about (a game is over by then)
+    static final Duration FIXTURES_KEEP = Duration.ofHours(6); // the next 30 days' fixtures: read again after 6 hours
+    private static final java.time.ZoneId UK = java.time.ZoneId.of("Europe/London");     // ...fetched again after 3 days (goals so far)
     static final List<String> DEFAULT_LEAGUES = List.of("PL", "ELC", "BL1", "SA", "PD", "FL1", "DED", "PPL");
 
     private final GoalStats goal;
@@ -133,6 +135,18 @@ public class StatsRefreshService {
         return mine;
     }
 
+    /** A competition's teams: once a season (they change between seasons, not during one), or if never fetched. */
+    private boolean teamsDue(String code) {
+        return store.refreshedAt("teams/" + code).map(t -> t.isBefore(GoalStats.seasonStart(java.time.LocalDate.now(UK))))
+                .orElse(true);
+    }
+
+    /** A competition's fixtures: if more than 6 hours old (new games come into the 30 days, kick-offs move), or never. */
+    private boolean fixturesDue(String code) {
+        return store.refreshedAt("matches/" + code + "/SCHEDULED").map(t -> t.isBefore(Instant.now().minus(FIXTURES_KEEP)))
+                .orElse(true);
+    }
+
     /**
      * Whether a competition's results (and table, top scorers) are worth fetching: never fetched, or a game has
      * finished since they last were (kicked off at least 2 hours ago, after the last fetch less 2 hours).
@@ -222,6 +236,8 @@ public class StatsRefreshService {
         }
         Map<String, Object> out = new java.util.LinkedHashMap<>();
         out.put("competitions", mine.size());
+        out.put("teamsCalls", mine.stream().filter(this::teamsDue).count());          // once a season
+        out.put("fixturesCalls", mine.stream().filter(this::fixturesDue).count());    // when more than 6 hours old
         out.put("active", active);
         out.put("squads", squads);
         out.put("players", players);
@@ -233,23 +249,27 @@ public class StatsRefreshService {
         out.put("squadsMax", !known || squads > 0);
         out.put("otherLeagues", others.size());
         out.put("otherCalls", otherCalls);
-        out.put("calls", mine.size() * 2 + statsCalls + otherCalls + squads + players);
+        out.put("calls", mine.stream().filter(this::teamsDue).count() + mine.stream().filter(this::fixturesDue).count()
+                + statsCalls + otherCalls + squads + players);
         return out;
     }
 
     private void run(Status s, Parts parts) {
         try {
             List<String> mine = mine();
-            s.total = mine.size() * 2;
-            List<String> active = new ArrayList<>();   // those with games in the next 30 days
-            for (String code : mine) {
+            // teams once a season, fixtures when more than 6 hours old: otherwise what's saved is current
+            List<String> teamsDue = mine.stream().filter(this::teamsDue).toList();
+            List<String> fixturesDue = mine.stream().filter(this::fixturesDue).toList();
+            s.total = teamsDue.size() + fixturesDue.size();
+            for (String code : teamsDue) {
                 call(s, "Teams in " + code, () -> { goal.saveTeams(code); return 1; });
-                int[] coming = {0};
-                call(s, "Fixtures in " + code, () -> { coming[0] = goal.saveFixtures(code); return 1; });
-                if (coming[0] > 0) {
-                    active.add(code);
-                }
             }
+            for (String code : fixturesDue) {
+                call(s, "Fixtures in " + code, () -> { goal.saveFixtures(code); return 1; });
+            }
+            // those with games in the next 30 days (from the saved fixtures, fetched now or within 6 hours)
+            List<String> playing = tables.competitionsPlayingWithin(30);
+            List<String> active = new ArrayList<>(mine.stream().filter(playing::contains).toList());
             if (!parts.results()) {
                 active.clear();   // results, tables and top scorers unticked
             }

@@ -389,7 +389,7 @@
   // Refresh Matches: everything it fetches is needed for the predictions, and each part limits itself (results only
   // when a game has finished, squads every 3 days for teams playing soon), so there's nothing to untick
   $('refreshStats').addEventListener('click', function () {
-    var parts = [{ title: 'Upcoming Matches', text: 'Fetches the fixtures for the next 30 days, for all your competitions.', cost: '2 calls per competition' },
+    var parts = [{ title: 'Fixtures', text: 'Fetches the fixtures for the next 30 days, for all your competitions.', cost: '2 calls per competition' },
        { title: 'Results', text: 'Fetches match results, league tables and top scorers.', cost: '3 calls per competition' },
        { title: 'Squads', text: 'Fetches each team\'s players and their season stats.', cost: '1 call per team' }];
     confirmRefresh('Refresh Matches',
@@ -424,7 +424,9 @@
             // it runs: results before a season's first download, squads with their top scorers that may be missing)
             var resultsMax = est.resultsMax !== undefined ? est.resultsMax : !est.gamesKnown;
             var squadsMax = est.squadsMax !== undefined ? est.squadsMax : !est.gamesKnown;
-            var matches = 2 * est.competitions, results = est.statsCalls, squads = est.squads + est.players;
+            // the teams once a season, the fixtures when more than 6 hours old (an older app: both, every competition)
+            var matches = est.teamsCalls !== undefined ? est.teamsCalls + est.fixturesCalls : 2 * est.competitions;
+            var results = est.statsCalls, squads = est.squads + est.players;
             parts[0].textEl.textContent = 'Fetches the fixtures for the next 30 days, for all ' + est.competitions + ' competitions.';
             parts[0].costEl.textContent = pl(matches, 'call');
             parts[1].costEl.textContent = (resultsMax && results ? 'Up to ' : '') + pl(results, 'call');

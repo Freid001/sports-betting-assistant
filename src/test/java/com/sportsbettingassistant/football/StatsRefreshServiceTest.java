@@ -228,9 +228,10 @@ class StatsRefreshServiceTest {
         stats.start();
         waitUntilDone(stats);
         Map<String, Object> e = stats.estimate();
-        // teams + fixtures (2) only: no game has finished since the results were fetched, squads just fetched
-        assertThat(e).containsEntry("gamesKnown", true).containsEntry("statsCalls", 0L).containsEntry("squads", 0)
-                .containsEntry("players", 0).containsEntry("calls", 2L);
+        // nothing: teams once a season, fixtures fetched under 6 hours ago, no game finished since the results, squads
+        // just fetched
+        assertThat(e).containsEntry("gamesKnown", true).containsEntry("teamsCalls", 0L).containsEntry("fixturesCalls", 0L)
+                .containsEntry("statsCalls", 0L).containsEntry("squads", 0).containsEntry("players", 0).containsEntry("calls", 0L);
 
         // a game that finished since the last fetch (yesterday's): its results are due again
         store.markRefreshed("matches/PL/FINISHED", java.time.Instant.now().minus(java.time.Duration.ofDays(1)));
@@ -239,7 +240,7 @@ class StatsRefreshServiceTest {
                 + "\"utcDate\":\"" + played + "\",\"status\":\"FINISHED\",\"homeTeam\":{\"id\":1,\"name\":\"A\"},"
                 + "\"awayTeam\":{\"id\":2,\"name\":\"B\"},\"score\":{\"fullTime\":{\"home\":1,\"away\":0}}}]}");
         store.markRefreshed("matches/PL/FINISHED", java.time.Instant.now().minus(java.time.Duration.ofDays(1)));   // (saving marked it now)
-        assertThat(stats.estimate()).containsEntry("statsCalls", 3L).containsEntry("calls", 5L);
+        assertThat(stats.estimate()).containsEntry("statsCalls", 3L).containsEntry("calls", 3L);
     }
 
     @Test
@@ -257,7 +258,29 @@ class StatsRefreshServiceTest {
         assertThat(api.count(PL + "/results")).as("not again").isEqualTo(1);
         assertThat(api.count(PL + "/standings")).isEqualTo(1);
         assertThat(api.count(PL + "/top-scorers")).isEqualTo(1);
-        assertThat(api.count(PL + "/fixtures")).as("the matches still are").isEqualTo(2);
+        assertThat(api.count(PL + "/fixtures")).as("fixtures fetched under 6 hours ago: not again").isEqualTo(1);
+        assertThat(api.count(PL + "/teams")).as("teams: once a season").isEqualTo(1);
+    }
+
+    @Test
+    void teamsOnceASeasonAndFixturesAfterSixHours() throws Exception {
+        premierLeagueHasFixtures();
+        premierLeagueAnswers(goalTeams("England", "England"));
+        api.answer("/teams/g1/players", 200, EMPTY);
+        api.answer("/teams/g2/players", 200, EMPTY);
+        stats.start();
+        waitUntilDone(stats);
+        // 7 hours on: the fixtures are due again, the teams aren't (same season)
+        store.markRefreshed("matches/PL/SCHEDULED", java.time.Instant.now().minus(java.time.Duration.ofHours(7)));
+        assertThat(stats.estimate()).containsEntry("teamsCalls", 0L).containsEntry("fixturesCalls", 1L);
+        premierLeagueAnswers(goalTeams("England", "England"));
+        stats.start();
+        waitUntilDone(stats);
+        assertThat(api.count(PL + "/fixtures")).isEqualTo(2);
+        assertThat(api.count(PL + "/teams")).isEqualTo(1);
+        // teams fetched last season: due again
+        store.markRefreshed("teams/PL", GoalStats.seasonStart(java.time.LocalDate.now()).minus(java.time.Duration.ofDays(1)));
+        assertThat(stats.estimate()).containsEntry("teamsCalls", 1L);
     }
 
     @Test

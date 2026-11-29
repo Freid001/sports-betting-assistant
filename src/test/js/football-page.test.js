@@ -85,7 +85,7 @@ test('Refresh Matches pop-up: the GOAL API usage box and each box\'s calls, adde
   assert.equal(boxes.length, 3);
   // name, what it fetches, its cost; Squads include the missing players; nothing to untick
   // the cost beside the name (like Settings' Extra Markets), then what it fetches
-  assert.equal(boxes[0], 'Upcoming Matches12 callsFetches the fixtures for the next 30 days, for all 6 competitions.');
+  assert.equal(boxes[0], 'Fixtures12 callsFetches the fixtures for the next 30 days, for all 6 competitions.');
   assert.match(boxes[1], /^Results11 calls/);
   assert.match(boxes[2], /^Squads2 calls/);
   assert.equal($(w, 'confirmBody').querySelectorAll('input[type=checkbox]').length, 0, 'everything is needed: no tick boxes');
@@ -107,13 +107,28 @@ test('Refresh Matches pop-up after Clear Data: squads and players are estimated'
   assert.match($(w, 'confirmStatus').textContent, /Maximum cost: 130 calls/);
 });
 
+test('Refresh Matches pop-up: Fixtures counts only what is due (teams once a season, fixtures after 6 hours)', async () => {
+  for (const [teams, fixtures, want] of [[0, 0, '0 calls'], [0, 6, '6 calls'], [6, 6, '12 calls']]) {
+    const w = page([game(1, 20, 'Everton', 'Liverpool')], {
+      '/api/football/stats/refresh': { running: false, done: 0, total: 0 },
+      '/api/football/stats/estimate': { competitions: 6, active: 3, teamsCalls: teams, fixturesCalls: fixtures, statsCalls: 0,
+        squads: 0, players: 0, gamesKnown: true, calls: teams + fixtures }
+    });
+    await settle();
+    $(w, 'refreshStats').click();
+    await settle();
+    const boxes = $(w, 'confirmBody').querySelectorAll('.border').map(b => b.textContent);
+    assert.ok(boxes[0].startsWith('Fixtures' + want), boxes[0]);
+  }
+});
+
 test('Refresh Matches pop-up on an app not restarted (no estimate): the boxes keep their rule of thumb', async () => {
   const w = page([], { '/api/football/stats/refresh': { running: false, done: 0, total: 0 } });
   await settle();
   $(w, 'refreshStats').click();
   await settle();
   const boxes = $(w, 'confirmBody').querySelectorAll('.border').map(b => b.textContent);
-  assert.match(boxes[0], /^Upcoming Matches2 calls per competition/);
+  assert.match(boxes[0], /^Fixtures2 calls per competition/);
   assert.match($(w, 'confirmStatus').textContent, /Estimated cost: 30–60 calls/);
 });
 
