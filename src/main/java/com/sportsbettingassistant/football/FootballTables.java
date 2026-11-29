@@ -233,6 +233,16 @@ public class FootballTables {
                 rs -> rs.getInt(1), code, from.toString(), to.toString()).isPresent();
     }
 
+    /**
+     * Whether a competition has a game that kicked off between {@code from} and {@code to} and still has no result
+     * (not finished, postponed or cancelled): its result is still to come from GOAL API.
+     */
+    public boolean awaitingResult(String code, Instant from, Instant to) {
+        return store.first("SELECT 1 FROM games WHERE competition = ? AND kickoff_at > ? AND kickoff_at <= ? "
+                        + "AND status IN ('SCHEDULED', 'TIMED', 'IN_PLAY', 'PAUSED', 'LIVE') LIMIT 1",
+                rs -> rs.getInt(1), code, from.toString(), to.toString()).isPresent();
+    }
+
     /** How many finished games are saved for a competition (its results so far this season). */
     public int finishedGames(String code) {
         List<Integer> n = store.query("SELECT COUNT(*) FROM games WHERE competition = ? AND status = 'FINISHED'",

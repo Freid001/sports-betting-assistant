@@ -263,6 +263,31 @@ class StatsRefreshServiceTest {
     }
 
     @Test
+    void aGamePlayedButStillWithoutAResultKeepsItsResultsDue() throws Exception {
+        premierLeagueHasFixtures();
+        premierLeagueAnswers(goalTeams("England", "England"));
+        api.answer("/teams/g1/players", 200, EMPTY);
+        api.answer("/teams/g2/players", 200, EMPTY);
+        stats.start();
+        waitUntilDone(stats);
+        assertThat(api.count(PL + "/results")).isEqualTo(1);
+        // a game kicked off 3 hours ago, but GOAL API's results came without it (it publishes them late); the
+        // competition still has its game in 3 days
+        store.update("INSERT INTO games (competition, kickoff_at, home_team_id, away_team_id, status) SELECT competition, ?, "
+                        + "away_team_id, home_team_id, 'SCHEDULED' FROM games WHERE competition = 'PL' LIMIT 1",
+                java.time.Instant.now().minus(java.time.Duration.ofHours(3)).toString());
+        assertThat(stats.estimate()).as("its results are still due").containsEntry("statsCalls", 3L);
+        premierLeagueAnswers(goalTeams("England", "England"));
+        stats.start();
+        waitUntilDone(stats);
+        assertThat(api.count(PL + "/results")).as("asked again").isEqualTo(2);
+        // played 4 days ago and still nothing (e.g. abandoned): given up on
+        store.update("UPDATE games SET kickoff_at = ? WHERE id = (SELECT MAX(id) FROM games WHERE competition = 'PL')",
+                java.time.Instant.now().minus(java.time.Duration.ofDays(4)).toString());
+        assertThat(stats.estimate()).containsEntry("statsCalls", 0L);
+    }
+
+    @Test
     void teamsOnceASeasonAndFixturesAfterSixHours() throws Exception {
         premierLeagueHasFixtures();
         premierLeagueAnswers(goalTeams("England", "England"));

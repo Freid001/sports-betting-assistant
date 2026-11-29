@@ -147,16 +147,22 @@ public class StatsRefreshService {
                 .orElse(true);
     }
 
+    /** How long a played game without a result keeps its results due (GOAL API can take hours to publish one). */
+    static final Duration RESULT_WAIT = Duration.ofDays(3);
+
     /**
-     * Whether a competition's results (and table, top scorers) are worth fetching: never fetched, or a game has
-     * finished since they last were (kicked off at least 2 hours ago, after the last fetch less 2 hours).
+     * Whether a competition's results (and table, top scorers) are worth fetching: never fetched, a game has
+     * finished since they last were (kicked off at least 2 hours ago, after the last fetch less 2 hours), or a game
+     * played in the last 3 days still has no result (GOAL API's results came without it: ask again).
      */
     private boolean resultsDue(String code) {
         Optional<Instant> last = store.refreshedAt("matches/" + code + "/FINISHED");
         if (last.isEmpty()) {
             return true;
         }
-        return tables.playedBetween(code, last.get().minus(GAME_LENGTH), Instant.now().minus(GAME_LENGTH));
+        Instant ended = Instant.now().minus(GAME_LENGTH);
+        return tables.playedBetween(code, last.get().minus(GAME_LENGTH), ended)
+                || tables.awaitingResult(code, Instant.now().minus(RESULT_WAIT), ended);
     }
 
     /** Squads due: teams playing in the next 2 weeks whose squad is missing or older than 3 days. */
