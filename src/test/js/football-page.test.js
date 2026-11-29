@@ -84,9 +84,10 @@ test('Refresh Matches pop-up: the GOAL API usage box and each box\'s calls, adde
   const boxes = $(w, 'confirmBody').querySelectorAll('.border').map(b => b.textContent);
   assert.equal(boxes.length, 3);
   // name, what it fetches, its cost; Squads include the missing players; nothing to untick
-  assert.equal(boxes[0], 'Upcoming MatchesFetches the fixtures for the next 30 days, for all 6 competitions.12 calls');
-  assert.match(boxes[1], /^Results.*11 calls$/);
-  assert.match(boxes[2], /^Squads.*2 calls$/);
+  // the cost beside the name (like Settings' Extra Markets), then what it fetches
+  assert.equal(boxes[0], 'Upcoming Matches12 callsFetches the fixtures for the next 30 days, for all 6 competitions.');
+  assert.match(boxes[1], /^Results11 calls/);
+  assert.match(boxes[2], /^Squads2 calls/);
   assert.equal($(w, 'confirmBody').querySelectorAll('input[type=checkbox]').length, 0, 'everything is needed: no tick boxes');
   assert.equal($(w, 'confirmFoot').textContent, '', 'no note by the buttons');
 });
@@ -101,8 +102,8 @@ test('Refresh Matches pop-up after Clear Data: squads and players are estimated'
   await settle();
   const boxes = $(w, 'confirmBody').querySelectorAll('.border').map(b => b.textContent);
   // nothing known yet: the most each can cost
-  assert.match(boxes[1], /^Results.*Up to 18 calls$/);
-  assert.match(boxes[2], /^Squads.*Up to 100 calls$/, '80 squads + 20 missing players');
+  assert.match(boxes[1], /^ResultsUp to 18 calls/);
+  assert.match(boxes[2], /^SquadsUp to 100 calls/, '80 squads + 20 missing players');
   assert.match($(w, 'confirmStatus').textContent, /Maximum cost: 130 calls/);
 });
 
@@ -112,7 +113,7 @@ test('Refresh Matches pop-up on an app not restarted (no estimate): the boxes ke
   $(w, 'refreshStats').click();
   await settle();
   const boxes = $(w, 'confirmBody').querySelectorAll('.border').map(b => b.textContent);
-  assert.match(boxes[0], /^Upcoming Matches.*2 calls per competition$/);
+  assert.match(boxes[0], /^Upcoming Matches2 calls per competition/);
   assert.match($(w, 'confirmStatus').textContent, /Estimated cost: 30–60 calls/);
 });
 
@@ -151,8 +152,8 @@ test('Refresh Odds pop-up: The Odds API usage box, Match Result and Extra Market
   assert.match(status, /150 of 500 credits used this month · 350 left · resets on the 1st/);
   assert.match(status, /Estimated cost: up to 6 credits/);   // 2 (match result) + 2 markets x 2 matches
   const boxes = $(w, 'confirmBody').querySelectorAll('.border').map(b => b.textContent);
-  assert.match(boxes[0], /^Match Result.*from Sky Bet, for every match\..*2 × 1 competition = 2 credits$/);
-  assert.match(boxes[1], /^Extra Markets.*2 markets × 2 matches = up to 4 credits$/);
+  assert.match(boxes[0], /^Match Result2 × 1 competition = 2 credits.*from Sky Bet, for every match\./);
+  assert.match(boxes[1], /^Extra Markets2 markets × 2 matches = up to 4 credits/);
   assert.equal($(w, 'confirmFoot').textContent, 'Change these in Settings');
   assert.equal($(w, 'confirmOk').disabled, false);
 });
@@ -168,8 +169,8 @@ test('Refresh Odds pop-up: nothing to fetch says so and Refresh stays off', asyn
   await settle();
   assert.match($(w, 'confirmStatus').textContent, /Nothing to fetch/);
   const boxes = $(w, 'confirmBody').querySelectorAll('.border').map(b => b.textContent);
-  assert.match(boxes[0], /Off in Settings\.0 credits$/);
-  assert.match(boxes[1], /Off in Settings\.0 credits$/);
+  assert.match(boxes[0], /^Match Result0 creditsOff in Settings\./);
+  assert.match(boxes[1], /^Extra Markets0 creditsOff in Settings\./);
   assert.equal($(w, 'confirmOk').disabled, true);
 });
 

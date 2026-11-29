@@ -204,12 +204,14 @@
           grid.appendChild(col);
           return;
         }
-        var d = el('div', 'border rounded px-2 py-1 h-100 small d-flex flex-column');
-        d.appendChild(el('div', 'fw-semibold text-body', p.title));
-        p.textEl = el('div', 'text-muted mb-1', p.text || '');   // (Refresh Odds fills these in once Settings load)
-        d.appendChild(p.textEl);
-        p.costEl = el('div', 'fw-semibold text-body mt-auto pt-2', p.cost || '');   // filled in later if worked out
-        d.appendChild(p.costEl);   // costs line up at the bottom
+        // like the tick tiles (Settings' Extra Markets), without the tick: its name with the cost beside it, then
+        // what it fetches
+        var d = el('div', 'border rounded px-2 py-1 h-100 small');
+        var name = el('div', 'fw-semibold text-body', p.title);
+        p.costEl = el('span', 'text-muted small fw-normal ms-1', p.cost || '');   // filled in later if worked out
+        name.appendChild(p.costEl);
+        p.textEl = el('div', 'text-muted', p.text || '');   // (Refresh Odds fills these in once Settings load)
+        d.append(name, p.textEl);
         col.appendChild(d);
         grid.appendChild(col);
       });
