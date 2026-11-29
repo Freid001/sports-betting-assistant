@@ -481,3 +481,13 @@ test('Settings: the Clear Data, Delete and Reset pop-ups use boxes and blocks li
   assert.match(html, /<button type="button" class="btn btn-danger" id="deleteDataOk" disabled>Delete local storage<\/button>/);
   assert.match(modal('deleteData'), /id="deleteDataFile"/);
 });
+
+test('Settings: under Theme, the theme\'s three colours (Main, Dark, Light), following the theme picked', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
+  const p = html.slice(html.indexOf('id="themePalette"'), html.indexOf('id="themePalette"') + 900);
+  assert.match(p, /background:var\(--theme\)"><\/span>Main/);
+  assert.match(p, /background:var\(--theme-hover\)"><\/span>Dark/);
+  assert.match(p, /background:color-mix\(in srgb, var\(--theme\) 55%, #fff\)"><\/span>Light/);
+  const frag = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'fragments.html'), 'utf8');
+  assert.match(frag, /\.theme-swatch \{/);
+});

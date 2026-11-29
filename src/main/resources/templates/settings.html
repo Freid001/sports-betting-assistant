@@ -26,6 +26,12 @@
                 <tr>
                     <td class="text-nowrap fw-semibold pt-2">Theme</td>
                     <td class="w-100 pt-2"><div class="btn-group btn-group-sm flex-wrap" role="group" id="themes"><span class="text-muted">Loading…</span></div>
+                        <!-- the theme's colours (they follow the theme picked, straight away: CSS variables) -->
+                        <div class="small mt-2 d-flex flex-wrap align-items-center" id="themePalette">
+                            <span class="d-inline-flex align-items-center gap-1 me-3" title="The top bar, card headers and buttons"><span class="theme-swatch" style="background:var(--theme)"></span>Main</span>
+                            <span class="d-inline-flex align-items-center gap-1 me-3" title="Buttons when you point at them"><span class="theme-swatch" style="background:var(--theme-hover)"></span>Dark</span>
+                            <span class="d-inline-flex align-items-center gap-1 me-3" title="The refresh bars"><span class="theme-swatch" style="background:color-mix(in srgb, var(--theme) 55%, #fff)"></span>Light</span>
+                        </div>
                         <div class="text-muted small mt-1">The colour of the top bar, card headers and buttons.</div></td>
                 </tr>
                 <tr>
