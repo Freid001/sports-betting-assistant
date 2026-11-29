@@ -197,7 +197,8 @@ class StatsRefreshServiceTest {
         stats.start();
         waitUntilDone(stats);
         Map<String, Object> e = stats.estimate();
-        assertThat(e).containsEntry("competitions", 1).containsEntry("active", 1L).containsEntry("gamesKnown", true);
+        // its results were just fetched and nothing has finished since: none needed
+        assertThat(e).containsEntry("competitions", 1).containsEntry("active", 0L).containsEntry("gamesKnown", true);
         assertThat(api.count(PL + "/teams")).as("estimating makes no calls").isEqualTo(1);
     }
 
@@ -226,9 +227,36 @@ class StatsRefreshServiceTest {
         stats.start();
         waitUntilDone(stats);
         Map<String, Object> e = stats.estimate();
-        // teams + fixtures (2), then results (1 now the season is saved) + table + scorers (2); squads just fetched
-        assertThat(e).containsEntry("gamesKnown", true).containsEntry("statsCalls", 3L).containsEntry("squads", 0)
-                .containsEntry("players", 0).containsEntry("calls", 5L);
+        // teams + fixtures (2) only: no game has finished since the results were fetched, squads just fetched
+        assertThat(e).containsEntry("gamesKnown", true).containsEntry("statsCalls", 0L).containsEntry("squads", 0)
+                .containsEntry("players", 0).containsEntry("calls", 2L);
+
+        // a game that finished since the last fetch (yesterday's): its results are due again
+        store.markRefreshed("matches/PL/FINISHED", java.time.Instant.now().minus(java.time.Duration.ofDays(1)));
+        String played = java.time.Instant.now().minus(java.time.Duration.ofHours(5)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
+        tables.saveMatches("PL", "FINISHED", "{\"competition\":{\"code\":\"PL\",\"name\":\"Premier League\"},\"matches\":[{\"id\":7100,"
+                + "\"utcDate\":\"" + played + "\",\"status\":\"FINISHED\",\"homeTeam\":{\"id\":1,\"name\":\"A\"},"
+                + "\"awayTeam\":{\"id\":2,\"name\":\"B\"},\"score\":{\"fullTime\":{\"home\":1,\"away\":0}}}]}");
+        store.markRefreshed("matches/PL/FINISHED", java.time.Instant.now().minus(java.time.Duration.ofDays(1)));   // (saving marked it now)
+        assertThat(stats.estimate()).containsEntry("statsCalls", 3L).containsEntry("calls", 5L);
+    }
+
+    @Test
+    void aRefreshSoonAfterTheLastSkipsResultsWhenNothingHasFinished() throws Exception {
+        premierLeagueHasFixtures();
+        premierLeagueAnswers(goalTeams("England", "England"));
+        api.answer("/teams/g1/players", 200, EMPTY);
+        api.answer("/teams/g2/players", 200, EMPTY);
+        stats.start();
+        waitUntilDone(stats);
+        assertThat(api.count(PL + "/results")).isEqualTo(1);
+        premierLeagueAnswers(goalTeams("England", "England"));
+        stats.start();   // straight after: no game has finished
+        waitUntilDone(stats);
+        assertThat(api.count(PL + "/results")).as("not again").isEqualTo(1);
+        assertThat(api.count(PL + "/standings")).isEqualTo(1);
+        assertThat(api.count(PL + "/top-scorers")).isEqualTo(1);
+        assertThat(api.count(PL + "/fixtures")).as("the matches still are").isEqualTo(2);
     }
 
     @Test

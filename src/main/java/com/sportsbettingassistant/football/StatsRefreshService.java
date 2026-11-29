@@ -24,7 +24,8 @@ public class StatsRefreshService {
 
     static final int SQUAD_DAYS = 14;                          // squads for teams playing within 2 weeks
     static final Duration SQUAD_KEEP = Duration.ofDays(3);
-    static final int TOP_SCORERS = 20;                         // GOAL API's top scorers list: 20 a competition     // ...fetched again after 3 days (goals so far)
+    static final int TOP_SCORERS = 20;                         // GOAL API's top scorers list: 20 a competition
+    static final Duration GAME_LENGTH = Duration.ofHours(2);   // kick-off to full time, about (a game is over by then)     // ...fetched again after 3 days (goals so far)
     static final List<String> DEFAULT_LEAGUES = List.of("PL", "ELC", "BL1", "SA", "PD", "FL1", "DED", "PPL");
 
     private final GoalStats goal;
@@ -132,6 +133,18 @@ public class StatsRefreshService {
         return mine;
     }
 
+    /**
+     * Whether a competition's results (and table, top scorers) are worth fetching: never fetched, or a game has
+     * finished since they last were (kicked off at least 2 hours ago, after the last fetch less 2 hours).
+     */
+    private boolean resultsDue(String code) {
+        Optional<Instant> last = store.refreshedAt("matches/" + code + "/FINISHED");
+        if (last.isEmpty()) {
+            return true;
+        }
+        return tables.playedBetween(code, last.get().minus(GAME_LENGTH), Instant.now().minus(GAME_LENGTH));
+    }
+
     /** Squads due: teams playing in the next 2 weeks whose squad is missing or older than 3 days. */
     private List<Long> squadsDue() {
         Instant soon = Instant.now();
@@ -181,7 +194,7 @@ public class StatsRefreshService {
         List<String> mine = mine();
         List<String> playing = tables.competitionsPlayingWithin(30);
         boolean known = !playing.isEmpty();
-        List<String> withGames = known ? mine.stream().filter(playing::contains).toList() : mine;
+        List<String> withGames = known ? mine.stream().filter(playing::contains).filter(this::resultsDue).toList() : mine;
         long active = withGames.size();
         // stats per competition: table + top scorers + its results, 100 a page (pages from the results saved so far)
         long statsCalls = withGames.stream().mapToLong(c -> 2 + resultPages(c)).sum();
@@ -223,6 +236,7 @@ public class StatsRefreshService {
             if (!parts.results()) {
                 active.clear();   // results, tables and top scorers unticked
             }
+            active.removeIf(code -> !resultsDue(code));   // nothing finished since the last fetch: nothing new
             s.total += active.size() * 3;   // (results can take more than 1 call: the bar grows as they come)
             List<String> needed = neededLeagues(active);
             s.total += needed.size() * (leagueScorers ? 3 : 2);

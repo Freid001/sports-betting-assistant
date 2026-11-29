@@ -218,6 +218,12 @@ public class FootballTables {
                 + "AND s.source_id = ? AND g.status = 'FINISHED'", rs -> rs.getInt(1), String.valueOf(apiId)).isPresent();
     }
 
+    /** Whether a competition has a saved game kicking off between these times (finished or not). */
+    public boolean playedBetween(String code, Instant from, Instant to) {
+        return store.first("SELECT 1 FROM games WHERE competition = ? AND kickoff_at > ? AND kickoff_at <= ? LIMIT 1",
+                rs -> rs.getInt(1), code, from.toString(), to.toString()).isPresent();
+    }
+
     /** How many finished games are saved for a competition (its results so far this season). */
     public int finishedGames(String code) {
         List<Integer> n = store.query("SELECT COUNT(*) FROM games WHERE competition = ? AND status = 'FINISHED'",
