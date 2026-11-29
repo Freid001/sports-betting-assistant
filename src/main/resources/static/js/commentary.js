@@ -48,11 +48,11 @@ var Commentary = (function () {
     '.cm-away{flex-direction:row}' +
     // new since the last read: slides in (one after another), glows in the theme's colour for a few seconds, and
     // carries a NEW pill; goals, cards, shots and dangerous attacks flash three times too
-    '.cm-new{animation:cm-in .5s ease-out both,cm-glow 8s ease-out backwards}' +
-    '.cm-new.cm-danger,.cm-new.cm-goal,.cm-new.cm-shot,.cm-new.cm-yellow,.cm-new.cm-red{animation:cm-in .5s ease-out both,cm-flash .7s ease-in-out .5s 3,cm-glow 8s ease-out 2.6s backwards}' +
+    '.cm-new{animation:cm-in .5s ease-out both,cm-glow 15s ease-out backwards}' +
+    '.cm-new.cm-danger,.cm-new.cm-goal,.cm-new.cm-shot,.cm-new.cm-yellow,.cm-new.cm-red{animation:cm-in .5s ease-out both,cm-flash .7s ease-in-out .5s 3,cm-glow 15s ease-out 2.6s backwards}' +
     '.cm-pill{margin-left:auto;flex-shrink:0;font-size:.6rem;font-weight:700;letter-spacing:.03em;padding:.05rem .4rem;border-radius:1rem;background:var(--theme);color:var(--theme-text);animation:cm-pill 12s ease-in forwards}' +
     '.cm-count{font-size:.7rem;font-weight:600;padding:.05rem .45rem;border-radius:1rem;background:color-mix(in srgb, var(--theme) 55%, #fff);color:#fff;animation:cm-pop .4s ease-out both,cm-pill 12s ease-in forwards}' +
-    '@keyframes cm-glow{0%,20%{background:color-mix(in srgb, var(--theme) 22%, transparent)}100%{background:transparent}}' +
+    '@keyframes cm-glow{0%,45%{background:color-mix(in srgb, var(--theme) 22%, transparent)}100%{background:transparent}}' +   // new rows: lit ~7s, then fade over ~8s
     '@keyframes cm-pill{0%,75%{opacity:1}100%{opacity:0}}' +
     '@keyframes cm-pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}' +
     '.cm-latest .cm-min::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--bs-danger);margin-right:4px;vertical-align:middle;animation:cm-blink 1.2s ease-in-out infinite}' +
