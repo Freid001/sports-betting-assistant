@@ -76,6 +76,19 @@ public class StatsRefreshService {
 
     /** Starts a refresh in the background. Returns false if one is already running. */
     public synchronized boolean start() {
+        return start(Parts.ALL);
+    }
+
+    /**
+     * What a refresh fetches besides the matches (teams and fixtures, always): results (with tables and top
+     * scorers), squads, and top scorers looked up by name (players). Untick one to save its calls.
+     */
+    public record Parts(boolean results, boolean squads, boolean players) {
+        public static final Parts ALL = new Parts(true, true, true);
+    }
+
+    /** Starts a refresh of these parts in the background. Returns false if one is already running. */
+    public synchronized boolean start(Parts parts) {
         if (status.running) {
             return false;
         }
@@ -84,7 +97,7 @@ public class StatsRefreshService {
         s.startedAt = Instant.now().toString();
         s.step = "Starting";
         status = s;
-        Thread t = new Thread(() -> run(s), "stats-refresh");
+        Thread t = new Thread(() -> run(s, parts), "stats-refresh");
         t.setDaemon(true);
         t.start();
         return true;
@@ -95,7 +108,7 @@ public class StatsRefreshService {
         Status s = new Status();
         s.running = true;
         status = s;
-        run(s);
+        run(s, Parts.ALL);
         return s;
     }
 
@@ -192,7 +205,7 @@ public class StatsRefreshService {
         return out;
     }
 
-    private void run(Status s) {
+    private void run(Status s, Parts parts) {
         try {
             List<String> mine = mine();
             s.total = mine.size() * 2;
@@ -204,6 +217,9 @@ public class StatsRefreshService {
                 if (coming[0] > 0) {
                     active.add(code);
                 }
+            }
+            if (!parts.results()) {
+                active.clear();   // results, tables and top scorers unticked
             }
             s.total += active.size() * 3;   // (results can take more than 1 call: the bar grows as they come)
             List<String> needed = neededLeagues(active);
@@ -224,7 +240,7 @@ public class StatsRefreshService {
 
             // Squads (players, positions and each player's games and goals so far) of the teams playing in the next
             // 2 weeks; fetched again after 3 days so the goals stay current. 1 call per team.
-            List<Long> squads = squadsDue();
+            List<Long> squads = parts.squads() ? squadsDue() : List.of();
             s.total += squads.size();
             int n = 0;
             for (long id : squads) {
@@ -234,7 +250,8 @@ public class StatsRefreshService {
 
             // Top scorers GOAL API files under another team (e.g. internationals under their country): found by
             // name and added to their club's squad, so they get a position and games. 1 call each, every 3 days.
-            List<Map<String, Object>> missing = tables.scorersMissingFromSquads(tables.teamsPlayingWithin(SQUAD_DAYS));
+            List<Map<String, Object>> missing = parts.players()
+                    ? tables.scorersMissingFromSquads(tables.teamsPlayingWithin(SQUAD_DAYS)) : List.of();
             s.total += missing.size();
             int m = 0;
             for (Map<String, Object> p : missing) {

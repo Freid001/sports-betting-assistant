@@ -1058,7 +1058,9 @@ class LiveServiceTest {
     @SuppressWarnings("unchecked")
     void aGameFollowedDaysAheadIsTickedOnMatchDayWithOneCall() {
         FakeApi api = new FakeApi();
-        Instant ko = Instant.now().plus(Duration.ofDays(3));
+        // 3pm in 3 days (not "now + 3 days": just after midnight, an hour before kick-off would be the day before)
+        java.time.ZoneId uk = java.time.ZoneId.of("Europe/London");
+        Instant ko = LocalDate.now(uk).plusDays(3).atTime(15, 0).atZone(uk).toInstant();
         String ukDate = LocalDate.ofInstant(ko, java.time.ZoneId.of("Europe/London")).toString();
         api.answers.put("/fixtures/date/" + ukDate, data(fixture("g1", ko, "NOT_STARTED", false)));
         odds("e1", ko, "Tottenham Hotspur", "Ipswich Town");

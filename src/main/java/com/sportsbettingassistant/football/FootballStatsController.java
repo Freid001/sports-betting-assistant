@@ -44,8 +44,10 @@ public class FootballStatsController {
     // ---- Refresh Matches (background) ----
 
     @PostMapping("/stats/refresh")
-    public StatsRefreshService.Status startRefresh() {
-        refresh.start();
+    public StatsRefreshService.Status startRefresh(@RequestParam(defaultValue = "true") boolean results,
+                                                   @RequestParam(defaultValue = "true") boolean squads,
+                                                   @RequestParam(defaultValue = "true") boolean players) {
+        refresh.start(new StatsRefreshService.Parts(results, squads, players));
         return refresh.status();
     }
 

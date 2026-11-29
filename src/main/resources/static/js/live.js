@@ -364,28 +364,16 @@ window.Live = (function () {
     // each part as a tick tile, like Settings' Extra Markets: the whole tile ticks, its cost beside its name; Stats is
     // always fetched (ticked, can't be unticked)
     POST_MATCH_PARTS.forEach(function (p) {
-      var col = el('div', 'col-md-4');
-      var tile = el('label', 'd-flex gap-2 border rounded px-2 py-1 h-100 small');
-      tile.htmlFor = 'pm-' + p.key;
-      tile.style.cursor = p.always ? 'default' : 'pointer';
-      var cb = el('input', 'form-check-input mt-1 flex-shrink-0');
-      cb.type = 'checkbox';
-      cb.id = 'pm-' + p.key;
-      cb.setAttribute('data-pm-' + p.key, '');
-      cb.checked = p.always || !!choice[p.key];
-      cb.disabled = !!p.always;
-      if (!p.always) cb.addEventListener('change', function () { choice[p.key] = cb.checked; drawUsage(); });
       var calls = p.key === 'stats' ? statsCalls(ev) : p.calls;
-      var name = el('div', 'fw-semibold text-body', p.title);
-      var note = el('span', 'text-muted small fw-normal ms-1', calls === 1 ? '1 call' : calls + ' calls');
-      name.appendChild(note);
-      tiles[p.key] = { tile: tile, cb: cb, note: note };
-      var text = p.key === 'stats' && calls > 1
-        ? p.text + ' Its result isn\'t saved yet (Refresh Matches since it finished), so 1 more call finds it.' : p.text;
-      var words = el('div');
-      words.append(name, el('div', 'text-muted', text));
-      tile.append(cb, words);
-      col.appendChild(tile);
+      var t = F.tickTile({ id: 'pm-' + p.key, title: p.title, always: p.always, checked: !!choice[p.key],
+        note: calls === 1 ? '1 call' : calls + ' calls',
+        text: p.key === 'stats' && calls > 1
+          ? p.text + ' Its result isn\'t saved yet (Refresh Matches since it finished), so 1 more call finds it.' : p.text,
+        onChange: function (on) { choice[p.key] = on; drawUsage(); } });
+      t.cb.setAttribute('data-pm-' + p.key, '');
+      tiles[p.key] = t;
+      var col = el('div', 'col-md-4');
+      col.appendChild(t.tile);
       parts.appendChild(col);
     });
     var asked = function () {   // what Load asks for: the ticks, less anything off in Settings
@@ -403,12 +391,7 @@ window.Live = (function () {
     // Live Commentary off in Settings: its tile is greyed out and not fetched (the choice kept for when it's back on)
     F.getJson('/api/settings').then(function (s) {
       if (s.liveCommentary !== false || !tiles.commentary) return;
-      var t = tiles.commentary;
-      t.cb.checked = false;
-      t.cb.disabled = true;
-      t.tile.classList.add('opacity-50');
-      t.tile.style.cursor = 'default';
-      t.note.textContent = 'Off in Settings';
+      F.tileOff(tiles.commentary, 'Off in Settings');
       off.commentary = true;
       drawUsage();
     }).catch(function () { /* as ticked */ });

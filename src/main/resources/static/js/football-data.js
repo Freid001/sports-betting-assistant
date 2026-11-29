@@ -396,6 +396,39 @@ window.Football = (function () {
     if (u.warning) box.appendChild(el('div', 'small text-danger mt-1', u.warning));
   }
 
+  /**
+   * A tick box as a small bordered tile, like Settings' Extra Markets: the whole tile ticks; its name with a note
+   * beside it (the cost), then a line on what it is. opts: { id, title, note, text, checked, always (ticked, can't be
+   * unticked), onChange(checked) }. Returns { tile, cb, note, text }.
+   */
+  function tickTile(opts) {
+    var tile = el('label', 'd-flex gap-2 border rounded px-2 py-1 h-100 small');
+    tile.htmlFor = opts.id;
+    tile.style.cursor = opts.always ? 'default' : 'pointer';
+    var cb = el('input', 'form-check-input mt-1 flex-shrink-0');
+    cb.type = 'checkbox';
+    cb.id = opts.id;
+    cb.checked = !!opts.always || !!opts.checked;
+    cb.disabled = !!opts.always;
+    if (!opts.always && opts.onChange) cb.addEventListener('change', function () { opts.onChange(cb.checked); });
+    var name = el('div', 'fw-semibold text-body', opts.title);
+    var note = el('span', 'text-muted small fw-normal ms-1', opts.note || '');
+    name.appendChild(note);
+    var text = el('div', 'text-muted', opts.text || '');
+    var words = el('div');
+    words.append(name, text);
+    tile.append(cb, words);
+    return { tile: tile, cb: cb, note: note, text: text };
+  }
+  /** A tick tile turned off by a setting: unticked, greyed out, saying why. */
+  function tileOff(t, why) {
+    t.cb.checked = false;
+    t.cb.disabled = true;
+    t.tile.classList.add('opacity-50');
+    t.tile.style.cursor = 'default';
+    t.note.textContent = why;
+  }
+
   /** Lower-case, no accents, no club words, so "Paris Saint-Germain FC" matches "Paris Saint Germain". */
   function norm(name) {
     return (name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -616,7 +649,7 @@ window.Football = (function () {
   return { pois: pois, pmf: pmf, grid: grid, chanceTag: chanceTag, tagBadge: tagBadge, chanceBadge: chanceBadge,
            loadTeams: loadTeams, findTeam: findTeam, logo: logo, el: el, title: title, ago: ago, day: day, time: time, loadAll: loadAll, fairChances: fairChances, fraction: fraction, nearestFraction: nearestFraction, fractionAtLeast: fractionAtLeast, clockStatus: clockStatus, statusBadge: statusBadge,
            oddsBadge: oddsBadge, chanceClass: chanceClass, legend: legend,
-           stake: stake, stakeInput: stakeInput, STAKE_BANDS: STAKE_BANDS, money: money, norm: norm, infoBox: infoBox, usageBox: usageBox,
+           stake: stake, stakeInput: stakeInput, STAKE_BANDS: STAKE_BANDS, money: money, norm: norm, infoBox: infoBox, usageBox: usageBox, tickTile: tickTile, tileOff: tileOff,
            getJson: getJson, sendJson: sendJson, modalFrame: modalFrame,
            bookmaker: bookmaker, setBookmaker: setBookmaker, bookmakerName: bookmakerName, pickBook: pickBook,
            MARKET_NAMES: MARKET_NAMES, samePlayer: samePlayer, positionName: positionName,

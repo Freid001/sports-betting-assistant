@@ -195,6 +195,15 @@
       var grid = el('div', 'row g-2');
       points.forEach(function (p) {
         var col = el('div', points.length === 3 ? 'col-md-4' : 'col-md-6');   // 3 in a row, else rows of two
+        if (p.key) {   // a part that can be left out: a tick tile, like Settings' Extra Markets (its cost by its name)
+          var t = F.tickTile({ id: 'rp-' + p.key, title: p.title, note: p.cost, text: p.text, always: p.always,
+            checked: p.checked, onChange: p.onChange });
+          t.cb.setAttribute('data-part', p.key);
+          p.costEl = t.note; p.textEl = t.text;
+          col.appendChild(t.tile);
+          grid.appendChild(col);
+          return;
+        }
         var d = el('div', 'border rounded px-2 py-1 h-100 small d-flex flex-column');
         d.appendChild(el('div', 'fw-semibold text-body', p.title));
         p.textEl = el('div', 'text-muted mb-1', p.text || '');   // (Refresh Odds fills these in once Settings load)
@@ -375,21 +384,38 @@
   function pollStats() {
     F.getJson('/api/football/stats/refresh').then(showStats).catch(function () {});
   }
+  /** Refresh Matches' parts besides the matches, as ticked last time (all by default). */
+  function refreshChoice() {
+    try {
+      var c = JSON.parse(localStorage.getItem('refreshMatchesParts') || 'null');
+      if (c) return { results: c.results !== false, squads: c.squads !== false, players: c.players !== false };
+    } catch (e) { /* defaults */ }
+    return { results: true, squads: true, players: true };
+  }
   $('refreshStats').addEventListener('click', function () {
-    var parts = [{ title: 'Upcoming Matches', text: 'Fixtures for the next 30 days, in every competition.', cost: '2 calls per competition' },
-       { title: 'Results', text: 'New finished games\' scores, the league table and top scorers, for competitions with games coming up.',
-         cost: '3 calls per competition' },
-       { title: 'Squads', text: 'Players and their season stats, for teams playing within 2 weeks (every 3 days).',
-         cost: '1 call per team' },
-       { title: 'Players', text: 'Top scorers GOAL API lists under another team (e.g. internationals), found by name (every 3 days).',
-         cost: '1 call per player' }];
+    var choice = refreshChoice(), usage = null, calls = null;   // calls: each part's, once worked out
+    var redraw = function () {   // the bar's estimate: the ticked parts added up
+      if (!usage || !calls) return;
+      var cost = calls.matches + ['results', 'squads', 'players'].reduce(function (t, k) { return t + (choice[k] ? calls[k] : 0); }, 0);
+      F.usageBox($('confirmStatus'), Object.assign({}, usage, { cost: cost, costText: 'Estimated cost: ' + cost + (cost === 1 ? ' call' : ' calls') }));
+    };
+    var tick = function (key) { return function (on) { choice[key] = on; redraw(); }; };
+    var parts = [{ key: 'matches', always: true, title: 'Upcoming Matches', text: 'Fixtures for the next 30 days, in every competition.', cost: '2 calls per competition' },
+       { key: 'results', checked: choice.results, onChange: tick('results'), title: 'Results',
+         text: 'New finished games\' scores, the league table and top scorers, for competitions with games coming up.', cost: '3 calls per competition' },
+       { key: 'squads', checked: choice.squads, onChange: tick('squads'), title: 'Squads',
+         text: 'Players and their season stats, for teams playing within 2 weeks (every 3 days).', cost: '1 call per team' },
+       { key: 'players', checked: choice.players, onChange: tick('players'), title: 'Players',
+         text: 'Top scorers GOAL API lists under another team (e.g. internationals), found by name (every 3 days).', cost: '1 call per player' }];
     confirmRefresh('Refresh Matches',
       null,
       parts,
       function () {
+        try { localStorage.setItem('refreshMatchesParts', JSON.stringify(choice)); } catch (e) { /* not remembered */ }
         var btn = $('refreshStats');
         busy(btn, true);
-        F.sendJson('/api/football/stats/refresh').then(showStats)
+        F.sendJson('/api/football/stats/refresh?results=' + choice.results + '&squads=' + choice.squads + '&players=' + choice.players)
+          .then(showStats)
           .catch(function (e) { busy(btn, false); showError('Refresh Matches failed: ' + e.message); });
       }, function () {
         return Promise.all([F.getJson('/api/football/stats/refresh').catch(function () { return {}; }),
@@ -399,24 +425,28 @@
             var st = r[0], u = r[1].usage || {}, est = r[2];
             var pl = function (n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); };
             if (est) {
-              // each box's cost worked out from what's saved: just the total (the description says what it fetches)
-              parts[0].costEl.textContent = pl(2 * est.competitions, 'call');
-              parts[1].costEl.textContent = pl(est.statsCalls, 'call');
+              // each part's cost worked out from what's saved
+              calls = { matches: 2 * est.competitions, results: est.statsCalls, squads: est.squads, players: est.players };
+              parts[0].costEl.textContent = pl(calls.matches, 'call');
+              parts[1].costEl.textContent = pl(calls.results, 'call');
               parts[2].costEl.textContent = !est.gamesKnown ? 'About ' + pl(est.squads, 'call') + ' (estimated teams)' : pl(est.squads, 'call');
               parts[3].costEl.textContent = !est.gamesKnown ? 'About ' + pl(est.players, 'call') + ' (estimated)' : pl(est.players, 'call');
             }
             var limit = parseFloat(u.limit), left = parseFloat(u.remaining);
             var reset = u.reset ? new Date(parseFloat(u.reset) * 1000) : null;
-            var cost = est ? est.calls : st.total > 0 ? st.total : 0;   // the boxes added up
-            return { usage: {
+            usage = {
               api: 'GOAL API', plan: isNaN(limit) ? null : limit > 1000 ? 'Paid' : 'Free',
               used: isNaN(limit) || isNaN(left) ? null : limit - left, limit: isNaN(limit) ? 1000 : limit,
               unit: 'calls', period: 'today',
               reset: reset && !isNaN(reset) ? reset.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : null,
-              cost: cost || 60,
-              costText: !cost ? 'Estimated cost: 30–60 calls' : 'Estimated cost: ' + cost + ' calls',
               last: st.running ? 'running now' : st.finishedAt ? F.ago(st.finishedAt) : null
-            } };
+            };
+            if (calls) {
+              var cost = calls.matches + ['results', 'squads', 'players'].reduce(function (t, k) { return t + (choice[k] ? calls[k] : 0); }, 0);
+              return { usage: Object.assign({ cost: cost, costText: 'Estimated cost: ' + cost + (cost === 1 ? ' call' : ' calls') }, usage) };
+            }
+            var last = st.total > 0 ? st.total : 0;   // an app not restarted (no estimate): the last run's count
+            return { usage: Object.assign({ cost: last || 60, costText: !last ? 'Estimated cost: 30–60 calls' : 'Estimated cost: ' + last + ' calls' }, usage) };
           });
       });
   });

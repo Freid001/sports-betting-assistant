@@ -232,6 +232,33 @@ class StatsRefreshServiceTest {
     }
 
     @Test
+    void untickedPartsCostNothing() throws Exception {
+        premierLeagueHasFixtures();
+        premierLeagueAnswers(goalTeams("England", "England"));
+        stats.start(new StatsRefreshService.Parts(false, false, false));   // the matches only
+        waitUntilDone(stats);
+        assertThat(stats.status().total).isEqualTo(2);
+        assertThat(api.count(PL + "/teams")).isEqualTo(1);
+        assertThat(api.count(PL + "/fixtures")).isEqualTo(1);
+        assertThat(api.count(PL + "/results")).isZero();
+        assertThat(api.count(PL + "/standings")).isZero();
+        assertThat(api.count(PL + "/top-scorers")).isZero();
+        assertThat(api.count("/teams/g1/players")).as("no squads").isZero();
+        assertThat(odds.hasGames("soccer_epl")).as("the matches are still saved").isTrue();
+    }
+
+    @Test
+    void resultsWithoutSquads() throws Exception {
+        premierLeagueHasFixtures();
+        premierLeagueAnswers(goalTeams("England", "England"));
+        stats.start(new StatsRefreshService.Parts(true, false, true));
+        waitUntilDone(stats);
+        assertThat(api.count(PL + "/results")).isEqualTo(1);
+        assertThat(api.count("/teams/g1/players")).isZero();
+        assertThat(api.count("/teams/g2/players")).isZero();
+    }
+
+    @Test
     void theFootballPagesMatchesComeFromRefreshStatsWithoutAnyOddsSaved() throws Exception {
         premierLeagueHasFixtures();                       // no odds saved at all (after Clear Data, say)
         premierLeagueAnswers(goalTeams("England", "England"));
