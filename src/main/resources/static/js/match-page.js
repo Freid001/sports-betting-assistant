@@ -368,11 +368,11 @@
     rows.push(['Red cards', reds.length, reds.map(function (e) { return e.minute + (e.info === 'Second yellow' ? ' (2nd yellow)' : ''); }).join(', ')]);
     on.forEach(function (e) { rows.push(['Came on', e.minute, e.info || '']); });
     off.forEach(function (e) { rows.push(['Went off', e.minute, e.player ? 'for ' + e.player : '']); });
-    // his lines in the Commentary card (its moments and the feeds' goals, cards and subs), in match order
+    // his lines in the Commentary card (its moments and the feeds' goals, cards and subs)
     var subOff = function (l) { return l.kind === 'sub' && l.official && his(String(l.text || '').replace(/^for\s+/, ''), l.side); };
     var moments = window.Commentary ? Commentary.lines().filter(function (l) {
       return l.side && (his(l.player, l.side) || subOff(l));
-    }) : [];
+    }).reverse() : [];   // newest first, like the Commentary card
     var box = el('div', 'mb-2');
     // each stat a small box, like the Football page's pop-ups: the number big, what it is under it; all the same
     // width, in one row where there's room

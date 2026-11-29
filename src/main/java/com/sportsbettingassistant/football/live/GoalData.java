@@ -135,6 +135,7 @@ final class GoalData {
         Map<String, Object> match = Json.map(data.get("match"));
         Map<String, Object> out = statsFromRows(Json.maps(match.get("fullTime")));
         Map<String, Object> players = Json.map(data.get("players"));
+        logPlayerFields(players);
         out.put("homePlayers", shooters(players.get("home")));
         out.put("awayPlayers", shooters(players.get("away")));
         Map<String, List<Map<String, Object>>> all = new LinkedHashMap<>();
@@ -211,6 +212,20 @@ final class GoalData {
             }
         }
         return out;
+    }
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalData.class);
+    private static final java.util.concurrent.atomic.AtomicBoolean playerFieldsLogged = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /**
+     * Once a run: what GOAL API's stats give per player (one player's fields and values), to see what else the player
+     * pop-up's Match tab could show (fouls, tackles...). We only read shots, shots on target and goals so far.
+     */
+    static void logPlayerFields(Map<String, Object> players) {
+        List<Map<String, Object>> home = Json.maps(players.get("home"));
+        if (!home.isEmpty() && playerFieldsLogged.compareAndSet(false, true)) {
+            log.info("GOAL API stats: each player has {}", home.get(0));
+        }
     }
 
     static List<Map<String, Object>> shooters(Object list) {

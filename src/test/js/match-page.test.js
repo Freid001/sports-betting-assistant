@@ -228,8 +228,8 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
     '70\'Went offfor C Brown'], 'every stat, 0 too');
   assert.ok(!tiles.some(r => /Attacks/.test(r)), 'no commentary counts: they\'d only be a sample');
   assert.match(body.textContent, /only names some moments, so this isn't everything he did/);
-  // his lines in the Commentary card, his side only, with the feeds' goal, card and sub, in match order
-  assert.match(body.textContent, /Commentary moments12'Attack20'Dangerous attack31'Goal 1 - 040'Shot on target45'Shot off target55'Yellow card70'Went off for C Brown/);
+  // his lines in the Commentary card, his side only, with the feeds' goal, card and sub, newest first like the card
+  assert.match(body.textContent, /Commentary moments70'Went off for C Brown55'Yellow card45'Shot off target40'Shot on target31'Goal 1 - 020'Dangerous attack12'Attack/, 'newest first');
   assert.doesNotMatch(body.textContent, /60'Attack/, 'their A Smith');
   // a player who didn't score still has his Goals box, at 0 (and his assist)
   $(w, 'commentary').querySelectorAll('a[data-player]').find(x => x.textContent === 'B Jones').click();
