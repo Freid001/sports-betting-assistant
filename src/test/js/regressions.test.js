@@ -381,7 +381,9 @@ test('Settings: the API boxes\' badge says Low / Medium / High Usage (not just "
   assert.match(js, /\['Low Usage', 'text-bg-success'/);
   assert.match(js, /\['Medium Usage', 'text-bg-warning'/);
   assert.match(js, /\['High Usage', 'text-bg-danger'/);
-  assert.match(js, /\['No Usage', 'text-bg-secondary'/);
+  // with Data Refresh off it's only the live usage that's none: the refreshes still use calls / credits
+  assert.match(js, /\['No Live Usage', 'text-bg-secondary'/);
+  assert.doesNotMatch(js, /'No Usage'/);
 });
 
 test('Settings: Per data refresh and Per event are one line ("3 calls + 1 call per event (goal, card, sub etc.)")', () => {
