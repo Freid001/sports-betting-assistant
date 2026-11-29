@@ -546,6 +546,8 @@ test('Settings: Storage\'s first row is Registry: green ✓ Registered or red �
   const storageState = new Function(src + '; return storageState;')();
   assert.deepStrictEqual(storageState(true), ['text-success', '✓ Registered']);
   assert.deepStrictEqual(storageState(false), ['text-danger', '✗ Not registered']);
-  assert.match(js, /regState\.title = 'Kept in the ' \+ st\.rememberedIn/);
-  assert.ok(js.indexOf("'Registry'") < js.indexOf("'Database'"));
+  // "Windows Registry" (from the server), with its key under the tick
+  assert.match(js, /el\('td', 'text-nowrap fw-semibold pt-2', st\.registry \|\| 'Registry'\)/);
+  assert.match(js, /if \(st\.registryKey\) regTd\.appendChild/);
+  assert.ok(js.indexOf("st.registry || 'Registry'") < js.indexOf("'Database'"));
 });

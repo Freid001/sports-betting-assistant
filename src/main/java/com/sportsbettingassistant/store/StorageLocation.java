@@ -1,5 +1,7 @@
 package com.sportsbettingassistant.store;
 
+import java.util.List;
+
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
@@ -39,12 +41,15 @@ public final class StorageLocation {
         return v == null || v.isBlank() ? null : v.trim();
     }
 
-    /** Where the location is remembered, for the Settings page: the Windows registry key (or the Mac / Linux file). */
-    public static String rememberedIn() {
+    /**
+     * Where the location is remembered, for the Settings page: [what it's called, where], e.g. ["Windows Registry",
+     * "HKEY_CURRENT_USER\\Software\\JavaSoft\\Prefs\\com\\sportsbettingassistant"] (a Mac's or Linux's preferences file).
+     */
+    public static List<String> rememberedIn() {
         String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
-        return os.contains("win") ? "Windows registry: HKEY_CURRENT_USER\\Software\\JavaSoft\\Prefs\\com\\sportsbettingassistant (store.file)"
-                : os.contains("mac") ? "Java preferences: ~/Library/Preferences/com.apple.java.util.prefs.plist"
-                : "Java preferences: ~/.java/.userPrefs/com/sportsbettingassistant/prefs.xml";
+        return os.contains("win") ? List.of("Windows Registry", "HKEY_CURRENT_USER\\Software\\JavaSoft\\Prefs\\com\\sportsbettingassistant")
+                : os.contains("mac") ? List.of("Preferences", "~/Library/Preferences/com.apple.java.util.prefs.plist")
+                : List.of("Preferences", "~/.java/.userPrefs/com/sportsbettingassistant/prefs.xml");
     }
 
     /** Forgets the location (Delete Local Storage): the next start is like a new install's. */

@@ -927,13 +927,13 @@
     }
     var t = el('table', 'table table-sm align-top mb-0'), tb = el('tbody'), tr = el('tr');
     // first, Registry: whether the database's location is remembered on this computer (its tooltip: where)
+    // ("Windows Registry" on Windows), its key under it like the database's details
     var reg = el('tr'), state = storageState(st.chosen);
-    reg.appendChild(el('td', 'text-nowrap fw-semibold pt-2', 'Registry'));
+    reg.appendChild(el('td', 'text-nowrap fw-semibold pt-2', st.registry || 'Registry'));
     var regTd = el('td', 'pt-2');
     regTd.setAttribute('colspan', '2');
-    var regState = el('span', 'fw-semibold storage-state ' + state[0], state[1]);
-    if (st.rememberedIn) regState.title = 'Kept in the ' + st.rememberedIn;
-    regTd.appendChild(regState);
+    regTd.appendChild(el('span', 'fw-semibold storage-state ' + state[0], state[1]));
+    if (st.registryKey) regTd.appendChild(el('div', 'text-muted small mt-1 font-monospace text-break', st.registryKey));
     reg.appendChild(regTd);
     tb.appendChild(reg);
     tr.appendChild(el('td', 'text-nowrap fw-semibold pt-2', 'Database'));

@@ -43,7 +43,8 @@ class StorageServiceTest {
     void nothingIsChosenAtFirstSoTheAppIsNotSetUp() {
         Map<String, Object> st = storage.status();
         assertThat(st.get("file")).isEqualTo(tmp.resolve("test.db").toAbsolutePath().normalize().toString());
-        assertThat((String) st.get("rememberedIn")).isNotBlank();   // where the location's kept (Windows: the registry)
+        assertThat((String) st.get("registry")).isNotBlank();      // where the location's kept: "Windows Registry" on Windows
+        assertThat((String) st.get("registryKey")).isNotBlank();
         assertThat((long) st.get("size")).isPositive();
         assertThat(st).containsEntry("chosen", false);
         SettingsService settings = new SettingsService(store, tmp.resolve("no.env"));
