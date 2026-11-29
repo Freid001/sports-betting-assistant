@@ -820,6 +820,19 @@
     box.appendChild(t);
   }
 
+  /**
+   * The Bets card's footer: "Updated 5 minutes ago" (when the odds shown were fetched, counting up like the Live
+   * Match card's), or a plain note when there's no time to show.
+   */
+  var oddsFetchedAt = null, oddsTimer = null;
+  function oddsNote(iso, text) {
+    oddsFetchedAt = iso || null;
+    var show = function () { if (oddsFetchedAt) $('marketsNote').textContent = Live.updatedText(oddsFetchedAt); };
+    $('marketsNote').textContent = text || '';
+    show();
+    if (oddsFetchedAt && !oddsTimer) oddsTimer = setInterval(show, 15000);
+  }
+
   function draw() {
     if (!ev) return;
     var box = $('markets'), bk = F.pickBook(ev), name = F.bookmakerName();
@@ -832,6 +845,7 @@
       box.appendChild(el('p', 'text-muted mb-0', tried ? 'No ' + name + ' odds found.'
         : 'No ' + name + ' odds saved for this match yet. Refresh Odds with ' + name + ' picked.'));
       $('bestBets').replaceChildren(el('span', 'text-muted', tried ? 'No odds found.' : 'No odds to check yet.'));
+      oddsNote(tried ? ev.fetchedAt : null, '');
       var noOdds = views ? ValueCheck.analyse(ev, views.home, views.away, ValueCheck.DEFAULT_STAKE) : null;   // needs no odds
       showPredictionCard(noOdds);
       if (noOdds) showPrediction(noOdds);   // Team Profile's Goals tab: Predicted Goals, and the better side in bold
@@ -890,7 +904,7 @@
     });
     var h2h = bk.markets.find(function (mk) { return mk.key === 'h2h'; });
     var margin = h2h ? F.fairChances(h2h.outcomes.map(function (o) { return o.price; })) : null;
-    $('marketsNote').textContent = '';
+    oddsNote(ev.fetchedAt);   // "Updated 5 minutes ago": when these odds were fetched
     if (inPlay) inPlayMarkets(box, bk, liveView, name, a);
     bestBets(a, all, margin);
   }
@@ -971,7 +985,7 @@
     var point = pointOf(snap), saved = oddsAt(snap);
     var r = a && snap.period !== 'PRE' ? InPlay.rates(a.view || a.model, snap) : null, names = [ev.home_team, ev.away_team];
     $('marketsTitle').textContent = 'Bets · ' + name + ' · ' + periodName(point);
-    if (point === 'FT') { box.appendChild(el('div', 'text-muted', 'Markets Closed')); $('marketsNote').textContent = ''; return; }
+    if (point === 'FT') { box.appendChild(el('div', 'text-muted', 'Markets Closed')); oddsNote(null, ''); return; }
     var markets = saved ? saved.markets : bk.markets.filter(function (mk) { return IN_PLAY_KEYS.indexOf(mk.key) >= 0; });
     markets.forEach(function (mk) {
       var title = F.MARKET_NAMES[mk.key] || mk.key;
@@ -1007,8 +1021,8 @@
       }
     });
     // a window without odds: the bookmaker had its markets suspended then (the app tries again for a few minutes)
-    $('marketsNote').textContent = saved ? 'Odds from ' + F.ago(saved.fetchedAt) + '.'
-      : !snap.live ? 'No ' + name + ' odds for this point: its in-play markets were suspended.' : '';
+    if (saved) oddsNote(saved.fetchedAt);
+    else oddsNote(null, !snap.live ? 'No ' + name + ' odds for this point: its in-play markets were suspended.' : '');
   }
 
   /**

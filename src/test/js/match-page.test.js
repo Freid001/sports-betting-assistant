@@ -44,6 +44,8 @@ test('no odds: before Refresh Odds it says how to get them; after, when none cam
   await settle();
   assert.equal($(after, 'bestBets').textContent, 'No odds found.');
   assert.match($(after, 'markets').textContent, /^No .* odds found\.$/);
+  assert.equal($(after, 'marketsNote').textContent, 'Updated just now', 'when Refresh Odds last looked');
+  assert.equal($(before, 'marketsNote').textContent, '');
 });
 const $ = (w, id) => w.document.getElementById(id);
 
