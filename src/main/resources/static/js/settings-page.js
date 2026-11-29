@@ -968,7 +968,8 @@
       var box = el('div', cls ? cls + ' mb-2' : 'small mb-1 text-muted');
       if (Array.isArray(note)) {
         var ul = el('ul', 'mb-0 ps-3');
-        note.forEach(function (t) { ul.appendChild(el('li', null, t)); });
+        // a point is its text, or [text, true] for a bold one
+        note.forEach(function (t) { ul.appendChild(Array.isArray(t) ? el('li', 'fw-semibold', t[0]) : el('li', null, t)); });
         box.appendChild(ul);
       } else {
         box.textContent = note;
@@ -980,7 +981,7 @@
     }
     actionRow(clear, ['Clears matches, odds and stats', 'Keeps your API keys, settings and favourites',
       'Makes a backup first'], 'alert alert-info px-3 py-2');
-    actionRow(del, ['Deletes everything, including your API keys', 'Can\'t be undone'], 'alert alert-danger px-3 py-2');   // in a red block
+    actionRow(del, ['Deletes everything, including your API keys', ['This can\'t be undone!', true]], 'alert alert-danger px-3 py-2');   // in a red block
     t.appendChild(tb);
     box.appendChild(t);
 
