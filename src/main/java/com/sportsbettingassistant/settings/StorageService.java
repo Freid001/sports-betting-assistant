@@ -59,7 +59,7 @@ public class StorageService {
         out.put("modified", now == null ? null : modified(now));
         String saved = saved();
         out.put("chosen", saved != null);
-        out.put("registry", StorageLocation.rememberedIn().get(0));      // where the location's kept: "Windows Registry"
+        out.put("registry", StorageLocation.rememberedIn().get(0));      // where the location's kept: "System Registry"
         out.put("registryKey", StorageLocation.rememberedIn().get(1));   // and its key (or file)
         Path next = saved == null ? now : Path.of(saved).toAbsolutePath().normalize();
         out.put("next", next == null || next.equals(now) ? null : next.toString());

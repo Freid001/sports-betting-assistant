@@ -62,6 +62,7 @@ public final class StorageLocation {
             root.flush();
         } catch (BackingStoreException | IllegalStateException e) {
             // not moved: a location chosen again on the Settings page works the same
+        }
     }
 
     /** The database file to open: the one chosen, else the default. */
@@ -77,14 +78,15 @@ public final class StorageLocation {
     }
 
     /**
-     * Where the location is remembered, for the Settings page: [what it's called, where], e.g. ["Windows Registry",
+     * Where the location is remembered, for the Settings page: ["System Registry" on every system, where], e.g.
+     * ["System Registry",
      * "HKEY_CURRENT_USER\\Software\\JavaSoft\\Prefs\\freid001\\sportsbettingassistant"] (a Mac's or Linux's preferences file).
      */
     public static List<String> rememberedIn() {
         String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
-        return os.contains("win") ? List.of("Windows Registry", "HKEY_CURRENT_USER\\Software\\JavaSoft\\Prefs\\freid001\\sportsbettingassistant")
-                : os.contains("mac") ? List.of("Preferences", "~/Library/Preferences/com.apple.java.util.prefs.plist")
-                : List.of("Preferences", "~/.java/.userPrefs/freid001/sportsbettingassistant/prefs.xml");
+        return os.contains("win") ? List.of("System Registry", "HKEY_CURRENT_USER\\Software\\JavaSoft\\Prefs\\freid001\\sportsbettingassistant")
+                : os.contains("mac") ? List.of("System Registry", "~/Library/Preferences/com.apple.java.util.prefs.plist")
+                : List.of("System Registry", "~/.java/.userPrefs/freid001/sportsbettingassistant/prefs.xml");
     }
 
     /** Forgets the location (Delete Local Storage): the next start is like a new install's. */

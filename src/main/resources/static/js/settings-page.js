@@ -927,7 +927,7 @@
     }
     var t = el('table', 'table table-sm align-top mb-0'), tb = el('tbody'), tr = el('tr');
     // first, Registry: whether the database's location is remembered on this computer (its tooltip: where)
-    // ("Windows Registry" on Windows), its key under it like the database's details
+    // ("System Registry"), its key (Windows) or file (Mac, Linux) under it like the database's details
     var reg = el('tr'), state = storageState(st.chosen);
     reg.appendChild(el('td', 'text-nowrap fw-semibold pt-2', st.registry || 'Registry'));
     var regTd = el('td', 'pt-2');
