@@ -909,19 +909,14 @@
    * (asks first: everything goes). Under it the file's size and when it last saved. A new install gets the suggested
    * Documents path and a note saying this comes first.
    */
-  /** Storage's state: [alert class, text]. */
+  /** Storage's Registry row: [text class, text] (the database's location remembered on this computer, or not). */
   function storageState(chosen) {
-    return chosen ? ['alert-success', '✓ Location Saved'] : ['alert-danger', '✗ No Location Saved'];
+    return chosen ? ['text-success', '✓ Registered'] : ['text-danger', '✗ Not registered'];
   }
   function drawStorage(st) {
     var box = $('storage');
     box.replaceChildren();
     $('stepStorage').classList.toggle('text-decoration-line-through', !!st.chosen);
-    // the location's state, one line like the API keys': green ✓ saved, red ✗ not (its tooltip: where it's kept)
-    var state = storageState(st.chosen);
-    var stateBox = el('div', 'alert ' + state[0] + ' px-3 py-2 mb-2 fw-semibold storage-state', state[1]);
-    if (st.rememberedIn) stateBox.title = 'Kept in the ' + st.rememberedIn;
-    box.appendChild(stateBox);
     if (!st.chosen) {
       var ask = el('div', 'alert alert-info px-3 py-2 mb-2');
       ask.appendChild(el('div', 'fw-semibold mb-1', 'Where should the app keep your data?'));
@@ -931,6 +926,16 @@
       box.appendChild(ask);
     }
     var t = el('table', 'table table-sm align-top mb-0'), tb = el('tbody'), tr = el('tr');
+    // first, Registry: whether the database's location is remembered on this computer (its tooltip: where)
+    var reg = el('tr'), state = storageState(st.chosen);
+    reg.appendChild(el('td', 'text-nowrap fw-semibold pt-2', 'Registry'));
+    var regTd = el('td', 'pt-2');
+    regTd.setAttribute('colspan', '2');
+    var regState = el('span', 'fw-semibold storage-state ' + state[0], state[1]);
+    if (st.rememberedIn) regState.title = 'Kept in the ' + st.rememberedIn;
+    regTd.appendChild(regState);
+    reg.appendChild(regTd);
+    tb.appendChild(reg);
     tr.appendChild(el('td', 'text-nowrap fw-semibold pt-2', 'Database'));
     var input = el('input', 'form-control form-control-sm font-monospace');
     input.type = 'text'; input.spellcheck = false; input.autocomplete = 'off';

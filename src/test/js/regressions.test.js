@@ -540,11 +540,12 @@ test('Settings: Delete Local Storage also clears this browser\'s remembered bits
   assert.match(js.slice(i, i + 400), /localStorage\.clear\(\)/);
 });
 
-test('Settings: Storage shows the location\'s state: green Location Saved, red No Location Saved (tooltip: where it\'s kept)', () => {
+test('Settings: Storage\'s first row is Registry: green ✓ Registered or red ✗ Not registered (tooltip: where it\'s kept)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   const src = js.slice(js.indexOf('function storageState'), js.indexOf('function drawStorage'));
   const storageState = new Function(src + '; return storageState;')();
-  assert.deepStrictEqual(storageState(true), ['alert-success', '✓ Location Saved']);
-  assert.deepStrictEqual(storageState(false), ['alert-danger', '✗ No Location Saved']);
-  assert.match(js, /stateBox\.title = 'Kept in the ' \+ st\.rememberedIn/);
+  assert.deepStrictEqual(storageState(true), ['text-success', '✓ Registered']);
+  assert.deepStrictEqual(storageState(false), ['text-danger', '✗ Not registered']);
+  assert.match(js, /regState\.title = 'Kept in the ' \+ st\.rememberedIn/);
+  assert.ok(js.indexOf("'Registry'") < js.indexOf("'Database'"));
 });
