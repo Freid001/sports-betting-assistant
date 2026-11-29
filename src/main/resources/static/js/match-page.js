@@ -324,6 +324,103 @@
   }
 
   /**
+   * "This match" at the top of the player pop-up, once the game has kicked off and its stats are loaded (no calls):
+   * Match stats from GOAL API's own feeds and the stats call (goals, assists, shots, cards, subs: accurate when GOAL
+   * API covers the game), and what its commentary saw him do (a sample of moments, not a full count), with his
+   * moments in order. Null before kick-off or when nothing's loaded.
+   */
+  function matchSection(p, team) {
+    var m = liveMatch;
+    if (!m || !m.fixture) return null;
+    var ts = window.TopScorers || {};
+    var side = ts.home && ts.home.team === team ? 'home' : ts.away && ts.away.team === team ? 'away' : null;
+    var his = function (name, s) { return !!name && F.samePlayer(name, p.name) && (!side || !s || s === side); };
+    var events = (m.events || []).filter(function (e) { return e.source !== 'seen'; });
+    var said = events.filter(function (e) { return e.info === 'commentary' && his(e.player, e.side); });
+    var feeds = events.filter(function (e) { return e.info !== 'commentary'; });
+    var goals = feeds.filter(function (e) { return e.kind === 'goal' && his(e.player, e.side); });
+    var assists = feeds.filter(function (e) { return e.kind === 'goal' && his(e.assist, e.side); });
+    var cards = feeds.filter(function (e) { return (e.kind === 'yellow' || e.kind === 'red') && his(e.player, e.side); });
+    var on = feeds.filter(function (e) { return e.kind === 'sub' && his(e.player, e.side); });
+    var off = feeds.filter(function (e) {   // the sub's info: "for <the player off>"
+      return e.kind === 'sub' && his(String(e.info || '').replace(/^for\s+/, ''), e.side);
+    });
+    var st = m.stats || {}, shooters = (st.homePlayers || []).map(function (x) { return [x, 'home']; })
+      .concat((st.awayPlayers || []).map(function (x) { return [x, 'away']; }));
+    var shooter = shooters.find(function (x) { return his(x[0].name, x[1]); });
+    shooter = shooter ? shooter[0] : null;
+    var num = function (v) { var n = parseInt(v, 10); return isNaN(n) ? 0 : n; };
+    var mins = function (list) { return list.map(function (e) { return e.minute; }).join(', '); };
+    var rows = [];
+    if (goals.length) rows.push(['Goals', goals.length + ' (' + mins(goals) + ')']);
+    if (assists.length) rows.push(['Assists', assists.length + ' (' + mins(assists) + ')']);
+    if (shooter) {
+      var shots = num(shooter.shots), target = num(shooter.onTarget);
+      rows.push(['Shots', shots]);
+      rows.push(['On target', target]);
+      rows.push(['Off target', Math.max(0, shots - target)]);
+    }
+    cards.forEach(function (e) { rows.push([e.kind === 'red' ? 'Red card' : e.info === 'Second yellow' ? 'Second yellow' : 'Yellow card', e.minute]); });
+    on.forEach(function (e) { rows.push(['Came on', e.minute + (e.info ? ' ' + e.info : '')]); });
+    off.forEach(function (e) { rows.push(['Went off', e.minute + (e.player ? ' for ' + e.player : '')]); });
+    // what the commentary saw: [kind, label]
+    var SEEN = [['attack', 'Attacks'], ['danger', 'Dangerous attacks'], ['shot', 'Shots on target'], ['freekick', 'Free kicks'],
+                ['penalty', 'Penalties'], ['goalkick', 'Goal kicks']];
+    var seen = SEEN.map(function (k) {
+      return [k[1], said.filter(function (e) { return e.kind === k[0]; }).length];
+    }).filter(function (r) { return r[1] > 0; });
+    var box = el('div', 'mb-3');
+    box.appendChild(el('div', 'section-label', 'This match'));
+    if (!rows.length && !seen.length) {
+      box.appendChild(el('div', 'small text-muted', 'Nothing for him in this game\'s data from GOAL API.'));
+      return box;
+    }
+    var grid = el('div', 'row g-3');
+    box.appendChild(grid);
+    var table = function (title, list, note) {
+      var col = el('div', 'col-md-6 col-lg-4');
+      col.appendChild(el('div', 'small fw-semibold mb-1', title));
+      var t = el('table', 'table table-sm mb-1 stats-table'), tb = el('tbody');
+      list.forEach(function (r) {
+        var tr = el('tr');
+        tr.appendChild(el('td', 'text-muted', r[0]));
+        tr.appendChild(el('td', 'text-end fw-semibold', String(r[1])));
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb);
+      col.appendChild(t);
+      if (note) col.appendChild(el('div', 'small text-muted', note));
+      grid.appendChild(col);
+    };
+    if (rows.length) table('Match stats', rows);
+    if (seen.length) table('Seen in commentary', seen, 'GOAL API\'s commentary only names some moments, so these aren\'t full counts.');
+    // his moments in order, from both
+    var KIND = { goal: 'Goal', yellow: 'Yellow card', red: 'Red card', sub: 'Substitution', attack: 'Attack', danger: 'Dangerous attack',
+                 shot: 'Shot on target', freekick: 'Free kick', penalty: 'Penalty', goalkick: 'Goal kick' };
+    var moments = goals.concat(cards, on, off, said).filter(function (e, i, all) { return all.indexOf(e) === i; })
+      .sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+    if (moments.length) {
+      var col = el('div', 'col-md-12 col-lg-4');
+      col.appendChild(el('div', 'small fw-semibold mb-1', 'His moments'));
+      var list = el('div', 'small');
+      list.style.maxHeight = '9rem';
+      list.style.overflowY = 'auto';
+      moments.forEach(function (e) {
+        var what = e.kind === 'sub' ? (his(e.player, e.side) ? 'Came on' : 'Went off') : (KIND[e.kind] || e.kind);
+        var line = el('div', 'd-flex gap-2');
+        var when = el('span', 'text-muted text-end', e.minute || '');
+        when.style.minWidth = '2.6rem';
+        line.appendChild(when);
+        line.appendChild(el('span', '', what + (e.info === 'commentary' ? '' : e.kind === 'goal' && e.score ? ' (' + e.score + ')' : '')));
+        list.appendChild(line);
+      });
+      col.appendChild(list);
+      grid.appendChild(col);
+    }
+    return box;
+  }
+
+  /**
    * The player pop-up: his season so far from GOAL API's squad list, in sections (only what it filled in):
    * Appearances, Attacking, Passing, Defending, Discipline and, for keepers, Goalkeeping.
    */
@@ -341,6 +438,11 @@
     $('playerModalSub').textContent = sub.join(' · ');
     var body = $('playerModalBody');
     body.replaceChildren();
+    var thisMatch = matchSection(p, team);   // the game on this page, once it's under way
+    if (thisMatch) {
+      body.appendChild(thisMatch);
+      body.appendChild(el('div', 'section-label', 'This season'));
+    }
     // per game / percentages, for the labels (3+ games needed)
     // what each label is judged on: [count, games] or [made, attempts], so small samples can be weighed
     var g = n('matchPlayed'), pg = function (k) { var v = n(k); return v !== null && g >= 3 ? [v, g] : null; };

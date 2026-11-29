@@ -170,3 +170,47 @@ test('Live Match: Stats and Commentary are tabs of one card; the footer note fol
   assert.ok(!$(w, 'liveNote').classList.contains('d-none'));
   assert.ok($(w, 'commentaryNote').classList.contains('d-none'));
 });
+
+test('player pop-up: This match, from the game\'s feeds and stats (accurate) and its commentary (a sample), then his season', async () => {
+  const ev = game({ result: '2–1' });
+  const fixture = { id: 'g1', gameId: '191', saved: true, status: 'FINISHED', minute: 'FT', period: 'FULL_TIME', homeScore: '2', awayScore: '1',
+    home: 'Milton Keynes Dons', away: 'Notts County', kickoff: ev.commence_time, live: false };
+  const at = (min, o) => Object.assign({ minute: min + "'", order: 100000 + min * 60, source: 'api' }, o);
+  const events = [
+    at(12, { kind: 'attack', side: 'home', player: 'A Smith', info: 'commentary' }),
+    at(20, { kind: 'danger', side: 'home', player: 'A Smith', info: 'commentary' }),
+    at(31, { kind: 'goal', side: 'home', player: 'Alex Smith', assist: 'B Jones', score: '1 - 0' }),
+    at(40, { kind: 'shot', side: 'home', player: 'A Smith', info: 'commentary' }),
+    at(55, { kind: 'yellow', side: 'home', player: 'Alex Smith' }),
+    at(70, { kind: 'sub', side: 'home', player: 'C Brown', info: 'for Alex Smith' }),
+    at(60, { kind: 'attack', side: 'away', player: 'A Smith', info: 'commentary' })   // their A Smith: not him
+  ];
+  const w = load(['football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
+    'goal-alert.js', 'match-page.js'], { html: html(ev.id), routes: {
+      '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
+      '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
+      '/api/football/teams/england_league1': { teams: [] },
+      '/api/football/live': { usage: {}, tracked: ['g1'], fixtures: [fixture] },
+      '/api/football/live/match/g1/commentary': { lines: [{ clock: '30:00', minute: "31'", sec: 101860, side: 'home', player: 'Alex Smith', kind: 'shot', text: 'shot on goal' }], updatedAt: null },
+      '/api/football/live/match/g1': { fixture, events, snapshots: [], refreshMinutes: 5,
+        stats: { final: true, rows: [], homePlayers: [{ name: 'A. Smith', shots: 4, onTarget: 2, goals: 1 }], awayPlayers: [] } }
+    } });
+  const him = { name: 'Alex Smith', position: 'Attacker', stats: { matchPlayed: '10', goals: '3' } };
+  w.TopScorers = { home: { team: 'MK Dons', squad: [him] }, away: { team: 'Notts County', squad: [] } };
+  await settle(); await settle();
+  const body = $(w, 'playerModalBody');
+  const labels = () => body.querySelectorAll('.section-label').map(x => x.textContent);
+  const q = w.document.querySelector.bind(w.document);   // (the fake DOM has no :not(): no other pop-up is open)
+  w.document.querySelector = sel => (sel.startsWith('.modal.show') ? null : q(sel));
+  // his name in the commentary opens his pop-up
+  $(w, 'commentary').querySelector('a[data-player]').click();
+  assert.deepEqual(labels(), ['This match', 'This season', 'Appearances', 'Attacking']);
+  const rows = body.querySelectorAll('tr').map(r => r.textContent);
+  assert.ok(rows.includes('Goals1 (31\')'));
+  assert.ok(rows.includes('Shots4') && rows.includes('On target2') && rows.includes('Off target2'), 'from the stats call');
+  assert.ok(rows.includes('Yellow card55\''));
+  assert.ok(rows.includes('Went off70\' for C Brown'));
+  assert.ok(rows.includes('Attacks1') && rows.includes('Dangerous attacks1') && rows.includes('Shots on target1'), 'his side only');
+  assert.match(body.textContent, /only names some moments, so these aren't full counts/);
+  assert.match(body.textContent, /His moments12'Attack20'Dangerous attack31'Goal \(1 - 0\)40'Shot on target55'Yellow card70'Went off/);
+});
