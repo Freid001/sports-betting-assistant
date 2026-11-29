@@ -100,12 +100,12 @@ test('Timeline: shots read "shot on goal" / "shot off goal", GOAL API\'s misspel
   assert.ok(r.every(x => !/target/.test(x)), 'not "on target" / "off target"');
 });
 
-test('Timeline: new lines stay lit for several seconds (the glow runs 15s and holds most of the first half of it)', () => {
+test('Timeline: new lines stay lit as long as the "+N new" badge (12s, then a fade), redraws or not', () => {
   const w = load(['football-data.js', 'commentary.js']);
   w.Commentary.render(w.document.createElement('div'), [at(1, { side: 'home', kind: 'attack', text: 'attack' })], OPTS);
   const css = w.document.getElementById('commentaryCss').textContent;
-  assert.match(css, /\.cm-new\{animation:cm-in \.5s ease-out both,cm-glow 15s/);
-  assert.match(css, /@keyframes cm-glow\{0%,45%\{/);
+  assert.match(css, /\.cm-new\{animation:cm-in \.5s ease-out both,cm-glow 14s/);
+  assert.match(css, /@keyframes cm-glow\{0%,85%\{/, 'lit for 85% of 14s: about 12 seconds');
 });
 
 test('Timeline: a line drawn without the team (a player\'s own moments) starts with a capital: "Shot on goal"', () => {
@@ -130,4 +130,22 @@ test('Settings: API usage updates on its own (every 15s while shown, and on comi
   assert.match(js, /setInterval\(function \(\) \{ if \(!document\.hidden\) usage\(\); \}, 15000\)/);
   assert.match(js, /addEventListener\('visibilitychange'/);
   assert.match(js, /Date\.now\(\) - oddsCheckedAt >= 60000/, 'The Odds API checked at most once a minute');
+});
+
+test('Timeline: a new line keeps its colour when the list is drawn again (more lines, a refresh), until 12s are up', async () => {
+  const w = load(['football-data.js', 'commentary.js']);
+  const box = w.document.createElement('div');
+  const a = at(1, { side: 'home', kind: 'attack', text: 'attack' }), b = at(2, { side: 'away', kind: 'attack', text: 'attack' }),
+    c = at(3, { side: 'home', kind: 'corner', text: 'corner' });
+  w.Commentary.render(box, [a], OPTS);
+  w.Commentary.render(box, [a, b], OPTS);   // b comes in: lit
+  const lit = () => box.querySelectorAll('.cm-line').filter(r => r.classList.contains('cm-new')).map(r => r.textContent.slice(0, 2));
+  assert.deepEqual(lit(), ["2'"]);
+  await new Promise(r => setTimeout(r, 50));
+  w.Commentary.render(box, [a, b, c], OPTS);   // c comes in too: b is still lit, carrying on (a negative delay)
+  assert.deepEqual(lit(), ["3'", "2'"]);
+  const bRow = box.querySelectorAll('.cm-line').find(r => r.textContent.startsWith("2'"));
+  assert.ok(parseInt(bRow.style.animationDelay, 10) <= -40, 'carries on from where it was: ' + bRow.style.animationDelay);
+  w.Commentary.redraw();   // a redraw (e.g. the live stats refresh): still lit
+  assert.deepEqual(lit(), ["3'", "2'"]);
 });

@@ -48,11 +48,11 @@ var Commentary = (function () {
     '.cm-away{flex-direction:row}' +
     // new since the last read: slides in (one after another), glows in the theme's colour for a few seconds, and
     // carries a NEW pill; goals, cards, shots and dangerous attacks flash three times too
-    '.cm-new{animation:cm-in .5s ease-out both,cm-glow 15s ease-out backwards}' +
-    '.cm-new.cm-danger,.cm-new.cm-goal,.cm-new.cm-shot,.cm-new.cm-yellow,.cm-new.cm-red{animation:cm-in .5s ease-out both,cm-flash .7s ease-in-out .5s 3,cm-glow 15s ease-out 2.6s backwards}' +
+    '.cm-new{animation:cm-in .5s ease-out both,cm-glow 14s ease-out backwards}' +
+    '.cm-new.cm-danger,.cm-new.cm-goal,.cm-new.cm-shot,.cm-new.cm-yellow,.cm-new.cm-red{animation:cm-in .5s ease-out both,cm-flash .7s ease-in-out .5s 3,cm-glow 14s ease-out backwards}' +
     '.cm-pill{margin-left:auto;flex-shrink:0;font-size:.6rem;font-weight:700;letter-spacing:.03em;padding:.05rem .4rem;border-radius:1rem;background:var(--theme);color:var(--theme-text);animation:cm-pill 12s ease-in forwards}' +
     '.cm-count{font-size:.7rem;font-weight:600;padding:.05rem .45rem;border-radius:1rem;background:color-mix(in srgb, var(--theme) 55%, #fff);color:#fff;animation:cm-pop .4s ease-out both,cm-pill 12s ease-in forwards}' +
-    '@keyframes cm-glow{0%,45%{background:color-mix(in srgb, var(--theme) 22%, transparent)}100%{background:transparent}}' +   // new rows: lit ~7s, then fade over ~8s
+    '@keyframes cm-glow{0%,85%{background:color-mix(in srgb, var(--theme) 22%, transparent)}100%{background:transparent}}' +   // new rows: lit 12s (like the badge), then fade
     '@keyframes cm-pill{0%,75%{opacity:1}100%{opacity:0}}' +
     '@keyframes cm-pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}' +
     '.cm-latest .cm-min::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--bs-danger);margin-right:4px;vertical-align:middle;animation:cm-blink 1.2s ease-in-out infinite}' +
@@ -216,6 +216,10 @@ var Commentary = (function () {
 
   /** "+3 new" by the card's heading for a few seconds; the NEW pills go too (also when animations are off). */
   var countTimer = null;
+  /** How long a new line stays lit (and the "+N new" badge and NEW pills stay): 12 seconds, then a 2-second fade. */
+  var LIT_MS = 12000;
+  /** When each line first came in (its key -> time), so it stays lit through redraws. */
+  var freshAt = {};
   function newCount(box, n) {
     var card = box.closest ? box.closest('.card') : null, head = card && card.querySelector('.card-header');
     if (!head) return;
@@ -230,7 +234,7 @@ var Commentary = (function () {
     countTimer = setTimeout(function () {
       badge.remove();
       box.querySelectorAll('.cm-pill').forEach(function (p) { p.remove(); });
-    }, 12000);
+    }, LIT_MS);
   }
 
   var seen = null;   // the lines already drawn (null: none yet, so the first lot doesn't animate)
@@ -252,13 +256,17 @@ var Commentary = (function () {
       box.replaceChildren(el('div', 'text-muted', opts.empty || 'No commentary yet: GOAL API starts it at kick-off.'));
       return 0;
     }
-    var first = seen === null, fresh = 0;
+    var first = seen === null, fresh = 0, now = Date.now();
     seen = seen || {};
     var list = el('div', 'cm-list' + (animationsOn() ? '' : ' cm-still'));
     lines.forEach(function (l, i) {
       var k = key(l), isNew = !first && !seen[k];
-      var row = line(l, opts, isNew, i === 0 && !!opts.live);
-      if (isNew) row.style.animationDelay = (fresh * 120) + 'ms';   // one after another, newest first
+      if (isNew) freshAt[k] = now + fresh * 120;   // one after another, newest first
+      // a new line stays lit as long as the "+N new" badge (12s), redraws or not: it carries on from where it was
+      var age = freshAt[k] !== undefined ? now - freshAt[k] : null, lit = age !== null && age < LIT_MS + 2000;
+      var row = line(l, opts, lit, i === 0 && !!opts.live);
+      if (lit) row.style.animationDelay = (-age) + 'ms';
+      if (lit && age >= LIT_MS) row.querySelectorAll('.cm-pill').forEach(function (p) { p.remove(); });
       if (isNew) fresh++;
       seen[k] = true;
       list.appendChild(row);
