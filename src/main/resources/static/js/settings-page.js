@@ -673,12 +673,13 @@
     return ' (about ' + n + ' match' + (n === 1 ? '' : 'es') + ' ' + per + ')';
   }
   function usageLevel(perMatch, allowance, low, mid, per, unit) {
-    if (!perMatch) return ['None', 'text-bg-secondary', 'Nothing used during games'];
+    if (!perMatch) return ['No Usage', 'text-bg-secondary', 'Nothing used during games'];
     if (!allowance) return null;
     var matches = Math.floor(allowance / perMatch);
     var tip = 'About ' + matches + ' followed match' + (matches === 1 ? '' : 'es') + ' ' + per + ' on your ' +
       allowance.toLocaleString() + ' ' + unit;
-    return matches >= low ? ['Low', 'text-bg-success', tip] : matches >= mid ? ['Medium', 'text-bg-warning', tip] : ['High', 'text-bg-danger', tip];
+    return matches >= low ? ['Low Usage', 'text-bg-success', tip] : matches >= mid ? ['Medium Usage', 'text-bg-warning', tip]
+      : ['High Usage', 'text-bg-danger', tip];
   }
   var limits = { goal: null, odds: null };   // each API's allowance (filled in by usage())
   /** Data Refresh: how often followed games are refreshed while on (or Off); ~2 GOAL calls each time for one game. */

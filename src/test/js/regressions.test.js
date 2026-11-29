@@ -371,3 +371,11 @@ test('Settings: each API box says how many followed matches its allowance covers
   // the Low / Medium / High badge: at the box's bottom right
   assert.match(js, /el\('div', 'd-flex justify-content-end mt-auto pt-1'\)/);
 });
+
+test('Settings: the API boxes\' badge says Low / Medium / High Usage (not just "High")', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /\['Low Usage', 'text-bg-success'/);
+  assert.match(js, /\['Medium Usage', 'text-bg-warning'/);
+  assert.match(js, /\['High Usage', 'text-bg-danger'/);
+  assert.match(js, /\['No Usage', 'text-bg-secondary'/);
+});
