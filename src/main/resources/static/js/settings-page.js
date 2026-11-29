@@ -610,18 +610,18 @@
         tr.appendChild(el('td', 'ps-0 py-0 text-nowrap', r[0]));
         var v = el('td', 'py-0 w-100' + (r[2] ? ' fw-semibold text-body' : ''), r[1]);
         tr.appendChild(v);
+        // the Per match row (the bold one): Low / Medium / High Usage on its right
+        if (r[2] && level) {
+          var cell = el('td', 'pe-0 py-0 text-end text-nowrap');
+          var b = el('span', 'badge ' + level[1], level[0]);
+          b.title = level[2];
+          cell.appendChild(b);
+          tr.appendChild(cell);
+        }
         tb.appendChild(tr);
       });
       t.appendChild(tb);
       d.appendChild(t);
-      // Low / Medium / High at the box's bottom right
-      if (level) {
-        var foot = el('div', 'd-flex justify-content-end mt-auto pt-1');
-        var b = el('span', 'badge ' + level[1], level[0]);
-        b.title = level[2];
-        foot.appendChild(b);
-        d.appendChild(foot);
-      }
       return col;
     }
     var pl = function (n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); };

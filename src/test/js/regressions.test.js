@@ -322,7 +322,7 @@ test('Settings: the Match Result tile says the total for the competitions on ("Â
 
 test('Settings: Per data refresh is just the calls (no "(score, stats, commentary)")', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /\['Per data refresh', pl\(perRefresh, 'call'\)\]/);
+  assert.match(js, /\['Per data refresh', pl\(perRefresh, 'call'\) \+/);
   assert.doesNotMatch(js, /\(score, stats/);
 });
 
@@ -368,8 +368,8 @@ test('Settings: each API box says how many followed matches its allowance covers
   assert.strictEqual(matchesPer(0, 1000, 'a day'), null);
   assert.match(js, /matchesPer\(perMatch, \(limits \|\| \{\}\)\.goal, 'a day'\)/);
   assert.match(js, /head\.appendChild\(el\('span', 'text-muted small api-matches', matches\)\)/);
-  // the Low / Medium / High badge: at the box's bottom right
-  assert.match(js, /el\('div', 'd-flex justify-content-end mt-auto pt-1'\)/);
+  // the Low / Medium / High Usage badge: on the Per match row, on the right
+  assert.match(js, /if \(r\[2\] && level\)/);
 });
 
 test('Settings: the API boxes\' badge says Low / Medium / High Usage (not just "High")', () => {
