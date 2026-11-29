@@ -391,16 +391,21 @@
     var review = matchReview(p, { goals: goals.length, assists: assists.length, shots: shots, yellows: yellows.length,
       reds: reds.length, on: on[0], off: off[0], seen: !!(shots || goals.length || assists.length || cards.length || on.length || off.length || moments.length) });
     // Match Performance and his Commentary moments side by side (a row each on a narrow screen)
+    // (both always shown: an empty one says why)
     var pair = el('div', 'row g-2');
     var half = function (node) {
-      var col = el('div', review && moments.length ? 'col-lg-6' : 'col-12');
+      var col = el('div', 'col-lg-6');
+      node.classList.add('h-100');
       col.appendChild(node);
       pair.appendChild(col);
     };
-    if (review) { review.classList.remove('mb-2'); review.classList.add('h-100'); half(review); }
-    if (moments.length) {
-      var mb = el('div', 'border rounded');
-      mb.appendChild(el('div', 'small fw-semibold px-2 pt-1 mb-1', 'Commentary moments'));
+    half(review);
+    var mb = el('div', 'border rounded');
+    mb.setAttribute('data-moments', '');
+    mb.appendChild(el('div', 'small fw-semibold px-2 pt-1 mb-1', 'Moments'));
+    if (!moments.length) {
+      mb.appendChild(el('div', 'small text-muted px-2 pb-1', 'GOAL API\'s commentary doesn\'t name him in this game.'));
+    } else {
       // drawn like the Commentary card's lines: minute, crest, face, what happened and who
       var list = el('div', 'cm-list');
       list.style.maxHeight = '14rem';
@@ -408,22 +413,30 @@
       var own = Object.assign({}, commentaryOpts, { team: function () { return ''; } });
       moments.forEach(function (l) { list.appendChild(Commentary.row(l, own)); });
       mb.appendChild(list);
-      mb.classList.add('h-100');
-      half(mb);
     }
-    if (review || moments.length) box.appendChild(pair);
+    half(mb);
+    box.appendChild(pair);
     return box;
   }
 
   /**
    * Match Performance: his game against his season so far, scaled to the minutes he played (90, or from coming on / until
-   * going off): goals, assists, shots and cards, each Good / Average / Poor, and overall. Null when his season
-   * has too little to go on (under 3 games or 180 minutes) or nothing says he played.
+   * going off): goals, assists, shots and cards, each Good / Average / Poor, and overall. Says why instead when his
+   * season has too little to go on (under 3 games) or nothing says he played.
    */
   function matchReview(p, g) {
     var st = p.stats || {}, n = function (k) { var v = parseFloat(st[k]); return isNaN(v) ? null : v; };
     var games = n('matchPlayed'), minutes = n('minutes');
-    if (!games || games < 3 || !g.seen) return null;
+    // the box is always there; without enough to go on, it says why
+    var empty = function (why) {
+      var b = el('div', 'border rounded px-2 py-1');
+      b.setAttribute('data-review', '');
+      b.appendChild(el('div', 'small fw-semibold mb-1', 'Match Performance'));
+      b.appendChild(el('div', 'small text-muted', why));
+      return b;
+    };
+    if (!g.seen) return empty('Nothing in this game\'s data says he played.');
+    if (!games || games < 3) return empty('Too few games this season to compare with (3 needed).');
     var minute = function (e) { var v = parseInt(String(e && e.minute || ''), 10); return isNaN(v) ? null : Math.min(90, v); };
     var played = g.off ? minute(g.off) : 90;
     if (g.on && minute(g.on) !== null) played = (played || 90) - minute(g.on);
@@ -438,12 +451,12 @@
     var lines = [['Goals', g.goals, usual('goals'), true], ['Assists', g.assists, usual('assists'), true],
                  ['Shots', g.shots, usual('shotsTotal'), true], ['Yellow cards', g.yellows, usual('yellowCards'), false]]
       .filter(function (l) { return l[2] !== null; });
-    if (!lines.length) return null;
+    if (!lines.length) return empty('GOAL API has no season stats for him to compare with.');
     var score = 0;
     // the season tab's labels and colours
     var LOOK = { better: ['Good', 'bg-success-subtle text-success-emphasis'], usual: ['Average', 'text-bg-light border'],
                  worse: ['Poor', 'bg-warning-subtle text-warning-emphasis'] };
-    var box = el('div', 'border rounded px-2 py-1 mb-2');
+    var box = el('div', 'border rounded px-2 py-1');
     box.setAttribute('data-review', '');
     var head = el('div', 'd-flex align-items-center gap-2 mb-1');
     head.appendChild(el('span', 'small fw-semibold', 'Match Performance'));

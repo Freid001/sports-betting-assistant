@@ -249,6 +249,9 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   assert.doesNotMatch(body.textContent, /60'Attack/, 'their A Smith');
   // a player who didn't score still has his Goals box, at 0 (and his assist)
   $(w, 'commentary').querySelectorAll('a[data-player]').find(x => x.textContent === 'B Jones').click();
+  // Match Performance and Moments are always there; without enough to go on, they say why
+  assert.match(body.querySelector('[data-review]').textContent, /^Match PerformanceGOAL API has no season stats for him to compare with\.$/);
+  assert.match(body.querySelector('[data-moments]').textContent, /^Moments8'/);
   // no picture: a circle with his initials
   assert.equal(body.querySelector('[data-initials]').textContent, 'BJ');
   assert.deepEqual(body.querySelectorAll('[data-facts] tr').map(r => r.textContent), ['PositionMidfielder', 'Games5']);
