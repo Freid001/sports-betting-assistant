@@ -40,6 +40,20 @@ class StorageServiceTest {
     }
 
     @Test
+    void theLocationIsKeptUnderFreid001AndAnOldOneIsMovedAcrossOnce() throws Exception {
+        assertThat(StorageLocation.NODE).isEqualTo("freid001/sportsbettingassistant");
+        java.util.prefs.Preferences root = prefs;   // (a throwaway place, not this computer's real one)
+        root.node("com/sportsbettingassistant").put("store.file", "C:/old/place.db");
+        java.util.prefs.Preferences now = root.node("freid001/sportsbettingassistant");
+        com.sportsbettingassistant.store.StorageLocationAccess.moveFrom(root, "com/sportsbettingassistant", now);
+        assertThat(new StorageLocation(now).saved()).isEqualTo("C:/old/place.db");
+        assertThat(root.nodeExists("com/sportsbettingassistant")).as("the old place is removed").isFalse();
+        // once moved, a later move changes nothing
+        com.sportsbettingassistant.store.StorageLocationAccess.moveFrom(root, "com/sportsbettingassistant", now);
+        assertThat(new StorageLocation(now).saved()).isEqualTo("C:/old/place.db");
+    }
+
+    @Test
     void nothingIsChosenAtFirstSoTheAppIsNotSetUp() {
         Map<String, Object> st = storage.status();
         assertThat(st.get("file")).isEqualTo(tmp.resolve("test.db").toAbsolutePath().normalize().toString());

@@ -85,7 +85,7 @@ makes `target\dist\Sports Betting Assistant-1.0.0.msi` (the version is `app.vers
 
 Started any of these ways, it opens your browser at http://localhost:8080 and puts an icon by the clock: **Open** to
 open the browser again, **Quit** to stop it. Starting it again while it's running just opens the browser. There's
-no console window, so its log goes to `%USERPROFILE%\.sports-betting-assistant\app.log`. Your data stays in the
+no console window, so its log goes to `%USERPROFILE%\.freid001\sports-betting-assistant\app.log`. Your data stays in the
 database chosen on the Settings page. `mvn spring-boot:run` still runs it the usual way (no browser, no icon).
 Add `-DskipTests` to any of these to build without running the tests. Stop a running `mvn spring-boot:run` first:
 building clears `target`.

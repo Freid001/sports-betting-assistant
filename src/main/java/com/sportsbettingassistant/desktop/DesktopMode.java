@@ -59,9 +59,12 @@ public final class DesktopMode {
         }
     }
 
-    /** Where the log goes when there's no console: ~/.sports-betting-assistant/app.log (the last run's). */
+    /**
+     * Where the log goes when there's no console: ~/.freid001/sports-betting-assistant/app.log (the last run's): under
+     * the publisher, like the registry's freid001\sportsbettingassistant, so other apps of freid001's sit beside it.
+     */
     public static Path logFile() {
-        return Path.of(System.getProperty("user.home"), ".sports-betting-assistant", "app.log");
+        return Path.of(System.getProperty("user.home"), ".freid001", "sports-betting-assistant", "app.log");
     }
 
     /** Sends everything printed (the log included) to the log file. Call before anything logs. */
