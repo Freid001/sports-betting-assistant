@@ -160,11 +160,11 @@ test('Timeline: "+N new" on the tab adds up while it isn\'t open and stays until
   const badge = () => (tab.querySelector('.cm-count') || {}).textContent;
   w.Commentary.render(box, [a], OPTS);
   w.Commentary.render(box, [a, b], OPTS);
-  assert.equal(badge(), '+1 new');
+  assert.equal(badge(), '+1');
   w.Commentary.render(box, [a, b, c, d], OPTS);
-  assert.equal(badge(), '+3 new', 'adds up while the Timeline tab isn\'t open');
+  assert.equal(badge(), '+3', 'adds up while the Timeline tab isn\'t open');
   w.tick();   // time passing (timers): still there, not seen yet
-  assert.equal(badge(), '+3 new');
+  assert.equal(badge(), '+3');
   // opened: the 3 light up now
   w.document.querySelector('[data-bs-target="#liveStats"]').classList.remove('active');
   tab.classList.add('active');
@@ -173,7 +173,7 @@ test('Timeline: "+N new" on the tab adds up while it isn\'t open and stays until
   assert.deepEqual(lit, ["4'", "3'", "2'"]);
   // while it's open, new lines show the usual "+N new" (not added to the old count)
   w.Commentary.render(box, [a, b, c, d, at(5, { side: 'away', kind: 'attack', text: 'attack' })], OPTS);
-  assert.equal(badge(), '+1 new');
+  assert.equal(badge(), '+1');
 });
 
 test('Timeline: going back to the tab doesn\'t replay a line\'s colour once it\'s done', async () => {

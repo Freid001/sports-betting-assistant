@@ -248,7 +248,7 @@ var Commentary = (function () {
       // not being looked at: the count adds up and stays until the tab is opened, and those lines light up then
       unseen += n;
       unseenKeys = unseenKeys.concat(keys || []);
-      head.appendChild(el('span', 'cm-count ms-2', '+' + unseen + ' new'));
+      head.appendChild(el('span', 'cm-count ms-2', '+' + unseen));
       if (!tab.getAttribute('data-cm-watch')) {
         tab.setAttribute('data-cm-watch', '1');
         tab.addEventListener('shown.bs.tab', function () {
@@ -268,7 +268,7 @@ var Commentary = (function () {
       return;
     }
     unseen = 0;
-    var badge = el('span', 'cm-count ms-2', '+' + n + ' new');
+    var badge = el('span', 'cm-count ms-2', '+' + n);
     head.appendChild(badge);
     countTimer = setTimeout(function () {
       badge.remove();
