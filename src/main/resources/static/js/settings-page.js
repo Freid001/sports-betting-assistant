@@ -569,10 +569,11 @@
     if (!est || est.statsCalls === undefined) return null;
     var pl = function (n) { return n + ' call' + (n === 1 ? '' : 's'); };
     var squads = (est.squads || 0) + (est.players || 0), results = est.statsCalls;
-    return [pl(est.competitions),
-            squads ? (est.squadsMax ? 'up to ' : '') + pl(squads) : '1 call per team',
-            pl(est.competitions),
-            (est.resultsMax && results ? 'up to ' : '') + pl(results)];
+    // [count, " (at most)" where it's the most it can be]: the row reads number first, the note after its name
+    return [[pl(est.competitions), ''],
+            squads ? [pl(squads), est.squadsMax ? ' (at most)' : ''] : ['1 call per team', ''],
+            [pl(est.competitions), ''],
+            [pl(results), est.resultsMax && results ? ' (at most)' : '']];
   }
 
   /** The Match Result tile: 2 credits per competition switched on, e.g. "· 10 credits" for 5. */
@@ -597,22 +598,18 @@
       col.appendChild(d);
       var head = el('div', 'd-flex align-items-baseline gap-2 mb-1');
       head.appendChild(el('span', 'fw-semibold me-auto text-body', name));
-      // on the title's right: how many followed matches the allowance covers ("About 21 matches a month")
-      if (matches) head.appendChild(el('span', 'text-muted small api-matches', matches));
+      // on the title's right: Low / Medium / High Usage (its tooltip: how many followed matches the allowance covers)
+      if (level) {
+        var b = el('span', 'badge flex-shrink-0 ' + level[1], level[0]);
+        b.title = level[2];
+        head.appendChild(b);
+      }
       d.appendChild(head);
       var t = el('table', 'table table-sm table-borderless mb-0 small'), tb = el('tbody');
       rows.forEach(function (r) {
         if (!r) return;
         var tr = el('tr');   // [text, bold]
         tr.appendChild(el('td', 'ps-0 py-0 w-100' + (r[1] ? ' fw-semibold text-body' : ''), r[0]));
-        // the row with the per match total (the bold one): Low / Medium / High Usage on its right
-        if (r[1] && level) {
-          var cell = el('td', 'pe-0 py-0 text-end text-nowrap');
-          var b = el('span', 'badge ' + level[1], level[0]);
-          b.title = level[2];
-          cell.appendChild(b);
-          tr.appendChild(cell);
-        }
         tb.appendChild(tr);
       });
       t.appendChild(tb);
@@ -630,6 +627,8 @@
       return [more + ' more match' + (more === 1 ? '' : 'es') + ' ' + perLeft,
               'About ' + n + ' followed match' + (n === 1 ? '' : 'es') + ' ' + per + ' at these settings'];
     };
+    var part = function (i) { return matchesCalls ? matchesCalls[i][0] : '–'; };
+    var note = function (i) { return matchesCalls ? matchesCalls[i][1] : ''; };
     var grid = el('div', 'row g-3');
     grid.append(
       // each row: the cost first, then what it's for ("12 credits per match result refresh"); the bold one has the
@@ -644,10 +643,11 @@
         oddsOn() ? matchesPer(oddsTotal, (limits || {}).odds, 'a month') : null, 'odds-api'),
       api('GOAL API Usage', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
         // Refresh Matches (the Football page): its four parts, as in its pop-up
-        [(matchesCalls ? matchesCalls[0] : '–') + ' per teams refresh'],
-        [(matchesCalls ? matchesCalls[1] : '–') + ' per squads refresh'],
-        [(matchesCalls ? matchesCalls[2] : '–') + ' per fixtures refresh'],
-        [(matchesCalls ? matchesCalls[3] : '–') + ' per results refresh'],
+        // "326 calls per squads refresh (at most)"
+        [part(0) + ' per teams refresh' + note(0)],
+        [part(1) + ' per squads refresh' + note(1)],
+        [part(2) + ' per fixtures refresh' + note(2)],
+        [part(3) + ' per results refresh' + note(3)],
         // the live refresh's calls, 1 more for each goal, card or sub, and a followed match's total in brackets
         [pl(perRefresh, 'call') + ' per data refresh' + (m ? ' + 1 per event (about ' + perMatch + ' per match)' : ''), true]],
         matchesPer(perMatch, (limits || {}).goal, 'a day'), 'goal-api'));

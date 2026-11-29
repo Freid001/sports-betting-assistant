@@ -322,23 +322,21 @@ test('Settings: GOAL API has Refresh Matches\' four parts as rows (teams, squads
   assert.doesNotMatch(js, /'Per matches refresh'/);
   const src = js.slice(js.indexOf('function matchesRefreshText'), js.indexOf('/** The Match Result tile'));
   const text = new Function(src + '; return matchesRefreshText;')();
-  assert.deepStrictEqual(text({ competitions: 6, squads: 10, players: 2, statsCalls: 3 }), ['6 calls', '12 calls', '6 calls', '3 calls']);
-  assert.deepStrictEqual(text({ competitions: 6, squads: 0, players: 0, statsCalls: 20, resultsMax: true }),
-    ['6 calls', '1 call per team', '6 calls', 'up to 20 calls']);
+  assert.deepStrictEqual(text({ competitions: 6, squads: 10, players: 2, statsCalls: 3 }),
+    [['6 calls', ''], ['12 calls', ''], ['6 calls', ''], ['3 calls', '']]);
+  // the most it can be: the number first, "(at most)" after (not "up to ...")
+  assert.deepStrictEqual(text({ competitions: 6, squads: 206, players: 120, statsCalls: 42, squadsMax: true, resultsMax: true }),
+    [['6 calls', ''], ['326 calls', ' (at most)'], ['6 calls', ''], ['42 calls', ' (at most)']]);
+  assert.deepStrictEqual(text({ competitions: 6, squads: 0, players: 0, statsCalls: 3 })[1], ['1 call per team', '']);
+  assert.doesNotMatch(js.slice(js.indexOf('function matchesRefreshText'), js.indexOf('/** The Match Result tile')), /'up to '/);
   assert.strictEqual(text(null), null);
 });
 
-test('Settings: each API box says how many followed matches its allowance covers, under the badge ("About 21 matches a month")', () => {
+test('Settings: each API box\'s title has the Low / Medium / High Usage badge on its right (no "About 21 matches a month")', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  const src = js.slice(js.indexOf('function matchesPer'), js.indexOf('/** " (about 3 matches a day)"'));
-  const matchesPer = new Function(src + '; return matchesPer;')();
-  assert.strictEqual(matchesPer(23, 500, 'a month'), 'About 21 matches a month');
-  assert.strictEqual(matchesPer(320, 1000, 'a day'), 'About 3 matches a day');
-  assert.strictEqual(matchesPer(0, 1000, 'a day'), null);
-  assert.match(js, /matchesPer\(perMatch, \(limits \|\| \{\}\)\.goal, 'a day'\)/);
-  assert.match(js, /head\.appendChild\(el\('span', 'text-muted small api-matches', matches\)\)/);
-  // the Low / Medium / High Usage badge: on the Per match row, on the right
-  assert.match(js, /if \(r\[1\] && level\)/);
+  assert.doesNotMatch(js, /api-matches/);
+  assert.doesNotMatch(js, /if \(r\[1\] && level\)/);
+  assert.match(js, /var b = el\('span', 'badge flex-shrink-0 ' \+ level\[1\], level\[0\]\);\s*b\.title = level\[2\];\s*head\.appendChild\(b\);/);
 });
 
 test('Settings: the API boxes\' badge says Low / Medium / High Usage (not just "High")', () => {
