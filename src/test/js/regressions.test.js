@@ -540,22 +540,13 @@ test('Settings: Delete Local Storage also clears this browser\'s remembered bits
   assert.match(js.slice(i, i + 400), /localStorage\.clear\(\)/);
 });
 
-test('Settings: Storage\'s first row is Registry: green ✓ Registered or red ✗ Not registered (tooltip: where it\'s kept)', () => {
+test('Settings: Storage\'s first row is System Registry: its key in a fixed box (none: "Not registered", red)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  const src = js.slice(js.indexOf('function storageState'), js.indexOf('function drawStorage'));
-  const storageState = new Function(src + '; return storageState;')();
-  assert.deepStrictEqual(storageState(true), ['text-success', '✓']);
-  assert.deepStrictEqual(storageState(false), ['text-danger', '✗']);
-  // "System Registry" (from the server), with its key / file under the tick
   assert.match(js, /el\('td', 'text-nowrap fw-semibold pt-2', st\.registry \|\| 'Registry'\)/);
-  // one line: ✓ then just the app's part of the key (the whole key on hover)
-  const src2 = js.slice(js.indexOf('function shortKey'), js.indexOf('function drawStorage'));
-  const shortKey = new Function(src2 + '; return shortKey;')();
-  assert.strictEqual(shortKey('HKEY_CURRENT_USER\\Software\\JavaSoft\\Prefs\\freid001\\sportsbettingassistant'), 'freid001\\sportsbettingassistant');
-  assert.strictEqual(shortKey('~/.java/.userPrefs/freid001/sportsbettingassistant/prefs.xml'), 'freid001/sportsbettingassistant');
-  // in a box that can't be edited, like the Database path, the tick before it
   assert.match(js, /keyBox\.type = 'text'; keyBox\.disabled = true;/);
   assert.match(js, /keyBox\.placeholder = 'Not registered';/);
+  assert.match(js, /\(st\.chosen \? '' : ' is-invalid'\)/);
+  assert.doesNotMatch(js, /function storageState/);   // no tick any more
   assert.ok(js.indexOf("st.registry || 'Registry'") < js.indexOf("'Database'"));
 });
 
@@ -595,7 +586,8 @@ test('Settings: the block buttons turn a little lighter on hover (not near-black
   assert.doesNotMatch(frag, /#03343e|#3a0e12/);
 });
 
-test('Settings: the System Registry tick sits on the right of its box', () => {
+test('Settings: the System Registry box is as wide as the Database box (the Save column left empty)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /group\.append\(keyBox, mark\);/);
+  assert.match(js, /var regTd = el\('td', 'w-100 pt-2'\);/);
+  assert.match(js, /reg\.appendChild\(regTd\);\s*reg\.appendChild\(el\('td'\)\);/);
 });

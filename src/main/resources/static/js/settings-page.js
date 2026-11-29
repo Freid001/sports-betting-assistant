@@ -909,15 +909,6 @@
    * (asks first: everything goes). Under it the file's size and when it last saved. A new install gets the suggested
    * Documents path and a note saying this comes first.
    */
-  /** Storage's Registry row: [text class, text] (the database's location remembered on this computer, or not). */
-  function storageState(chosen) {
-    return chosen ? ['text-success', '✓'] : ['text-danger', '✗'];
-  }
-  /** The app's own part of the key or file: "…\\Prefs\\freid001\\sportsbettingassistant" → "freid001\\sportsbettingassistant". */
-  function shortKey(k) {
-    var m = /freid001[\\/].*$/.exec(k);
-    return m ? m[0].replace(/[\\/]prefs\.xml$/, '') : k;
-  }
   function drawStorage(st) {
     var box = $('storage');
     box.replaceChildren();
@@ -933,21 +924,18 @@
     var t = el('table', 'table table-sm align-top mb-0'), tb = el('tbody'), tr = el('tr');
     // first, Registry: whether the database's location is remembered on this computer (its tooltip: where)
     // ("System Registry"), its key (Windows) or file (Mac, Linux) under it like the database's details
-    var reg = el('tr'), state = storageState(st.chosen);
+    var reg = el('tr');
     reg.appendChild(el('td', 'text-nowrap fw-semibold pt-2', st.registry || 'Registry'));
-    var regTd = el('td', 'pt-2');
-    regTd.setAttribute('colspan', '2');
-    // like the Database row: the key in a box that can't be edited (fixed), with the tick (or cross) on its right
-    var group = el('div', 'input-group input-group-sm');
-    var mark = el('span', 'input-group-text fw-semibold storage-state ' + state[0], state[1]);
-    var keyBox = el('input', 'form-control form-control-sm font-monospace');
+    var regTd = el('td', 'w-100 pt-2');   // the same width as the Database box (its Save button's column left empty)
+    // like the Database row: the key in a box that can't be edited (fixed); nothing registered: "Not registered", red
+    var keyBox = el('input', 'form-control form-control-sm font-monospace storage-state' + (st.chosen ? '' : ' is-invalid'));
     keyBox.type = 'text'; keyBox.disabled = true;
     keyBox.value = st.chosen && st.registryKey ? st.registryKey : '';
     keyBox.placeholder = 'Not registered';
     keyBox.title = st.registryKey || '';
-    group.append(keyBox, mark);
-    regTd.appendChild(group);
+    regTd.appendChild(keyBox);
     reg.appendChild(regTd);
+    reg.appendChild(el('td'));
     tb.appendChild(reg);
     tr.appendChild(el('td', 'text-nowrap fw-semibold pt-2', 'Database'));
     var input = el('input', 'form-control form-control-sm font-monospace');
