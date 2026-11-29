@@ -410,7 +410,7 @@ test('Settings: Visual is now General, with a Reset Settings button (asks first,
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
   assert.match(html, /<div class="card-header py-2 fw-semibold">General<\/div>/);
   // at the bottom of the card, like Storage's Clear Data: what it does (bullets, in a blue block), then the button
-  assert.match(html, /<li>Keeps your API keys, favourites and data<\/li><\/ul>\s*<button type="button" class="btn btn-sm btn-outline-theme mt-2" id="resetSettings"/);
+  assert.match(html, /<li>Keeps your API keys, favourites and data<\/li><\/ul>\s*<button type="button" class="btn btn-sm btn-info mt-2" id="resetSettings"/);
   assert.match(html, />Reset Default Settings<\/button>/);
   assert.doesNotMatch(html, />Visual</);
   assert.match(html, /id="resetSettings"/);
@@ -562,4 +562,12 @@ test('Settings: the Clear Data, Delete Local Storage and Reset Default Settings 
   assert.match(js, /button\.classList\.add\('mt-2'\);\s*box\.appendChild\(button\);/);
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
   assert.match(html, />Reset Default Settings<\/button><\/div><\/td>/);
+});
+
+test('Settings: each block\'s button takes its colour (info: Clear Data, Reset Default Settings; danger: Delete Local Storage)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /el\('button', 'btn btn-sm btn-info', 'Clear Data'\)/);
+  assert.match(js, /el\('button', 'btn btn-sm btn-danger', 'Delete Local Storage'\)/);
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
+  assert.match(html, /class="btn btn-sm btn-info mt-2" id="resetSettings"/);
 });

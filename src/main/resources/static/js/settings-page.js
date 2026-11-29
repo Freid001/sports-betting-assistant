@@ -971,7 +971,7 @@
     save.type = 'button';
     save.title = 'Keep everything in this file: a new file gets a copy of your data (the old one is kept), an existing one is used as it is';
     // Clear Data: empties the data but keeps the keys, settings and favourites (asks first)
-    var clear = el('button', 'btn btn-sm btn-outline-theme', 'Clear Data');
+    var clear = el('button', 'btn btn-sm btn-info', 'Clear Data');   // the colour of its (blue, info) block
     clear.type = 'button';
     clear.title = 'Empties matches, odds, stats and live data but keeps your keys, settings and favourites (asks first)';
     clear.disabled = !st.chosen;
