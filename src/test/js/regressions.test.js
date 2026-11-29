@@ -474,11 +474,15 @@ test('Settings: the Clear Data, Delete and Reset pop-ups: the page\'s block on t
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
   const modal = function (id) { const i = html.indexOf('id="' + id + '"'); return html.slice(i, html.indexOf('modal-footer', i)); };
   const order = function (m, a, b) { assert.ok(m.indexOf(a) >= 0 && m.indexOf(a) < m.indexOf(b), a + ' before ' + b); };
-  order(modal('clearData'), '>Clear your data</div>', '<div class="fw-semibold text-body">Clears</div>');
+  order(modal('clearData'), '>Clears matches, odds and stats</li>', '<div class="fw-semibold text-body">Clears</div>');
   order(modal('clearData'), '>Clears</div>', '>Keeps</div>');
-  order(modal('resetSettingsModal'), '>Reset your settings</div>', '<div class="fw-semibold text-body">Resets</div>');
+  order(modal('resetSettingsModal'), '>Puts every setting back to the defaults</li>', '<div class="fw-semibold text-body">Resets</div>');
   order(modal('resetSettingsModal'), '>Resets</div>', '>Keeps</div>');
-  order(modal('deleteData'), '>Delete your local storage</div>', '<div class="fw-semibold text-body">Deletes</div>');
+  order(modal('deleteData'), '>Deletes everything, including your API keys</li>', '<div class="fw-semibold text-body">Deletes</div>');
+  // the blocks in the pop-ups have no title (the pop-up's own title says it)
+  ['Clear your data', 'Reset your settings', 'Delete your local storage'].forEach(function (t) {
+    ['clearData', 'resetSettingsModal', 'deleteData'].forEach(function (id) { assert.ok(modal(id).indexOf('>' + t + '</div>') < 0, id + ': ' + t); });
+  });
   order(modal('deleteData'), '>Deletes</div>', 'id="deleteDataConfirm"');
   assert.match(modal('deleteData'), /<li class="fw-semibold">This can't be undone!<\/li>/);
   assert.match(modal('deleteData'), /id="deleteDataFile"/);
