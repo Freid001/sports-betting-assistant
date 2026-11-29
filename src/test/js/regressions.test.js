@@ -298,12 +298,6 @@ test('Settings: the Match Result tile says the total for the competitions on ("�
   assert.strictEqual(note(null), '· 2 credits per competition');
 });
 
-test('Settings: Per data refresh is just the calls (no "(score, stats, commentary)")', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /\['Per data refresh', pl\(perRefresh, 'call'\) \+/);
-  assert.doesNotMatch(js, /\(score, stats/);
-});
-
 test('Settings: the Data Refresh and Commentary notes keep a short call count, like the Markets tiles ("· 0 calls")', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.doesNotMatch(js, /GOAL API calls? per refresh/);
@@ -320,19 +314,10 @@ test('Settings: no "Pick any." in the notes', () => {
   assert.doesNotMatch(html, /Pick any\./);
 });
 
-test('Settings: Per match result refresh, Per extra markets refresh and Per bet window rows, just the credits', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /\['Per bet window', pl\(odds, 'credit'\) \+/);
-  assert.match(js, /\['Per match result refresh', competitions \? pl\(2 \* competitions, 'credit'\)/);
-  assert.match(js, /\['Per extra markets refresh', /);
-  assert.doesNotMatch(js, /'Per odds refresh'/);
-  assert.doesNotMatch(js, /' match result \+ '/);
-});
-
 test('Settings: GOAL API has Refresh Matches\' four parts as rows (teams, squads, fixtures, results), like its pop-up', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  ['Per teams refresh', 'Per squads refresh', 'Per fixtures refresh', 'Per results refresh'].forEach(function (r) {
-    assert.ok(js.indexOf("['" + r + "'") >= 0, r);
+  ['per teams refresh', 'per squads refresh', 'per fixtures refresh', 'per results refresh'].forEach(function (r) {
+    assert.ok(js.indexOf("' " + r + "'") >= 0, r);
   });
   assert.doesNotMatch(js, /'Per matches refresh'/);
   const src = js.slice(js.indexOf('function matchesRefreshText'), js.indexOf('/** The Match Result tile'));
@@ -353,7 +338,7 @@ test('Settings: each API box says how many followed matches its allowance covers
   assert.match(js, /matchesPer\(perMatch, \(limits \|\| \{\}\)\.goal, 'a day'\)/);
   assert.match(js, /head\.appendChild\(el\('span', 'text-muted small api-matches', matches\)\)/);
   // the Low / Medium / High Usage badge: on the Per match row, on the right
-  assert.match(js, /if \(r\[2\] && level\)/);
+  assert.match(js, /if \(r\[1\] && level\)/);
 });
 
 test('Settings: the API boxes\' badge says Low / Medium / High Usage (not just "High")', () => {
@@ -364,12 +349,6 @@ test('Settings: the API boxes\' badge says Low / Medium / High Usage (not just "
   // with Data Refresh off it's only the live usage that's none: the refreshes still use calls / credits
   assert.match(js, /\['No Live Usage', 'text-bg-secondary'/);
   assert.doesNotMatch(js, /'No Usage'/);
-});
-
-test('Settings: Per data refresh and Per event are one line ("3 calls + 1 call per event (goal, card, sub etc.)")', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /\['Per data refresh', pl\(perRefresh, 'call'\) \+ \(m \? ' \+ 1 call per event \(about ' \+ perMatch \+ ' per match\)' : ''\), true\]/);
-  assert.doesNotMatch(js, /\['Per event'/);
 });
 
 test('Settings: no separate Per match rows: the match total is in brackets on Per bet window / Per data refresh', () => {
@@ -384,7 +363,13 @@ test('Settings: each competition button says how many teams it has ("Premier Lea
   assert.match(js, /if \(c\.teams\) label\.appendChild\(el\('span', 'small opacity-75 ms-1', c\.teams \+ ' teams'\)\)/);
 });
 
-test('Settings: Per extra markets refresh is the total: ticked markets × favourite teams\' upcoming matches', () => {
+test('Settings: the API usage rows read cost first ("12 credits per match result refresh"); boxes titled "... Usage"', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /\['Per extra markets refresh', pl\(preMatchScope === 'off' \? 0 : pre \* preMatchFavGames, 'credit'\)\]/);
+  assert.match(js, /\+ ' per match result refresh'\]/);
+  assert.match(js, /\[pl\(preMatchScope === 'off' \? 0 : pre \* preMatchFavGames, 'credit'\) \+ ' per extra markets refresh'\]/);
+  assert.match(js, /\[pl\(odds, 'credit'\) \+ ' per bet window' \+ \(oddsTotal \? ' \(' \+ oddsTotal \+ ' per match\)' : ''\), true\]/);
+  assert.match(js, /\[pl\(perRefresh, 'call'\) \+ ' per data refresh' \+ \(m \? ' \+ 1 call per event \(about ' \+ perMatch \+ ' per match\)' : ''\), true\]/);
+  assert.doesNotMatch(js, /\['Per /);
+  assert.match(js, /api\('The Odds API Usage'/);
+  assert.match(js, /api\('GOAL API Usage'/);
 });

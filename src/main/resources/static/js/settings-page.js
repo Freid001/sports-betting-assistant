@@ -605,12 +605,10 @@
       var t = el('table', 'table table-sm table-borderless mb-0 small'), tb = el('tbody');
       rows.forEach(function (r) {
         if (!r) return;
-        var tr = el('tr');
-        tr.appendChild(el('td', 'ps-0 py-0 text-nowrap', r[0]));
-        var v = el('td', 'py-0 w-100' + (r[2] ? ' fw-semibold text-body' : ''), r[1]);
-        tr.appendChild(v);
+        var tr = el('tr');   // [text, bold]
+        tr.appendChild(el('td', 'ps-0 py-0 w-100' + (r[1] ? ' fw-semibold text-body' : ''), r[0]));
         // the row with the per match total (the bold one): Low / Medium / High Usage on its right
-        if (r[2] && level) {
+        if (r[1] && level) {
           var cell = el('td', 'pe-0 py-0 text-end text-nowrap');
           var b = el('span', 'badge ' + level[1], level[0]);
           b.title = level[2];
@@ -633,30 +631,25 @@
     };
     var grid = el('div', 'row g-3');
     grid.append(
-      api('The Odds API', usageLevel(oddsTotal, (limits || {}).odds, 60, 25, 'a month', 'credits'), !oddsOn()
-        ? [['Bookmaker', 'Off · no odds fetched'], ['Per match', '0 credits', true]] : [
-        // Refresh Odds' extra markets: for every match, favourite teams' matches only, or none
-        // Refresh Odds: the match result (2 credits per competition, shared by all its matches: needed for the game's
-        // odds at all, and for its bet windows), plus the extra markets for a favourite team's match
-        // "67 credits (10 match results + 57 favourites' extra markets)": 2 per competition, plus each ticked extra
-        // market for each favourite team's upcoming match; just "10 credits (match results)" without extras
-        // Refresh Odds' two parts, like Refresh Matches' in the GOAL API box: the match result (2 per competition) and
-        // the extra markets for favourite teams' matches (1 per ticked market per match; the rate until any are saved)
-        ['Per match result refresh', competitions ? pl(2 * competitions, 'credit') : '2 credits per competition'],
-        // the total: each ticked market for each favourite team's upcoming match ("57 credits" = 3 × 19); none saved
-        // (after Clear Data, before Refresh Matches): 0, as a Refresh Odds then fetches no extra markets
-        ['Per extra markets refresh', pl(preMatchScope === 'off' ? 0 : pre * preMatchFavGames, 'credit')],
-        // one bet window, and a followed match's total in brackets: "5 credits (23 per match)"
-        ['Per bet window', pl(odds, 'credit') + (oddsTotal ? ' (' + oddsTotal + ' per match)' : ''), true]], oddsOn() ? matchesPer(oddsTotal, (limits || {}).odds, 'a month') : null),
-      api('GOAL API', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
+      // each row: the cost first, then what it's for ("12 credits per match result refresh"); the bold one has the
+      // per match total in brackets and the Low / Medium / High Usage badge
+      api('The Odds API Usage', usageLevel(oddsTotal, (limits || {}).odds, 60, 25, 'a month', 'credits'), !oddsOn()
+        ? [['No odds fetched (Bookmaker: Off)', true]] : [
+        // Refresh Odds: the match result (2 credits per competition, shared by all its matches) and the extra markets
+        // for favourite teams' upcoming matches (1 per ticked market per match: 0 until any are saved)
+        [(competitions ? pl(2 * competitions, 'credit') : '2 credits per competition,') + ' per match result refresh'],
+        [pl(preMatchScope === 'off' ? 0 : pre * preMatchFavGames, 'credit') + ' per extra markets refresh'],
+        [pl(odds, 'credit') + ' per bet window' + (oddsTotal ? ' (' + oddsTotal + ' per match)' : ''), true]],
+        oddsOn() ? matchesPer(oddsTotal, (limits || {}).odds, 'a month') : null),
+      api('GOAL API Usage', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
         // Refresh Matches (the Football page): its four parts, as in its pop-up
-        ['Per teams refresh', matchesCalls ? matchesCalls[0] : '–'],
-        ['Per squads refresh', matchesCalls ? matchesCalls[1] : '–'],
-        ['Per fixtures refresh', matchesCalls ? matchesCalls[2] : '–'],
-        ['Per results refresh', matchesCalls ? matchesCalls[3] : '–'],
-        // one line: the refresh's calls, and 1 more for each goal, card or sub it finds
-        // and a followed match's total in brackets: "2 calls + 1 call per event (about 230 per match)"
-        ['Per data refresh', pl(perRefresh, 'call') + (m ? ' + 1 call per event (about ' + perMatch + ' per match)' : ''), true]], matchesPer(perMatch, (limits || {}).goal, 'a day')));
+        [(matchesCalls ? matchesCalls[0] : '–') + ' per teams refresh'],
+        [(matchesCalls ? matchesCalls[1] : '–') + ' per squads refresh'],
+        [(matchesCalls ? matchesCalls[2] : '–') + ' per fixtures refresh'],
+        [(matchesCalls ? matchesCalls[3] : '–') + ' per results refresh'],
+        // the live refresh's calls, 1 more for each goal, card or sub, and a followed match's total in brackets
+        [pl(perRefresh, 'call') + ' per data refresh' + (m ? ' + 1 call per event (about ' + perMatch + ' per match)' : ''), true]],
+        matchesPer(perMatch, (limits || {}).goal, 'a day')));
     // under each key's usage bar: how many more followed matches what's left covers (and how many the whole allowance)
     drawBar('odds-api', actual.odds, many(oddsTotal, (limits || {}).odds, 'a month', actual.odds, 'this month'));
     drawBar('goal-api', actual.goal, many(perMatch, (limits || {}).goal, 'a day', actual.goal, 'today'));
