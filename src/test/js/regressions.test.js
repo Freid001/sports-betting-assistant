@@ -20,6 +20,12 @@ test('match page: the Live Match card has exactly two tabs, Stats and Timeline (
   assert.deepEqual(tabs, ['Stats', 'Timeline']);
 });
 
+test('match page: the live card is called just "Live"', () => {
+  const html = template('football-match.html');
+  const card = html.slice(html.indexOf('id="liveCard"'), html.indexOf('</span>', html.indexOf('id="liveCard"')));
+  assert.match(card, />Live$/);
+});
+
 test('match page: the Prediction card has no Rest of game tab', () => {
   assert.doesNotMatch(template('football-match.html'), /Rest of game/);
 });
