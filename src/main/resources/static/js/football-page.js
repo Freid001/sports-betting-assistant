@@ -402,12 +402,11 @@
       F.usageBox($('confirmStatus'), Object.assign({}, usage, { cost: cost, costText: costText(cost) }));
     };
     var tick = function (key) { return function (on) { choice[key] = on; redraw(); }; };
-    var parts = [{ key: 'matches', always: true, title: 'Upcoming Matches', text: 'Fixtures for the next 30 days, in every competition.', cost: '2 calls per competition' },
+    var parts = [{ key: 'matches', always: true, title: 'Upcoming Matches', text: 'Fetch the fixtures for the next 30 days.', cost: '2 calls per competition' },
        { key: 'results', checked: choice.results, onChange: tick('results'), title: 'Results',
-         text: 'New finished games\' scores, the league table and top scorers, for competitions with games coming up.', cost: '3 calls per competition' },
+         text: 'Fetch FT game scores, the league table and top scorers.', cost: '3 calls per competition' },
        { key: 'squads', checked: choice.squads, onChange: tick('squads'), title: 'Squads',
-         text: 'Players and their season stats, for teams playing within 2 weeks, plus any top scorer GOAL API leaves out ' +
-           'of his team\'s squad, looked up by name (every 3 days).', cost: '1 call per team' }];
+         text: 'Fetch each team\'s players and their season stats.', cost: '1 call per team' }];
     confirmRefresh('Refresh Matches',
       null,
       parts,
