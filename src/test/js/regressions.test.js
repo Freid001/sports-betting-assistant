@@ -394,13 +394,13 @@ test('Settings: each API\'s ⓘ (what it\'s for, plans, getting a key) is on its
   assert.doesNotMatch(row, /name\.appendChild\(info\)/);
 });
 
-test('Settings: the usage bar is green (under half used), yellow (half+), red (90%+), black (all used)', () => {
+test('Settings: the usage bar is green, yellow at 75%+, red at 90%+ (all used: a full red bar)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   const src = js.slice(js.indexOf('function barColour'), js.indexOf('function bar('));
   const barColour = new Function(src + '; return barColour;')();
   assert.strictEqual(barColour(30), 'bg-success');
-  assert.strictEqual(barColour(50), 'bg-warning');
-  assert.strictEqual(barColour(64), 'bg-warning');
+  assert.strictEqual(barColour(64), 'bg-success');
+  assert.strictEqual(barColour(75), 'bg-warning');
   assert.strictEqual(barColour(95), 'bg-danger');
-  assert.strictEqual(barColour(100), 'bg-dark');
+  assert.strictEqual(barColour(100), 'bg-danger');
 });

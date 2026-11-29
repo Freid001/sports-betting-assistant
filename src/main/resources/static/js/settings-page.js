@@ -194,11 +194,11 @@
    * API's figures come from its free sports list). Theme colour, orange past 75% used, red past 90%.
    */
   /**
-   * The usage bar's colour by how much is used: green (plenty left, under half), yellow (half or more), red (90% or
-   * more: nearly gone), black (all of it used).
+   * The usage bar's colour by how much is used, at GitHub's budget alert points (75%, 90%): green (plenty left),
+   * yellow (75% or more), red (90% or more, and a full red bar once it's all used).
    */
   function barColour(pct) {
-    return pct >= 100 ? 'bg-dark' : pct >= 90 ? 'bg-danger' : pct >= 50 ? 'bg-warning' : 'bg-success';
+    return pct >= 90 ? 'bg-danger' : pct >= 75 ? 'bg-warning' : 'bg-success';
   }
   function bar(box, used, limit, text, right) {
     box.replaceChildren();
