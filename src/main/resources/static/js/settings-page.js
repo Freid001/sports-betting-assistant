@@ -535,7 +535,7 @@
         // Refresh Odds: the match result (2 credits per competition, shared by all its matches: needed for the game's
         // odds at all, and for its bet windows), plus the extra markets for a favourite team's match
         ['Before kick-off', (preMatchBasic ? '2 credits per competition (match result and main goals line, shared by its matches)'
-          : 'Match result off: no odds for the game') +
+          : '0 credits') +
           (preMatchScope !== 'off' && pre ? ' + ' + pl(pre, 'credit') + ' (' + pl(pre, 'extra market') + ', favourite teams only)' : '')],
         // "4 windows × 4 credits (1 match result + 3 extra markets)"
         ['Bet windows', pl(windows, 'window') + ' × ' + pl(odds, 'credit') +

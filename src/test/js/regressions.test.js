@@ -246,3 +246,9 @@ test('Settings: the bet windows\' cost counts the extra markets only with Extra 
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.match(js, /var ticked = opts\.scope === 'off' \? \[\] : rows\.filter/);
 });
+
+test('Settings: "Before kick-off" just says 0 credits when the match result is off', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.doesNotMatch(js, /Match result off: no odds for the game/);
+  assert.match(js, /: '0 credits'\) \+/);
+});
