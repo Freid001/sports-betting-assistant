@@ -324,9 +324,9 @@ test('Settings: GOAL API has Refresh Matches\' four parts as rows (teams, squads
   const text = new Function(src + '; return matchesRefreshText;')();
   assert.deepStrictEqual(text({ competitions: 6, squads: 10, players: 2, statsCalls: 3 }),
     [['6 calls', ''], ['12 calls', ''], ['6 calls', ''], ['3 calls', '']]);
-  // the most it can be: the number first, "(at most)" after (not "up to ...")
+  // the most it can be: the number first, "(max)" after (not "up to ...")
   assert.deepStrictEqual(text({ competitions: 6, squads: 206, players: 120, statsCalls: 42, squadsMax: true, resultsMax: true }),
-    [['6 calls', ''], ['326 calls', ' (at most)'], ['6 calls', ''], ['42 calls', ' (at most)']]);
+    [['6 calls', ''], ['326 calls', ' (max)'], ['6 calls', ''], ['42 calls', ' (max)']]);
   assert.deepStrictEqual(text({ competitions: 6, squads: 0, players: 0, statsCalls: 3 })[1], ['1 call per team', '']);
   assert.doesNotMatch(js.slice(js.indexOf('function matchesRefreshText'), js.indexOf('/** The Match Result tile')), /'up to '/);
   assert.strictEqual(text(null), null);
@@ -384,4 +384,11 @@ test('Settings: each API\'s usage bar is at the bottom of its usage box (not und
   assert.doesNotMatch(js, /used\.id = 'usage-' \+ k\.name/);
   // the boxes are on the page before their bars are drawn
   assert.ok(js.indexOf('box.replaceChildren(grid);') < js.indexOf("drawBar('odds-api', actual.odds, many("));
+});
+
+test('Settings: each API\'s ⓘ (what it\'s for, plans, getting a key) is on its usage box\'s title, not the key row', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /if \(keyInfo\[barId\]\) title\.appendChild\(infoButton\(keyInfo\[barId\]\)\)/);
+  const row = js.slice(js.indexOf('function keyRow'), js.indexOf('function keyRow') + 600);
+  assert.doesNotMatch(row, /name\.appendChild\(info\)/);
 });

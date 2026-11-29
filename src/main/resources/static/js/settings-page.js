@@ -74,16 +74,23 @@
     bootstrap.Modal.getOrCreateInstance($('apiInfo')).show();
   }
 
-  function keyRow(k) {
-    var tr = el('tr');
-    // the API's name (level with the key box) and ⓘ: what it's for, its plans, Request API Key
-    var name = el('td', 'text-nowrap fw-semibold pt-2', k.label);
+  /** ⓘ: what the API's for, its plans, Request API Key (on its usage box's title). */
+  function infoButton(k) {
     var info = el('button', 'btn btn-link p-0 ms-1 align-baseline text-muted');
     info.type = 'button'; info.title = 'What it\'s used for, plans and how to get a key';
     info.setAttribute('aria-label', info.title);
     info.appendChild(icon(INFO_ICON));
     info.onclick = function () { showInfo(k); };
-    name.appendChild(info);
+    return info;
+  }
+  var keyInfo = {};   // each API's key details by name ('odds-api', 'goal-api'), for its ⓘ
+
+  function keyRow(k) {
+    var tr = el('tr');
+    keyInfo[k.name] = k;
+    if (typeof liveUsage === 'function') liveUsage();   // its usage box gets its ⓘ
+    // the API's name (level with the key box); its ⓘ is on its usage box
+    var name = el('td', 'text-nowrap fw-semibold pt-2', k.label);
     tr.appendChild(name);
 
     // the key, masked like a password; Show reveals it
@@ -569,11 +576,11 @@
     if (!est || est.statsCalls === undefined) return null;
     var pl = function (n) { return n + ' call' + (n === 1 ? '' : 's'); };
     var squads = (est.squads || 0) + (est.players || 0), results = est.statsCalls;
-    // [count, " (at most)" where it's the most it can be]: the row reads number first, the note after its name
+    // [count, " (max)" where it's the most it can be]: the row reads number first, the note after its name
     return [[pl(est.competitions), ''],
-            squads ? [pl(squads), est.squadsMax ? ' (at most)' : ''] : ['1 call per team', ''],
+            squads ? [pl(squads), est.squadsMax ? ' (max)' : ''] : ['1 call per team', ''],
             [pl(est.competitions), ''],
-            [pl(results), est.resultsMax && results ? ' (at most)' : '']];
+            [pl(results), est.resultsMax && results ? ' (max)' : '']];
   }
 
   /** The Match Result tile: 2 credits per competition switched on, e.g. "· 10 credits" for 5. */
@@ -597,7 +604,9 @@
       var d = el('div', 'border rounded px-2 py-1 h-100 d-flex flex-column');   // a box, like the Extra Markets tiles
       col.appendChild(d);
       var head = el('div', 'd-flex align-items-baseline gap-2 mb-1');
-      head.appendChild(el('span', 'fw-semibold me-auto text-body', name));
+      var title = el('span', 'fw-semibold me-auto text-body', name);
+      if (keyInfo[barId]) title.appendChild(infoButton(keyInfo[barId]));   // ⓘ: what it's for, plans, getting a key
+      head.appendChild(title);
       // on the title's right: Low / Medium / High Usage (its tooltip: how many followed matches the allowance covers)
       if (level) {
         var b = el('span', 'badge flex-shrink-0 ' + level[1], level[0]);
@@ -643,7 +652,7 @@
         oddsOn() ? matchesPer(oddsTotal, (limits || {}).odds, 'a month') : null, 'odds-api'),
       api('GOAL API Usage', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
         // Refresh Matches (the Football page): its four parts, as in its pop-up
-        // "326 calls per squads refresh (at most)"
+        // "326 calls per squads refresh (max)"
         [part(0) + ' per teams refresh' + note(0)],
         [part(1) + ' per squads refresh' + note(1)],
         [part(2) + ' per fixtures refresh' + note(2)],
