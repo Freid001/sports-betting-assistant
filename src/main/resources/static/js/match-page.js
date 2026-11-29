@@ -461,23 +461,27 @@
         ['Goals conceded', n('goalsConceded'), 'conceded', pg('goalsConceded')]]]);
     }
     var any = false;
-    var grid = el('div', 'row g-3');   // sections side by side (three columns), so it fits without scrolling
+    // the sections packed in columns (a short one under a long one, not a row each), so it fits without scrolling
+    var grid = el('div');
+    grid.style.columnWidth = '15rem';
+    grid.style.columnGap = '.75rem';
     season.appendChild(grid);
     sections.forEach(function (sec) {
       var rows = sec[1].filter(function (r) { return r[1] !== null && r[1] !== undefined && r[1] !== ''; });
       if (!rows.length) return;
       any = true;
-      var col = el('div', 'col-md-6 col-lg-4');   // three columns on a wide screen
+      var col = el('div', 'mb-2');
+      col.style.breakInside = 'avoid';   // a section isn't split over two columns
       grid.appendChild(col);
-      var card = el('div', 'border rounded px-2 pt-1 h-100');   // each section a box, like the other pop-ups
+      var card = el('div', 'border rounded px-2 pt-1');   // each section a box, like the other pop-ups
       col.appendChild(card);
       card.appendChild(el('div', 'small fw-semibold mb-1', sec[0]));
       card.setAttribute('data-section', sec[0]);
       var t = el('table', 'table table-sm mb-1 stats-table'), tb = el('tbody');
       rows.forEach(function (r) {
         var tr = el('tr');
-        tr.appendChild(el('td', 'text-muted', r[0]));
-        tr.appendChild(el('td', 'text-end fw-semibold', String(r[1])));
+        tr.appendChild(el('td', 'text-muted text-nowrap', r[0]));   // one line a stat
+        tr.appendChild(el('td', 'text-end fw-semibold text-nowrap', String(r[1])));
         var grade = r[2] ? statGrade(r[2], r[3], pos) : null;   // Exceptional ... Very Poor, for his position
         var gc = el('td', 'text-end');
         if (grade) {
@@ -493,7 +497,8 @@
     });
     if (url) {
       // centred in its column, in Bootstrap's thumbnail frame, with his name and number under it
-      var spot = el('div', 'col-md-6 col-lg-4 ms-auto d-flex flex-column justify-content-center align-items-center py-2');
+      var spot = el('div', 'd-flex flex-column justify-content-center align-items-center py-2');
+      spot.style.breakInside = 'avoid';
       var img = el('img', 'img-thumbnail shadow-sm');
       img.src = url; img.alt = p.name; img.width = 150; img.height = 150;
       img.style.objectFit = 'cover';
