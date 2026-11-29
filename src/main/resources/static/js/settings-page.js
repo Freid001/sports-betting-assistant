@@ -554,13 +554,6 @@
    * Odds API: credits per bet window × bet windows. GOAL API: calls per data refresh (score and stats, plus the
    * commentary) and about how many a match (as the notes above work them out), plus 1 per event.
    */
-  /** "69 credits": the match result (2 per competition) plus the favourites' extra markets; from the competitions on and the extras' credits. */
-  function beforeKickOff(comps, extras) {
-    if (!comps) return '2 credits per competition' + (extras ? ' + ' + extras + ' favourites\' extra markets' : '');
-    var total = 2 * comps + extras;   // (the Markets tiles have the split)
-    return total + ' credit' + (total === 1 ? '' : 's');
-  }
-
   /**
    * Refresh Matches' GOAL API calls, as the Football page's pop-up works them out (teams, squads, fixtures, results):
    * "Up to " where it's the most it can be. Null until known (or an older server).
@@ -650,7 +643,11 @@
         // odds at all, and for its bet windows), plus the extra markets for a favourite team's match
         // "67 credits (10 match results + 57 favourites' extra markets)": 2 per competition, plus each ticked extra
         // market for each favourite team's upcoming match; just "10 credits (match results)" without extras
-        ['Per odds refresh', beforeKickOff(competitions, preMatchScope !== 'off' && preMatchFavGames ? pre * preMatchFavGames : 0)],
+        // Refresh Odds' two parts, like Refresh Matches' in the GOAL API box: the match result (2 per competition) and
+        // the extra markets for favourite teams' matches (1 per ticked market per match; the rate until any are saved)
+        ['Per match result refresh', competitions ? pl(2 * competitions, 'credit') : '2 credits per competition'],
+        ['Per extra markets refresh', preMatchScope === 'off' || !pre ? '0 credits'
+          : preMatchFavGames ? pl(pre * preMatchFavGames, 'credit') : pl(pre, 'credit') + ' per match'],
         // one bet window, and a followed match's total in brackets: "5 credits (23 per match)"
         ['Per bet window', pl(odds, 'credit') + (oddsTotal ? ' (' + oddsTotal + ' per match)' : ''), true]], oddsOn() ? matchesPer(oddsTotal, (limits || {}).odds, 'a month') : null),
       api('GOAL API', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [

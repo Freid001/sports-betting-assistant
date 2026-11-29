@@ -236,12 +236,6 @@ test('Settings: Extra Markets is On / Off (On: favourite teams\' matches and gam
   assert.doesNotMatch(js, /All Matches/);
 });
 
-test('Settings: "Before kick-off" counts Refresh Odds\' match result (2 credits per competition), not 0 when extra markets are off', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.doesNotMatch(js, /0 credits \(extra markets off\)/);
-  assert.match(js, /beforeKickOff\(competitions, /);   // 2 per competition: see the "67 credits" test
-});
-
 test('Settings: the bet windows\' cost counts the extra markets only with Extra Markets On (Off: the match result only)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.match(js, /var ticked = opts\.scope === 'off' \? \[\] : rows\.filter/);
@@ -253,12 +247,6 @@ test('Settings: Home / Draw / Away is always ticked and greyed (no "0 credits" f
   assert.doesNotMatch(js, /!preMatchBasic \? '0 credits'/);
   assert.match(js, /'Always fetched: who wins[^']*', true\);\s*result\.note\.textContent = matchMarketsNote\(\);\s*result\.cb\.disabled = true;/);
   assert.doesNotMatch(js, /result\.cb\.disabled = !oddsOn\(\)/);
-});
-
-test('Settings: "Before kick-off" extras are the exact total: extra markets × favourite teams\' matches, "(favourite teams)"', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /preMatchFavGames \? pre \* preMatchFavGames : 0/);
-  assert.doesNotMatch(js, /favourite teams only\)'/);
 });
 
 test('Settings: a Favourite Teams row under Extra Markets, dimmed while it is Off (chips with ×, Edit opens the Favourites pop-up)', () => {
@@ -301,14 +289,6 @@ test('Settings: each extra market tile says its total: 1 credit per favourite te
   assert.doesNotMatch(js, /1 credit per match' \+ \(live/);
 });
 
-test('Settings: Before kick-off is one total with the split, e.g. "67 credits (10 match results + 57 favourites\' extra markets)"', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  const src = js.slice(js.indexOf('function beforeKickOff'), js.indexOf('function liveUsage'));
-  const beforeKickOff = new Function(src + '; return beforeKickOff;')();
-  assert.strictEqual(beforeKickOff(6, 57), '69 credits');   // just the total: the Markets tiles have the split
-  assert.strictEqual(beforeKickOff(6, 0), '12 credits');
-});
-
 test('Settings: the Home / Draw / Away tile is called Match Result (and the bet windows say "1 match result")', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.match(js, /tick\('matchResult', 'Match Result',/);
@@ -344,10 +324,12 @@ test('Settings: no "Pick any." in the notes', () => {
   assert.doesNotMatch(html, /Pick any\./);
 });
 
-test('Settings: Per odds refresh and Per bet window rows, just the credits (no breakdown)', () => {
+test('Settings: Per match result refresh, Per extra markets refresh and Per bet window rows, just the credits', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.match(js, /\['Per bet window', pl\(odds, 'credit'\) \+/);
-  assert.match(js, /\['Per odds refresh', beforeKickOff\(/);
+  assert.match(js, /\['Per match result refresh', competitions \? pl\(2 \* competitions, 'credit'\)/);
+  assert.match(js, /\['Per extra markets refresh', /);
+  assert.doesNotMatch(js, /'Per odds refresh'/);
   assert.doesNotMatch(js, /' match result \+ '/);
 });
 
