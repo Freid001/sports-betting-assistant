@@ -193,6 +193,13 @@
    * Usage bars under the keys, from what each API reported on its last answer (no calls for GOAL API; The Odds
    * API's figures come from its free sports list). Theme colour, orange past 75% used, red past 90%.
    */
+  /**
+   * The usage bar's colour by how much is used: green (plenty left, under half), yellow (half or more), red (90% or
+   * more: nearly gone), black (all of it used).
+   */
+  function barColour(pct) {
+    return pct >= 100 ? 'bg-dark' : pct >= 90 ? 'bg-danger' : pct >= 50 ? 'bg-warning' : 'bg-success';
+  }
   function bar(box, used, limit, text, right) {
     box.replaceChildren();
     if (!(limit > 0) || used === null || isNaN(used)) {
@@ -204,9 +211,8 @@
     outer.style.height = '.4rem';
     outer.setAttribute('role', 'progressbar');
     outer.setAttribute('aria-valuenow', String(Math.round(pct)));
-    var inner = el('div', 'progress-bar' + (pct > 90 ? ' bg-danger' : pct > 75 ? ' bg-warning' : ''));
+    var inner = el('div', 'progress-bar ' + barColour(pct));
     inner.style.width = pct + '%';
-    if (pct <= 75) inner.style.background = 'var(--theme)';
     outer.appendChild(inner);
     // under it: the usage on the left; on the right (if given) how many more matches it covers
     var under = el('div', 'small text-muted mt-1 d-flex justify-content-between gap-3');
