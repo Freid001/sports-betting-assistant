@@ -303,7 +303,12 @@ test('Settings: Before kick-off is one total with the split, e.g. "67 credits (1
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   const src = js.slice(js.indexOf('function beforeKickOff'), js.indexOf('function liveUsage'));
   const beforeKickOff = new Function(src + '; return beforeKickOff;')();
-  assert.strictEqual(beforeKickOff(5, 57), "67 credits (5 competitions × 2 + 57 favourites' extra markets)");
-  assert.strictEqual(beforeKickOff(6, 0), '12 credits (6 competitions × 2)');
-  assert.strictEqual(beforeKickOff(1, 0), '2 credits (1 competition × 2)');
+  assert.strictEqual(beforeKickOff(5, 57), '67 credits (10 match markets + 57 extra markets)');
+  assert.strictEqual(beforeKickOff(6, 0), '12 credits (12 match markets)');
+});
+
+test('Settings: the Home / Draw / Away tile is called Match Markets (and the bet windows say "1 match market")', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /tick\('matchResult', 'Match Markets',/);
+  assert.match(js, /' match market \+ '/);
 });

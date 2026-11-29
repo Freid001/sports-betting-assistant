@@ -369,7 +369,7 @@
           tr.append(left, el('td', 'text-end fw-semibold text-nowrap ps-4 align-top', pl(credits)));
           pb.appendChild(tr);
         }
-        preRow('Refresh Odds, per match', 'Extra markets' + (result.cb.checked ? ' (Home / Draw / Away is 2 per competition)' : '') +
+        preRow('Refresh Odds, per match', 'Extra markets' + (result.cb.checked ? ' (Match Markets are 2 per competition)' : '') +
           (opts.scope === 'favs' ? ' · Favourite Teams only' : ''), extras);
         pre.appendChild(pb);
         costCell.prepend(pre);
@@ -505,7 +505,7 @@
       marketsCell.appendChild(grid);
       // first, the match result: fetched for every match, whatever Extra Markets says
       // always ticked (greyed): the match odds everything else builds on; Bookmaker Off is the way to fetch nothing
-      var result = tick('matchResult', 'Home / Draw / Away',
+      var result = tick('matchResult', 'Match Markets',
         'Always fetched: who wins, and the main over/under 2.5 goals line, for every match', true);
       result.note.textContent = '· 2 credits';
       result.cb.disabled = true;
@@ -547,12 +547,12 @@
    * Odds API: credits per bet window × bet windows. GOAL API: calls per data refresh (score and stats, plus the
    * commentary) and about how many a match (as the notes above work them out), plus 1 per event.
    */
-  /** "67 credits (5 competitions × 2 + 57 favourites' extra markets)", from the competitions on and the extras' credits. */
+  /** "67 credits (10 match markets + 57 extra markets)", from the competitions on and the extras' credits. */
   function beforeKickOff(comps, extras) {
     if (!comps) return '2 credits per competition' + (extras ? ' + ' + extras + ' favourites\' extra markets' : '');
     var results = 2 * comps, total = results + extras;
-    return total + ' credit' + (total === 1 ? '' : 's') + ' (' + comps + ' competition' + (comps === 1 ? '' : 's') + ' × 2' +
-      (extras ? ' + ' + extras + ' favourites\' extra markets' : '') + ')';
+    return total + ' credit' + (total === 1 ? '' : 's') + ' (' + results + ' match markets' +
+      (extras ? ' + ' + extras + ' extra markets' : '') + ')';
   }
 
   function liveUsage() {
@@ -611,8 +611,8 @@
         ['Before kick-off', beforeKickOff(competitions, preMatchScope !== 'off' && preMatchFavGames ? pre * preMatchFavGames : 0)],
         // "4 windows × 4 credits (1 match result + 3 extra markets)"
         ['Bet windows', pl(windows, 'window') + ' × ' + pl(odds, 'credit') +
-          (odds ? ' (' + (oddsSplit[1] ? oddsSplit[0] + ' match result + ' + pl(oddsSplit[1], 'extra market') +
-            (oddsSplit[2] ? ' + main goal line' : '') : 'match result only') + ')' : '')],
+          (odds ? ' (' + (oddsSplit[1] ? oddsSplit[0] + ' match market + ' + pl(oddsSplit[1], 'extra market') +
+            (oddsSplit[2] ? ' + main goal line' : '') : 'match market only') + ')' : '')],
         ['Per match', pl(oddsTotal, 'credit'), true]]),
       api('GOAL API', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
         ['Per data refresh', pl(perRefresh, 'call') + (m ? ' (score, stats' + (talk ? ', commentary' : '') + ')' : '')],
