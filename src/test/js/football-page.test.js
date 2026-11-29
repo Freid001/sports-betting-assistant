@@ -187,7 +187,7 @@ test('no Watch Live button: following a game and Post-Match are on its match pag
   assert.equal($(w, 'liveBtn'), null);
 });
 
-test('Refresh Matches: untick parts to save their calls; the estimate follows, Refresh sends the ticks, and they\'re remembered', async () => {
+test('Refresh Matches: Upcoming Matches and Results always run; untick Squads to save its calls (remembered)', async () => {
   const w = page([], {
     '/api/football/stats/refresh': { running: false, done: 0, total: 0 },
     'POST /api/football/stats/refresh': { running: true, done: 0, total: 12 },
@@ -198,16 +198,14 @@ test('Refresh Matches: untick parts to save their calls; the estimate follows, R
   await settle();
   const box = (k) => $(w, 'confirmBody').querySelector('[data-part="' + k + '"]');
   const estimate = () => /(?:Estimated|Maximum) cost: (\d+)/.exec($(w, 'confirmStatus').textContent)[1];
+  assert.ok(box('matches').disabled && box('matches').checked, 'Upcoming Matches: always');
+  assert.ok(box('results').disabled && box('results').checked, 'Results: always (form and predictions need them)');
   assert.equal(estimate(), '130');
   box('squads').click();
   assert.equal(estimate(), '30', 'no squads (or missing players): 130 - 100');
-  box('results').click();
-  assert.equal(estimate(), '12', 'the matches only');
-  assert.match($(w, 'confirmStatus').textContent, /Estimated cost: 12 calls/, 'exact: not a maximum');
-  box('results').click();
   $(w, 'confirmOk').click();
   await settle();
   const call = w.calls.find(c => c.method === 'POST' && c.url.startsWith('/api/football/stats/refresh'));
   assert.equal(call.url, '/api/football/stats/refresh?results=true&squads=false&players=false');
-  assert.equal(w.store.refreshMatchesParts, '{"results":true,"squads":false}');
+  assert.equal(w.store.refreshMatchesParts, '{"squads":false}');
 });
