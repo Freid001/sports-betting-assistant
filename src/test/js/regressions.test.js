@@ -100,12 +100,12 @@ test('Timeline: shots read "shot on goal" / "shot off goal", GOAL API\'s misspel
   assert.ok(r.every(x => !/target/.test(x)), 'not "on target" / "off target"');
 });
 
-test('Timeline: new lines stay lit as long as the "+N new" badge (8s, then a fade), redraws or not', () => {
+test('Timeline: new lines stay lit as long as the "+N new" badge (4s, then a fade), redraws or not', () => {
   const w = load(['football-data.js', 'commentary.js']);
   w.Commentary.render(w.document.createElement('div'), [at(1, { side: 'home', kind: 'attack', text: 'attack' })], OPTS);
   const css = w.document.getElementById('commentaryCss').textContent;
-  assert.match(css, /\.cm-new\{animation:cm-in \.5s ease-out both,cm-glow 10s/);
-  assert.match(css, /@keyframes cm-glow\{0%,80%\{/, 'lit for 80% of 10s: 8 seconds');
+  assert.match(css, /\.cm-new\{animation:cm-in \.5s ease-out both,cm-glow 5s/);
+  assert.match(css, /@keyframes cm-glow\{0%,80%\{/, 'lit for 80% of 5s: 4 seconds');
 });
 
 test('Timeline: a line drawn without the team (a player\'s own moments) starts with a capital: "Shot on goal"', () => {
@@ -132,7 +132,7 @@ test('Settings: API usage updates on its own (every 15s while shown, and on comi
   assert.match(js, /Date\.now\(\) - oddsCheckedAt >= 60000/, 'The Odds API checked at most once a minute');
 });
 
-test('Timeline: a new line keeps its colour when the list is drawn again (more lines, a refresh), until 8s are up', async () => {
+test('Timeline: a new line keeps its colour when the list is drawn again (more lines, a refresh), until 4s are up', async () => {
   const w = load(['football-data.js', 'commentary.js']);
   const box = w.document.createElement('div');
   const a = at(1, { side: 'home', kind: 'attack', text: 'attack' }), b = at(2, { side: 'away', kind: 'attack', text: 'attack' }),
