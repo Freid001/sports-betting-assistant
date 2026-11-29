@@ -511,7 +511,8 @@
       img.onerror = function () { spot.remove(); };
       spot.appendChild(img);
       spot.appendChild(el('div', 'small text-muted mt-2 text-center', p.name + (st.number ? ' · #' + st.number : '')));
-      grid.appendChild(spot);
+      spot.setAttribute('data-photo', '');
+      if (!thisMatch) grid.appendChild(spot);   // with tabs it sits beside them, on both (below)
     }
     var filed = String(st.filedUnder || '').toLowerCase(), club = String(team || '').toLowerCase();
     var elsewhere = filed && club && filed.indexOf(club) < 0 && club.indexOf(filed) < 0;   // e.g. Cole Palmer under England
@@ -544,7 +545,16 @@
         tabs.appendChild(li);
       });
       if (!$('playerModalTabs')) body.appendChild(tabs);
-      body.append(thisMatch, season);
+      if (url) {
+        // his photo on the right, whichever tab is shown
+        var layout = el('div', 'row g-3'), main = el('div', 'col-lg');
+        spot.className = 'col-lg-auto d-flex flex-column align-items-center pt-1';
+        main.append(thisMatch, season);
+        layout.append(main, spot);
+        body.appendChild(layout);
+      } else {
+        body.append(thisMatch, season);
+      }
       pick('match');
     } else {
       if ($('playerModalTabs')) $('playerModalTabs').classList.add('d-none');   // no game yet: just the season

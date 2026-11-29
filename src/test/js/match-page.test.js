@@ -195,7 +195,7 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
       '/api/football/live/match/g1': { fixture, events, snapshots: [], refreshMinutes: 5,
         stats: { final: true, rows: [], homePlayers: [{ name: 'A. Smith', shots: 4, onTarget: 2, goals: 1 }], awayPlayers: [] } }
     } });
-  const him = { name: 'Alex Smith', position: 'Attacker', stats: { matchPlayed: '10', goals: '3' } };
+  const him = { name: 'Alex Smith', position: 'Attacker', stats: { matchPlayed: '10', goals: '3', image: 'https://media.goal-api.com/p/1.png' } };
   const jones = { name: 'Ben Jones', position: 'Midfielder', stats: { matchPlayed: '5' } };   // set up the goal, didn't score
   w.TopScorers = { home: { team: 'MK Dons', squad: [him, jones] }, away: { team: 'Notts County', squad: [] } };
   await settle(); await settle();
@@ -214,7 +214,12 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   tabs[1].click();
   assert.ok(!seasonPane.classList.contains('d-none') && tabs[1].classList.contains('active') && !tabs[0].classList.contains('active'));
   assert.ok(body.querySelector('[data-stat]').parentNode.parentNode.parentNode.classList.contains('d-none'), 'This match hidden');
+  // his photo beside the tabs' content, so it stays on both
+  const photo = body.querySelector('[data-photo]');
+  assert.ok(photo && !photo.classList.contains('d-none'));
+  assert.equal(photo.parentNode, seasonPane.parentNode.parentNode, 'beside both tabs\' content, not inside This season');
   tabs[0].click();
+  assert.ok(!body.querySelector('[data-photo]').classList.contains('d-none'), 'still there on This match');
   // the season's sections each in a box
   assert.deepEqual(body.querySelectorAll('[data-section]').map(x => x.getAttribute('data-section')), ['Appearances', 'Attacking']);
   // the match stats as boxes: the number, what it is, a note
