@@ -390,17 +390,28 @@
     });
     var review = matchReview(p, { goals: goals.length, assists: assists.length, shots: shots, yellows: yellows.length,
       reds: reds.length, on: on[0], off: off[0], seen: !!(shots || goals.length || assists.length || cards.length || on.length || off.length || moments.length) });
-    if (review) box.appendChild(review);
+    // Match Performance and his Commentary moments side by side (a row each on a narrow screen)
+    var pair = el('div', 'row g-2');
+    var half = function (node) {
+      var col = el('div', review && moments.length ? 'col-lg-6' : 'col-12');
+      col.appendChild(node);
+      pair.appendChild(col);
+    };
+    if (review) { review.classList.remove('mb-2'); review.classList.add('h-100'); half(review); }
     if (moments.length) {
       var mb = el('div', 'border rounded');
       mb.appendChild(el('div', 'small fw-semibold px-2 pt-1 mb-1', 'Commentary moments'));
       // drawn like the Commentary card's lines: minute, crest, face, what happened and who
       var list = el('div', 'cm-list');
       list.style.maxHeight = '14rem';
-      moments.forEach(function (l) { list.appendChild(Commentary.row(l, commentaryOpts)); });
+      // without his team's name (it's his pop-up): "73' [crest] [face] Shot on target · J Diamond"
+      var own = Object.assign({}, commentaryOpts, { team: function () { return ''; } });
+      moments.forEach(function (l) { list.appendChild(Commentary.row(l, own)); });
       mb.appendChild(list);
-      box.appendChild(mb);
+      mb.classList.add('h-100');
+      half(mb);
     }
+    if (review || moments.length) box.appendChild(pair);
     return box;
   }
 
@@ -458,9 +469,9 @@
     var badge = el('span', 'badge ' + overall[1], overall[0]);
     badge.setAttribute('data-verdict', overall[0]);
     head.appendChild(badge);
-    head.appendChild(el('span', 'small text-muted ms-auto', 'vs his season, for ' + played + ' minutes' + (g.reds ? ' · sent off' : '')));
     t.appendChild(tb);
     box.appendChild(t);
+    box.appendChild(el('div', 'small text-muted', 'Against his season so far, for the ' + played + ' minutes he played' + (g.reds ? ' (sent off)' : '') + '.'));
     return box;
   }
 
@@ -476,9 +487,10 @@
     $('playerModalTitle').textContent = p.name;
     // his photo (GOAL API's image server only): bottom right of the stats, hidden if there's none or it doesn't load
     var url = /^https:\/\/media\.goal-api\.com\//.test(st.image || '') ? st.image : null;
-    var sub = [shortTeam(team), p.position, st.number ? '#' + st.number : null, st.age ? 'age ' + st.age : null,
-               /^(true|1|yes)$/i.test(st.isCaptain || '') ? 'Captain' : null,
+    // the header: his team (and captain, injured); position, number and age go under his picture
+    var sub = [shortTeam(team), /^(true|1|yes)$/i.test(st.isCaptain || '') ? 'Captain' : null,
                st.injured && !/^no$/i.test(st.injured) ? 'Injured' : null].filter(Boolean);
+    var about = [p.position, st.number ? '#' + st.number : null, st.age ? 'age ' + st.age : null].filter(Boolean).join(' · ');
     $('playerModalSub').textContent = sub.join(' · ');
     var body = $('playerModalBody');
     body.replaceChildren();
@@ -558,20 +570,32 @@
       t.appendChild(tb);
       card.appendChild(t);
     });
+    // his picture (or a circle with his initials), with his position, number and age under it
+    var spot = el('div', 'd-flex flex-column justify-content-center align-items-center py-2');
+    spot.style.breakInside = 'avoid';
+    spot.setAttribute('data-photo', '');
+    var initials = function () {
+      var c = el('div', 'rounded-circle d-flex align-items-center justify-content-center fw-semibold fs-2 border');
+      c.setAttribute('data-initials', '');
+      c.style.width = c.style.height = '120px';
+      c.style.background = 'color-mix(in srgb, var(--theme) 12%, transparent)';
+      c.style.color = 'var(--theme)';
+      var words = String(p.name || '').split(/\s+/).filter(Boolean);   // first and last name: "Jack Diamond" JD
+      c.textContent = (words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] || '?')[0]).toUpperCase();
+      return c;
+    };
     if (url) {
-      // centred in its column, in Bootstrap's thumbnail frame, with his name and number under it
-      var spot = el('div', 'd-flex flex-column justify-content-center align-items-center py-2');
-      spot.style.breakInside = 'avoid';
-      var img = el('img', 'img-thumbnail shadow-sm');
+      var img = el('img', 'img-thumbnail shadow-sm');   // in Bootstrap's thumbnail frame
       img.src = url; img.alt = p.name; img.width = 150; img.height = 150;
       img.style.objectFit = 'cover';
       img.referrerPolicy = 'no-referrer';
-      img.onerror = function () { spot.remove(); };
+      img.onerror = function () { img.replaceWith(initials()); };
       spot.appendChild(img);
-      spot.appendChild(el('div', 'small text-muted mt-2 text-center', p.name + (st.number ? ' · #' + st.number : '')));
-      spot.setAttribute('data-photo', '');
-      if (!thisMatch) grid.appendChild(spot);   // with tabs it sits beside them, on both (below)
+    } else {
+      spot.appendChild(initials());
     }
+    if (about) spot.appendChild(el('div', 'small text-muted mt-2 text-center', about));
+    if (!thisMatch && any) grid.appendChild(spot);   // with tabs it sits beside them, on both (below)
     var filed = String(st.filedUnder || '').toLowerCase(), club = String(team || '').toLowerCase();
     var elsewhere = filed && club && filed.indexOf(club) < 0 && club.indexOf(filed) < 0;   // e.g. Cole Palmer under England
     if (!any) season.appendChild(el('div', 'text-muted', elsewhere
@@ -601,16 +625,12 @@
         tabs.appendChild(li);
       });
       if (!$('playerModalTabs')) body.appendChild(tabs);
-      if (url) {
-        // his photo on the right, whichever tab is shown
-        var layout = el('div', 'row g-3'), main = el('div', 'col-lg');
-        spot.className = 'col-lg-auto d-flex flex-column align-items-center pt-1';
-        main.append(thisMatch, season);
-        layout.append(main, spot);
-        body.appendChild(layout);
-      } else {
-        body.append(thisMatch, season);
-      }
+      // his picture on the right, whichever tab is shown
+      var layout = el('div', 'row g-3'), main = el('div', 'col-lg');
+      spot.className = 'col-lg-auto d-flex flex-column align-items-center pt-1';
+      main.append(thisMatch, season);
+      layout.append(main, spot);
+      body.appendChild(layout);
       pick('match');
     } else {
       if ($('playerModalTabs')) $('playerModalTabs').classList.add('d-none');   // no game yet: just the season

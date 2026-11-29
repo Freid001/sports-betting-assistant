@@ -114,7 +114,8 @@ var Commentary = (function () {
       }
       var team = opts.team ? opts.team(l.side) : l.side;
       var what = el('span', 'cm-what');
-      what.appendChild(el('span', '', (team ? team + ' ' : '') + (kind ? kind.label.toLowerCase() : l.text)));
+      // no team name (e.g. a player's own moments in his pop-up): "Shot on target"
+      what.appendChild(el('span', '', team ? team + ' ' + (kind ? kind.label.toLowerCase() : l.text) : (kind ? kind.label : capital(l.text))));
       if (l.player) {
         what.appendChild(el('span', l.official ? 'fw-semibold' : 'cm-who', ' · '));
         var who = el(open ? 'a' : 'span', l.official ? 'fw-semibold' : 'cm-who', l.player);

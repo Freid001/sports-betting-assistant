@@ -218,6 +218,8 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   const photo = body.querySelector('[data-photo]');
   assert.ok(photo && !photo.classList.contains('d-none'));
   assert.equal(photo.parentNode, seasonPane.parentNode.parentNode, 'beside both tabs\' content, not inside This season');
+  assert.match(photo.textContent, /^Attacker$/, 'his position (number, age) under the picture');
+  assert.equal($(w, 'playerModalSub').textContent, 'MK', 'the header: his team (short name), no position');
   tabs[0].click();
   assert.ok(!body.querySelector('[data-photo]').classList.contains('d-none'), 'still there on This match');
   // the season's sections each in a box
@@ -230,21 +232,24 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   // Match Performance: his game against his season, for the 70 minutes he played (went off at 70')
   const review = body.querySelector('[data-review]');
   assert.equal(review.querySelector('[data-verdict]').textContent, 'Good');
-  assert.match(review.textContent, /for 70 minutes/);
+  assert.match(review.textContent, /Against his season so far, for the 70 minutes he played\./);
   assert.deepEqual(review.querySelectorAll('tr').map(r => r.textContent), [
     'Goals1usually 0.2Average',        // 3 in 10 games: 0.23 for 70 minutes; 1 isn't a clear gap
     'Shots4usually 1.2Good',          // 1.5 a game: 1.17 for 70 minutes
     'Yellow cards1usually 0.1Average']);
   assert.doesNotMatch(body.textContent, /only names some moments/, 'no note');
   // his lines in the Commentary card, his side only, with the feeds' goal, card and sub, newest first like the card
-  // drawn like the Commentary card: minute, crest, face (initials without a photo), team, what happened · who; newest first
+  // drawn like the Commentary card: minute, crest, face (initials without a photo), what happened · who; newest first
   const moments = body.querySelectorAll('.cm-line').map(r => r.textContent);
-  assert.deepEqual(moments, ["70'MKCBMilton substitution · C Brown for Alex Smith", "55'MKMilton yellow card · Alex Smith",
-    "45'MKMilton shot off target · A Smith", "40'MKMilton shot on target · A Smith", "31'MKMilton goal · Alex Smith 1 - 0",
-    "20'MKMilton dangerous attack · A Smith", "12'MKMilton attack · A Smith"]);
+  assert.deepEqual(moments, ["70'MKCBSubstitution · C Brown for Alex Smith", "55'MKYellow card · Alex Smith",
+    "45'MKShot off target · A Smith", "40'MKShot on target · A Smith", "31'MKGoal · Alex Smith 1 - 0",
+    "20'MKDangerous attack · A Smith", "12'MKAttack · A Smith"], 'no team name: it\'s his pop-up');
   assert.doesNotMatch(body.textContent, /60'Attack/, 'their A Smith');
   // a player who didn't score still has his Goals box, at 0 (and his assist)
   $(w, 'commentary').querySelectorAll('a[data-player]').find(x => x.textContent === 'B Jones').click();
+  // no picture: a circle with his initials
+  assert.equal(body.querySelector('[data-initials]').textContent, 'BJ');
+  assert.match(body.querySelector('[data-photo]').textContent, /Midfielder/);
   assert.deepEqual(body.querySelectorAll('[data-stat]').map(r => r.textContent),
     ['0Goals', '1Assists', '0Shots', '0On target', '0Off target', '0Yellow cards', '0Red cards']);
 });
