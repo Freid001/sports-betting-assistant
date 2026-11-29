@@ -418,7 +418,9 @@
           x.row.classList.toggle('opacity-50', !oddsOn() || opts.scope === 'off' || !ok);
           // 1 credit for each favourite team's upcoming match ("· 19 credits"); none while Extra Markets is Off
           var n = opts.scope === 'off' ? 0 : favMatches.length;
-          x.note.textContent = ok ? '· ' + n + ' credit' + (n === 1 ? '' : 's') : '· not at ' + name;
+          // no favourite team's match saved yet (after Clear Data, before Refresh Matches): the rate, not "0 credits"
+          x.note.textContent = !ok ? '· not at ' + name : opts.scope !== 'off' && !n ? '· 1 credit per match'
+            : '· ' + n + ' credit' + (n === 1 ? '' : 's');
         });
       }
 
