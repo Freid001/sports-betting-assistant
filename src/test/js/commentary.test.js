@@ -249,3 +249,18 @@ test('Commentary: a goal the score never counted (VAR, offside) shows as Goal di
   // the score not known: left alone
   assert.ok(draw(null).some(r => /10'.*Ipswich goal · \(unknown\)/.test(r)));
 });
+
+test('Commentary: Half time is at the half\'s last stoppage-time minute, the feeds\' cards and goals included', () => {
+  const w = load(['football-data.js', 'commentary.js']);
+  const box = w.document.createElement('div');
+  // the commentary's last first-half line is 45+3'; GOAL API's cards feed has a booking at 45+4'
+  w.Commentary.render(box, [
+    { minute: "45+3'", sec: 102700, half: 1, side: 'home', player: 'L Davis', kind: 'attack', text: 'attack' },
+    { minute: "45+3'", sec: 102858, half: 1, side: 'away', player: 'J Gvardiol', kind: 'other', text: 'shot off gsoal' },
+    { minute: "45+3'", sec: 199999, half: 1, side: null, player: null, kind: 'other', text: 'Half time' }],   // GOAL API's own line
+    Object.assign({}, OPTS, { events: () => [{ kind: 'yellow', side: 'away', player: 'N Jackson', minute: "45+4'", order: 104508, half: 1, source: 'api' }] }));
+  const rows = box.querySelectorAll('.cm-line').map(r => r.textContent);
+  assert.match(rows[0], /^45\+4'.*Half time/, 'Half time last, at 45+4\'');
+  assert.match(rows[1], /^45\+4'.*yellow card · N Jackson/);
+  assert.ok(rows.some(r => /Aston Villa shot off goal · J Gvardiol/.test(r)), 'GOAL API\'s typo "gsoal": still a shot off goal');
+});

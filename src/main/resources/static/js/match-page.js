@@ -1107,38 +1107,21 @@
    *  - FT: the lines as they finished (every window's), no tabs.
    * Settled lines: green ✓ (came true) or red ✗.
    */
-  /**
-   * The Prediction card's header, like the Live Match card's: "Prediction" as the title and the point in the match
-   * as a pill on the right ("Pre-Match", "30'", "LIVE 45'", "FT"). Takes "Prediction · <point>".
-   */
-  function setPredictionTitle(text) {
-    var parts = String(text).split(' · ');
-    $('predictionTitle').textContent = parts[0];
-    var pills = $('predictionTabs');
-    pills.replaceChildren();
-    if (parts[1]) {
-      var li = el('li', 'nav-item'), pill = el('span', 'nav-link active py-0 px-2', parts.slice(1).join(' · '));
-      pill.setAttribute('data-point', parts.slice(1).join(' · '));
-      li.appendChild(pill);
-      pills.appendChild(li);
-    }
-    pills.classList.toggle('d-none', !parts[1]);
-  }
-
   function showPredictionCard(a) {
     var card = $('prediction'), tabs = $('predictionTabs');
     var pre = rowsOf(function () { prediction(a); });
     if (frozenPred.PRE && new Date(ev.commence_time) <= new Date()) pre = withLinks(frozenPred.PRE, pre);
-    if (!a || !a.model) { prediction(a); return; }
+    if (!a || !a.model) { prediction(a); tabs.classList.add('d-none'); return; }
     var point = liveView ? (liveView.live ? 'LIVE' : liveView.period) : 'PRE';
     var draw = function (title, rows, note) {
       rows.forEach(function (r) { settle(r, r.from || 'PRE'); });
-      setPredictionTitle(title);
+      $('predictionTitle').textContent = title;
       card.replaceChildren();   // (working out the windows' lines touches the card)
       predictionSummary(card, rows);
       if (note) card.appendChild(el('div', 'small text-muted', note));
     };
     if (point === 'PRE') {
+      tabs.classList.add('d-none');
       draw('Prediction · Pre-Match', pre.map(function (r) { return r.slice(); }), null);
       return;
     }
@@ -1165,11 +1148,13 @@
       own = rowsOf(function () { inPlayPrediction(a, liveView); });
     }
     if (point === 'FT') {
-      draw('Prediction · FT', merged, 'How the prediction finished: the pre-match lines, updated by each bet window.');
+      tabs.classList.add('d-none');
+      draw('Prediction · FT', merged, null);
       return;
     }
     var name = point === 'LIVE' ? (liveView.label || 'LIVE') : periodName(point);
-    draw('Prediction · ' + name, merged, 'Going into ' + name + ': what we\'d predicted up to then (pre-match, and the bet windows before it), and how each did.');
+    tabs.classList.add('d-none');   // (no Rest of game tab: just what had been predicted going into the point)
+    draw('Prediction · ' + name, merged, null);
   }
 
   /** Minute each bet window stands for, and whether an event (from the Timeline) came after it. */
@@ -1524,7 +1509,8 @@
       if (g !== shownGroup && g < GROUPS.length) {   // the group's heading
         shownGroup = g;
         var hr = el('tr');
-        var hd = el('td', 'small fw-semibold border-0 pb-0' + (tb.childNodes.length ? ' pt-3' : ' pt-1'), GROUPS[g][0]);
+        // styled like the Live Match card's own headings (e.g. "Shots on target (shots)"): bold and centred
+        var hd = el('td', 'section-label border-0 pb-1' + (tb.childNodes.length ? ' pt-3' : ' pt-1'), GROUPS[g][0]);
         hd.colSpan = 2;
         hd.setAttribute('data-group', GROUPS[g][0]);
         hr.appendChild(hd);
@@ -1633,7 +1619,7 @@
   function prediction(a) {
     var card = $('prediction');
     card.replaceChildren();
-    setPredictionTitle('Prediction · Pre-Match');
+    $('predictionTitle').textContent = 'Prediction · Pre-Match';
     if (!a || !a.model) { card.appendChild(el('span', 'text-muted', noStats ? 'No data available for this game.' : 'Waiting for the stats…')); return; }
     // our view (fitted to the chances the verdicts use), so the card agrees with Markets and Recommended Bets
     var m = a.view || a.model, pois = ValueCheck.pois, names = [ev.home_team, ev.away_team];

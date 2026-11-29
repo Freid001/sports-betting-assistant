@@ -606,7 +606,7 @@ window.Live = (function () {
     var thead = el('thead'), hr = el('tr', 'text-muted');
     var side = function (cls, name) {
       var th = el('th', cls + ' text-truncate', name);
-      th.style.width = '30%';
+      th.style.width = '35%';
       th.title = name;
       return th;
     };

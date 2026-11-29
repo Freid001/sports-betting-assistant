@@ -190,6 +190,27 @@ var Commentary = (function () {
                  text: e.kind === 'goal' ? (e.score ? e.score : '') + (e.info ? ' (' + e.info + ')' : '')
                      : e.kind === 'sub' ? (e.info || '') : (e.info || '') });
     });
+    // GOAL API's typos ("shot off gsoal"): still a shot off / on goal
+    out.forEach(function (l) {
+      if (l.kind === 'other' && l.side && /^shot off/i.test(l.text || '')) l.kind = 'miss';
+      else if (l.kind === 'other' && l.side && /^shot on/i.test(l.text || '')) l.kind = 'shot';
+    });
+    // Half time and Full time at the half's last stoppage-time minute, counting the goals, cards and subs too (a
+    // card at 45+4' after the commentary's last 45+3' line: Half time 45+4')
+    [[199999, 100000, '45'], [299999, 200000, '90']].forEach(function (h) {
+      var latest = null;
+      out.forEach(function (l) {
+        if ((l.sec || 0) < h[1] || (l.sec || 0) >= h[0]) return;   // (Half time / Full time themselves: sec 199999 / 299999)
+        var x = /^(\d+)\+(\d+)/.exec(l.minute || '');
+        if (x && x[1] === h[2] && (!latest || +x[2] > latest)) latest = +x[2];
+      });
+      out.forEach(function (l) {
+        if (l.sec === h[0] && !l.side && latest) {   // GOAL API's own Half time line, or ours
+          var now = /^\d+\+(\d+)/.exec(l.minute || '');
+          if (!now || +now[1] < latest) l.minute = h[2] + '+' + latest + '\'';
+        }
+      });
+    });
     return out;
   }
 
