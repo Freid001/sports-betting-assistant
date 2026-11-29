@@ -539,3 +539,12 @@ test('Settings: Delete Local Storage also clears this browser\'s remembered bits
   const i = js.indexOf("F.sendJson('/api/settings/storage/delete')");
   assert.match(js.slice(i, i + 400), /localStorage\.clear\(\)/);
 });
+
+test('Settings: Storage shows the location\'s state: green Location Saved, red No Location Saved (tooltip: where it\'s kept)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  const src = js.slice(js.indexOf('function storageState'), js.indexOf('function drawStorage'));
+  const storageState = new Function(src + '; return storageState;')();
+  assert.deepStrictEqual(storageState(true), ['alert-success', '✓ Location Saved']);
+  assert.deepStrictEqual(storageState(false), ['alert-danger', '✗ No Location Saved']);
+  assert.match(js, /stateBox\.title = 'Kept in the ' \+ st\.rememberedIn/);
+});

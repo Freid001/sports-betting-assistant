@@ -39,6 +39,14 @@ public final class StorageLocation {
         return v == null || v.isBlank() ? null : v.trim();
     }
 
+    /** Where the location is remembered, for the Settings page: the Windows registry key (or the Mac / Linux file). */
+    public static String rememberedIn() {
+        String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+        return os.contains("win") ? "Windows registry: HKEY_CURRENT_USER\\Software\\JavaSoft\\Prefs\\com\\sportsbettingassistant (store.file)"
+                : os.contains("mac") ? "Java preferences: ~/Library/Preferences/com.apple.java.util.prefs.plist"
+                : "Java preferences: ~/.java/.userPrefs/com/sportsbettingassistant/prefs.xml";
+    }
+
     /** Forgets the location (Delete Local Storage): the next start is like a new install's. */
     public void forget() {
         prefs.remove(KEY);

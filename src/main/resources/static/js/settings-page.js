@@ -909,10 +909,19 @@
    * (asks first: everything goes). Under it the file's size and when it last saved. A new install gets the suggested
    * Documents path and a note saying this comes first.
    */
+  /** Storage's state: [alert class, text]. */
+  function storageState(chosen) {
+    return chosen ? ['alert-success', '✓ Location Saved'] : ['alert-danger', '✗ No Location Saved'];
+  }
   function drawStorage(st) {
     var box = $('storage');
     box.replaceChildren();
     $('stepStorage').classList.toggle('text-decoration-line-through', !!st.chosen);
+    // the location's state, one line like the API keys': green ✓ saved, red ✗ not (its tooltip: where it's kept)
+    var state = storageState(st.chosen);
+    var stateBox = el('div', 'alert ' + state[0] + ' px-3 py-2 mb-2 fw-semibold storage-state', state[1]);
+    if (st.rememberedIn) stateBox.title = 'Kept in the ' + st.rememberedIn;
+    box.appendChild(stateBox);
     if (!st.chosen) {
       var ask = el('div', 'alert alert-info px-3 py-2 mb-2');
       ask.appendChild(el('div', 'fw-semibold mb-1', 'Where should the app keep your data?'));
