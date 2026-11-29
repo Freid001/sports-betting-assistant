@@ -510,8 +510,7 @@ class OddsCacheServiceTest {
         settings.setRefreshOptions(true, "off", java.util.List.of("btts"));
         assertThat(atPoints.marketsFor(at60)).as("Extra Markets Off: just the match result at the bet windows too").containsExactly("h2h");
         settings.setRefreshOptions(false, "off", java.util.List.of());
-        assertThat(atPoints.marketsFor(at60)).isEmpty();
-        assertThat(atPoints.fetch(at60)).isFalse();   // nothing ticked: nothing fetched
+        assertThat(atPoints.marketsFor(at60)).as("the match result can't be turned off").containsExactly("h2h");
     }
 
     @Test

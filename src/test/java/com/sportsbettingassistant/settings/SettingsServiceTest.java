@@ -97,7 +97,7 @@ class SettingsServiceTest {
                 .containsEntry("scope", "off").containsEntry("markets", java.util.List.of());
         settings.setRefreshOptions(false, "favs", java.util.List.of("btts", "alternate_totals"));
         assertThat(new SettingsService(store, null).refreshOptions()).containsEntry("saved", true)
-                .containsEntry("matchResult", false).containsEntry("scope", "favs")
+                .as("Home / Draw / Away can't be turned off").containsEntry("matchResult", true).containsEntry("scope", "favs")
                 .containsEntry("markets", java.util.List.of("btts", "alternate_totals"));
         assertThatThrownBy(() -> settings.setRefreshOptions(true, "some", java.util.List.of())).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> settings.setRefreshOptions(true, "all", java.util.List.of("x;y"))).isInstanceOf(IllegalArgumentException.class);

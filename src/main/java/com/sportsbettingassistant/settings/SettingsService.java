@@ -210,7 +210,7 @@ public class SettingsService {
     public Map<String, Object> refreshOptions() {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("saved", saved("refresh-scope").isPresent());
-        out.put("matchResult", isOn("refresh-match-result"));
+        out.put("matchResult", true);   // always: the match odds everything else builds on (Bookmaker Off fetches none)
         out.put("scope", saved("refresh-scope").filter(SCOPES::contains).map(x -> "all".equals(x) ? "favs" : x).orElse("off"));
         out.put("markets", values("refresh-markets"));
         return out;
@@ -226,7 +226,7 @@ public class SettingsService {
             }
         }
         store.transaction(() -> {
-            saveOn("refresh-match-result", matchResult);
+            saveOn("refresh-match-result", true);   // (can't be turned off: Bookmaker Off is the way to fetch nothing)
             save("refresh-scope", "all".equals(scope) ? "favs" : scope);
             saveValues("refresh-markets", markets);
         });

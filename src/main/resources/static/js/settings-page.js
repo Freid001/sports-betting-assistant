@@ -406,16 +406,16 @@
           : 'No odds are fetched and no Odds API credits spent. Odds already saved still show.';
         // the bookmaker off: nothing below can be picked
         document.querySelectorAll('input[name="extraScope"]').forEach(function (i) { i.disabled = !oddsOn(); });
-        result.cb.disabled = !oddsOn();
+        result.cb.disabled = true;   // always on
         result.row.classList.toggle('opacity-50', !oddsOn());
         var live = window.LIVE_ODDS !== false;
-        result.note.textContent = '· 2 credits per competition' + (live ? ', 1 per bet window' : '');
+        result.note.textContent = '· 2 credits';   // (the Live Data card has the detail)
         var has = offered[book] || [], name = F.bookmakerName(book);
         rows.forEach(function (x) {
           var ok = has.indexOf(x.key) >= 0;
           x.cb.disabled = !oddsOn() || opts.scope === 'off' || !ok;
           x.row.classList.toggle('opacity-50', !oddsOn() || opts.scope === 'off' || !ok);
-          x.note.textContent = ok ? '· 1 credit per match' + (live ? ', and per bet window' : '') : '· not at ' + name;
+          x.note.textContent = ok ? '· 1 credit' : '· not at ' + name;
         });
       }
 
@@ -504,10 +504,12 @@
       var grid = el('div', 'row row-cols-1 row-cols-md-2 g-2');
       marketsCell.appendChild(grid);
       // first, the match result: fetched for every match, whatever Extra Markets says
+      // always ticked (greyed): the match odds everything else builds on; Bookmaker Off is the way to fetch nothing
       var result = tick('matchResult', 'Home / Draw / Away',
-        'Who wins, and the main over/under 2.5 goals line, for every match', opts.matchResult !== false);
-      result.note.textContent = '· 2 credits per competition';
-      result.cb.addEventListener('change', save);
+        'Always fetched: who wins, and the main over/under 2.5 goals line, for every match', true);
+      result.note.textContent = '· 2 credits';
+      result.cb.disabled = true;
+      result.row.style.cursor = 'default';
       var col1 = el('div', 'col'); col1.appendChild(result.row); grid.appendChild(col1);
       var all = [];
       Object.keys(offered).forEach(function (k) { offered[k].forEach(function (m) { if (all.indexOf(m) < 0) all.push(m); }); });
@@ -596,9 +598,8 @@
         // Refresh Odds' extra markets: for every match, favourite teams' matches only, or none
         // Refresh Odds: the match result (2 credits per competition, shared by all its matches: needed for the game's
         // odds at all, and for its bet windows), plus the extra markets for a favourite team's match
-        // "12 credits" (2 per competition × 6 competitions), or 0 with the match result unticked
-        ['Before kick-off', (!preMatchBasic ? '0 credits'
-          : competitions ? pl(2 * competitions, 'credit') : '2 credits per competition') +
+        // "12 credits" (2 per competition × 6 competitions)
+        ['Before kick-off', (competitions ? pl(2 * competitions, 'credit') : '2 credits per competition') +
           (preMatchScope !== 'off' && pre && preMatchFavGames ? ' + ' + pl(pre * preMatchFavGames, 'credit') + ' (favourite teams)' : '')],
         // "4 windows × 4 credits (1 match result + 3 extra markets)"
         ['Bet windows', pl(windows, 'window') + ' × ' + pl(odds, 'credit') +

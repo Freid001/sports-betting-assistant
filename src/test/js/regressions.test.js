@@ -247,10 +247,12 @@ test('Settings: the bet windows\' cost counts the extra markets only with Extra 
   assert.match(js, /var ticked = opts\.scope === 'off' \? \[\] : rows\.filter/);
 });
 
-test('Settings: "Before kick-off" just says 0 credits when the match result is off', () => {
+test('Settings: Home / Draw / Away is always ticked and greyed (no "0 credits" for it in Before kick-off)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.doesNotMatch(js, /Match result off: no odds for the game/);
-  assert.match(js, /\(!preMatchBasic \? '0 credits'/);
+  assert.doesNotMatch(js, /!preMatchBasic \? '0 credits'/);
+  assert.match(js, /'Always fetched: who wins[^']*', true\);\s*result\.note\.textContent = '· 2 credits';\s*result\.cb\.disabled = true;/);
+  assert.doesNotMatch(js, /result\.cb\.disabled = !oddsOn\(\)/);
 });
 
 test('Settings: "Before kick-off" extras are the exact total: extra markets × favourite teams\' matches, "(favourite teams)"', () => {
@@ -288,4 +290,11 @@ test('Settings: Competitions copes with no list from the server (not "comps.forE
   // (its own name: "comps" is already the count of competitions with games coming up, further down)
   assert.match(js, /compList = Array\.isArray\(r\[6\]\) \? r\[6\] : \[\]/);
   assert.doesNotMatch(js, /comps\.forEach/);
+});
+
+test('Settings: the Markets tiles just say "· 2 credits" (Home / Draw / Away) and "· 1 credit" (each extra)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /x\.note\.textContent = ok \? '· 1 credit' : /);
+  assert.doesNotMatch(js, /'· 2 credits per competition'/);
+  assert.doesNotMatch(js, /1 credit per match' \+ \(live/);
 });
