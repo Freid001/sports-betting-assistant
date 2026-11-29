@@ -425,3 +425,20 @@ test('Settings: the cards go General, then Storage, then APIs', () => {
   const api = html.indexOf('<span class="fw-semibold me-auto">APIs</span>');
   assert.ok(g > 0 && g < st && st < api);
 });
+
+test('Settings: the API ⓘ pop-up shows the key\'s state in one line: green valid, red invalid, blue none saved', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  const src = js.slice(js.indexOf('function keyState'), js.indexOf('function showInfo'));
+  const keyState = new Function(src + '; return keyState;')();
+  assert.deepStrictEqual(keyState(true, undefined), ['alert-success', '✓ Your API Key Is Valid']);
+  assert.deepStrictEqual(keyState(true, false), ['alert-danger', '✗ Your API Key Is Invalid']);
+  assert.deepStrictEqual(keyState(false, undefined), ['alert-info', 'No API Key Saved: request one below']);
+  assert.doesNotMatch(js, /Your key is saved/);
+  assert.doesNotMatch(js, /How to get your key/);
+});
+
+test('Settings: the API ⓘ pop-up\'s Used for and Plans are boxes side by side, like the refresh pop-ups', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /el\('div', 'border rounded px-2 py-1 h-100 small api-info-box'\)/);
+  assert.match(js, /box\('Used for', info\.uses\);\s*box\('Plans', info\.plans, more\);/);
+});

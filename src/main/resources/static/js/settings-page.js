@@ -33,42 +33,39 @@
                    'm8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0'];
   // false once a key is known not to work (Save tries it; or the usage check failing); a saved key counts as valid until then
   var keyValid = {};
+  /** The ⓘ pop-up's key state: [alert class, text] (a saved key is valid until it's known not to work). */
+  function keyState(set, valid) {
+    return !set ? ['alert-info', 'No API Key Saved: request one below']
+      : valid === false ? ['alert-danger', '✗ Your API Key Is Invalid'] : ['alert-success', '✓ Your API Key Is Valid'];
+  }
   function showInfo(k) {
     var info = INFO[k.name] || { uses: [], plans: [] };
     var have = k.set && keyValid[k.name] !== false;   // a working key saved: manage it rather than request one
+    var state = keyState(k.set, keyValid[k.name]);
     $('apiInfoTitle').textContent = k.label;
     var body = $('apiInfoBody');
     body.replaceChildren();
-    function list(title, items) {
-      body.appendChild(el('div', 'fw-semibold mb-1', title));
-      var ul = el('ul', 'mb-3 ps-3');
+    // a box each (Used for, Plans), side by side like the Refresh Matches / Refresh Odds pop-ups' boxes
+    var grid = el('div', 'row g-2');
+    function box(title, items, link) {
+      var col = el('div', 'col-md-6');
+      var d = el('div', 'border rounded px-2 py-1 h-100 small api-info-box');
+      d.appendChild(el('div', 'fw-semibold text-body', title));
+      var ul = el('ul', 'mb-1 ps-3 text-muted');
       items.forEach(function (t) { ul.appendChild(el('li', null, t)); });
-      return ul;
+      if (link) { var li = el('li'); li.appendChild(link); ul.appendChild(li); }
+      d.appendChild(ul);
+      col.appendChild(d);
+      grid.appendChild(col);
     }
-    // how to get a key (or, with one saved, where to manage it), in the blue box the app's pop-ups use for information
-    var how = el('div', 'alert alert-info px-3 py-2 mb-3');
-    if (have) {
-      how.appendChild(el('div', 'fw-semibold mb-1', 'Your key is saved'));
-      how.appendChild(el('div', null, 'Press Manage API Key below to see your key, usage or plan on the ' + k.label +
-        ' site. A new key goes in the ' + k.label + ' box on this page.'));
-    } else {
-      how.appendChild(el('div', 'fw-semibold mb-1', 'How to get your key'));
-      var steps = el('ol', 'mb-0 ps-3');
-      ['Sign up for a free ' + k.label + ' account.',
-       'Press Request API Key below: it opens the page with your key.',
-       'Copy the key, paste it into the ' + k.label + ' box on this page and press Save.'].forEach(function (t) {
-        steps.appendChild(el('li', null, t));
-      });
-      how.appendChild(steps);
-    }
+    // the key's state, one line: green ✓ valid, red ✗ invalid, blue: none saved yet
+    var how = el('div', 'alert ' + state[0] + ' px-3 py-2 mb-3 fw-semibold api-key-state', state[1]);
     body.appendChild(how);
-    body.appendChild(list('Used for', info.uses));
-    var plans = list('Plans', info.plans);
     var more = el('a', 'text-muted', 'See the plans');
     more.href = info.plansUrl; more.target = '_blank'; more.rel = 'noopener noreferrer';
-    var li = el('li'); li.appendChild(more); plans.appendChild(li);
-    plans.classList.replace('mb-3', 'mb-0');
-    body.appendChild(plans);
+    box('Used for', info.uses);
+    box('Plans', info.plans, more);
+    body.appendChild(grid);
     $('apiInfoGet').href = k.getKey;
     $('apiInfoGet').textContent = have ? 'Manage API Key' : 'Request API Key';
     bootstrap.Modal.getOrCreateInstance($('apiInfo')).show();
