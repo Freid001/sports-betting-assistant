@@ -454,3 +454,10 @@ test('Settings: Storage\'s delete is a solid red Delete Local Storage button, it
   assert.match(js, /el\('button', 'btn btn-sm btn-danger', 'Delete Local Storage'\)/);
   assert.match(js, /This can\\'t be undone\.', 'alert alert-danger px-2 py-1'\)/);
 });
+
+test('Settings: Clear Data\'s note is a blue block, Delete Local Storage\'s a red one (normal size, no ⚠)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /A backup copy of the database is made first\.', 'alert alert-info px-2 py-1'\)/);
+  assert.match(js, /actionRow\(del, 'Deletes everything,/);
+  assert.match(js, /el\('div', cls \? cls \+ ' mb-1' : 'small mb-1 text-muted', note\)/);
+});

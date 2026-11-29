@@ -964,14 +964,14 @@
       var td = el('td', 'pt-2');
       td.setAttribute('colspan', '2');
       // what it does (a class for it: e.g. a red block), then the button
-      td.appendChild(el('div', 'small mb-1 ' + (cls || 'text-muted'), note));
+      td.appendChild(el('div', cls ? cls + ' mb-1' : 'small mb-1 text-muted', note));   // a block: normal size
       td.appendChild(button);
       r.appendChild(td);
       tb.appendChild(r);
     }
     actionRow(clear, 'Empties the matches, teams, odds, stats, live match data and prediction log. Keeps your ' +
-      'API keys, settings and favourite teams. A backup copy of the database is made first.');
-    actionRow(del, '⚠ Deletes everything, including your API keys and settings, and starts again from setup. ' +
+      'API keys, settings and favourite teams. A backup copy of the database is made first.', 'alert alert-info px-2 py-1');
+    actionRow(del, 'Deletes everything, including your API keys and settings, and starts again from setup. ' +
       'This can\'t be undone.', 'alert alert-danger px-2 py-1');   // in a red block
     t.appendChild(tb);
     box.appendChild(t);
