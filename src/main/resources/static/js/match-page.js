@@ -2088,7 +2088,7 @@
           : 'BBC doesn\'t have this game on the radio or TV yet (checked ' + Live.agoText(Date.now() - new Date(c.checkedAt).getTime()) +
             '; it can add commentary after kick-off, so it\'s checked again for a few minutes).'));
       } else {
-        box.appendChild(el('span', 'text-muted', 'BBC\'s radio and TV coverage shows here once the game is live.'));
+        box.appendChild(el('span', 'text-muted', 'Radio and TV coverage shows here once the game is live.'));
       }
     };
     if (bbcFound) { show(bbcFound); return; }
