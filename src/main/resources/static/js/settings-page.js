@@ -615,10 +615,8 @@
         // "67 credits (10 match results + 57 favourites' extra markets)": 2 per competition, plus each ticked extra
         // market for each favourite team's upcoming match; just "10 credits (match results)" without extras
         ['Before kick-off', beforeKickOff(competitions, preMatchScope !== 'off' && preMatchFavGames ? pre * preMatchFavGames : 0)],
-        // "4 windows × 4 credits (1 match result + 3 extra markets)"
-        ['Bet windows', pl(windows, 'window') + ' × ' + pl(odds, 'credit') +
-          (odds ? ' (' + (oddsSplit[1] ? oddsSplit[0] + ' match result + ' + pl(oddsSplit[1], 'extra market') +
-            (oddsSplit[2] ? ' + main goal line' : '') : 'match result only') + ')' : '')],
+        // just the total: "20 credits" (4 windows × 5 credits)
+        ['Bet windows', pl(windows * odds, 'credit')],
         ['Per match', pl(oddsTotal, 'credit'), true]]),
       api('GOAL API', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
         ['Per data refresh', pl(perRefresh, 'call')],

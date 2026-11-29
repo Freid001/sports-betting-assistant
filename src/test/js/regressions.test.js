@@ -310,7 +310,6 @@ test('Settings: Before kick-off is one total with the split, e.g. "67 credits (1
 test('Settings: the Home / Draw / Away tile is called Match Result (and the bet windows say "1 match result")', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.match(js, /tick\('matchResult', 'Match Result',/);
-  assert.match(js, /' match result \+ '/);
 });
 
 test('Settings: the Match Result tile says the total for the competitions on ("· 10 credits" for 5)', () => {
@@ -341,4 +340,10 @@ test('Settings: no "Pick any." in the notes', () => {
   assert.doesNotMatch(js, /Pick any\./);
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
   assert.doesNotMatch(html, /Pick any\./);
+});
+
+test('Settings: Bet windows is just the total ("20 credits", no breakdown)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /\['Bet windows', pl\(windows \* odds, 'credit'\)\]/);
+  assert.doesNotMatch(js, /' match result \+ '/);
 });
