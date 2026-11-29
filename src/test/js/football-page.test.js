@@ -203,6 +203,7 @@ test('Refresh Matches: untick parts to save their calls; the estimate follows, R
   assert.equal(estimate(), '30', 'no squads (or missing players): 130 - 100');
   box('results').click();
   assert.equal(estimate(), '12', 'the matches only');
+  assert.match($(w, 'confirmStatus').textContent, /Estimated cost: 12 calls/, 'exact: not a maximum');
   box('results').click();
   $(w, 'confirmOk').click();
   await settle();

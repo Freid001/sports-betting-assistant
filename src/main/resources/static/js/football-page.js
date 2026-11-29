@@ -394,8 +394,11 @@
   }
   $('refreshStats').addEventListener('click', function () {
     var choice = refreshChoice(), usage = null, calls = null;   // calls: each part's, once worked out
-    var maximum = false;   // after a clear: the estimate is the most it can cost
-    var costText = function (cost) { return (maximum ? 'Maximum cost: ' : 'Estimated cost: ') + cost + (cost === 1 ? ' call' : ' calls'); };
+    var maxed = {};   // the parts whose number is the most they can cost (not known until they run)
+    var costText = function (cost) {   // "Maximum cost" when a ticked part's number is a maximum
+      var maximum = ['results', 'squads'].some(function (k) { return choice[k] && maxed[k]; });
+      return (maximum ? 'Maximum cost: ' : 'Estimated cost: ') + cost + (cost === 1 ? ' call' : ' calls');
+    };
     var redraw = function () {   // the bar's estimate: the ticked parts added up
       if (!usage || !calls) return;
       var cost = calls.matches + ['results', 'squads'].reduce(function (t, k) { return t + (choice[k] ? calls[k] : 0); }, 0);
@@ -434,7 +437,7 @@
               var squadsMax = est.squadsMax !== undefined ? est.squadsMax : !est.gamesKnown;
               parts[1].costEl.textContent = (resultsMax && calls.results ? 'Up to ' : '') + pl(calls.results, 'call');
               parts[2].costEl.textContent = (squadsMax && calls.squads ? 'Up to ' : '') + pl(calls.squads, 'call');
-              maximum = (resultsMax && calls.results > 0) || (squadsMax && calls.squads > 0);
+              maxed = { results: resultsMax && calls.results > 0, squads: squadsMax && calls.squads > 0 };
             }
             var limit = parseFloat(u.limit), left = parseFloat(u.remaining);
             var reset = u.reset ? new Date(parseFloat(u.reset) * 1000) : null;
