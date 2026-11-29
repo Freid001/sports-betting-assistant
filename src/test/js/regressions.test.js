@@ -115,12 +115,12 @@ test('Timeline: a line drawn without the team (a player\'s own moments) starts w
   assert.match(row.textContent, /^73'.*Shot on goal · J Diamond$/);
 });
 
-test('Timeline: goals, cards and subs GOAL API never named say (unknown); a line that never names anyone doesn\'t', () => {
+test('Timeline: goals, cards and subs with no name just say what happened: never "(unknown)"', () => {
   const r = rows([at(5, { side: 'home', kind: 'sub', text: 'substitution' }), at(6, { side: 'away', kind: 'red', text: 'red card' }),
     at(7, { side: 'home', kind: 'corner', text: 'corner' })]);
-  assert.match(r[2], /substitution · \(unknown\)/);
-  assert.match(r[1], /red card · \(unknown\)/);
-  assert.doesNotMatch(r[0], /unknown/);
+  assert.match(r[2], /Arsenal substitution$/);
+  assert.match(r[1], /Man City red card$/);
+  assert.ok(r.every(x => !/unknown/.test(x)));
 });
 
 // ---------------------------------------------------------------- Settings page (settings-page.js)
@@ -225,7 +225,7 @@ test('Timeline: while the tab is open, "+N" (just the number) goes after the sam
 
 test('Timeline: a commentary goal isn\'t called disallowed in its first 3 minutes (the score may not have caught up)', () => {
   const lines = [at(80, { side: 'home', kind: 'goal', text: 'goal' }), at(82, { side: 'away', kind: 'attack', text: 'attack' })];
-  assert.ok(rows(lines, { score: () => ({ home: 0, away: 0 }) }).some(x => /80'.*goal · \(unknown\)/.test(x)), '2 minutes on: not yet');
+  assert.ok(rows(lines, { score: () => ({ home: 0, away: 0 }) }).some(x => /80'.*Arsenal goal$/.test(x)), '2 minutes on: not yet');
   lines.push(at(83, { side: 'away', kind: 'attack', text: 'attack' }));
   assert.ok(rows(lines, { score: () => ({ home: 0, away: 0 }) }).some(x => /80'.*goal disallowed/.test(x)), '3 minutes on: disallowed');
 });

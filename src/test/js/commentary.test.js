@@ -114,7 +114,7 @@ test('Commentary: the app\'s own Second half line, so a quiet feed after half ti
   assert.match(rows[2], /^0'Kick-off$/);
 });
 
-test('Commentary: a goal GOAL API\'s feeds never named still shows, as (unknown)', () => {
+test('Commentary: a goal GOAL API\'s feeds never named still shows, without a name', () => {
   const w = load(['football-data.js', 'commentary.js']);
   const box = w.document.createElement('div');
   w.Commentary.render(box, [], Object.assign({ events: () => [
@@ -123,7 +123,7 @@ test('Commentary: a goal GOAL API\'s feeds never named still shows, as (unknown)
     { kind: 'yellow', side: 'away', player: 'J McGinn', minute: "61'", elapsed: 61, half: 2, order: 206100, source: 'api' }] }, OPTS));
   const rows = box.querySelectorAll('.cm-line').map(r => r.textContent);
   assert.equal(rows.length, 2, 'the card seen in the stats and named by GOAL API shows once');
-  assert.match(rows[0], /70'.*Ipswich goal · \(unknown\) 2–2/);
+  assert.match(rows[0], /70'.*Ipswich goal 2–2$/);
   assert.match(rows[1], /61'.*Aston Villa yellow card · J McGinn/);
 });
 
@@ -193,7 +193,7 @@ test('Commentary: a player we have season stats for is clickable (name and face)
   assert.match(box.textContent, /Aston Villa dangerous attack · N Jackson/, 'reads the same as before');
 });
 
-test('Commentary: a substitution or card GOAL API doesn\'t name says (unknown); other lines don\'t', () => {
+test('Commentary: a substitution or card GOAL API doesn\'t name just says what happened (no "(unknown)")', () => {
   const w = load(['football-data.js', 'commentary.js']);
   const box = w.document.createElement('div');
   w.Commentary.render(box, [
@@ -201,8 +201,8 @@ test('Commentary: a substitution or card GOAL API doesn\'t name says (unknown); 
     { clock: '50:00', minute: "51'", sec: 203000, side: 'away', player: null, kind: 'yellow', text: 'yellow card' },
     { clock: '02:16', minute: "3'", sec: 100136, side: 'home', player: null, kind: 'possession', text: 'in possession' }], OPTS);
   const rows = box.querySelectorAll('.cm-line').map(r => r.textContent);
-  assert.match(rows[0], /63'.*Ipswich substitution · \(unknown\)/);
-  assert.match(rows[1], /51'.*Aston Villa yellow card · \(unknown\)/);
+  assert.match(rows[0], /63'.*Ipswich substitution$/);
+  assert.match(rows[1], /51'.*Aston Villa yellow card$/);
   assert.doesNotMatch(rows[2], /unknown/, 'possession names no one anyway');
 });
 
@@ -242,12 +242,12 @@ test('Commentary: a goal the score never counted (VAR, offside) shows as Goal di
   // 0-0 twenty minutes on: Ipswich's 10' goal didn't count
   assert.ok(draw({ home: 0, away: 0 }).some(r => /10'.*Ipswich goal disallowed$/.test(r)), 'no "(unknown)" either');
   // 1-0: it counted (GOAL API just hasn't named the scorer)
-  assert.ok(draw({ home: 1, away: 0 }).some(r => /10'.*Ipswich goal · \(unknown\)/.test(r)));
+  assert.ok(draw({ home: 1, away: 0 }).some(r => /10'.*Ipswich goal(NEW)?$/.test(r)));
   // just in: the score may not have caught up yet, so not judged
   const fresh = [at(31, { side: 'home', kind: 'goal', text: 'goal' })];
-  assert.ok(draw({ home: 0, away: 0 }, fresh).some(r => /31'.*Ipswich goal · \(unknown\)/.test(r)));
+  assert.ok(draw({ home: 0, away: 0 }, fresh).some(r => /31'.*Ipswich goal(NEW)?$/.test(r)));
   // the score not known: left alone
-  assert.ok(draw(null).some(r => /10'.*Ipswich goal · \(unknown\)/.test(r)));
+  assert.ok(draw(null).some(r => /10'.*Ipswich goal(NEW)?$/.test(r)));
 });
 
 test('Commentary: Half time is at the half\'s last stoppage-time minute, the feeds\' cards and goals included', () => {
