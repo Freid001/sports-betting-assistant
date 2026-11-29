@@ -285,5 +285,7 @@ test('Settings: a Competitions row (pick any) above Extra Markets and Favourite 
 
 test('Settings: Competitions copes with no list from the server (not "comps.forEach is not a function")', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /comps = Array\.isArray\(r\[6\]\) \? r\[6\] : \[\]/);
+  // (its own name: "comps" is already the count of competitions with games coming up, further down)
+  assert.match(js, /compList = Array\.isArray\(r\[6\]\) \? r\[6\] : \[\]/);
+  assert.doesNotMatch(js, /comps\.forEach/);
 });
