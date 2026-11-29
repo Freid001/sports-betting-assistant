@@ -175,14 +175,19 @@ public class StatsRefreshService {
      * Results calls for a competition: 1 once its whole season is saved (the newest page reaches saved games and
      * stops); until then the whole season, counted from the games saved so far.
      */
-    private long resultPages(String code) {
+    /** Whether a competition's whole season of results has been downloaded (since 1 July). */
+    private boolean seasonSaved(String code) {
         java.time.ZoneId uk = java.time.ZoneId.of("Europe/London");
         java.time.LocalDate start = java.time.LocalDate.ofInstant(GoalStats.seasonStart(java.time.LocalDate.now(uk)), uk);
-        if (store.refreshedAt("results-full/" + code + "/" + start).isPresent()) {
+        return store.refreshedAt("results-full/" + code + "/" + start).isPresent();
+    }
+
+    private long resultPages(String code) {
+        if (seasonSaved(code)) {
             return 1;
         }
-        // the whole season the first time: 1 call per 100 of the games saved (+1 for the newest)
-        return Math.min(GoalStats.MAX_PAGES, tables.finishedGames(code) / GoalStats.PAGE + 1);
+        // the whole season the first time: how many pages isn't known until then, so the most it can be
+        return GoalStats.MAX_PAGES;
     }
 
     /**
@@ -205,8 +210,16 @@ public class StatsRefreshService {
         int squads = known ? squadsDue().size() : mine.stream().mapToInt(c -> Competitions.CLUBS.getOrDefault(c, 0)).sum();
         // top scorers missing from their club's squad, looked up by name (every 3 days); before any are saved, the most
         // it can be: every top scorer (GOAL API lists 20 per competition) of the competitions counted for results
-        int players = known ? tables.scorersMissingFromSquads(tables.teamsPlayingWithin(SQUAD_DAYS)).size()
-                : (int) active * TOP_SCORERS;
+        // once games are known: the ones missing from squads already saved, plus, for squads about to be fetched (not
+        // saved, or old), every one of their top scorers (any could be missing: it's only known once the squad's in)
+        int players;
+        if (known) {
+            List<Long> due = squadsDue();
+            List<Long> fresh = tables.teamsPlayingWithin(SQUAD_DAYS).stream().filter(id -> !due.contains(id)).toList();
+            players = tables.scorersMissingFromSquads(fresh).size() + tables.scorersOf(due);
+        } else {
+            players = (int) active * TOP_SCORERS;
+        }
         Map<String, Object> out = new java.util.LinkedHashMap<>();
         out.put("competitions", mine.size());
         out.put("active", active);
@@ -214,6 +227,10 @@ public class StatsRefreshService {
         out.put("players", players);
         out.put("gamesKnown", known);
         out.put("statsCalls", statsCalls);
+        // which numbers are the most it can be rather than a count: results before a season's first download, squads
+        // while any are to be fetched (their missing top scorers aren't known until then)
+        out.put("resultsMax", !known || withGames.stream().anyMatch(c -> !seasonSaved(c)));
+        out.put("squadsMax", !known || squads > 0);
         out.put("otherLeagues", others.size());
         out.put("otherCalls", otherCalls);
         out.put("calls", mine.size() * 2 + statsCalls + otherCalls + squads + players);

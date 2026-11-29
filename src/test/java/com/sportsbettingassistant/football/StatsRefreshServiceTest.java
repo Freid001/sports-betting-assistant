@@ -191,7 +191,8 @@ class StatsRefreshServiceTest {
     void theEstimateCountsCompetitionsThenTheOnesWithGamesOnceMatchesAreSaved() throws Exception {
         // nothing saved yet (after Clear Data): which have games isn't known, so stats counts every competition
         assertThat(stats.estimate()).containsEntry("competitions", 1).containsEntry("active", 1L)
-                .containsEntry("squads", 20).containsEntry("players", 20).containsEntry("gamesKnown", false).containsEntry("calls", 45L);   // players: its 20 top scorers, at most   // squads: the 20 clubs, guessed
+                .containsEntry("squads", 20).containsEntry("players", 20).containsEntry("gamesKnown", false).containsEntry("calls", 49L)
+                .containsEntry("statsCalls", 7L).containsEntry("resultsMax", true).containsEntry("squadsMax", true);   // the most: 5 pages of results, 20 clubs, their 20 top scorers   // squads: the 20 clubs, guessed
         premierLeagueHasFixtures();
         premierLeagueAnswers(goalTeams("England", "England"));
         stats.start();
@@ -273,6 +274,19 @@ class StatsRefreshServiceTest {
         assertThat(api.count(PL + "/top-scorers")).isZero();
         assertThat(api.count("/teams/g1/players")).as("no squads").isZero();
         assertThat(odds.hasGames("soccer_epl")).as("the matches are still saved").isTrue();
+    }
+
+    @Test
+    void squadsNotFetchedYetCountAllTheirTopScorersAsPossiblyMissing() throws Exception {
+        premierLeagueHasFixtures();
+        api.answer(PL + "/top-scorers", 200, "{\"data\":[{\"playerKey\":\"1\",\"playerName\":\"Striker One\",\"teamName\":\"Club 1\",\"goals\":\"9\"},"
+                + "{\"playerKey\":\"2\",\"playerName\":\"Striker Two\",\"teamName\":\"Club 1\",\"goals\":\"5\"},"
+                + "{\"playerKey\":\"3\",\"playerName\":\"Striker Three\",\"teamName\":\"Club 2\",\"goals\":\"4\"}]}");
+        premierLeagueAnswers(goalTeams("England", "England"));   // (answers go in order: the scorers above first)
+        stats.start(new StatsRefreshService.Parts(true, false, false));   // results (top scorers), no squads yet
+        waitUntilDone(stats);
+        // the 2 squads are due; any of their 3 top scorers could be missing from them: at most 3 lookups
+        assertThat(stats.estimate()).containsEntry("squads", 2).containsEntry("players", 3);
     }
 
     @Test

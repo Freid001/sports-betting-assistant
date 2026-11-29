@@ -429,11 +429,12 @@
               // squads include the top scorers missing from them (looked up one by one)
               calls = { matches: 2 * est.competitions, results: est.statsCalls, squads: est.squads + est.players };
               parts[0].costEl.textContent = pl(calls.matches, 'call');
-              // after a clear nothing is known yet: the most each can cost (every competition, every team)
-              var most = !est.gamesKnown ? 'Up to ' : '';
-              parts[1].costEl.textContent = most + pl(calls.results, 'call');
-              parts[2].costEl.textContent = most + pl(calls.squads, 'call');
-              maximum = !est.gamesKnown;
+              // a number that's the most it can be (not known until it runs) says "Up to", and the bar "Maximum cost"
+              var resultsMax = est.resultsMax !== undefined ? est.resultsMax : !est.gamesKnown;
+              var squadsMax = est.squadsMax !== undefined ? est.squadsMax : !est.gamesKnown;
+              parts[1].costEl.textContent = (resultsMax && calls.results ? 'Up to ' : '') + pl(calls.results, 'call');
+              parts[2].costEl.textContent = (squadsMax && calls.squads ? 'Up to ' : '') + pl(calls.squads, 'call');
+              maximum = (resultsMax && calls.results > 0) || (squadsMax && calls.squads > 0);
             }
             var limit = parseFloat(u.limit), left = parseFloat(u.remaining);
             var reset = u.reset ? new Date(parseFloat(u.reset) * 1000) : null;

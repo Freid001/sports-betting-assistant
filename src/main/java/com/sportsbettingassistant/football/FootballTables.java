@@ -218,6 +218,15 @@ public class FootballTables {
                 + "AND s.source_id = ? AND g.status = 'FINISHED'", rs -> rs.getInt(1), String.valueOf(apiId)).isPresent();
     }
 
+    /** How many top scorers (any competition's list) these teams have. */
+    public int scorersOf(List<Long> teamIds) {
+        int n = 0;
+        for (long teamId : teamIds) {
+            n += store.first("SELECT COUNT(DISTINCT player_id) FROM scorers WHERE team_id = ?", rs -> rs.getInt(1), teamId).orElse(0);
+        }
+        return n;
+    }
+
     /** Whether a competition has a saved game kicking off between these times (finished or not). */
     public boolean playedBetween(String code, Instant from, Instant to) {
         return store.first("SELECT 1 FROM games WHERE competition = ? AND kickoff_at > ? AND kickoff_at <= ? LIMIT 1",
