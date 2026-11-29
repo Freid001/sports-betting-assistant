@@ -1474,7 +1474,8 @@
     rows.forEach(function (r) {
       var tr = el('tr');
       var lab = el('td', 'text-muted text-nowrap align-top', r[0]);
-      if (r.from && !r.noTag) lab.appendChild(el('span', 'small ms-1', '· ' + periodName(r.from)));   // the window it's from
+      // which prediction it is: "(Pre-Match Prediction)", "(30' Prediction)"
+      if (r.from && !r.noTag) lab.appendChild(el('span', 'small ms-1', '(' + periodName(r.from) + ' Prediction)'));
       tr.appendChild(lab);
       var v = el('td', 'text-end fw-semibold');
       // a click on the call (or a player's percentage) opens how we worked it out
