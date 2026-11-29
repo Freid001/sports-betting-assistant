@@ -496,7 +496,7 @@ test('Settings: under Theme, the theme\'s three colours as tiles (Main, Dark, Li
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
   const p = html.slice(html.indexOf('id="themePalette"'), html.indexOf('id="themePalette"') + 1500);
   assert.match(p, /style="background:var\(--theme\)"><\/div><div class="px-2 py-1"><div class="fw-semibold text-body">Main/);
-  assert.match(p, /style="background:var\(--theme-hover\)"><\/div><div class="px-2 py-1"><div class="fw-semibold text-body">Dark/);
+  assert.match(p, /style="background:var\(--theme-hover\)"><\/div><div class="px-2 py-1"><div class="fw-semibold text-body">Hover/);
   assert.match(p, /color-mix\(in srgb, var\(--theme\) 55%, #fff\)"><\/div><div class="px-2 py-1"><div class="fw-semibold text-body">Light/);
   assert.doesNotMatch(html, /The colour of the top bar, card headers and buttons\./);
   const frag = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'fragments.html'), 'utf8');
@@ -517,9 +517,9 @@ test('Settings: the pop-ups\' buttons say the same as the page\'s (Delete Local 
   assert.match(html, /id="resetSettingsOk">Reset Default Settings<\/button>/);
 });
 
-test('Settings: the Dark theme tile says Buttons on hover', () => {
+test('Settings: the Hover theme tile says Buttons on hover (lighter on most themes, darker on Sunflower / Tangerine: not "Dark")', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
-  assert.match(html, /<div class="fw-semibold text-body">Dark<\/div><div class="text-muted">Buttons on hover<\/div>/);
+  assert.match(html, /<div class="fw-semibold text-body">Hover<\/div><div class="text-muted">Buttons on hover<\/div>/);
 });
 
 test('Settings: the theme tiles are kept narrow (not the full width)', () => {
