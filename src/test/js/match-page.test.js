@@ -10,7 +10,7 @@ const IDS = ['header', 'homeLogo', 'awayLogo', 'meta', 'teams', 'score', 'kickof
   'liveStats', 'liveNote', 'checklist', 'players', 'commentary', 'commentaryNote', 'form', 'stats', 'discipline', 'h2h',
   'topScorers', 'topFoulers', 'topDefenders', 'testLiveOdds', 'marketModal', 'marketModalBody', 'marketModalTitle',
   'playerModal', 'playerModalBody', 'playerModalTabs', 'playerModalSub', 'playerModalTitle', 'navStake', 'keyPlayers', 'valueCheck', 'timelineFilter'];
-const LIVE_CARD = '<div class="card" id="liveCard"><div class="card-header">Live Match' +
+const LIVE_CARD = '<div class="card" id="liveCard"><div class="card-header">Live<a class="d-none" id="bbcLink"></a>' +
   '<button class="nav-link active" data-bs-toggle="tab" data-bs-target="#liveStats">Stats</button>' +
   '<button class="nav-link" data-bs-toggle="tab" data-bs-target="#commentary">Timeline</button></div>' +
   '<div id="liveStats"></div><div id="commentary"></div>' +
@@ -300,4 +300,28 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   assert.deepEqual(body.querySelectorAll('[data-stat]').map(r => r.textContent),
     ['0Goals', '1Assists', '–Shots', '–On target', '–Off target', '0Yellow cards', '0Red cards'],
     'not listed, but his side\'s listed shots don\'t add up to its total: not known, not 0');
+});
+
+test('Live card: a BBC radio (or TV) button while the game is live and BBC has it; none otherwise', async () => {
+  const kickoff = new Date(Date.now() - 1 * HOUR).toISOString();
+  const fixture = { id: 'g1', gameId: '191', eventId: null, home: 'Milton Keynes Dons', away: 'Notts County', tournament: 'england_league1',
+    kickoff, status: 'LIVE', live: true, elapsed: '50', minute: '50', period: 'SECOND_HALF', homeScore: '0', awayScore: '0' };
+  const routes = {
+    '/api/football/live': { usage: {}, tracked: ['g1'], fixtures: [fixture] },
+    '/api/football/live/match/g1': { fixture, refreshMinutes: 5, events: [], snapshots: [],
+      stats: { updatedAt: kickoff, final: false, rows: [], homePlayers: [], awayPlayers: [] } },
+    '/api/football/live/match/g1/commentary': { lines: [], updatedAt: null },
+    '/api/football/live/match/g1/bbc': { url: 'https://www.bbc.co.uk/sport/football/live/abc123', station: 'BBC Radio 5 Live', kind: 'radio' }
+  };
+  const w = withHistory(16, false, routes);
+  await settle(); await settle(); await settle();
+  const link = $(w, 'bbcLink');
+  assert.ok(!link.classList.contains('d-none'));
+  assert.equal(link.textContent, '🎧 BBC Radio 5 Live');
+  assert.equal(link.href, 'https://www.bbc.co.uk/sport/football/live/abc123');
+  assert.match(link.title, /^Listen on BBC Radio 5 Live/);
+  // BBC has nothing for it: no button
+  const none = withHistory(16, false, Object.assign({}, routes, { '/api/football/live/match/g1/bbc': {} }));
+  await settle(); await settle(); await settle();
+  assert.ok($(none, 'bbcLink').classList.contains('d-none'));
 });

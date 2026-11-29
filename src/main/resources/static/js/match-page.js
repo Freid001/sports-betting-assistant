@@ -2060,6 +2060,29 @@
   // Post-Match Analysis just loaded the game: read it again (saved, no calls) for the commentary, timeline and
   // which predictions came true, as a reload would
   if (Live.onReplayed) Live.onReplayed(function () { showLive(); });
+  /**
+   * "🎧 BBC Radio 5 Live" / "📺 BBC One" in the Live card's header when BBC has the game on the radio or TV: opens
+   * BBC Sport's live page for it in a new tab. Asked while the game is live (the server checks BBC a few times at
+   * most, and keeps what it found); at most once a minute from here.
+   */
+  var bbcAskedAt = 0, bbcFound = null;
+  function bbcButton(fx) {
+    var link = $('bbcLink');
+    if (!link) return;
+    var show = function (c) {
+      if (!c || !c.url) return;
+      bbcFound = c;
+      link.href = c.url;
+      link.textContent = (c.kind === 'radio' ? '🎧 ' : '📺 ') + c.station;
+      link.title = (c.kind === 'radio' ? 'Listen' : 'Watch') + ' on ' + c.station + ': opens BBC Sport\'s live page in a new tab';
+      link.classList.remove('d-none');
+    };
+    if (bbcFound) { show(bbcFound); return; }
+    if (!Live.isLive(fx) || Date.now() - bbcAskedAt < 60000) return;
+    bbcAskedAt = Date.now();
+    F.getJson('/api/football/live/match/' + encodeURIComponent(fx.id) + '/bbc').then(show).catch(function () { /* no button */ });
+  }
+
   function showLive() {
     Live.setTimelineHost($('timeline'));
     Live.setHosts({ checklist: $('checklist'), players: $('players') });   // their own cards   // the match points sit under the score, as the page's navigation
@@ -2082,6 +2105,7 @@
         });
         showRefreshBar(state, on && m && m.fixture && Live.isLive(m.fixture));
         if (m && m.fixture && window.Commentary) startCommentary();
+        if (m && m.fixture) bbcButton(m.fixture);
         if (m && m.fixture && Live.finished(m.fixture)) showHighlights(m.fixture.id);
       });
     }).catch(function (e) {

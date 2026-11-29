@@ -107,4 +107,25 @@ public class LiveStatsController {
     public ResponseEntity<String> highlights(@PathVariable String id) {
         return Json.ok(live.highlights(id));
     }
+
+    private BbcCoverage bbc;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setBbc(BbcCoverage bbc) {
+        this.bbc = bbc;
+    }
+
+    /**
+     * Whether BBC has the game on the radio or TV: {url, station, kind} or {}. No API calls; reads bbc.co.uk only
+     * while the game is live (a few times at most), see BbcCoverage.
+     */
+    @GetMapping("/match/{id}/bbc")
+    public ResponseEntity<String> bbc(@PathVariable String id) {
+        if (bbc == null) {
+            return Json.ok(java.util.Map.of());
+        }
+        java.util.Map<String, Object> f = Json.map(live.match(id).get("fixture"));
+        boolean on = Json.yes(f.get("live")) && !GoalData.isFinished(f);
+        return Json.ok(bbc.coverage(id, Json.text(f.get("home")), Json.text(f.get("away")), Json.text(f.get("kickoff")), on));
+    }
 }
