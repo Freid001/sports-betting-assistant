@@ -964,14 +964,23 @@
       var td = el('td', 'pt-2');
       td.setAttribute('colspan', '2');
       // what it does (a class for it: e.g. a red block), then the button
-      td.appendChild(el('div', cls ? cls + ' mb-2' : 'small mb-1 text-muted', note));   // a block: normal size
+      // a block (normal size); a list of points shows as bullets
+      var box = el('div', cls ? cls + ' mb-2' : 'small mb-1 text-muted');
+      if (Array.isArray(note)) {
+        var ul = el('ul', 'mb-0 ps-3');
+        note.forEach(function (t) { ul.appendChild(el('li', null, t)); });
+        box.appendChild(ul);
+      } else {
+        box.textContent = note;
+      }
+      td.appendChild(box);
       td.appendChild(button);
       r.appendChild(td);
       tb.appendChild(r);
     }
-    actionRow(clear, 'Clears matches, odds and stats. Keeps your API keys, settings and favourites. Backs up first.',
-      'alert alert-info px-3 py-2');
-    actionRow(del, 'Deletes everything, including your API keys. This can\'t be undone.', 'alert alert-danger px-3 py-2');   // in a red block
+    actionRow(clear, ['Clears matches, odds and stats', 'Keeps your API keys, settings and favourites',
+      'Makes a backup first'], 'alert alert-info px-3 py-2');
+    actionRow(del, ['Deletes everything, including your API keys', 'Can\'t be undone'], 'alert alert-danger px-3 py-2');   // in a red block
     t.appendChild(tb);
     box.appendChild(t);
 
