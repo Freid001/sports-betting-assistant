@@ -14,10 +14,54 @@
         <div class="fw-semibold mb-1">Two steps to set up the app</div>
         <ol class="mb-0 ps-3">
             <li id="stepStorage">Choose where to keep your data (Storage, below).</li>
-            <li id="stepKeys">Add your API keys. Click <span class="fw-semibold">ⓘ</span> next to each one to see what it's
-                used for and to request a key.</li>
+            <li id="stepKeys">Add your API keys. Click <span class="fw-semibold">ⓘ</span> next to each API's usage (under the APIs card) to see
+                what it's used for and to request a key.</li>
         </ol>
     </div>
+    <div class="card shadow-sm mb-3">
+        <!-- General: how the app looks and sounds, and at the bottom Reset to Defaults (like Storage's Clear Data) -->
+        <div class="card-header py-2 fw-semibold">General</div>
+        <div class="card-body small">
+            <table class="table table-sm align-top mb-0"><tbody>
+                <tr>
+                    <td class="text-nowrap fw-semibold pt-2">Theme</td>
+                    <td class="w-100 pt-2"><div class="btn-group btn-group-sm flex-wrap" role="group" id="themes"><span class="text-muted">Loading…</span></div>
+                        <div class="text-muted small mt-1">The colour of the top bar, card headers and buttons.</div></td>
+                </tr>
+                <tr>
+                    <td class="text-nowrap fw-semibold pt-2">Stake Bar</td>
+                    <td class="w-100 pt-2"><div class="btn-group btn-group-sm" role="group" id="stakeBar"></div>
+                        <div class="text-muted small mt-1">Shows £ stake buttons in the top bar (on wide screens). Pick one to see what each bet would return.</div></td>
+                </tr>
+                <tr>
+                    <td class="text-nowrap fw-semibold pt-2">Animations</td>
+                    <td class="w-100 pt-2"><div class="btn-group btn-group-sm" role="group" id="animations"></div>
+                        <div class="text-muted small mt-1">The banners on a match page while it's being played: GOAL!, cards, penalties,
+                            kick-off, half time, full time and the note when a bet window's odds come in.</div></td>
+                </tr>
+                <tr>
+                    <td class="text-nowrap fw-semibold pt-2">Sounds</td>
+                    <td class="w-100 pt-2"><div class="btn-group btn-group-sm" role="group" id="sounds"></div>
+                        <div class="text-muted small mt-1">The crowd, the referee's whistle and the bet window chime on a match page.
+                            Your browser plays them once you've clicked on the page.</div></td>
+                </tr>
+                <tr>
+                    <td class="text-nowrap fw-semibold pt-2">Try them</td>
+                    <td class="w-100 pt-2"><div class="d-flex flex-wrap gap-2" id="alertTests"></div>
+                        <div class="text-muted small mt-1">Each button plays that alert here, with the settings above.</div></td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td class="w-100 pt-2">
+                        <div class="text-muted small mb-1">Puts every setting back to the defaults. Keeps your API keys,
+                            favourite teams and data.</div>
+                        <button type="button" class="btn btn-sm btn-outline-theme" id="resetSettings"
+                                title="Puts every setting back to the defaults (asks first)">Reset to Defaults</button></td>
+                </tr>
+            </tbody></table>
+        </div>
+    </div>
+
     <!-- Storage: where the data is kept. Local: the database file on this computer. Cloud: not built yet (a reminder:
          a synced folder, cloud backups or a cloud database are the options to decide between) -->
     <div class="card shadow-sm mb-3">
@@ -89,49 +133,6 @@
         <div class="card-footer bg-transparent py-2 small text-muted" id="liveUsage"></div>
     </div>
 
-    <div class="card shadow-sm mb-3">
-        <!-- General: how the app looks and sounds, and at the bottom Reset to Defaults (like Storage's Clear Data) -->
-        <div class="card-header py-2 fw-semibold">General</div>
-        <div class="card-body small">
-            <table class="table table-sm align-top mb-0"><tbody>
-                <tr>
-                    <td class="text-nowrap fw-semibold pt-2">Theme</td>
-                    <td class="w-100 pt-2"><div class="btn-group btn-group-sm flex-wrap" role="group" id="themes"><span class="text-muted">Loading…</span></div>
-                        <div class="text-muted small mt-1">The colour of the top bar, card headers and buttons.</div></td>
-                </tr>
-                <tr>
-                    <td class="text-nowrap fw-semibold pt-2">Stake Bar</td>
-                    <td class="w-100 pt-2"><div class="btn-group btn-group-sm" role="group" id="stakeBar"></div>
-                        <div class="text-muted small mt-1">Shows £ stake buttons in the top bar (on wide screens). Pick one to see what each bet would return.</div></td>
-                </tr>
-                <tr>
-                    <td class="text-nowrap fw-semibold pt-2">Animations</td>
-                    <td class="w-100 pt-2"><div class="btn-group btn-group-sm" role="group" id="animations"></div>
-                        <div class="text-muted small mt-1">The banners on a match page while it's being played: GOAL!, cards, penalties,
-                            kick-off, half time, full time and the note when a bet window's odds come in.</div></td>
-                </tr>
-                <tr>
-                    <td class="text-nowrap fw-semibold pt-2">Sounds</td>
-                    <td class="w-100 pt-2"><div class="btn-group btn-group-sm" role="group" id="sounds"></div>
-                        <div class="text-muted small mt-1">The crowd, the referee's whistle and the bet window chime on a match page.
-                            Your browser plays them once you've clicked on the page.</div></td>
-                </tr>
-                <tr>
-                    <td class="text-nowrap fw-semibold pt-2">Try them</td>
-                    <td class="w-100 pt-2"><div class="d-flex flex-wrap gap-2" id="alertTests"></div>
-                        <div class="text-muted small mt-1">Each button plays that alert here, with the settings above.</div></td>
-                </tr>
-                <tr>
-                    <td></td>
-                    <td class="w-100 pt-2">
-                        <div class="text-muted small mb-1">Puts every setting back to the defaults. Keeps your API keys,
-                            favourite teams and data.</div>
-                        <button type="button" class="btn btn-sm btn-outline-theme" id="resetSettings"
-                                title="Puts every setting back to the defaults (asks first)">Reset to Defaults</button></td>
-                </tr>
-            </tbody></table>
-        </div>
-    </div>
 
 </div>
 

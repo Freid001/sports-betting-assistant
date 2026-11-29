@@ -417,3 +417,11 @@ test('Settings: Visual is now General, with a Reset Settings button (asks first,
   assert.match(html, /id="resetSettingsModal"/);
   assert.match(js, /F\.sendJson\('\/api\/settings\/reset'\)/);
 });
+
+test('Settings: the cards go General, then Storage, then APIs', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
+  const g = html.indexOf('<div class="card-header py-2 fw-semibold">General</div>');
+  const st = html.indexOf('<span class="fw-semibold me-auto">Storage</span>');
+  const api = html.indexOf('<span class="fw-semibold me-auto">APIs</span>');
+  assert.ok(g > 0 && g < st && st < api);
+});

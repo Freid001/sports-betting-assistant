@@ -382,14 +382,15 @@ public class SettingsService {
 
     /**
      * Reset Settings (Settings' General card): every setting back to the app's defaults (Data Refresh 2', Bet Windows
-     * HT 60 80, Live Odds and Commentary on, Extra Markets Off, all competitions on, the first bookmaker, the first
-     * theme...). Keeps the API keys; favourites, the database's location and all the data aren't settings, so stay.
+     * HT 60 80, Live Odds and Commentary on, Extra Markets Off, all competitions on, the first bookmaker, the Black
+     * theme, the stake bar, animations and sounds on). Keeps the API keys; favourites, the database's location and all the data aren't settings, so stay.
      */
     public void resetToDefaults() {
         store.transaction(() -> {
             store.update("DELETE FROM settings WHERE name NOT LIKE 'key/%'");
             store.update("DELETE FROM setting_values");
         });
+        theme = null;   // (kept in memory: Black again straight away)
     }
 
     private boolean isOn(String name) {

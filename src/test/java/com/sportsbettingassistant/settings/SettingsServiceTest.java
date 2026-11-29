@@ -137,7 +137,16 @@ class SettingsServiceTest {
         settings.setCompetitionsOff(List.of("soccer_epl"));
         settings.setRefreshOptions(true, "favs", List.of("btts"));
         settings.setOddsOn(false);
+        settings.setTheme("blue");
+        settings.setStakeBar(false);
+        settings.setAnimations(false);
+        settings.setSounds(false);
+        assertThat(settings.theme().key()).isEqualTo("blue");
         settings.resetToDefaults();
+        assertThat(settings.theme().key()).as("Black again, straight away").isEqualTo("black");
+        assertThat(settings.stakeBar()).isTrue();
+        assertThat(settings.animations()).isTrue();
+        assertThat(settings.sounds()).isTrue();
         assertThat(settings.apiKey("odds-api")).as("the key is kept").isEqualTo("pasted-key-abcd");
         assertThat(settings.liveRefreshMinutes()).isEqualTo(2);
         assertThat(settings.betWindows()).containsExactly("HT", "60", "80");
