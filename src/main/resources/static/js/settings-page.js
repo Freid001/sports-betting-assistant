@@ -937,7 +937,7 @@
     reg.appendChild(el('td', 'text-nowrap fw-semibold pt-2', st.registry || 'Registry'));
     var regTd = el('td', 'pt-2');
     regTd.setAttribute('colspan', '2');
-    // like the Database row: the key in a box that can't be edited (fixed), with the tick (or cross) before it
+    // like the Database row: the key in a box that can't be edited (fixed), with the tick (or cross) on its right
     var group = el('div', 'input-group input-group-sm');
     var mark = el('span', 'input-group-text fw-semibold storage-state ' + state[0], state[1]);
     var keyBox = el('input', 'form-control form-control-sm font-monospace');
@@ -945,7 +945,7 @@
     keyBox.value = st.chosen && st.registryKey ? st.registryKey : '';
     keyBox.placeholder = 'Not registered';
     keyBox.title = st.registryKey || '';
-    group.append(mark, keyBox);
+    group.append(keyBox, mark);
     regTd.appendChild(group);
     reg.appendChild(regTd);
     tb.appendChild(reg);

@@ -594,3 +594,8 @@ test('Settings: the block buttons turn a little lighter on hover (not near-black
   assert.match(frag, /--bs-btn-hover-bg:color-mix\(in srgb, var\(--bs-danger-text-emphasis\) 80%, #fff\)/);
   assert.doesNotMatch(frag, /#03343e|#3a0e12/);
 });
+
+test('Settings: the System Registry tick sits on the right of its box', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /group\.append\(keyBox, mark\);/);
+});
