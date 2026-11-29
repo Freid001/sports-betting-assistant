@@ -152,7 +152,7 @@ var Commentary = (function () {
   function merge(lines, events) {
     var named = (events || []).filter(function (e) { return OFFICIAL.indexOf(e.kind) >= 0 && e.side && e.source !== 'seen'; });
     // a goal or card the app saw (the score or the stats' count went up) that GOAL API's feeds haven't named: it goes in
-    // anyway, as "(unknown)" (the app stops asking after 3 more tries, to save calls)
+    // anyway, as "(unknown)" (the app stops asking after 2 more tries, to save calls)
     var close = function (a, b) { return a.kind === b.kind && a.side === b.side && Math.abs((a.elapsed || 0) - (b.elapsed || 0)) <= 2; };
     var own = named.concat((events || []).filter(function (e) {
       return ['goal', 'yellow', 'red'].indexOf(e.kind) >= 0 && e.side && e.source === 'seen'

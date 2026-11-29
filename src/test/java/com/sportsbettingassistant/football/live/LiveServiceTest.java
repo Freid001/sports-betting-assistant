@@ -467,7 +467,7 @@ class LiveServiceTest {
     }
 
     @Test
-    void onlyTheFeedBehindTheScoreOrStatsIsReadAndAMissingNameIsTriedThreeTimesMore() {
+    void onlyTheFeedBehindTheScoreOrStatsIsReadAndAMissingNameIsTriedTwiceMore() {
         FakeApi api = new FakeApi();
         LiveService live = service(api, 20);
         java.time.Instant[] now = {java.time.Instant.parse("2026-11-29T15:30:00Z")};
@@ -479,7 +479,7 @@ class LiveServiceTest {
         Set<String> first = live.behind("g1", f, s);
         assertThat(first).containsExactly("goals");                               // a goal: only /events
         live.refreshOfficial("g1", first, false);                                 // GOAL API has no scorer yet
-        // a refresh every minute for 20 minutes: retried 2, 5 and 10 minutes after the read before (at 2', 7', 17')
+        // a refresh every minute for 20 minutes: retried at the next refresh (1'), then a last time 5 minutes later (6')
         java.util.List<Integer> readAt = new java.util.ArrayList<>();
         for (int minute = 1; minute <= 20; minute++) {
             now[0] = now[0].plusSeconds(60);
@@ -489,8 +489,8 @@ class LiveServiceTest {
                 readAt.add(minute);
             }
         }
-        assertThat(readAt).containsExactly(2, 7, 17);
-        assertThat(api.callsTo("/events")).isEqualTo(4);                          // the first read and 3 more, then it waits
+        assertThat(readAt).containsExactly(1, 6);
+        assertThat(api.callsTo("/events")).isEqualTo(3);                          // the first read and 2 more, then it waits
         assertThat(api.callsTo("/cards")).isZero();
         assertThat(api.callsTo("/substitutions")).isZero();
 
@@ -500,7 +500,7 @@ class LiveServiceTest {
                 + "{\"time\":\"50\",\"type\":\"GOAL\",\"homeScorer\":\"Son\",\"score\":\"2 - 0\",\"scoreInfoTime\":\"2nd Half\"}]}"));
         live.refreshOfficial("g1", live.behind("g1", f, s), false);
         assertThat(live.behind("g1", f, s)).isEmpty();                            // both named: nothing more to read
-        assertThat(api.callsTo("/events")).isEqualTo(5);
+        assertThat(api.callsTo("/events")).isEqualTo(4);
     }
 
     @Test

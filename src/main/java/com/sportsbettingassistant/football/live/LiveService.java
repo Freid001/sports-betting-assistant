@@ -836,14 +836,14 @@ public class LiveService {
 
     /** GOAL API's own feeds of match events: goals (/events), cards (/cards), substitutions (/substitutions). */
     static final List<String> PARTS = List.of("goals", "cards", "subs");
-    /** How many times a feed is read for the same count (the first read, then 3 retries while a name is missing). */
-    static final int TRIES = 4;
+    /** How many times a feed is read for the same count (the first read, then 2 retries while a name is missing). */
+    static final int TRIES = 3;
     /**
-     * How long after the previous read each retry waits: 2, 5, then 10 minutes, so GOAL API has about 17 minutes to
-     * name a goal, card or sub (it can be slow) for the same 4 reads. (Full time reads all three again anyway.)
+     * How long after the previous read each retry waits: the 2nd at the next refresh, the 3rd and last 5 minutes after
+     * that, so GOAL API has a few minutes to name a goal, card or sub. (Full time reads all three again anyway.)
      */
-    static final Duration[] RETRY_AFTER = {Duration.ZERO, Duration.ofMinutes(2), Duration.ofMinutes(5), Duration.ofMinutes(10)};
-    /** Reads made per game, feed and count it was behind ("g1|goals|3" -> 2), so a missing name is retried 3 times. */
+    static final Duration[] RETRY_AFTER = {Duration.ZERO, Duration.ZERO, Duration.ofMinutes(5)};
+    /** Reads made per game, feed and count it was behind ("g1|goals|3" -> 2), so a missing name is retried twice. */
     private final Map<String, Integer> tries = new java.util.HashMap<>();
     /** When each of those was last read. */
     private final Map<String, Instant> triedAt = new java.util.HashMap<>();
@@ -853,7 +853,8 @@ public class LiveService {
     /**
      * The feeds behind what the score and the stats say: fewer named goals than the score, fewer named cards than the
      * yellow and red cards, fewer named substitutions than the substitutions made. Each is read once when it falls
-     * behind and again while it still is, 2, 5 and 10 minutes after the read before: at most 4 times for the same count.
+     * behind, again at the next refresh while it still is, and a last time 5 minutes later: at most 3 times for the
+     * same count.
      */
     Set<String> behind(String id, Map<String, Object> f, Map<String, Object> s) {
         List<Map<String, Object>> list = timeline.getOrDefault(id, List.of());
