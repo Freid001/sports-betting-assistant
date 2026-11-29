@@ -191,3 +191,11 @@ test('Timeline: going back to the tab doesn\'t replay a line\'s colour once it\'
   tab.dispatchEvent(new w.Event('shown.bs.tab'));   // Stats, then back to Timeline
   assert.equal(lit(), 0, 'not replayed');
 });
+
+test('Timeline: the "+N" badge never fades to invisible while it\'s still there (it took up space)', () => {
+  const w = load(['football-data.js', 'commentary.js']);
+  w.Commentary.render(w.document.createElement('div'), [at(1, { side: 'home', kind: 'attack', text: 'attack' })], OPTS);
+  const css = w.document.getElementById('commentaryCss').textContent;
+  const rule = /\.cm-count\{[^}]*\}/.exec(css)[0];
+  assert.doesNotMatch(rule, /cm-pill|forwards/, rule);
+});

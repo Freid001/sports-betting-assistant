@@ -51,7 +51,7 @@ var Commentary = (function () {
     '.cm-new{animation:cm-in .5s ease-out both,cm-glow 5s ease-out backwards}' +
     '.cm-new.cm-danger,.cm-new.cm-goal,.cm-new.cm-shot,.cm-new.cm-yellow,.cm-new.cm-red{animation:cm-in .5s ease-out both,cm-flash .7s ease-in-out .5s 3,cm-glow 5s ease-out backwards}' +
     '.cm-pill{margin-left:auto;flex-shrink:0;font-size:.6rem;font-weight:700;letter-spacing:.03em;padding:.05rem .4rem;border-radius:1rem;background:var(--theme);color:var(--theme-text);animation:cm-pill 12s ease-in forwards}' +
-    '.cm-count{font-size:.7rem;font-weight:600;padding:.05rem .45rem;border-radius:1rem;background:color-mix(in srgb, var(--theme) 55%, #fff);color:#fff;animation:cm-pop .4s ease-out both,cm-pill 12s ease-in forwards}' +
+    '.cm-count{font-size:.7rem;font-weight:600;padding:.05rem .45rem;border-radius:1rem;background:color-mix(in srgb, var(--theme) 55%, #fff);color:#fff;animation:cm-pop .4s ease-out both}' +   // (no fade: it's taken away when seen, so it never sits there invisible)
     '@keyframes cm-glow{0%,80%{background:color-mix(in srgb, var(--theme) 22%, transparent)}100%{background:transparent}}' +   // new rows: lit 4s (like the badge), then a 1s fade
     '@keyframes cm-pill{0%,75%{opacity:1}100%{opacity:0}}' +
     '@keyframes cm-pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}' +
