@@ -66,9 +66,10 @@ public class SettingsService {
             new Theme("burgundy", "Burgundy", "#6b1f2e", "#8c2a3d", "107,31,46", "#fff", "255,255,255"),
             new Theme("blue", "Royal Blue", "#1f4e8c", "#2a63ab", "31,78,140", "#fff", "255,255,255"),
             new Theme("green", "Racing Green", "#1e5631", "#2a7343", "30,86,49", "#fff", "255,255,255"),
-            new Theme("yellow", "Sunflower", "#f2c12e", "#e0ad14", "242,193,46", "#212529", "33,37,41"),
+            // Sunflower and Tangerine toned down (the brighter ones were hard on the eyes)
+            new Theme("yellow", "Sunflower", "#c9a227", "#b08c1f", "201,162,39", "#212529", "33,37,41"),
             new Theme("purple", "Amethyst", "#4b2a6b", "#623a8a", "75,42,107", "#fff", "255,255,255"),
-            new Theme("orange", "Tangerine", "#d9661f", "#bf5410", "217,102,31", "#fff", "255,255,255"));
+            new Theme("orange", "Tangerine", "#b85c22", "#9c4c1a", "184,92,34", "#fff", "255,255,255"));
 
     private static final Pattern KEY_TEXT = Pattern.compile("[A-Za-z0-9._\\-]{8,200}");
     private static final String IMPORTED = "dotenv-keys-imported";

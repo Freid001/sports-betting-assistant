@@ -84,7 +84,7 @@ class SettingsServiceTest {
     void theThemeIsBlackUntilAnotherIsPicked() {
         assertThat(settings.theme().key()).isEqualTo("black");
         settings.setTheme("yellow");
-        assertThat(settings.theme().color()).isEqualTo("#f2c12e");
+        assertThat(settings.theme().color()).as("toned down: easier on the eyes").isEqualTo("#c9a227");
         assertThat(settings.theme().text()).isEqualTo("#212529");   // dark text on a light colour
         assertThat(settings.theme().toMap()).containsEntry("ink", "#7a5c00");
         assertThat(new SettingsService(store, null).theme().key()).isEqualTo("yellow");   // kept
