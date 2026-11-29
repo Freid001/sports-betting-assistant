@@ -342,8 +342,9 @@ test('Settings: no "Pick any." in the notes', () => {
   assert.doesNotMatch(html, /Pick any\./);
 });
 
-test('Settings: Bet windows is just the total ("20 credits", no breakdown)', () => {
+test('Settings: Per odds refresh and Per bet window rows, just the credits (no breakdown)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /\['Bet windows', pl\(windows \* odds, 'credit'\)\]/);
+  assert.match(js, /\['Per bet window', pl\(odds, 'credit'\)\]/);
+  assert.match(js, /\['Per odds refresh', beforeKickOff\(/);
   assert.doesNotMatch(js, /' match result \+ '/);
 });
