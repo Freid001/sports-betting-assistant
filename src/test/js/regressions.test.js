@@ -336,4 +336,6 @@ test('Settings: the Data Refresh and Commentary notes say what they do, not the 
 test('Settings: no "Pick any." in the notes', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.doesNotMatch(js, /Pick any\./);
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
+  assert.doesNotMatch(html, /Pick any\./);
 });
