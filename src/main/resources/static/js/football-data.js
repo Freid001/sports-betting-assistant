@@ -631,10 +631,15 @@ window.Football = (function () {
       var r = s.refresh || { matchResult: true, scope: 'off', markets: [] };
       if (r.saved) return r;
       try {
+        // only if this browser still has the old choices, and only once: they're removed once copied (otherwise
+        // Reset Default Settings would bring them back, e.g. Extra Markets On)
+        if (localStorage.getItem('extraMarketsScope') === null && localStorage.getItem('extraMarkets') === null &&
+            localStorage.getItem('matchResult') === null) return r;
         var old = { matchResult: localStorage.getItem('matchResult') !== 'off',
                     scope: localStorage.getItem('extraMarketsScope') || 'off',
                     markets: JSON.parse(localStorage.getItem('extraMarkets') || '[]') };
         if (['off', 'favs', 'all'].indexOf(old.scope) < 0) old.scope = 'off';
+        ['matchResult', 'extraMarketsScope', 'extraMarkets'].forEach(function (k) { localStorage.removeItem(k); });
         return sendJson('/api/settings/refresh', old).catch(function () { return old; });
       } catch (e) { return r; }
     });
