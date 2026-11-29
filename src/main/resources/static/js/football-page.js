@@ -389,9 +389,10 @@
   // Refresh Matches: everything it fetches is needed for the predictions, and each part limits itself (results only
   // when a game has finished, squads every 3 days for teams playing soon), so there's nothing to untick
   $('refreshStats').addEventListener('click', function () {
-    var parts = [{ title: 'Fixtures', text: 'Fetches the fixtures for the next 30 days, for all your competitions.', cost: '2 calls per competition' },
-       { title: 'Results', text: 'Fetches match results, league tables and top scorers.', cost: '3 calls per competition' },
-       { title: 'Squads', text: 'Fetches each team\'s players and their season stats.', cost: '1 call per team' }];
+    var parts = [{ title: 'Teams', text: 'Fetches the teams in each competition, once a season.', cost: '1 call per competition' },
+       { title: 'Squads', text: 'Fetches each team\'s players and their season stats.', cost: '1 call per team' },
+       { title: 'Fixtures', text: 'Fetches the fixtures for the next 30 days, for all your competitions.', cost: '1 call per competition' },
+       { title: 'Match Results', text: 'Fetches match results, league tables and top scorers.', cost: '3 calls per competition' }];
     confirmRefresh('Refresh Matches',
       null,
       parts,
@@ -425,13 +426,15 @@
             var resultsMax = est.resultsMax !== undefined ? est.resultsMax : !est.gamesKnown;
             var squadsMax = est.squadsMax !== undefined ? est.squadsMax : !est.gamesKnown;
             // the teams once a season, the fixtures when more than 6 hours old (an older app: both, every competition)
-            var matches = est.teamsCalls !== undefined ? est.teamsCalls + est.fixturesCalls : 2 * est.competitions;
+            var teams = est.teamsCalls !== undefined ? est.teamsCalls : est.competitions;
+            var fixtures = est.fixturesCalls !== undefined ? est.fixturesCalls : est.competitions;
             var results = est.statsCalls, squads = est.squads + est.players;
-            parts[0].textEl.textContent = 'Fetches the fixtures for the next 30 days, for all ' + est.competitions + ' competitions.';
-            parts[0].costEl.textContent = pl(matches, 'call');
-            parts[1].costEl.textContent = (resultsMax && results ? 'Up to ' : '') + pl(results, 'call');
-            parts[2].costEl.textContent = (squadsMax && squads ? 'Up to ' : '') + pl(squads, 'call');
-            var cost = matches + results + squads, maximum = (resultsMax && results > 0) || (squadsMax && squads > 0);
+            parts[0].costEl.textContent = pl(teams, 'call');
+            parts[1].costEl.textContent = (squadsMax && squads ? 'Up to ' : '') + pl(squads, 'call');
+            parts[2].textEl.textContent = 'Fetches the fixtures for the next 30 days, for all ' + est.competitions + ' competitions.';
+            parts[2].costEl.textContent = pl(fixtures, 'call');
+            parts[3].costEl.textContent = (resultsMax && results ? 'Up to ' : '') + pl(results, 'call');
+            var cost = teams + fixtures + results + squads, maximum = (resultsMax && results > 0) || (squadsMax && squads > 0);
             return { usage: Object.assign({ cost: cost, costText: (maximum ? 'Maximum cost: ' : 'Estimated cost: ') + pl(cost, 'call') }, usage) };
           });
       });
