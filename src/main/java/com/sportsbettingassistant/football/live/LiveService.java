@@ -836,15 +836,24 @@ public class LiveService {
 
     /** GOAL API's own feeds of match events: goals (/events), cards (/cards), substitutions (/substitutions). */
     static final List<String> PARTS = List.of("goals", "cards", "subs");
-    /** How many times a feed is read for the same count (the first read, then a retry each minute while a name is missing). */
+    /** How many times a feed is read for the same count (the first read, then 3 retries while a name is missing). */
     static final int TRIES = 4;
+    /**
+     * How long after the previous read each retry waits: 2, 5, then 10 minutes, so GOAL API has about 17 minutes to
+     * name a goal, card or sub (it can be slow) for the same 4 reads. (Full time reads all three again anyway.)
+     */
+    static final Duration[] RETRY_AFTER = {Duration.ZERO, Duration.ofMinutes(2), Duration.ofMinutes(5), Duration.ofMinutes(10)};
     /** Reads made per game, feed and count it was behind ("g1|goals|3" -> 2), so a missing name is retried 3 times. */
     private final Map<String, Integer> tries = new java.util.HashMap<>();
+    /** When each of those was last read. */
+    private final Map<String, Instant> triedAt = new java.util.HashMap<>();
+    /** The time now (tests move it on). */
+    java.util.function.Supplier<Instant> clock = Instant::now;
 
     /**
      * The feeds behind what the score and the stats say: fewer named goals than the score, fewer named cards than the
      * yellow and red cards, fewer named substitutions than the substitutions made. Each is read once when it falls
-     * behind and again each minute while it still is, at most 4 times for the same count.
+     * behind and again while it still is, 2, 5 and 10 minutes after the read before: at most 4 times for the same count.
      */
     Set<String> behind(String id, Map<String, Object> f, Map<String, Object> s) {
         List<Map<String, Object>> list = timeline.getOrDefault(id, List.of());
@@ -861,8 +870,10 @@ public class LiveService {
             if (v[0] > v[1]) {
                 String k = id + "|" + part + "|" + v[0];
                 int n = tries.getOrDefault(k, 0);
-                if (n < TRIES) {
+                Instant now = clock.get(), last = triedAt.get(k);
+                if (n < TRIES && (last == null || !now.isBefore(last.plus(RETRY_AFTER[n])))) {
                     tries.put(k, n + 1);
+                    triedAt.put(k, now);
                     out.add(part);
                 }
             }

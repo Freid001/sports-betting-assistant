@@ -470,6 +470,8 @@ class LiveServiceTest {
     void onlyTheFeedBehindTheScoreOrStatsIsReadAndAMissingNameIsTriedThreeTimesMore() {
         FakeApi api = new FakeApi();
         LiveService live = service(api, 20);
+        java.time.Instant[] now = {java.time.Instant.parse("2026-11-29T15:30:00Z")};
+        live.clock = () -> now[0];
         Map<String, Object> f = new LinkedHashMap<>(Map.of("homeScore", "1", "awayScore", "0"));
         Map<String, Object> s = new LinkedHashMap<>();
         s.put("rows", List.of(Map.of("label", "Yellow cards", "home", "0", "away", "0")));
@@ -477,12 +479,17 @@ class LiveServiceTest {
         Set<String> first = live.behind("g1", f, s);
         assertThat(first).containsExactly("goals");                               // a goal: only /events
         live.refreshOfficial("g1", first, false);                                 // GOAL API has no scorer yet
-        for (int i = 0; i < 5; i++) {
+        // a refresh every minute for 20 minutes: retried 2, 5 and 10 minutes after the read before (at 2', 7', 17')
+        java.util.List<Integer> readAt = new java.util.ArrayList<>();
+        for (int minute = 1; minute <= 20; minute++) {
+            now[0] = now[0].plusSeconds(60);
             Set<String> parts = live.behind("g1", f, s);
             if (!parts.isEmpty()) {
                 live.refreshOfficial("g1", parts, false);
+                readAt.add(minute);
             }
         }
+        assertThat(readAt).containsExactly(2, 7, 17);
         assertThat(api.callsTo("/events")).isEqualTo(4);                          // the first read and 3 more, then it waits
         assertThat(api.callsTo("/cards")).isZero();
         assertThat(api.callsTo("/substitutions")).isZero();
