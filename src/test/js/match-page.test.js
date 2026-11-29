@@ -12,7 +12,7 @@ const IDS = ['header', 'homeLogo', 'awayLogo', 'meta', 'teams', 'score', 'kickof
   'playerModal', 'playerModalBody', 'playerModalTabs', 'playerModalSub', 'playerModalTitle', 'navStake', 'keyPlayers', 'valueCheck', 'timelineFilter'];
 const LIVE_CARD = '<div class="card" id="liveCard"><div class="card-header">Live' +
   '<button class="nav-link active" data-bs-toggle="tab" data-bs-target="#liveStats">Stats</button>' +
-  '<button class="nav-link" data-bs-toggle="tab" data-bs-target="#commentary">Timeline</button></div>' +
+  '<button class="nav-link" data-bs-toggle="tab" data-bs-target="#commentary">Timeline</button><button class="nav-link" data-bs-toggle="tab" data-bs-target="#bbc">TV &amp; Radio</button></div>' +
   '<div id="liveStats"></div><div id="commentary"></div><div id="bbc"></div>' +
   '<div class="card-footer"><span id="liveNote"></span><span id="commentaryNote" class="d-none"></span></div></div>';
 const html = (id) => '<div id="page" data-match-id="' + id + '">' + LIVE_CARD +
@@ -325,4 +325,22 @@ test('Live card: the BBC tab has the radio (or TV) button while the game is live
   await settle(); await settle(); await settle();
   assert.equal($(none, 'bbc').querySelector('a'), null);
   assert.equal($(none, 'bbc').textContent, 'BBC doesn\'t have this game on the radio or TV.');
+  // checked but not given up yet: says so, and that it looks again
+  const yet = withHistory(16, false, Object.assign({}, routes, { '/api/football/live/match/g1/bbc': { checks: 1, checkedAt: new Date().toISOString(), done: false } }));
+  await settle(); await settle(); await settle();
+  assert.match($(yet, 'bbc').textContent, /^BBC doesn't have this game on the radio or TV yet \(checked just now; .*checked again for a few minutes\)\.$/);
+  // no note under the button
+  assert.doesNotMatch($(w, 'bbc').textContent, /Opens BBC Sport/);
+});
+
+test('Live card: on the TV & Radio tab the footer\'s "Updated" notes are hidden (they\'re about the stats and the timeline)', async () => {
+  const w = page(game({ result: '0–0' }));
+  await settle();
+  const tabs = $(w, 'liveCard').querySelectorAll('[data-bs-toggle="tab"]');
+  const bbcTab = tabs.find(t => t.getAttribute('data-bs-target') === '#bbc');
+  assert.ok(bbcTab, 'the tab');
+  tabs.forEach(t => t.classList.remove('active')); bbcTab.classList.add('active');
+  bbcTab.dispatchEvent(new w.Event('shown.bs.tab'));
+  assert.ok($(w, 'liveNote').classList.contains('d-none'));
+  assert.ok($(w, 'commentaryNote').classList.contains('d-none'));
 });

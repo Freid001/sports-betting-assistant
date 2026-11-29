@@ -209,3 +209,23 @@ test('Timeline: a named goal VAR took back (the score dropped below the named go
   assert.ok(r.some(x => /84'.*Arsenal goal disallowed · J\. Timber/.test(x)), r.join(' | '));
   assert.ok(r.some(x => /40'.*Arsenal goal · K\. Havertz/.test(x)), 'the earlier one stands');
 });
+
+test('Timeline: while the tab is open, "+N" (just the number) goes after the same 4 seconds as the colour', async () => {
+  const w = load(['football-data.js', 'commentary.js'], { html: '<div class="card"><div class="card-header">' +
+    '<button class="nav-link active" data-bs-target="#commentary">Timeline</button></div><div id="commentary"></div></div>' });
+  const box = w.document.getElementById('commentary'), tab = w.document.querySelector('[data-bs-target="#commentary"]');
+  const a = at(1, { side: 'home', kind: 'attack', text: 'attack' }), b = at(2, { side: 'away', kind: 'attack', text: 'attack' });
+  w.Commentary.render(box, [a], OPTS);
+  w.Commentary.render(box, [a, b], OPTS);
+  assert.equal(tab.querySelector('.cm-count').textContent, '+1', 'not "+1 new"');
+  await new Promise(r => setTimeout(r, 4300));
+  assert.equal(tab.querySelector('.cm-count'), null, 'gone, leaving no gap');
+  assert.equal(box.querySelectorAll('.cm-pill').length, 0, 'the NEW pills too');
+});
+
+test('Timeline: a commentary goal isn\'t called disallowed in its first 3 minutes (the score may not have caught up)', () => {
+  const lines = [at(80, { side: 'home', kind: 'goal', text: 'goal' }), at(82, { side: 'away', kind: 'attack', text: 'attack' })];
+  assert.ok(rows(lines, { score: () => ({ home: 0, away: 0 }) }).some(x => /80'.*goal · \(unknown\)/.test(x)), '2 minutes on: not yet');
+  lines.push(at(83, { side: 'away', kind: 'attack', text: 'attack' }));
+  assert.ok(rows(lines, { score: () => ({ home: 0, away: 0 }) }).some(x => /80'.*goal disallowed/.test(x)), '3 minutes on: disallowed');
+});
