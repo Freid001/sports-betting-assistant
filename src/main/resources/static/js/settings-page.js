@@ -647,8 +647,8 @@
         ['Per match', pl(oddsTotal, 'credit'), true]], oddsOn() ? matchesPer(oddsTotal, (limits || {}).odds, 'a month') : null),
       api('GOAL API', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
         ['Per matches refresh', matchesCalls || '–'],   // Refresh Matches (the Football page)
-        ['Per data refresh', pl(perRefresh, 'call')],
-        ['Per event', m ? '1 call (goal, card, sub etc.)' : '0 calls'],
+        // one line: the refresh's calls, and 1 more for each goal, card or sub it finds
+        ['Per data refresh', pl(perRefresh, 'call') + (m ? ' + 1 call per event (goal, card, sub etc.)' : '')],
         ['Per match', 'about ' + pl(perMatch, 'call'), true]], matchesPer(perMatch, (limits || {}).goal, 'a day')));
     // under each key's usage bar: how many more followed matches what's left covers (and how many the whole allowance)
     drawBar('odds-api', actual.odds, many(oddsTotal, (limits || {}).odds, 'a month', actual.odds, 'this month'));

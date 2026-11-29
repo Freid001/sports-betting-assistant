@@ -379,3 +379,9 @@ test('Settings: the API boxes\' badge says Low / Medium / High Usage (not just "
   assert.match(js, /\['High Usage', 'text-bg-danger'/);
   assert.match(js, /\['No Usage', 'text-bg-secondary'/);
 });
+
+test('Settings: Per data refresh and Per event are one line ("3 calls + 1 call per event (goal, card, sub etc.)")', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /\['Per data refresh', pl\(perRefresh, 'call'\) \+ \(m \? ' \+ 1 call per event \(goal, card, sub etc\.\)' : ''\)\]/);
+  assert.doesNotMatch(js, /\['Per event'/);
+});
