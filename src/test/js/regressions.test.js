@@ -358,3 +358,14 @@ test('Settings: GOAL API has a Per matches refresh row: Refresh Matches\' calls,
   assert.strictEqual(text({ teamsCalls: 6, fixturesCalls: 6, squads: 4, players: 0, statsCalls: 20, resultsMax: true }), 'up to 36 calls');
   assert.strictEqual(text(null), null);
 });
+
+test('Settings: each API box says how many followed matches its allowance covers, under the badge ("About 21 matches a month")', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  const src = js.slice(js.indexOf('function matchesPer'), js.indexOf('/** " (about 3 matches a day)"'));
+  const matchesPer = new Function(src + '; return matchesPer;')();
+  assert.strictEqual(matchesPer(23, 500, 'a month'), 'About 21 matches a month');
+  assert.strictEqual(matchesPer(320, 1000, 'a day'), 'About 3 matches a day');
+  assert.strictEqual(matchesPer(0, 1000, 'a day'), null);
+  assert.match(js, /matchesPer\(perMatch, \(limits \|\| \{\}\)\.goal, 'a day'\)/);
+  assert.match(js, /text-muted small text-end mb-1 api-matches/);
+});

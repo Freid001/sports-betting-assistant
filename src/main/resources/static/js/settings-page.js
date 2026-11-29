@@ -594,7 +594,7 @@
     var perMatch = !m ? 0 : Math.round((110 / m + 95 / m + 2 + 17 + 1 + (talk ? 95 / m + 1 : 0)) / 10) * 10;
     // one API: its name and Low / Medium / High, then a small table: what each thing costs, per match, and how many
     // matches the allowance covers (and how many more what's left of it covers)
-    function api(name, level, rows) {
+    function api(name, level, rows, matches) {
       var col = el('div', 'col-md-6');
       var d = el('div', 'border rounded px-2 py-1 h-100');   // a box, like the Extra Markets tiles
       col.appendChild(d);
@@ -606,6 +606,8 @@
         head.appendChild(b);
       }
       d.appendChild(head);
+      // under the badge, on the right: how many followed matches the allowance covers ("About 21 matches a month")
+      if (matches) d.appendChild(el('div', 'text-muted small text-end mb-1 api-matches', matches));
       var t = el('table', 'table table-sm table-borderless mb-0 small'), tb = el('tbody');
       rows.forEach(function (r) {
         if (!r) return;
@@ -639,12 +641,12 @@
         ['Per odds refresh', beforeKickOff(competitions, preMatchScope !== 'off' && preMatchFavGames ? pre * preMatchFavGames : 0)],
         // one bet window: "5 credits" (Per match has all of them)
         ['Per bet window', pl(odds, 'credit')],
-        ['Per match', pl(oddsTotal, 'credit'), true]]),
+        ['Per match', pl(oddsTotal, 'credit'), true]], oddsOn() ? matchesPer(oddsTotal, (limits || {}).odds, 'a month') : null),
       api('GOAL API', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
         ['Per matches refresh', matchesCalls || '–'],   // Refresh Matches (the Football page)
         ['Per data refresh', pl(perRefresh, 'call')],
         ['Per event', m ? '1 call (goal, card, sub etc.)' : '0 calls'],
-        ['Per match', 'about ' + pl(perMatch, 'call'), true]]));
+        ['Per match', 'about ' + pl(perMatch, 'call'), true]], matchesPer(perMatch, (limits || {}).goal, 'a day')));
     // under each key's usage bar: how many more followed matches what's left covers (and how many the whole allowance)
     drawBar('odds-api', actual.odds, many(oddsTotal, (limits || {}).odds, 'a month', actual.odds, 'this month'));
     drawBar('goal-api', actual.goal, many(perMatch, (limits || {}).goal, 'a day', actual.goal, 'today'));
@@ -655,6 +657,12 @@
    * Low / Medium / High: how many followed matches the allowance covers at these settings (green: low or more;
    * yellow: between; red: fewer than mid). [label, colour, tooltip], or null if the allowance isn't known.
    */
+  /** "About 21 matches a month": how many followed matches the allowance covers (null if not known or nothing's used). */
+  function matchesPer(perMatch, allowance, per) {
+    if (!perMatch || !allowance) return null;
+    var n = Math.floor(allowance / perMatch);
+    return 'About ' + n + ' match' + (n === 1 ? '' : 'es') + ' ' + per;
+  }
   /** " (about 3 matches a day)": how many followed matches the allowance covers ("" if it isn't known or nothing's used). */
   function howMany(perMatch, allowance, per) {
     if (!perMatch || !allowance) return '';
