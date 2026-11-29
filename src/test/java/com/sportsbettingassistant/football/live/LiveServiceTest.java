@@ -1020,6 +1020,19 @@ class LiveServiceTest {
     }
 
     @Test
+    void aGameFinishedInTodaysListIsSavedAsItsResultWithoutBeingFollowedOrAnyCall() {
+        FakeApi api = new FakeApi();
+        Instant ko = Instant.now().minus(Duration.ofHours(3));
+        odds("e1", ko, "Tottenham Hotspur", "Ipswich Town");   // the game, saved
+        api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(finishedSpurs("g1", ko)));
+        LiveService live = service(api, 20);
+        live.loadFixtures(true);   // today's games (what the Football list shows scores from)
+        assertThat(store.first("SELECT status || ' ' || home_goals || '-' || away_goals FROM games", rs -> rs.getString(1)))
+                .contains("FINISHED 2-0");
+        assertThat(api.callsTo("/statistics")).as("just the list: no stats call for it").isZero();
+    }
+
+    @Test
     void aFinishedGameGivesItsGameTheFinalScoreAndAGoalApiGameIsLinkedOnce() {
         FakeApi api = new FakeApi();
         Instant ko = Instant.now().minus(Duration.ofDays(1));

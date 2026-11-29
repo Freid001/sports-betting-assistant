@@ -371,6 +371,9 @@ public class LiveService {
         String id = String.valueOf(f.get("id"));
         fixtures.put(id, f);
         link(f);
+        if (GoalData.isFinished(f)) {
+            saveResult(id, f);   // finished in GOAL API's list: its score is the game's result (followed or not, no call)
+        }
     }
 
     private void link(Map<String, Object> f) {
@@ -531,7 +534,10 @@ public class LiveService {
         }
     }
 
-    /** A finished game's score in games (so the prediction log has it before Refresh Matches brings it). */
+    /**
+     * A finished game's score in games, the one place scores are kept (the Football list, the match page, form and the
+     * prediction log all read it), as soon as GOAL API's list says it's finished: before Refresh Matches brings it.
+     */
     private void saveResult(String id, Map<String, Object> f) {
         Long h = whole(f.get("homeScore")), a = whole(f.get("awayScore"));
         if (h == null || a == null) {
