@@ -175,3 +175,19 @@ test('Timeline: "+N new" on the tab adds up while it isn\'t open and stays until
   w.Commentary.render(box, [a, b, c, d, at(5, { side: 'away', kind: 'attack', text: 'attack' })], OPTS);
   assert.equal(badge(), '+1 new');
 });
+
+test('Timeline: going back to the tab doesn\'t replay a line\'s colour once it\'s done', async () => {
+  const w = load(['football-data.js', 'commentary.js'], { html: '<div class="card"><div class="card-header">' +
+    '<button class="nav-link" data-bs-target="#liveStats">Stats</button><button class="nav-link active" data-bs-target="#commentary">Timeline</button>' +
+    '</div><div id="liveStats"></div><div id="commentary"></div></div>' });
+  const box = w.document.getElementById('commentary'), tab = w.document.querySelector('[data-bs-target="#commentary"]');
+  const a = at(1, { side: 'home', kind: 'attack', text: 'attack' }), b = at(2, { side: 'away', kind: 'attack', text: 'attack' });
+  w.Commentary.render(box, [a], OPTS);
+  w.Commentary.render(box, [a, b], OPTS);   // b: new, lit (the tab is open)
+  const lit = () => box.querySelectorAll('.cm-line').filter(r => r.classList.contains('cm-new')).length;
+  assert.equal(lit(), 1);
+  await new Promise(r => setTimeout(r, 5200));   // its 4 seconds and the fade are over
+  assert.equal(lit(), 0, 'no longer "new"');
+  tab.dispatchEvent(new w.Event('shown.bs.tab'));   // Stats, then back to Timeline
+  assert.equal(lit(), 0, 'not replayed');
+});

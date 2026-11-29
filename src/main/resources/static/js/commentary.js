@@ -222,6 +222,18 @@ var Commentary = (function () {
   var freshAt = {};
   /** New lines while the Timeline tab isn't shown: how many, and which (they light up when it's opened). */
   var unseen = 0, unseenKeys = [];
+  /**
+   * The Timeline tab shown again: drawn again, so a line still lit carries on from where it is now (a hidden tab
+   * restarts its animations: without this they'd replay), and one already done stays plain.
+   */
+  function watchTab(box) {
+    var card = box.closest ? box.closest('.card') : null;
+    var tab = card && box.id && card.querySelector('[data-bs-target="#' + box.id + '"]');
+    if (!tab || tab.getAttribute('data-cm-shown')) return;
+    tab.setAttribute('data-cm-shown', '1');
+    tab.addEventListener('shown.bs.tab', function () { if (!unseen) redraw(); });   // (unseen lines: see newCount)
+  }
+
   function newCount(box, n, keys) {
     var card = box.closest ? box.closest('.card') : null, head = card && card.querySelector('.card-header');
     if (!head) return;
@@ -293,13 +305,18 @@ var Commentary = (function () {
       // a new line stays lit as long as the "+N new" badge (4s), redraws or not: it carries on from where it was
       var age = freshAt[k] !== undefined ? now - freshAt[k] : null, lit = age !== null && age < LIT_MS + 1000;
       var row = line(l, opts, lit, i === 0 && !!opts.live);
-      if (lit) row.style.animationDelay = (-age) + 'ms';
+      if (lit) {
+        row.style.animationDelay = (-age) + 'ms';
+        // done: no longer "new", so showing the tab again doesn't replay it (a hidden tab restarts its animations)
+        setTimeout(function () { row.classList.remove('cm-new'); }, Math.max(0, LIT_MS + 1000 - age));
+      }
       if (lit && age >= LIT_MS) row.querySelectorAll('.cm-pill').forEach(function (p) { p.remove(); });
       if (isNew) fresh++;
       seen[k] = true;
       list.appendChild(row);
     });
     box.replaceChildren(list);
+    watchTab(box);
     if (fresh) newCount(box, fresh, freshKeys);
     return fresh;
   }
