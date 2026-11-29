@@ -368,7 +368,7 @@
         var mainLine = ticked.some(function (x) { return x.key === 'alternate_totals'; }) ? 1 : 0;
         var perWindow = (result.cb.checked ? 1 : 0) + ticked.length + mainLine;
         var pl = function (x) { return x + ' credit' + (x === 1 ? '' : 's'); };
-        var windows = (window.BET_WINDOWS || ['30', 'HT', '60', '80']).length;
+        var windows = (window.BET_WINDOWS || ['HT', '60', '80']).length;   // (the app's default)
         // the in-play cost (per bet window, per match) is in the Live Data card's footer; here only Refresh Odds
         costCell.replaceChildren();
         // always, at the top: what Refresh Odds (Football page) costs per match before kick-off: 1 per ticked extra

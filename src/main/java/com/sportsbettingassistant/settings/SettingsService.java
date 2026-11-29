@@ -237,12 +237,16 @@ public class SettingsService {
     /** How often followed games are refreshed while they're on, in minutes; 0: Off (not refreshed at all). */
     public static final List<Integer> LIVE_REFRESH = List.of(1, 2, 5, 10, 0);
 
+    /** The app's defaults (Medium usage; the user makes it higher or lower): every 2 minutes, bet windows HT, 60, 80. */
+    public static final int DEFAULT_LIVE_REFRESH = 2;
+    public static final List<String> DEFAULT_BET_WINDOWS = List.of("HT", "60", "80");
+
     public int liveRefreshMinutes() {
         try {
-            int m = Integer.parseInt(saved("live-refresh").orElse("5"));
-            return LIVE_REFRESH.contains(m) ? m : 5;
+            int m = Integer.parseInt(saved("live-refresh").orElse(String.valueOf(DEFAULT_LIVE_REFRESH)));
+            return LIVE_REFRESH.contains(m) ? m : DEFAULT_LIVE_REFRESH;
         } catch (NumberFormatException e) {
-            return 5;
+            return DEFAULT_LIVE_REFRESH;
         }
     }
 
@@ -303,10 +307,10 @@ public class SettingsService {
     /** The bet windows there are, in match order. */
     public static final List<String> BET_WINDOWS = List.of("30", "HT", "60", "80");
 
-    /** Bet Windows: which of them fetch the in-play odds (Live Odds); all of them until picked. */
+    /** Bet Windows: which of them fetch the in-play odds (Live Odds); HT, 60 and 80 until picked. */
     public List<String> betWindows() {
         if (saved("bet-windows-picked").isEmpty()) {
-            return BET_WINDOWS;
+            return DEFAULT_BET_WINDOWS;
         }
         List<String> picked = values("bet-windows");
         return BET_WINDOWS.stream().filter(picked::contains).toList();

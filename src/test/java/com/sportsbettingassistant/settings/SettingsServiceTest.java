@@ -104,10 +104,10 @@ class SettingsServiceTest {
     }
 
     @Test
-    void liveRefreshIsFiveMinutesUntilAnotherIsPicked() {
-        assertThat(settings.liveRefreshMinutes()).isEqualTo(5);
-        settings.setLiveRefreshMinutes(2);
-        assertThat(new SettingsService(store, null).liveRefreshMinutes()).isEqualTo(2);
+    void liveRefreshIsTwoMinutesUntilAnotherIsPicked() {
+        assertThat(settings.liveRefreshMinutes()).as("the default: Medium usage").isEqualTo(2);
+        settings.setLiveRefreshMinutes(5);
+        assertThat(new SettingsService(store, null).liveRefreshMinutes()).isEqualTo(5);
         assertThatThrownBy(() -> settings.setLiveRefreshMinutes(3)).isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -128,8 +128,16 @@ class SettingsServiceTest {
     }
 
     @Test
-    void betWindowsAreAllUntilPickedAndCanBeAnyOrNone() {
-        assertThat(settings.betWindows()).containsExactly("30", "HT", "60", "80");
+    void theDefaultsAreMediumUsageTwoMinutesHtSixtyEightyLiveOddsAndCommentaryOn() {
+        assertThat(settings.liveRefreshMinutes()).isEqualTo(2);
+        assertThat(settings.betWindows()).containsExactly("HT", "60", "80");
+        assertThat(settings.liveOdds()).isTrue();
+        assertThat(settings.liveCommentary()).isTrue();
+    }
+
+    @Test
+    void betWindowsAreHtSixtyAndEightyUntilPickedAndCanBeAnyOrNone() {
+        assertThat(settings.betWindows()).as("the default: Medium usage").containsExactly("HT", "60", "80");
         settings.setBetWindows(List.of("80", "HT"));
         assertThat(settings.betWindows()).containsExactly("HT", "80");   // in match order
         settings.setBetWindows(List.of());
