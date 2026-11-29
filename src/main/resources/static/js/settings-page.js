@@ -596,18 +596,13 @@
     // matches the allowance covers (and how many more what's left of it covers)
     function api(name, level, rows, matches) {
       var col = el('div', 'col-md-6');
-      var d = el('div', 'border rounded px-2 py-1 h-100');   // a box, like the Extra Markets tiles
+      var d = el('div', 'border rounded px-2 py-1 h-100 d-flex flex-column');   // a box, like the Extra Markets tiles
       col.appendChild(d);
       var head = el('div', 'd-flex align-items-baseline gap-2 mb-1');
       head.appendChild(el('span', 'fw-semibold me-auto text-body', name));
-      if (level) {
-        var b = el('span', 'badge flex-shrink-0 ' + level[1], level[0]);
-        b.title = level[2];
-        head.appendChild(b);
-      }
+      // on the title's right: how many followed matches the allowance covers ("About 21 matches a month")
+      if (matches) head.appendChild(el('span', 'text-muted small api-matches', matches));
       d.appendChild(head);
-      // under the badge, on the right: how many followed matches the allowance covers ("About 21 matches a month")
-      if (matches) d.appendChild(el('div', 'text-muted small text-end mb-1 api-matches', matches));
       var t = el('table', 'table table-sm table-borderless mb-0 small'), tb = el('tbody');
       rows.forEach(function (r) {
         if (!r) return;
@@ -619,6 +614,14 @@
       });
       t.appendChild(tb);
       d.appendChild(t);
+      // Low / Medium / High at the box's bottom right
+      if (level) {
+        var foot = el('div', 'd-flex justify-content-end mt-auto pt-1');
+        var b = el('span', 'badge ' + level[1], level[0]);
+        b.title = level[2];
+        foot.appendChild(b);
+        d.appendChild(foot);
+      }
       return col;
     }
     var pl = function (n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); };

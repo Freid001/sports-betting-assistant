@@ -367,5 +367,7 @@ test('Settings: each API box says how many followed matches its allowance covers
   assert.strictEqual(matchesPer(320, 1000, 'a day'), 'About 3 matches a day');
   assert.strictEqual(matchesPer(0, 1000, 'a day'), null);
   assert.match(js, /matchesPer\(perMatch, \(limits \|\| \{\}\)\.goal, 'a day'\)/);
-  assert.match(js, /text-muted small text-end mb-1 api-matches/);
+  assert.match(js, /head\.appendChild\(el\('span', 'text-muted small api-matches', matches\)\)/);
+  // the Low / Medium / High badge: at the box's bottom right
+  assert.match(js, /el\('div', 'd-flex justify-content-end mt-auto pt-1'\)/);
 });
