@@ -23,6 +23,7 @@ var Commentary = (function () {
     sub:        { label: 'Substitution', cls: 'cm-sub' },
     mark:       { label: '', cls: 'cm-mark' }
   };
+  var NAMED = ['goal', 'yellow', 'red', 'sub'];   // the moments that should say who
   var MAX_LINES = 120;
 
   var CSS = '.cm-list{max-height:560px;overflow-y:auto}' +   // about as tall as the Stats tab, then it scrolls
@@ -126,7 +127,8 @@ var Commentary = (function () {
         }
         what.appendChild(who);
       }
-      else if (l.official) what.appendChild(el('span', 'cm-who fst-italic', ' · unnamed'));
+      // a goal, card or sub GOAL API never named (its commentary names no one for these, and its own feeds had nothing)
+      else if (l.official || NAMED.indexOf(l.kind) >= 0) what.appendChild(el('span', 'cm-who fst-italic', ' · (unknown)'));
       if (l.official && l.text) what.appendChild(el('span', 'cm-who', ' ' + l.text));   // the score; "for X" off
       row.appendChild(what);
     } else {
@@ -148,7 +150,7 @@ var Commentary = (function () {
   function merge(lines, events) {
     var named = (events || []).filter(function (e) { return OFFICIAL.indexOf(e.kind) >= 0 && e.side && e.source !== 'seen'; });
     // a goal or card the app saw (the score or the stats' count went up) that GOAL API's feeds haven't named: it goes in
-    // anyway, as "unnamed" (the app stops asking after 3 more tries, to save calls)
+    // anyway, as "(unknown)" (the app stops asking after 3 more tries, to save calls)
     var close = function (a, b) { return a.kind === b.kind && a.side === b.side && Math.abs((a.elapsed || 0) - (b.elapsed || 0)) <= 2; };
     var own = named.concat((events || []).filter(function (e) {
       return ['goal', 'yellow', 'red'].indexOf(e.kind) >= 0 && e.side && e.source === 'seen'
