@@ -204,13 +204,13 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   w.document.querySelector = sel => (sel.startsWith('.modal.show') ? null : q(sel));
   // his name in the commentary opens his pop-up
   $(w, 'commentary').querySelector('a[data-player]').click();
-  assert.deepEqual(labels(), ['This match', 'This season', 'Appearances', 'Attacking']);
-  const rows = body.querySelectorAll('tr').map(r => r.textContent);
-  assert.ok(rows.includes('Goals1 (31\')'));
-  assert.ok(rows.includes('Shots4') && rows.includes('On target2') && rows.includes('Off target2'), 'from the stats call');
-  assert.ok(rows.includes('Yellow card55\''));
-  assert.ok(rows.includes('Went off70\' for C Brown'));
-  assert.ok(!rows.some(r => /Attacks/.test(r)), 'no commentary counts: they\'d only be a sample');
+  assert.deepEqual(labels(), ['This match', 'This season']);
+  // the season's sections each in a box
+  assert.deepEqual(body.querySelectorAll('[data-section]').map(x => x.getAttribute('data-section')), ['Appearances', 'Attacking']);
+  // the match stats as boxes: the number, what it is, a note
+  const tiles = body.querySelectorAll('[data-stat]').map(r => r.textContent);
+  assert.deepEqual(tiles, ['1Goals31\'', '4Shots', '2On target', '2Off target', '55\'Yellow card', '70\'Went offfor C Brown']);
+  assert.ok(!tiles.some(r => /Attacks/.test(r)), 'no commentary counts: they\'d only be a sample');
   assert.match(body.textContent, /only names some moments, so this isn't everything he did/);
   // his lines in the Commentary card, his side only, with the feeds' goal, card and sub, in match order
   assert.match(body.textContent, /Commentary moments12'Attack20'Dangerous attack31'Goal 1 - 040'Shot on target45'Shot off target55'Yellow card70'Went off for C Brown/);

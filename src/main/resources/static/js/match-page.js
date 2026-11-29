@@ -80,7 +80,10 @@
   // The stats script hands its results to ValueCheck.render; here they feed the Markets card instead.
   // (drawn just after, so the Goals Profile table it adds a row to is there)
   ValueCheck.render = function (box, e, homeVenue, awayVenue) { views = { home: homeVenue, away: awayVenue }; setTimeout(draw, 0); };
-  window.onTopScorers = function () { draw(); topScorers(); discipline(); };   // goalscorer checks need the scorer tables
+  window.onTopScorers = function () {
+    draw(); topScorers(); discipline();
+    if (window.Commentary) Commentary.redraw();   // the squads are in: the commentary's players become links
+  };   // goalscorer checks need the scorer tables
   // the stats couldn't load (e.g. Refresh Matches not run yet): Top Scorers says why, Recommended Bets says No Bet
   window.onNoStats = function (text) {
     noStats = true;
@@ -351,8 +354,9 @@
     var num = function (v) { var n = parseInt(v, 10); return isNaN(n) ? 0 : n; };
     var mins = function (list) { return list.map(function (e) { return e.minute; }).join(', '); };
     var rows = [];
-    if (goals.length) rows.push(['Goals', goals.length + ' (' + mins(goals) + ')']);
-    if (assists.length) rows.push(['Assists', assists.length + ' (' + mins(assists) + ')']);
+    // [what, the number or minute, a note under it]
+    if (goals.length) rows.push(['Goals', goals.length, mins(goals)]);
+    if (assists.length) rows.push(['Assists', assists.length, mins(assists)]);
     if (shooter) {
       var shots = num(shooter.shots), target = num(shooter.onTarget);
       rows.push(['Shots', shots]);
@@ -360,8 +364,8 @@
       rows.push(['Off target', Math.max(0, shots - target)]);
     }
     cards.forEach(function (e) { rows.push([e.kind === 'red' ? 'Red card' : e.info === 'Second yellow' ? 'Second yellow' : 'Yellow card', e.minute]); });
-    on.forEach(function (e) { rows.push(['Came on', e.minute + (e.info ? ' ' + e.info : '')]); });
-    off.forEach(function (e) { rows.push(['Went off', e.minute + (e.player ? ' for ' + e.player : '')]); });
+    on.forEach(function (e) { rows.push(['Came on', e.minute, e.info || '']); });
+    off.forEach(function (e) { rows.push(['Went off', e.minute, e.player ? 'for ' + e.player : '']); });
     // his lines in the Commentary card (its moments and the feeds' goals, cards and subs), in match order
     var subOff = function (l) { return l.kind === 'sub' && l.official && his(String(l.text || '').replace(/^for\s+/, ''), l.side); };
     var moments = window.Commentary ? Commentary.lines().filter(function (l) {
@@ -373,25 +377,24 @@
       box.appendChild(el('div', 'small text-muted', 'Nothing for him in this game\'s data from GOAL API.'));
       return box;
     }
-    var grid = el('div', 'row g-3');
+    var grid = el('div', 'row g-2');
     box.appendChild(grid);
-    if (rows.length) {
-      var col = el('div', 'col-md-6 col-lg-4');
-      col.appendChild(el('div', 'small fw-semibold mb-1', 'Match stats'));
-      var t = el('table', 'table table-sm mb-1 stats-table'), tb = el('tbody');
-      rows.forEach(function (r) {
-        var tr = el('tr');
-        tr.appendChild(el('td', 'text-muted', r[0]));
-        tr.appendChild(el('td', 'text-end fw-semibold', String(r[1])));
-        tb.appendChild(tr);
-      });
-      t.appendChild(tb);
-      col.appendChild(t);
+    // each stat a small box, like the Football page's pop-ups: the number big, what it is under it
+    rows.forEach(function (r) {
+      var col = el('div', 'col-4 col-md-3 col-lg-2');
+      var tile = el('div', 'border rounded px-2 py-1 h-100 text-center');
+      tile.setAttribute('data-stat', r[0]);
+      tile.appendChild(el('div', 'fs-5 fw-semibold lh-sm', String(r[1])));
+      tile.appendChild(el('div', 'small text-muted', r[0]));
+      if (r[2]) tile.appendChild(el('div', 'small text-muted text-truncate', r[2]));   // the minutes, who for
+      col.appendChild(tile);
       grid.appendChild(col);
-    }
+    });
     if (moments.length) {
-      var mc = el('div', rows.length ? 'col-md-6 col-lg-8' : 'col-12');
-      mc.appendChild(el('div', 'small fw-semibold mb-1', 'Commentary moments'));
+      var mc = el('div', 'col-12');
+      var mb = el('div', 'border rounded px-2 py-1');
+      mc.appendChild(mb);
+      mb.appendChild(el('div', 'small fw-semibold mb-1', 'Commentary moments'));
       var list = el('div', 'small');
       list.style.maxHeight = '11rem';
       list.style.overflowY = 'auto';
@@ -406,8 +409,8 @@
         line.appendChild(el('span', '', what));
         list.appendChild(line);
       });
-      mc.appendChild(list);
-      mc.appendChild(el('div', 'small text-muted mt-1', 'GOAL API\'s commentary only names some moments, so this isn\'t everything he did.'));
+      mb.appendChild(list);
+      mb.appendChild(el('div', 'small text-muted mt-1', 'GOAL API\'s commentary only names some moments, so this isn\'t everything he did.'));
       grid.appendChild(mc);
     }
     return box;
@@ -484,8 +487,11 @@
       any = true;
       var col = el('div', 'col-md-6 col-lg-4');   // three columns on a wide screen
       grid.appendChild(col);
-      col.appendChild(el('div', 'section-label', sec[0]));
-      var t = el('table', 'table table-sm mb-2 stats-table'), tb = el('tbody');
+      var card = el('div', 'border rounded px-2 pt-1 h-100');   // each section a box, like the other pop-ups
+      col.appendChild(card);
+      card.appendChild(el('div', 'small fw-semibold mb-1', sec[0]));
+      card.setAttribute('data-section', sec[0]);
+      var t = el('table', 'table table-sm mb-1 stats-table'), tb = el('tbody');
       rows.forEach(function (r) {
         var tr = el('tr');
         tr.appendChild(el('td', 'text-muted', r[0]));
@@ -501,7 +507,7 @@
         tb.appendChild(tr);
       });
       t.appendChild(tb);
-      col.appendChild(t);
+      card.appendChild(t);
     });
     if (url) {
       // centred in its column, in Bootstrap's thumbnail frame, with his name and number under it

@@ -205,3 +205,15 @@ test('Commentary: a substitution or card GOAL API doesn\'t name says (unknown); 
   assert.match(rows[1], /51'.*Aston Villa yellow card · \(unknown\)/);
   assert.doesNotMatch(rows[2], /unknown/, 'possession names no one anyway');
 });
+
+test('Commentary: redrawn when the squads come in, so the players become links (same lines, nothing new)', () => {
+  const w = load(['football-data.js', 'commentary.js']);
+  const box = w.document.createElement('div');
+  let squads = false;
+  w.Commentary.render(box, LINES, Object.assign({}, OPTS, { player: () => (squads ? () => {} : null) }));
+  assert.equal(box.querySelectorAll('a[data-player]').length, 0, 'no squads yet: plain names');
+  squads = true;
+  w.Commentary.redraw();
+  assert.equal(box.querySelectorAll('a[data-player]').length, 1);
+  assert.equal(box.querySelectorAll('.cm-new').length, 0, 'nothing slides in');
+});

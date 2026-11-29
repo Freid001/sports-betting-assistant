@@ -301,6 +301,7 @@ var Commentary = (function () {
     if (!last) return;
     var wasSeen = seen;
     seen = null;   // nothing slides in or gets a NEW pill when going back and forth
+    lastDrawn = '';   // drawn again even with the same lines (e.g. the squads came in: player names become links)
     render(last.box, last.lines, last.opts);
     seen = Object.assign(wasSeen || {}, seen);
   }
