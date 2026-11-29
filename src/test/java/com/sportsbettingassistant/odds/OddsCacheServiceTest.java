@@ -506,6 +506,9 @@ class OddsCacheServiceTest {
         assertThat(atPoints.marketsFor(at60)).containsExactly("h2h", "btts", "player_goal_scorer_anytime");
         settings.setRefreshOptions(true, "all", java.util.List.of("alternate_totals"));   // all goal lines: the main one too
         assertThat(atPoints.marketsFor(at60)).containsExactly("h2h", "alternate_totals", "totals");
+        assertThat(settings.refreshOptions()).as("\"all\" (from before) is On: favourites").containsEntry("scope", "favs");
+        settings.setRefreshOptions(true, "off", java.util.List.of("btts"));
+        assertThat(atPoints.marketsFor(at60)).as("Extra Markets Off: just the match result at the bet windows too").containsExactly("h2h");
         settings.setRefreshOptions(false, "off", java.util.List.of());
         assertThat(atPoints.marketsFor(at60)).isEmpty();
         assertThat(atPoints.fetch(at60)).isFalse();   // nothing ticked: nothing fetched

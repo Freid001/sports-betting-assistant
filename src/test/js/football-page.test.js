@@ -189,7 +189,8 @@ test('Refresh Odds pop-up: The Odds API usage box, Match Result and Extra Market
   const w = page([game(1, 20, 'Everton', 'Liverpool'), game(2, 30, 'Arsenal', 'Chelsea')], {
     '/api/odds/cache/quota': { remaining: '350', used: '150', ok: true },
     '/api/odds/cache/extra-markets': { skybet: ['btts', 'alternate_totals'] },
-    '/api/settings': { odds: true, refresh: { saved: true, matchResult: true, scope: 'all', markets: ['btts', 'alternate_totals'] } }
+    '/api/settings': { odds: true, refresh: { saved: true, matchResult: true, scope: 'favs', markets: ['btts', 'alternate_totals'] } },
+    '/api/football/favourites': { teams: [{ name: 'Everton', shortName: 'Everton' }] }
   });
   await settle();
   $(w, 'refresh').click();
@@ -197,12 +198,27 @@ test('Refresh Odds pop-up: The Odds API usage box, Match Result and Extra Market
   const status = $(w, 'confirmStatus').textContent;
   assert.match(status, /^The Odds APIFree plan/);
   assert.match(status, /150 of 500 credits used this month · 350 left · resets on the 1st/);
-  assert.match(status, /Estimated cost: up to 6 credits/);   // 2 (match result) + 2 markets x 2 matches
+  assert.match(status, /Estimated cost: up to 4 credits/);   // 2 (match result, every match) + 2 markets x 1 favourite's match
   const boxes = $(w, 'confirmBody').querySelectorAll('.border').map(b => b.textContent);
   assert.match(boxes[0], /^Match Result2 × 1 competition = 2 credits.*from Sky Bet, for every match\./);
-  assert.match(boxes[1], /^Extra Markets2 markets × 2 matches = up to 4 credits/);
+  assert.match(boxes[1], /^Extra Markets2 markets × 1 match = up to 2 credits/, 'only the favourite team\'s match (Everton)');
   assert.equal($(w, 'confirmFoot').textContent, 'Change these in Settings');
   assert.equal($(w, 'confirmOk').disabled, false);
+});
+
+test('Refresh Odds: Extra Markets only for favourite teams\' matches, also with the old "every match" setting; basic odds for all', async () => {
+  const w = page([game(1, 20, 'Everton', 'Liverpool'), game(2, 30, 'Arsenal', 'Chelsea')], {
+    '/api/odds/cache/quota': { remaining: '350', used: '150', ok: true },
+    '/api/odds/cache/extra-markets': { skybet: ['btts'] },
+    '/api/settings': { odds: true, refresh: { saved: true, matchResult: true, scope: 'all', markets: ['btts'] } },
+    '/api/football/favourites': { teams: [] }
+  });
+  await settle();
+  $(w, 'refresh').click();
+  await settle();
+  const boxes = $(w, 'confirmBody').querySelectorAll('.border').map(b => b.textContent);
+  assert.match(boxes[0], /for every match\./, 'the match result: every match');
+  assert.doesNotMatch(boxes[1], /× 2 matches/, 'no favourites: no match gets the extra markets');
 });
 
 test('Refresh Odds pop-up: nothing to fetch says so and Refresh stays off', async () => {

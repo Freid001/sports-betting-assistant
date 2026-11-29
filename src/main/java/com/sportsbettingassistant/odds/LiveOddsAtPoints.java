@@ -80,7 +80,8 @@ public class LiveOddsAtPoints {
         if (!Boolean.FALSE.equals(opts.get("matchResult"))) {
             out.add("h2h");
         }
-        if (opts.get("markets") instanceof java.util.List<?> ticked) {
+        // the extra markets only with Extra Markets On (Off: just the match result)
+        if (!"off".equals(opts.get("scope")) && opts.get("markets") instanceof java.util.List<?> ticked) {
             ticked.forEach(m -> out.add(String.valueOf(m)));
             // in-play, bookmakers often drop the full set of goal lines but keep the main one: ask for that too
             if (ticked.contains("alternate_totals")) {

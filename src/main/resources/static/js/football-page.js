@@ -282,7 +282,8 @@
       var t = new Date(m.commence_time).getTime();
       return t > Date.now() && t < Date.now() + 30 * 86400000;
     });
-    var scopes = { off: [], favs: soon.filter(isFav), all: soon };
+    var scopes = { off: [], favs: soon.filter(isFav) };
+    scopes.all = scopes.favs;   // Extra Markets On: favourite teams' matches only ("all", from before, too)
     // Match result: one request per competition with fixtures, 2 credits each (h2h + totals)
     var comps = soon.reduce(function (set, m) { if (set.indexOf(m.compKey) < 0) set.push(m.compKey); return set; }, []).length;
     var resultCredits = 2 * comps, book = F.bookmaker(), state = null;
@@ -302,7 +303,7 @@
         ? 'Home / Draw / Away and the main goals line from ' + name + ', for every match.' : 'Off in Settings.';
       parts[0].costEl.textContent = opts.matchResult ? '2 × ' + pl(comps, 'competition') + ' = ' + pl(resultCredits, 'credit') : '0 credits';
       // Extra Markets: 1 credit per market per match, for the matches Settings picks (nothing where not offered)
-      var which = opts.scope === 'favs' ? '★ favourites\' matches' : 'every match';
+      var which = '★ favourites\' matches';
       parts[1].textEl.textContent = opts.scope === 'off' ? 'Off in Settings.'
         : !markets.length ? 'None ticked in Settings.'
         : markets.map(function (m) { return EXTRA_MARKET_NAMES[m] || m; }).join(', ') + ' from ' + name + ', for ' + which + ' in the next 30 days.';
@@ -311,7 +312,7 @@
       costDone(sum);
       // favourites only: their matches' Odds API ids are worked out when it runs, after the match results have
       // matched The Odds API's events to the games
-      state = { bookmaker: book, matchResult: !!opts.matchResult, markets: n ? markets : [], favsOnly: opts.scope === 'favs' };
+      state = { bookmaker: book, matchResult: !!opts.matchResult, markets: n ? markets : [], favsOnly: true };   // extra markets: favourite teams' matches only
       $('confirmOk').disabled = !sum;
     }).catch(function (e) {
       costDone(null);

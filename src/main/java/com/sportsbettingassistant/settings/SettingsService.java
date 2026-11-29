@@ -196,7 +196,10 @@ public class SettingsService {
 
     // ---------------------------------------------------------------- Refresh Odds
 
-    /** Which matches get the extra markets: none, favourite teams' matches, or every match in the next 30 days. */
+    /**
+     * Extra Markets: "off", or "favs" (On: favourite teams' matches on Refresh Odds, and games watched live at their
+     * bet windows). "all" (every match), from before, is read and saved as "favs".
+     */
     public static final List<String> SCOPES = List.of("off", "favs", "all");
     private static final Pattern MARKET = Pattern.compile("[a-z0-9_]{1,60}");
 
@@ -208,7 +211,7 @@ public class SettingsService {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("saved", saved("refresh-scope").isPresent());
         out.put("matchResult", isOn("refresh-match-result"));
-        out.put("scope", saved("refresh-scope").filter(SCOPES::contains).orElse("off"));
+        out.put("scope", saved("refresh-scope").filter(SCOPES::contains).map(x -> "all".equals(x) ? "favs" : x).orElse("off"));
         out.put("markets", values("refresh-markets"));
         return out;
     }
@@ -224,7 +227,7 @@ public class SettingsService {
         }
         store.transaction(() -> {
             saveOn("refresh-match-result", matchResult);
-            save("refresh-scope", scope);
+            save("refresh-scope", "all".equals(scope) ? "favs" : scope);
             saveValues("refresh-markets", markets);
         });
     }

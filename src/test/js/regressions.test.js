@@ -229,3 +229,9 @@ test('Timeline: a commentary goal isn\'t called disallowed in its first 3 minute
   lines.push(at(83, { side: 'away', kind: 'attack', text: 'attack' }));
   assert.ok(rows(lines, { score: () => ({ home: 0, away: 0 }) }).some(x => /80'.*goal disallowed/.test(x)), '3 minutes on: disallowed');
 });
+
+test('Settings: Extra Markets is On / Off (On: favourite teams\' matches and games watched live), not "All Matches"', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /toggle\('extraScope', \[\['favs', 'On'\], \['off', 'Off'\]\]/);
+  assert.doesNotMatch(js, /All Matches/);
+});

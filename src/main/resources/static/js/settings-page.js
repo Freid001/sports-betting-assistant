@@ -436,9 +436,11 @@
 
       // Extra Markets: which matches get them (its own row), then every tick box together
       var extraCell = row(tb, 'Extra Markets');
-      extraCell.appendChild(toggle('extraScope', [['all', 'All Matches'], ['favs', 'Favourite Teams'], ['off', 'Off']],
+      if (opts.scope === 'all') opts.scope = 'favs';   // (from before: every match) now On
+      extraCell.appendChild(toggle('extraScope', [['favs', 'On'], ['off', 'Off']],
         opts.scope, function (v) { opts.scope = v; update(); save(); }));
-      extraCell.appendChild(el('div', 'text-muted small mt-1', 'Which matches in the next 30 days get the extra markets below.'));
+      extraCell.appendChild(el('div', 'text-muted small mt-1', 'On: the markets below for your favourite teams\' matches when you ' +
+        'Refresh Odds, and for games you watch live at each bet window. Every other match gets the match result only.'));
 
       var marketsCell = row(tb, 'Markets');
       var grid = el('div', 'row row-cols-1 row-cols-md-2 g-2');
