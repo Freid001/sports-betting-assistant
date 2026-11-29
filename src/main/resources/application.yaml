@@ -87,3 +87,21 @@ football:
     - uefa_nations_league         # Nations League
     - uefa_european_championship  # Euros
     - fifa_world_cup              # World Cup
+
+# Settings' defaults: Reset Default Settings (and a new database) saves these into the settings table; Medium
+# usage, the user makes it higher or lower. "on" / "off" in quotes (YAML reads them as true / false otherwise).
+settings:
+  defaults:
+    theme: black
+    live-refresh: 2            # Data Refresh, minutes (1, 2, 5 or 10; 0: off)
+    bet-windows: [HT, "60", "80"]
+    live-odds: "on"
+    live-commentary: "on"
+    odds: "on"                 # the Bookmaker (off: no odds fetched)
+    refresh-scope: "off"       # Extra Markets ("favs": on, for favourite teams)
+    refresh-markets: []        # the extra markets ticked
+    refresh-match-result: "on"
+    competitions-off: []       # all competitions on
+    stake-bar: "on"
+    match-animations: "on"
+    match-sounds: "on"

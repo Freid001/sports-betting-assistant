@@ -73,6 +73,7 @@ public class SettingsController {
     @ResponseBody
     public ResponseEntity<String> deleteStorage() {
         Map<String, Object> out = new LinkedHashMap<>(storage.delete());
+        settings.saveDefaultsIfNew();   // the empty database gets the defaults (application.yaml's settings.defaults)
         out.put("ready", settings.ready());
         return Json.ok(out);
     }

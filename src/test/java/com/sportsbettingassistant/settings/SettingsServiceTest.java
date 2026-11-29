@@ -158,6 +158,36 @@ class SettingsServiceTest {
     }
 
     @Test
+    void resetSavesTheConfiguredDefaultsIntoTheDatabase() {
+        var env = new org.springframework.mock.env.MockEnvironment()
+                .withProperty("settings.defaults.live-refresh", "5").withProperty("settings.defaults.theme", "blue")
+                .withProperty("settings.defaults.bet-windows[0]", "80").withProperty("settings.defaults.live-odds", "false");
+        settings.setApiKey("goal-api", "pasted-key-abcd");
+        settings.setEnvironment(env);
+        settings.setLiveRefreshMinutes(10);
+        settings.resetToDefaults();
+        assertThat(settings.liveRefreshMinutes()).isEqualTo(5);
+        assertThat(settings.theme().key()).isEqualTo("blue");
+        assertThat(settings.betWindows()).containsExactly("80");
+        assertThat(settings.liveOdds()).as("YAML's off").isFalse();
+        // saved in the database, not just fallbacks
+        assertThat(store.first("SELECT value FROM settings WHERE name = 'live-refresh'", rs -> rs.getString(1))).contains("5");
+        assertThat(store.first("SELECT value FROM settings WHERE name = 'theme'", rs -> rs.getString(1))).contains("blue");
+        assertThat(settings.apiKey("goal-api")).isEqualTo("pasted-key-abcd");
+    }
+
+    @Test
+    void aNewDatabaseGetsTheDefaultsSavedIn() {
+        settings.setEnvironment(new org.springframework.mock.env.MockEnvironment());
+        assertThat(store.first("SELECT value FROM settings WHERE name = 'live-refresh'", rs -> rs.getString(1))).contains("2");
+        assertThat(store.first("SELECT COUNT(*) FROM setting_values WHERE setting = 'bet-windows'", rs -> rs.getInt(1))).contains(3);
+        // one with settings already: left as it is
+        settings.setLiveRefreshMinutes(10);
+        settings.setEnvironment(new org.springframework.mock.env.MockEnvironment().withProperty("settings.defaults.live-refresh", "1"));
+        assertThat(settings.liveRefreshMinutes()).isEqualTo(10);
+    }
+
+    @Test
     void theDefaultsAreMediumUsageTwoMinutesHtSixtyEightyLiveOddsAndCommentaryOn() {
         assertThat(settings.liveRefreshMinutes()).isEqualTo(2);
         assertThat(settings.betWindows()).containsExactly("HT", "60", "80");

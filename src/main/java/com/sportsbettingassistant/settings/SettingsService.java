@@ -77,6 +77,79 @@ public class SettingsService {
     private final Store store;
     private volatile Theme theme;   // read on every page, so kept in memory
 
+    /**
+     * The defaults: application.yaml's settings.defaults (these if it isn't there). Reset Default Settings, and a new
+     * database, save them into the settings table; a setting not saved falls back to them too.
+     */
+    private final Map<String, String> defaults = new LinkedHashMap<>(Map.ofEntries(
+            Map.entry("theme", "black"), Map.entry("live-refresh", "2"), Map.entry("live-odds", "on"),
+            Map.entry("live-commentary", "on"), Map.entry("odds", "on"), Map.entry("refresh-scope", "off"),
+            Map.entry("refresh-match-result", "on"), Map.entry("stake-bar", "on"), Map.entry("match-animations", "on"),
+            Map.entry("match-sounds", "on")));
+    private final Map<String, List<String>> defaultLists = new LinkedHashMap<>(Map.of(
+            "bet-windows", List.of("HT", "60", "80"), "refresh-markets", List.of(), "competitions-off", List.of()));
+
+    /** The defaults from application.yaml (settings.defaults), then saved into a new database. */
+    @Autowired(required = false)
+    public void setEnvironment(org.springframework.core.env.Environment env) {
+        org.springframework.boot.context.properties.bind.Binder b = org.springframework.boot.context.properties.bind.Binder.get(env);
+        for (String k : List.copyOf(defaults.keySet())) {
+            String v = env.getProperty("settings.defaults." + k);
+            if (v != null) {
+                defaults.put(k, "true".equals(v) ? "on" : "false".equals(v) ? "off" : v);   // (YAML's on / off: true / false)
+            }
+        }
+        for (String k : List.copyOf(defaultLists.keySet())) {
+            b.bind("settings.defaults." + k, org.springframework.boot.context.properties.bind.Bindable.listOf(String.class))
+                    .ifBound(v -> defaultLists.put(k, List.copyOf(v)));
+        }
+        saveDefaultsIfNew();
+    }
+
+    /** The defaults in use (from application.yaml, or the built-in ones). */
+    public Map<String, Object> defaults() {
+        Map<String, Object> out = new LinkedHashMap<>(defaults);
+        out.putAll(defaultLists);
+        return out;
+    }
+
+    /**
+     * Once per database (a new one, or one from before this): each default not already saved is saved into it, so the
+     * settings table has every setting; any already saved (the user's own) are left as they are.
+     */
+    public void saveDefaultsIfNew() {
+        if (saved("defaults-saved").isPresent()) {
+            return;
+        }
+        store.transaction(() -> {
+            defaults.forEach((k, v) -> {
+                if (saved(k).isEmpty()) {
+                    save(k, v);
+                }
+            });
+            defaultLists.forEach((k, v) -> {
+                boolean has = store.first("SELECT 1 FROM setting_values WHERE setting = ? LIMIT 1", rs -> 1, k).isPresent();
+                if (!has && !("bet-windows".equals(k) && saved("bet-windows-picked").isPresent())) {
+                    saveValues(k, v);
+                }
+            });
+            save("bet-windows-picked", "on");
+            save("defaults-saved", "on");
+        });
+        theme = null;
+    }
+
+    /** Every default saved into the settings table. */
+    private void saveDefaults() {
+        store.transaction(() -> {
+            defaults.forEach(this::save);
+            defaultLists.forEach(this::saveValues);
+            save("bet-windows-picked", "on");
+            save("defaults-saved", "on");
+        });
+        theme = null;
+    }
+
     @Autowired
     public SettingsService(Store store) {
         this(store, Path.of(".env"));
@@ -180,7 +253,7 @@ public class SettingsService {
     public Theme theme() {
         Theme t = theme;
         if (t == null) {
-            String key = saved("theme").orElse("black");
+            String key = saved("theme").orElse(defaults.get("theme"));
             t = THEMES.stream().filter(x -> x.key().equals(key)).findFirst().orElse(THEMES.get(0));
             theme = t;
         }
@@ -212,7 +285,8 @@ public class SettingsService {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("saved", saved("refresh-scope").isPresent());
         out.put("matchResult", true);   // always: the match odds everything else builds on (Bookmaker Off fetches none)
-        out.put("scope", saved("refresh-scope").filter(SCOPES::contains).map(x -> "all".equals(x) ? "favs" : x).orElse("off"));
+        out.put("scope", saved("refresh-scope").filter(SCOPES::contains).map(x -> "all".equals(x) ? "favs" : x)
+                .orElse(defaults.get("refresh-scope")));
         out.put("markets", values("refresh-markets"));
         return out;
     }
@@ -244,7 +318,7 @@ public class SettingsService {
 
     public int liveRefreshMinutes() {
         try {
-            int m = Integer.parseInt(saved("live-refresh").orElse(String.valueOf(DEFAULT_LIVE_REFRESH)));
+            int m = Integer.parseInt(saved("live-refresh").orElse(defaults.get("live-refresh")));
             return LIVE_REFRESH.contains(m) ? m : DEFAULT_LIVE_REFRESH;
         } catch (NumberFormatException e) {
             return DEFAULT_LIVE_REFRESH;
@@ -265,7 +339,7 @@ public class SettingsService {
      * each time); on unless switched off.
      */
     public boolean liveCommentary() {
-        String v = saved("live-commentary").orElse("on");
+        String v = saved("live-commentary").orElse(defaults.get("live-commentary"));
         return !("off".equals(v) || "0".equals(v));
     }
 
@@ -311,7 +385,8 @@ public class SettingsService {
     /** Bet Windows: which of them fetch the in-play odds (Live Odds); HT, 60 and 80 until picked. */
     public List<String> betWindows() {
         if (saved("bet-windows-picked").isEmpty()) {
-            return DEFAULT_BET_WINDOWS;
+            List<String> d = defaultLists.get("bet-windows");
+            return BET_WINDOWS.stream().filter(d::contains).toList();
         }
         List<String> picked = values("bet-windows");
         return BET_WINDOWS.stream().filter(picked::contains).toList();
@@ -382,7 +457,7 @@ public class SettingsService {
     }
 
     /**
-     * Reset Settings (Settings' General card): every setting back to the app's defaults (Data Refresh 2', Bet Windows
+     * Reset Default Settings (Settings' General card): every setting back to the defaults, saved into the database (Data Refresh 2', Bet Windows
      * HT 60 80, Live Odds and Commentary on, Extra Markets Off, all competitions on, the first bookmaker, the Black
      * theme, the stake bar, animations and sounds on). Keeps the API keys; favourites, the database's location and all the data aren't settings, so stay.
      */
@@ -390,12 +465,13 @@ public class SettingsService {
         store.transaction(() -> {
             store.update("DELETE FROM settings WHERE name NOT LIKE 'key/%'");
             store.update("DELETE FROM setting_values");
+            saveDefaults();   // the defaults (application.yaml's settings.defaults) saved in; the bookmaker: the first
         });
-        theme = null;   // (kept in memory: Black again straight away)
+        theme = null;   // (kept in memory: the default theme again straight away)
     }
 
     private boolean isOn(String name) {
-        return !"off".equals(saved(name).orElse("on"));
+        return !"off".equals(saved(name).orElse(defaults.getOrDefault(name, "on")));
     }
 
     private void saveOn(String name, boolean on) {
