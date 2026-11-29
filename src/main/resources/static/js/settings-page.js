@@ -549,12 +549,11 @@
    * Odds API: credits per bet window × bet windows. GOAL API: calls per data refresh (score and stats, plus the
    * commentary) and about how many a match (as the notes above work them out), plus 1 per event.
    */
-  /** "67 credits (10 match result credits + 57 extra market credits)", from the competitions on and the extras' credits. */
+  /** "69 credits": the match result (2 per competition) plus the favourites' extra markets; from the competitions on and the extras' credits. */
   function beforeKickOff(comps, extras) {
     if (!comps) return '2 credits per competition' + (extras ? ' + ' + extras + ' favourites\' extra markets' : '');
-    var results = 2 * comps, total = results + extras;
-    return total + ' credit' + (total === 1 ? '' : 's') + ' (' + results + ' match result credits' +
-      (extras ? ' + ' + extras + ' extra market credits' : '') + ')';
+    var total = 2 * comps + extras;   // (the Markets tiles have the split)
+    return total + ' credit' + (total === 1 ? '' : 's');
   }
 
   /** The Match Result tile: 2 credits per competition switched on, e.g. "· 10 credits" for 5. */

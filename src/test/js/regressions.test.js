@@ -303,8 +303,8 @@ test('Settings: Before kick-off is one total with the split, e.g. "67 credits (1
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   const src = js.slice(js.indexOf('function beforeKickOff'), js.indexOf('function liveUsage'));
   const beforeKickOff = new Function(src + '; return beforeKickOff;')();
-  assert.strictEqual(beforeKickOff(5, 57), '67 credits (10 match result credits + 57 extra market credits)');
-  assert.strictEqual(beforeKickOff(6, 0), '12 credits (12 match result credits)');
+  assert.strictEqual(beforeKickOff(6, 57), '69 credits');   // just the total: the Markets tiles have the split
+  assert.strictEqual(beforeKickOff(6, 0), '12 credits');
 });
 
 test('Settings: the Home / Draw / Away tile is called Match Result (and the bet windows say "1 match result")', () => {
