@@ -1489,12 +1489,38 @@
         });
       }
     };
+    // in groups, in a reading order (the in-play lines go with their kind, not at the end): the score, goals, cards
+    var GROUPS = [['Score', ['HT Score', 'FT Score', 'Result']],
+                  ['Goals', ['Goals', 'Both teams to score', 'Another goal', 'Next goal', 'Likely scorers']],
+                  ['Cards & fouls', ['Most cards', 'Another yellow card', 'Likely booked', 'Most fouls']]];
+    var groupOf = function (r) {
+      for (var g = 0; g < GROUPS.length; g++) {
+        var i = GROUPS[g][1].indexOf(r[0]);
+        if (i >= 0) return [g, i];
+      }
+      return [GROUPS.length, 0];   // anything else: last, as it came
+    };
+    rows = rows.map(function (r, n) { return { r: r, k: groupOf(r), n: n }; })
+      .sort(function (a, b) { return a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.n - b.n; })
+      .map(function (x) { return x.r; });
+    var shownGroup = -1;
     rows.forEach(function (r) {
+      var g = groupOf(r)[0];
+      if (g !== shownGroup && g < GROUPS.length) {   // the group's heading
+        shownGroup = g;
+        var hr = el('tr');
+        var hd = el('td', 'small fw-semibold border-0 pb-0' + (tb.childNodes.length ? ' pt-3' : ' pt-1'), GROUPS[g][0]);
+        hd.colSpan = 2;
+        hd.setAttribute('data-group', GROUPS[g][0]);
+        hr.appendChild(hd);
+        tb.appendChild(hr);
+      }
       var tr = el('tr');
       var lab = el('td', 'text-muted text-nowrap align-top', r[0]);
-      // which prediction it is, as a label: [Pre-Match Prediction], [30' Prediction] (black on white)
+      // which prediction it is, as a label: [Pre-Match], [30'] (black on white)
       if (r.from && !r.noTag) {
-        var tag = el('span', 'badge bg-white text-dark border fw-normal ms-1', periodName(r.from) + ' Prediction');
+        var tag = el('span', 'badge bg-white text-dark border fw-normal ms-1', periodName(r.from));
+        tag.title = periodName(r.from) + ' prediction';
         tag.setAttribute('data-from', r.from);
         lab.appendChild(tag);
       }

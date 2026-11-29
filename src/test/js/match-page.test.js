@@ -166,6 +166,10 @@ test('Prediction: a settled call is coloured all through, percentages and player
       assert.equal(a.style.color, 'inherit', d.textContent + ': its links take the line\'s colour');
     });
   });
+  // grouped in a reading order, each group headed: Score, Goals, Cards & fouls (the in-play lines with their kind)
+  const groups = $(w, 'prediction').querySelectorAll('[data-group]').map(g => g.textContent);
+  assert.deepEqual(groups.filter(g => ['Score', 'Goals', 'Cards & fouls'].includes(g)), groups, 'only these headings');
+  assert.equal(groups[0], 'Score');
 });
 
 test('Live Match: Stats and Commentary are tabs of one card; the footer note follows the tab shown', async () => {
