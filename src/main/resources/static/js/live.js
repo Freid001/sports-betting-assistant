@@ -751,7 +751,8 @@ window.Live = (function () {
    */
   function shooters(s, titled, ev) {
     var wrap = el('div');
-    var hp = s.homePlayers || [], ap = s.awayPlayers || [];
+    // the top 5 a side (the server keeps everyone with a shot, for the player pop-ups)
+    var hp = (s.homePlayers || []).slice(0, 5), ap = (s.awayPlayers || []).slice(0, 5);
     if (!hp.length && !ap.length) return wrap;
     if (titled) wrap.appendChild(el('div', 'section-label', 'Shots on target (shots)'));
     var table = el('table', 'table table-sm align-middle mb-0 stats-table');

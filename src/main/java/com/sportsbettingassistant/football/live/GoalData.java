@@ -227,7 +227,7 @@ final class GoalData {
         }
         out.sort(Comparator.<Map<String, Object>>comparingInt(m -> -(int) m.get("onTarget"))
                 .thenComparingInt(m -> -(int) m.get("shots")));
-        return out.size() > 5 ? new ArrayList<>(out.subList(0, 5)) : out;
+        return out;   // everyone with a shot (the player shots card shows the top 5; each player's pop-up his own)
     }
 
     static Map<String, Object> row(String label, String home, String away) {

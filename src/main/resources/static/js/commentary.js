@@ -315,6 +315,13 @@ var Commentary = (function () {
     return m <= 45 ? 100000 + m * 60 : 200000 + m * 60;
   }
 
-  return { render: render, start: start, reset: reset, redraw: redraw, cutoff: cutoff, merge: merge, ago: ago, KINDS: KINDS };
+  /** The lines last drawn, with the game's goals, cards and subs merged in (all of them, oldest first). */
+  function lines() {
+    if (!last) return [];
+    return merge(last.lines, last.opts.events ? last.opts.events() : null).slice()
+      .sort(function (a, b) { return (a.sec || 0) - (b.sec || 0); });
+  }
+
+  return { lines: lines, render: render, start: start, reset: reset, redraw: redraw, cutoff: cutoff, merge: merge, ago: ago, KINDS: KINDS };
 })();
 if (typeof window !== 'undefined') window.Commentary = Commentary;

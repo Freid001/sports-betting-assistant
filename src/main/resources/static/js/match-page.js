@@ -326,8 +326,8 @@
   /**
    * "This match" at the top of the player pop-up, once the game has kicked off and its stats are loaded (no calls):
    * Match stats from GOAL API's own feeds and the stats call (goals, assists, shots, cards, subs: accurate when GOAL
-   * API covers the game), and what its commentary saw him do (a sample of moments, not a full count), with his
-   * moments in order. Null before kick-off or when nothing's loaded.
+   * API covers the game), and his lines in the Commentary (a sample of moments), in order. Null before kick-off or
+   * when nothing's loaded.
    */
   function matchSection(p, team) {
     var m = liveMatch;
@@ -336,7 +336,6 @@
     var side = ts.home && ts.home.team === team ? 'home' : ts.away && ts.away.team === team ? 'away' : null;
     var his = function (name, s) { return !!name && F.samePlayer(name, p.name) && (!side || !s || s === side); };
     var events = (m.events || []).filter(function (e) { return e.source !== 'seen'; });
-    var said = events.filter(function (e) { return e.info === 'commentary' && his(e.player, e.side); });
     var feeds = events.filter(function (e) { return e.info !== 'commentary'; });
     var goals = feeds.filter(function (e) { return e.kind === 'goal' && his(e.player, e.side); });
     var assists = feeds.filter(function (e) { return e.kind === 'goal' && his(e.assist, e.side); });
@@ -363,25 +362,24 @@
     cards.forEach(function (e) { rows.push([e.kind === 'red' ? 'Red card' : e.info === 'Second yellow' ? 'Second yellow' : 'Yellow card', e.minute]); });
     on.forEach(function (e) { rows.push(['Came on', e.minute + (e.info ? ' ' + e.info : '')]); });
     off.forEach(function (e) { rows.push(['Went off', e.minute + (e.player ? ' for ' + e.player : '')]); });
-    // what the commentary saw: [kind, label]
-    var SEEN = [['attack', 'Attacks'], ['danger', 'Dangerous attacks'], ['shot', 'Shots on target'], ['freekick', 'Free kicks'],
-                ['penalty', 'Penalties'], ['goalkick', 'Goal kicks']];
-    var seen = SEEN.map(function (k) {
-      return [k[1], said.filter(function (e) { return e.kind === k[0]; }).length];
-    }).filter(function (r) { return r[1] > 0; });
+    // his lines in the Commentary card (its moments and the feeds' goals, cards and subs), in match order
+    var subOff = function (l) { return l.kind === 'sub' && l.official && his(String(l.text || '').replace(/^for\s+/, ''), l.side); };
+    var moments = window.Commentary ? Commentary.lines().filter(function (l) {
+      return l.side && (his(l.player, l.side) || subOff(l));
+    }) : [];
     var box = el('div', 'mb-3');
     box.appendChild(el('div', 'section-label', 'This match'));
-    if (!rows.length && !seen.length) {
+    if (!rows.length && !moments.length) {
       box.appendChild(el('div', 'small text-muted', 'Nothing for him in this game\'s data from GOAL API.'));
       return box;
     }
     var grid = el('div', 'row g-3');
     box.appendChild(grid);
-    var table = function (title, list, note) {
+    if (rows.length) {
       var col = el('div', 'col-md-6 col-lg-4');
-      col.appendChild(el('div', 'small fw-semibold mb-1', title));
+      col.appendChild(el('div', 'small fw-semibold mb-1', 'Match stats'));
       var t = el('table', 'table table-sm mb-1 stats-table'), tb = el('tbody');
-      list.forEach(function (r) {
+      rows.forEach(function (r) {
         var tr = el('tr');
         tr.appendChild(el('td', 'text-muted', r[0]));
         tr.appendChild(el('td', 'text-end fw-semibold', String(r[1])));
@@ -389,33 +387,28 @@
       });
       t.appendChild(tb);
       col.appendChild(t);
-      if (note) col.appendChild(el('div', 'small text-muted', note));
       grid.appendChild(col);
-    };
-    if (rows.length) table('Match stats', rows);
-    if (seen.length) table('Seen in commentary', seen, 'GOAL API\'s commentary only names some moments, so these aren\'t full counts.');
-    // his moments in order, from both
-    var KIND = { goal: 'Goal', yellow: 'Yellow card', red: 'Red card', sub: 'Substitution', attack: 'Attack', danger: 'Dangerous attack',
-                 shot: 'Shot on target', freekick: 'Free kick', penalty: 'Penalty', goalkick: 'Goal kick' };
-    var moments = goals.concat(cards, on, off, said).filter(function (e, i, all) { return all.indexOf(e) === i; })
-      .sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+    }
     if (moments.length) {
-      var col = el('div', 'col-md-12 col-lg-4');
-      col.appendChild(el('div', 'small fw-semibold mb-1', 'His moments'));
+      var mc = el('div', rows.length ? 'col-md-6 col-lg-8' : 'col-12');
+      mc.appendChild(el('div', 'small fw-semibold mb-1', 'Commentary moments'));
       var list = el('div', 'small');
-      list.style.maxHeight = '9rem';
+      list.style.maxHeight = '11rem';
       list.style.overflowY = 'auto';
-      moments.forEach(function (e) {
-        var what = e.kind === 'sub' ? (his(e.player, e.side) ? 'Came on' : 'Went off') : (KIND[e.kind] || e.kind);
+      moments.forEach(function (l) {
+        var kind = Commentary.KINDS[l.kind];
+        var what = l.kind === 'sub' ? (subOff(l) ? 'Went off' + (l.player ? ' for ' + l.player : '') : 'Came on' + (l.text ? ' ' + l.text : ''))
+          : (kind ? kind.label : l.text) + (l.official && l.kind === 'goal' && l.text ? ' ' + l.text : '');
         var line = el('div', 'd-flex gap-2');
-        var when = el('span', 'text-muted text-end', e.minute || '');
+        var when = el('span', 'text-muted text-end', l.minute || '');
         when.style.minWidth = '2.6rem';
         line.appendChild(when);
-        line.appendChild(el('span', '', what + (e.info === 'commentary' ? '' : e.kind === 'goal' && e.score ? ' (' + e.score + ')' : '')));
+        line.appendChild(el('span', '', what));
         list.appendChild(line);
       });
-      col.appendChild(list);
-      grid.appendChild(col);
+      mc.appendChild(list);
+      mc.appendChild(el('div', 'small text-muted mt-1', 'GOAL API\'s commentary only names some moments, so this isn\'t everything he did.'));
+      grid.appendChild(mc);
     }
     return box;
   }

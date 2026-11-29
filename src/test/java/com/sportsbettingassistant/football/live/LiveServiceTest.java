@@ -806,7 +806,7 @@ class LiveServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void onlyTheTopFiveShootersAreKeptAndOddValuesCountAsZero() {
+    void everyShooterIsKeptMostOnTargetFirstAndOddValuesCountAsZero() {
         List<Map<String, Object>> players = new ArrayList<>();
         for (int i = 1; i <= 7; i++) {
             players.add(player("P" + i, String.valueOf(i), String.valueOf(i % 3), "0"));
@@ -818,7 +818,7 @@ class LiveServiceTest {
         Map<String, Object> s = GoalData.computeStats(Map.of("data", d));
 
         List<Map<String, Object>> home = (List<Map<String, Object>>) s.get("homePlayers");
-        assertThat(home).hasSize(5);
+        assertThat(home).hasSize(7);   // P1-P7 all had a shot; Odd (no number) has none
         assertThat(home.get(0).get("onTarget")).isEqualTo(2);
         assertThat((List<Object>) s.get("awayPlayers")).isEmpty();
         assertThat((List<Double>) s.get("xg")).containsExactly(0.14, 0.0);   // no inside-box count: outside only

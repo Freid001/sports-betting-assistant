@@ -171,11 +171,11 @@ test('Live Match: Stats and Commentary are tabs of one card; the footer note fol
   assert.ok($(w, 'commentaryNote').classList.contains('d-none'));
 });
 
-test('player pop-up: This match, from the game\'s feeds and stats (accurate) and its commentary (a sample), then his season', async () => {
+test('player pop-up: This match, from the game\'s feeds and stats (accurate) and his Commentary lines, then his season', async () => {
   const ev = game({ result: '2–1' });
   const fixture = { id: 'g1', gameId: '191', saved: true, status: 'FINISHED', minute: 'FT', period: 'FULL_TIME', homeScore: '2', awayScore: '1',
     home: 'Milton Keynes Dons', away: 'Notts County', kickoff: ev.commence_time, live: false };
-  const at = (min, o) => Object.assign({ minute: min + "'", order: 100000 + min * 60, source: 'api' }, o);
+  const at = (min, o) => Object.assign({ minute: min + "'", order: 100000 + min * 100, source: 'api' }, o);   // (half, minute, extra)
   const events = [
     at(12, { kind: 'attack', side: 'home', player: 'A Smith', info: 'commentary' }),
     at(20, { kind: 'danger', side: 'home', player: 'A Smith', info: 'commentary' }),
@@ -191,7 +191,7 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
       '/api/football/teams/england_league1': { teams: [] },
       '/api/football/live': { usage: {}, tracked: ['g1'], fixtures: [fixture] },
-      '/api/football/live/match/g1/commentary': { lines: [{ clock: '30:00', minute: "31'", sec: 101860, side: 'home', player: 'Alex Smith', kind: 'shot', text: 'shot on goal' }], updatedAt: null },
+      '/api/football/live/match/g1/commentary': { updatedAt: null, lines: [{ minute: "12'", sec: 100720, side: 'home', player: 'A Smith', kind: 'attack', text: 'attack' }, { minute: "20'", sec: 101200, side: 'home', player: 'A Smith', kind: 'danger', text: 'danger' }, { minute: "40'", sec: 102400, side: 'home', player: 'A Smith', kind: 'shot', text: 'shot' }, { minute: "45'", sec: 102700, side: 'home', player: 'A Smith', kind: 'miss', text: 'miss' }, { minute: "60'", sec: 103600, side: 'away', player: 'A Smith', kind: 'attack', text: 'attack' }] },
       '/api/football/live/match/g1': { fixture, events, snapshots: [], refreshMinutes: 5,
         stats: { final: true, rows: [], homePlayers: [{ name: 'A. Smith', shots: 4, onTarget: 2, goals: 1 }], awayPlayers: [] } }
     } });
@@ -210,7 +210,9 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   assert.ok(rows.includes('Shots4') && rows.includes('On target2') && rows.includes('Off target2'), 'from the stats call');
   assert.ok(rows.includes('Yellow card55\''));
   assert.ok(rows.includes('Went off70\' for C Brown'));
-  assert.ok(rows.includes('Attacks1') && rows.includes('Dangerous attacks1') && rows.includes('Shots on target1'), 'his side only');
-  assert.match(body.textContent, /only names some moments, so these aren't full counts/);
-  assert.match(body.textContent, /His moments12'Attack20'Dangerous attack31'Goal \(1 - 0\)40'Shot on target55'Yellow card70'Went off/);
+  assert.ok(!rows.some(r => /Attacks/.test(r)), 'no commentary counts: they\'d only be a sample');
+  assert.match(body.textContent, /only names some moments, so this isn't everything he did/);
+  // his lines in the Commentary card, his side only, with the feeds' goal, card and sub, in match order
+  assert.match(body.textContent, /Commentary moments12'Attack20'Dangerous attack31'Goal 1 - 040'Shot on target45'Shot off target55'Yellow card70'Went off for C Brown/);
+  assert.doesNotMatch(body.textContent, /60'Attack/, 'their A Smith');
 });
