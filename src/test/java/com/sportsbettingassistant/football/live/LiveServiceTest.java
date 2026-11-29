@@ -504,6 +504,27 @@ class LiveServiceTest {
     }
 
     @Test
+    void aCardInTheCommentaryNoNamedCardMatchesIsReadForEvenWhenTheStatsLookUpToDate() {
+        // GOAL API's cards feed named a manager's card the stats don't count: 2 named, the stats say 1; a new card
+        // in the commentary at 90+1' must still be asked for
+        FakeApi api = new FakeApi();
+        LiveService live = service(api, 20);
+        api.answers.put("/fixtures/g1/cards", Json.parse("{\"data\":["
+                + "{\"time\":\"12\",\"card\":\"yellow card\",\"homeFault\":\"R. Calafiori\",\"scoreInfoTime\":\"1st Half\"},"
+                + "{\"time\":\"14\",\"card\":\"yellow card\",\"homeFault\":\"M. Arteta\",\"scoreInfoTime\":\"1st Half\"}]}"));
+        live.refreshOfficial("g1", Set.of("cards"), false);
+        Map<String, Object> f = Map.of("homeScore", "0", "awayScore", "0");
+        Map<String, Object> s = new LinkedHashMap<>();
+        s.put("rows", List.of(Map.of("label", "Yellow cards", "home", "2", "away", "0")));
+        assertThat(live.behind("g1", f, s)).as("2 named, 2 in the stats: up to date").isEmpty();
+        // the commentary: the 12' card (named) and a new one at 90+1' (91st minute: 90:30 on the clock)
+        live.useCommentary("g1", List.of(
+                new LinkedHashMap<>(Map.of("kind", "yellow", "side", "home", "sec", 100_000 + 11 * 60 + 30, "minute", "12'")),
+                new LinkedHashMap<>(Map.of("kind", "yellow", "side", "home", "sec", 200_000 + 90 * 60 + 30, "minute", "90+1'"))));
+        assertThat(live.behind("g1", f, s)).as("the 90+1' card matches nothing named: read the cards feed").containsExactly("cards");
+    }
+
+    @Test
     void aCardOrASubstitutionInTheStatsReadsJustThatFeed() {
         LiveService live = service(new FakeApi(), 20);
         Map<String, Object> f = Map.of("homeScore", "0", "awayScore", "0");

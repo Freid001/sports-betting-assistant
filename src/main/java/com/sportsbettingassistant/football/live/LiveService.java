@@ -863,9 +863,16 @@ public class LiveService {
         int cards = statTotal(s, "Yellow cards") + statTotal(s, "Red cards");
         int subs = s == null || !(s.get("subs") instanceof List<?> l) ? 0 : l.stream().mapToInt(v -> GoalData.num(String.valueOf(v))).sum();
         Map<String, int[]> want = new LinkedHashMap<>();
-        want.put("goals", new int[] {goals, (int) list.stream().filter(named).filter(e -> "goal".equals(e.get("kind"))).count()});
-        want.put("cards", new int[] {cards, (int) list.stream().filter(named).filter(e -> List.of("yellow", "red").contains(e.get("kind"))).count()});
-        want.put("subs", new int[] {subs, (int) list.stream().filter(named).filter(e -> "sub".equals(e.get("kind"))).count()});
+        List<String> goal = List.of("goal"), card = List.of("yellow", "red"), sub = List.of("sub");
+        int namedGoals = (int) list.stream().filter(named).filter(e -> goal.contains(e.get("kind"))).count();
+        int namedCards = (int) list.stream().filter(named).filter(e -> card.contains(e.get("kind"))).count();
+        int namedSubs = (int) list.stream().filter(named).filter(e -> sub.contains(e.get("kind"))).count();
+        // also behind when the commentary has one no named event matches (same side, within 2 minutes): the stats'
+        // counts can't be trusted on their own (GOAL API's cards feed names managers' cards too, which the stats
+        // don't count, so a new player's card could hide behind one)
+        want.put("goals", new int[] {Math.max(goals, namedGoals + unmatched(id, goal, list, named)), namedGoals});
+        want.put("cards", new int[] {Math.max(cards, namedCards + unmatched(id, card, list, named)), namedCards});
+        want.put("subs", new int[] {Math.max(subs, namedSubs + unmatched(id, sub, list, named)), namedSubs});
         Set<String> out = new LinkedHashSet<>();
         want.forEach((part, v) -> {
             if (v[0] > v[1]) {
@@ -880,6 +887,35 @@ public class LiveService {
             }
         });
         return out;
+    }
+
+    /**
+     * The commentary's goals, cards or subs (by kind) that no named event of that kind matches: same side, same half,
+     * within 2 minutes.
+     */
+    private int unmatched(String id, List<String> kinds, List<Map<String, Object>> list,
+                          java.util.function.Predicate<Map<String, Object>> named) {
+        int n = 0;
+        for (Map<String, Object> l : commentary.getOrDefault(id, List.of())) {
+            if (!kinds.contains(l.get("kind")) || l.get("side") == null || !(l.get("sec") instanceof Number num)) {
+                continue;
+            }
+            int sec = num.intValue(), half = sec / 100_000, minute = (sec % 100_000) / 60 + 1;
+            boolean found = list.stream().filter(named).filter(e -> kinds.contains(e.get("kind")) && l.get("side").equals(e.get("side")))
+                    .anyMatch(e -> {
+                        int o = GoalData.num(String.valueOf(e.get("order")));
+                        return o / 100_000 == half && Math.abs((o % 100_000) / 100 + (o % 100) / 2 - minute) <= 2;
+                    });
+            if (!found) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** Tests: the commentary as if just read (lines in MatchTimeline.commentaryLines' shape). */
+    void useCommentary(String id, List<Map<String, Object>> lines) {
+        commentary.put(id, lines);
     }
 
     private static int statTotal(Map<String, Object> s, String label) {
