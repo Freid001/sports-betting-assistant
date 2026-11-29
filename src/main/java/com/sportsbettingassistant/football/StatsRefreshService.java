@@ -187,7 +187,7 @@ public class StatsRefreshService {
         // the other leagues their clubs play in: results + table (+ top scorers)
         List<String> others = neededLeagues(withGames);
         long otherCalls = others.stream().mapToLong(c -> (leagueScorers ? 2 : 1) + resultPages(c)).sum();
-        // before any fixtures are saved: about every club in my club competitions (none saved yet)
+        // before any fixtures are saved: every team in my competitions, national teams too (better too high than low)
         int squads = known ? squadsDue().size() : mine.stream().mapToInt(c -> Competitions.CLUBS.getOrDefault(c, 0)).sum();
         // top scorers missing from their club's squad, looked up by name (every 3 days); before any are saved, about
         // 1 for every 4 squads (19 of 75 after a clear)

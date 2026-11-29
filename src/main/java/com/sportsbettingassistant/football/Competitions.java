@@ -37,13 +37,14 @@ public final class Competitions {
             Map.entry("WC", "cmr77dw4s00fmrx069yvhf8ce"));
 
     /**
-     * Clubs in each club competition, for guessing the squads a first refresh fetches before any fixtures are saved
-     * (in season every club plays within 2 weeks). National teams aren't counted: they rarely play.
+     * Teams in each competition, for guessing the squads a first refresh fetches before any fixtures are saved: all
+     * of them, national teams too (better too high than too low; in season every club plays within 2 weeks).
      */
     public static final Map<String, Integer> CLUBS = Map.ofEntries(
             Map.entry("PL", 20), Map.entry("ELC", 24), Map.entry("EL1", 24), Map.entry("BL1", 18), Map.entry("PD", 20),
             Map.entry("SA", 20), Map.entry("FL1", 18), Map.entry("DED", 18), Map.entry("PPL", 18), Map.entry("BSA", 20),
-            Map.entry("CL", 36), Map.entry("EL", 36), Map.entry("ECL", 36));
+            Map.entry("CL", 36), Map.entry("EL", 36), Map.entry("ECL", 36),
+            Map.entry("UNL", 54), Map.entry("EC", 24), Map.entry("WC", 48));
 
     /** Display names saved with the tables (GOAL API's own names are the same or close). */
     public static final Map<String, String> NAMES = Map.ofEntries(
