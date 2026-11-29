@@ -384,8 +384,7 @@ test('Settings: each competition button says how many teams it has ("Premier Lea
   assert.match(js, /if \(c\.teams\) label\.appendChild\(el\('span', 'small opacity-75 ms-1', c\.teams \+ ' teams'\)\)/);
 });
 
-test('Settings: Per extra markets refresh is the per match credits, with the favourite teams\' total in brackets', () => {
+test('Settings: Per extra markets refresh is the total: ticked markets × favourite teams\' upcoming matches', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /pl\(pre, 'credit'\) \+ \(preMatchFavGames \? ' \(about ' \+ pre \* preMatchFavGames \+ ' for favourite teams\)' : ''\)/);
-  assert.doesNotMatch(js, /' per match'\],/);
+  assert.match(js, /\['Per extra markets refresh', pl\(preMatchScope === 'off' \? 0 : pre \* preMatchFavGames, 'credit'\)\]/);
 });
