@@ -1107,12 +1107,30 @@
    *  - FT: the lines as they finished (every window's), no tabs.
    * Settled lines: green ✓ (came true) or red ✗.
    */
+  /**
+   * The Prediction card's footer: "Updated 2 minutes ago", when what it's worked out from last changed: the live stats
+   * (at a point in the game), else the last Refresh Matches (form, squads, results). Counts up like the Live card's.
+   */
+  var predFrom = null, predTimer = null, matchesRefreshedAt = null;
+  function predictionNote(point) {
+    var stats = liveMatch && liveMatch.stats;
+    predFrom = point && point !== 'PRE' ? (stats && stats.updatedAt) || null : matchesRefreshedAt;
+    var show = function () { if ($('predictionNote')) $('predictionNote').textContent = predFrom ? Live.updatedText(predFrom) : ''; };
+    show();
+    if (!predTimer) predTimer = setInterval(show, 15000);
+  }
+  F.getJson('/api/football/stats/refresh').then(function (r) {
+    matchesRefreshedAt = r && r.finishedAt || null;
+    if (!predFrom && $('predictionNote')) predictionNote(liveView ? (liveView.live ? 'LIVE' : liveView.period) : 'PRE');
+  }).catch(function () { /* no note */ });
+
   function showPredictionCard(a) {
     var card = $('prediction'), tabs = $('predictionTabs');
     var pre = rowsOf(function () { prediction(a); });
     if (frozenPred.PRE && new Date(ev.commence_time) <= new Date()) pre = withLinks(frozenPred.PRE, pre);
     if (!a || !a.model) { prediction(a); tabs.classList.add('d-none'); return; }
     var point = liveView ? (liveView.live ? 'LIVE' : liveView.period) : 'PRE';
+    predictionNote(point);
     var draw = function (title, rows, note) {
       rows.forEach(function (r) { settle(r, r.from || 'PRE'); });
       $('predictionTitle').textContent = title;

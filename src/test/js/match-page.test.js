@@ -6,7 +6,7 @@ const { load, settle } = require('./load-scripts');
 
 // football-match.html's elements that the scripts use (each in a card, as on the page)
 const IDS = ['header', 'homeLogo', 'awayLogo', 'meta', 'teams', 'score', 'kickoff', 'timeline', 'notFound', 'highlights',
-  'highlightsCard', 'prediction', 'predictionTabs', 'predictionTitle', 'markets', 'marketsNote', 'marketsTitle', 'bestBets',
+  'highlightsCard', 'prediction', 'predictionNote', 'predictionTabs', 'predictionTitle', 'markets', 'marketsNote', 'marketsTitle', 'bestBets',
   'liveStats', 'liveNote', 'checklist', 'players', 'commentary', 'commentaryNote', 'form', 'stats', 'discipline', 'h2h',
   'topScorers', 'topFoulers', 'topDefenders', 'testLiveOdds', 'marketModal', 'marketModalBody', 'marketModalTitle',
   'playerModal', 'playerModalBody', 'playerModalTabs', 'playerModalSub', 'playerModalTitle', 'navStake', 'keyPlayers', 'valueCheck', 'timelineFilter'];
@@ -192,6 +192,8 @@ test('Prediction: a settled call is coloured all through, percentages and player
   assert.ok(tags.every(t => !/Prediction|\(/.test(t)), 'just the point');
   // no explanation note under the card
   assert.doesNotMatch($(w, 'prediction').textContent, /Going into|How the prediction finished|Rest of game/);
+  // the footer: when what it's worked out from last changed (here the full-time stats, 20 hours ago)
+  assert.equal($(w, 'predictionNote').textContent, 'Updated 20 hours ago');
 });
 
 test('Live Match: Stats and Commentary are tabs of one card; the footer note follows the tab shown', async () => {

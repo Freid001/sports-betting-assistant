@@ -30,8 +30,9 @@ test('match page: the Prediction card has no Rest of game tab', () => {
   assert.doesNotMatch(template('football-match.html'), /Rest of game/);
 });
 
-test('match page: the Bets card footer has the "Updated" note and the source', () => {
+test('match page: the Prediction and Bets card footers have the "Updated" note and the source', () => {
   const html = template('football-match.html');
+  assert.match(html, /id="predictionNote"/);
   assert.match(html, /id="marketsNote"/);
   assert.match(html, /the-odds-api\.com/);
 });

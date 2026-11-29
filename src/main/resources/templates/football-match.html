@@ -42,8 +42,9 @@
                     <ul class="nav nav-pills small d-none" id="predictionTabs"></ul>
                 </div>
                 <div class="card-body small" id="prediction"><span class="text-muted">Loading…</span></div>
-                <div class="card-footer bg-transparent py-1 small text-muted text-end">
-                    <span class="text-nowrap">Source: our model · <a class="text-muted" href="https://goal-api.com" target="_blank" rel="noopener noreferrer">goal-api.com</a></span>
+                <div class="card-footer bg-transparent py-1 small text-muted d-flex justify-content-between gap-2">
+                    <span id="predictionNote"></span>
+                    <span class="text-nowrap ms-auto">Source: our model · <a class="text-muted" href="https://goal-api.com" target="_blank" rel="noopener noreferrer">goal-api.com</a></span>
                 </div>
             </div>
             <!-- Bets: Recommended Bets and every market, one per tab (Bootstrap tabs); the title names the bookmaker
