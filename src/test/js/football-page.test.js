@@ -87,7 +87,7 @@ test('Refresh Matches pop-up: the GOAL API usage box and each box\'s calls, adde
   assert.match(boxes[0], /^Upcoming Matches12 calls/);
   assert.match(boxes[1], /^Results11 calls/);
   assert.match(boxes[2], /^Squads0 calls/);
-  assert.match(boxes[3], /^Players2 calls/);
+  assert.match(boxes[3], /^Missing Players2 calls/);
   const box = (k) => $(w, 'confirmBody').querySelector('[data-part="' + k + '"]');
   assert.ok(box('matches').checked && box('matches').disabled, 'the matches: always');
   assert.equal($(w, 'confirmFoot').textContent, '', 'no note by the buttons');
@@ -105,7 +105,7 @@ test('Refresh Matches pop-up after Clear Data: squads and players are estimated'
   // nothing known yet: the most each can cost
   assert.match(boxes[1], /^ResultsUp to 18 calls/);
   assert.match(boxes[2], /^SquadsUp to 80 calls/);
-  assert.match(boxes[3], /^PlayersUp to 20 calls/);
+  assert.match(boxes[3], /^Missing PlayersUp to 20 calls/);
   assert.match($(w, 'confirmStatus').textContent, /Maximum cost: 130 calls/);
 });
 

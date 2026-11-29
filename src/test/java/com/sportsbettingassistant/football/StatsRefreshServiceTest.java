@@ -191,7 +191,7 @@ class StatsRefreshServiceTest {
     void theEstimateCountsCompetitionsThenTheOnesWithGamesOnceMatchesAreSaved() throws Exception {
         // nothing saved yet (after Clear Data): which have games isn't known, so stats counts every competition
         assertThat(stats.estimate()).containsEntry("competitions", 1).containsEntry("active", 1L)
-                .containsEntry("squads", 20).containsEntry("players", 5).containsEntry("gamesKnown", false).containsEntry("calls", 30L);   // squads: the 20 clubs, guessed
+                .containsEntry("squads", 20).containsEntry("players", 20).containsEntry("gamesKnown", false).containsEntry("calls", 45L);   // players: its 20 top scorers, at most   // squads: the 20 clubs, guessed
         premierLeagueHasFixtures();
         premierLeagueAnswers(goalTeams("England", "England"));
         stats.start();

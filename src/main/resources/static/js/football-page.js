@@ -407,8 +407,8 @@
          text: 'New finished games\' scores, the league table and top scorers, for competitions with games coming up.', cost: '3 calls per competition' },
        { key: 'squads', checked: choice.squads, onChange: tick('squads'), title: 'Squads',
          text: 'Players and their season stats, for teams playing within 2 weeks (every 3 days).', cost: '1 call per team' },
-       { key: 'players', checked: choice.players, onChange: tick('players'), title: 'Players',
-         text: 'Top scorers GOAL API lists under another team (e.g. internationals), found by name (every 3 days).', cost: '1 call per player' }];
+       { key: 'players', checked: choice.players, onChange: tick('players'), title: 'Missing Players',
+         text: 'Top scorers missing from their team\'s squad (e.g. listed under another team), looked up one by one (every 3 days).', cost: '1 call per player' }];
     confirmRefresh('Refresh Matches',
       null,
       parts,

@@ -23,7 +23,8 @@ import com.sportsbettingassistant.store.Store;
 public class StatsRefreshService {
 
     static final int SQUAD_DAYS = 14;                          // squads for teams playing within 2 weeks
-    static final Duration SQUAD_KEEP = Duration.ofDays(3);     // ...fetched again after 3 days (goals so far)
+    static final Duration SQUAD_KEEP = Duration.ofDays(3);
+    static final int TOP_SCORERS = 20;                         // GOAL API's top scorers list: 20 a competition     // ...fetched again after 3 days (goals so far)
     static final List<String> DEFAULT_LEAGUES = List.of("PL", "ELC", "BL1", "SA", "PD", "FL1", "DED", "PPL");
 
     private final GoalStats goal;
@@ -189,9 +190,10 @@ public class StatsRefreshService {
         long otherCalls = others.stream().mapToLong(c -> (leagueScorers ? 2 : 1) + resultPages(c)).sum();
         // before any fixtures are saved: every team in my competitions, national teams too (better too high than low)
         int squads = known ? squadsDue().size() : mine.stream().mapToInt(c -> Competitions.CLUBS.getOrDefault(c, 0)).sum();
-        // top scorers missing from their club's squad, looked up by name (every 3 days); before any are saved, about
-        // 1 for every 4 squads (19 of 75 after a clear)
-        int players = known ? tables.scorersMissingFromSquads(tables.teamsPlayingWithin(SQUAD_DAYS)).size() : squads / 4;
+        // top scorers missing from their club's squad, looked up by name (every 3 days); before any are saved, the most
+        // it can be: every top scorer (GOAL API lists 20 per competition) of the competitions counted for results
+        int players = known ? tables.scorersMissingFromSquads(tables.teamsPlayingWithin(SQUAD_DAYS)).size()
+                : (int) active * TOP_SCORERS;
         Map<String, Object> out = new java.util.LinkedHashMap<>();
         out.put("competitions", mine.size());
         out.put("active", active);
