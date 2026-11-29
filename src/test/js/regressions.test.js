@@ -349,13 +349,17 @@ test('Settings: Per odds refresh and Per bet window rows, just the credits (no b
   assert.doesNotMatch(js, /' match result \+ '/);
 });
 
-test('Settings: GOAL API has a Per matches refresh row: Refresh Matches\' calls, worked out like the Football page', () => {
+test('Settings: GOAL API has Refresh Matches\' four parts as rows (teams, squads, fixtures, results), like its pop-up', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /\['Per matches refresh', matchesCalls \|\| '–'\]/);
+  ['Per teams refresh', 'Per squads refresh', 'Per fixtures refresh', 'Per results refresh'].forEach(function (r) {
+    assert.ok(js.indexOf("['" + r + "'") >= 0, r);
+  });
+  assert.doesNotMatch(js, /'Per matches refresh'/);
   const src = js.slice(js.indexOf('function matchesRefreshText'), js.indexOf('/** The Match Result tile'));
   const text = new Function(src + '; return matchesRefreshText;')();
-  assert.strictEqual(text({ teamsCalls: 0, fixturesCalls: 5, squads: 10, players: 2, statsCalls: 15 }), '32 calls');
-  assert.strictEqual(text({ teamsCalls: 6, fixturesCalls: 6, squads: 4, players: 0, statsCalls: 20, resultsMax: true }), 'up to 36 calls');
+  assert.deepStrictEqual(text({ competitions: 6, squads: 10, players: 2, statsCalls: 3 }), ['6 calls', '12 calls', '6 calls', '3 calls']);
+  assert.deepStrictEqual(text({ competitions: 6, squads: 0, players: 0, statsCalls: 20, resultsMax: true }),
+    ['6 calls', '1 call per team', '6 calls', 'up to 20 calls']);
   assert.strictEqual(text(null), null);
 });
 

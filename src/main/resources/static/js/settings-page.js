@@ -568,14 +568,19 @@
       liveUsage();
     }).catch(function () {});
   }
+  /**
+   * Refresh Matches' four parts, as in its pop-up, each what it costs when it runs: [teams, squads, fixtures,
+   * results]. Teams and fixtures: 1 call per competition (teams once a season, fixtures when over 6 hours old);
+   * squads: the ones due now, or 1 call per team when none are; results: "up to" before a season's first download.
+   */
   function matchesRefreshText(est) {
     if (!est || est.statsCalls === undefined) return null;
-    var teams = est.teamsCalls !== undefined ? est.teamsCalls : est.competitions;
-    var fixtures = est.fixturesCalls !== undefined ? est.fixturesCalls : est.competitions;
+    var pl = function (n) { return n + ' call' + (n === 1 ? '' : 's'); };
     var squads = (est.squads || 0) + (est.players || 0), results = est.statsCalls;
-    var n = teams + fixtures + squads + results;
-    var most = (est.resultsMax && results > 0) || (est.squadsMax && squads > 0);
-    return (most ? 'up to ' : '') + n + ' call' + (n === 1 ? '' : 's');
+    return [pl(est.competitions),
+            squads ? (est.squadsMax ? 'up to ' : '') + pl(squads) : '1 call per team',
+            pl(est.competitions),
+            (est.resultsMax && results ? 'up to ' : '') + pl(results)];
   }
 
   /** The Match Result tile: 2 credits per competition switched on, e.g. "· 10 credits" for 5. */
@@ -646,7 +651,11 @@
         ['Per bet window', pl(odds, 'credit')],
         ['Per match', pl(oddsTotal, 'credit'), true]], oddsOn() ? matchesPer(oddsTotal, (limits || {}).odds, 'a month') : null),
       api('GOAL API', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
-        ['Per matches refresh', matchesCalls || '–'],   // Refresh Matches (the Football page)
+        // Refresh Matches (the Football page): its four parts, as in its pop-up
+        ['Per teams refresh', matchesCalls ? matchesCalls[0] : '–'],
+        ['Per squads refresh', matchesCalls ? matchesCalls[1] : '–'],
+        ['Per fixtures refresh', matchesCalls ? matchesCalls[2] : '–'],
+        ['Per results refresh', matchesCalls ? matchesCalls[3] : '–'],
         // one line: the refresh's calls, and 1 more for each goal, card or sub it finds
         ['Per data refresh', pl(perRefresh, 'call') + (m ? ' + 1 call per event (goal, card, sub etc.)' : '')],
         ['Per match', 'about ' + pl(perMatch, 'call'), true]], matchesPer(perMatch, (limits || {}).goal, 'a day')));
