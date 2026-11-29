@@ -223,8 +223,15 @@
     var box = $('usage-' + name);
     if (box) bar(box, now ? now.used : null, now ? now.limit : 0, now ? now.text : null, more || null);
   }
-  function usage() {
-    F.getJson('/api/odds/cache/quota').then(function (q) {
+  /**
+   * Reads both APIs' usage without reloading the page: GOAL API's from the app (no call) every time; The Odds API's
+   * through its free /sports call, at most once a minute (or when forced: page load, a key saved).
+   */
+  var oddsCheckedAt = 0;
+  function usage(force) {
+    var oddsDue = force === true || Date.now() - oddsCheckedAt >= 60000;
+    if (oddsDue) oddsCheckedAt = Date.now();
+    if (oddsDue) F.getJson('/api/odds/cache/quota').then(function (q) {
       var left = parseFloat(q.remaining), used = parseFloat(q.used);
       keyValid['odds-api'] = !!q.ok;
       actual.odds = !q.ok || isNaN(left) || isNaN(used) ? null : { used: used, limit: Math.round(left + used), left: left,
@@ -246,7 +253,10 @@
       liveUsage();
     }).catch(function () { actual.goal = null; drawBar('goal-api', null); liveUsage(); });
   }
-  setInterval(usage, 60000);
+  // every 15 seconds while the page is shown (GOAL API's goes up as Live Stats and refreshes use it), and at once on
+  // coming back to the tab
+  setInterval(function () { if (!document.hidden) usage(); }, 15000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) usage(); });
 
 
   var wasReady = true;   // both keys saved when the page loaded
@@ -259,7 +269,7 @@
       s.keys.forEach(function (k) { tb.appendChild(keyRow(k)); });
       t.appendChild(tb);
       $('keys').replaceChildren(t);
-      usage();
+      usage(true);   // (both, also The Odds API straight after a key is saved)
       themes(s.themes, s.theme);
       stakeBar(s.stakeBar !== false);
       onOff('animations', s.animations !== false, function (on) {

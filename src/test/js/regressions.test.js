@@ -115,3 +115,12 @@ test('Timeline: goals, cards and subs GOAL API never named say (unknown); a line
   assert.match(r[1], /red card · \(unknown\)/);
   assert.doesNotMatch(r[0], /unknown/);
 });
+
+// ---------------------------------------------------------------- Settings page (settings-page.js)
+
+test('Settings: API usage updates on its own (every 15s while shown, and on coming back to the tab), no reload needed', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /setInterval\(function \(\) \{ if \(!document\.hidden\) usage\(\); \}, 15000\)/);
+  assert.match(js, /addEventListener\('visibilitychange'/);
+  assert.match(js, /Date\.now\(\) - oddsCheckedAt >= 60000/, 'The Odds API checked at most once a minute');
+});
