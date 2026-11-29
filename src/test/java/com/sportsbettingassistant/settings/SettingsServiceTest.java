@@ -61,16 +61,12 @@ class SettingsServiceTest {
     }
 
     @Test
-    void keysInAnOldDotEnvAreCopiedInOnce() throws Exception {
+    void anOldDotEnvIsNotReadSoANewInstallStartsWithNoKeys() throws Exception {
         Path env = tmp.resolve(".env");
-        Files.writeString(env, "# old secrets\nODDS_API_KEY=from-env-1234\nGOAL_API_KEY = goal-env-5678\nOTHER=x\n");
-        store.update("DELETE FROM settings WHERE name = 'dotenv-keys-imported'");   // (setUp's service had none to copy)
-        SettingsService first = new SettingsService(store, env);
-        assertThat(first.apiKey("odds-api")).isEqualTo("from-env-1234");
-        assertThat(first.apiKey("goal-api")).isEqualTo("goal-env-5678");
-
-        first.setApiKey("odds-api", "");                        // removed on the Settings page...
-        assertThat(new SettingsService(store, env).apiKey("odds-api")).isEmpty();   // ...stays removed: .env isn't read again
+        Files.writeString(env, "ODDS_API_KEY=from-env-1234\nGOAL_API_KEY=goal-env-5678\n");
+        SettingsService fresh = new SettingsService(store, env);
+        assertThat(fresh.apiKey("odds-api")).isEmpty();
+        assertThat(fresh.apiKey("goal-api")).isEmpty();
     }
 
     @Test

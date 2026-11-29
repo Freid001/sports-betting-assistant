@@ -1029,7 +1029,8 @@
         ok.disabled = true;
         F.sendJson('/api/settings/storage/delete').then(function () {
           modal.hide();
-          location.reload();   // keys and settings are gone: back to setup
+          try { localStorage.clear(); } catch (e) {}   // this browser's remembered bits too (tabs, filters): a blank restart
+          location.reload();   // keys, settings and the location are gone: back to setup
         }).catch(function (e) { notify(e.message, 'danger'); ok.disabled = false; });
       };
       modal.show();

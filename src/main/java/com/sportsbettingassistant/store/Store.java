@@ -704,8 +704,8 @@ public class Store implements AutoCloseable {
     }
 
     /**
-     * Deletes everything: the database file (and its -wal / -shm files) is removed and a new empty one made in its
-     * place. Can't be undone.
+     * Deletes everything: the database file (and its -wal / -shm files) is removed, and the app carries on with an
+     * empty database in memory, as a new install does until a location is chosen. Can't be undone.
      */
     public synchronized void wipe() {
         if (file == null) {
@@ -727,8 +727,9 @@ public class Store implements AutoCloseable {
             db = open(file, migrations);   // keep working with what's there
             throw new IllegalStateException("Couldn't delete " + file + ": " + e.getMessage(), e);
         }
-        db = open(file, migrations);
-        log.info("Deleted all data: {} is empty now", file.toAbsolutePath());
+        log.info("Deleted all data: {} is gone", file.toAbsolutePath());
+        file = null;
+        db = open(null, migrations);   // in memory, like a new install
     }
 
     /** The database file, or null while everything is in memory (no location chosen yet). */

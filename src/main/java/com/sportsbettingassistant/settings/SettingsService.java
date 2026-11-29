@@ -22,8 +22,7 @@ import com.sportsbettingassistant.store.Store;
  * (data/ is git-ignored, so keys never go to GitHub). Keys come only from here; a new one works at once, no
  * restart. The Settings page gets them back to fill its (masked) key boxes: this app only runs on your own computer.
  * <p>
- * Keys used to live in a .env file: on the first start after that changed, any found there are copied in here
- * once (the file isn't read again, and can be deleted).
+ * Keys used to live in a .env file: it isn't read any more (a new install starts with no keys).
  */
 @Service
 public class SettingsService {
@@ -72,7 +71,6 @@ public class SettingsService {
             new Theme("orange", "Tangerine", "#b85c22", "#9c4c1a", "184,92,34", "#fff", "255,255,255"));
 
     private static final Pattern KEY_TEXT = Pattern.compile("[A-Za-z0-9._\\-]{8,200}");
-    private static final String IMPORTED = "dotenv-keys-imported";
 
     private final Store store;
     private volatile Theme theme;   // read on every page, so kept in memory
@@ -155,10 +153,9 @@ public class SettingsService {
         this(store, Path.of(".env"));
     }
 
-    /** {@code dotEnv}: the old secrets file, copied in once if it exists. */
+    /** {@code dotEnv}: not used any more (keys only come from the Settings page). */
     public SettingsService(Store store, Path dotEnv) {
-        this.store = store;
-        importDotEnvOnce(dotEnv);
+        this.store = store;   // (dotEnv: no longer read: keys are only added on the Settings page)
     }
 
     // ---------------------------------------------------------------- API keys
@@ -222,31 +219,6 @@ public class SettingsService {
     }
 
     /** Keys used to be in .env: copies any found there (once; the file isn't read again). */
-    private void importDotEnvOnce(Path dotEnv) {
-        if (saved(IMPORTED).isPresent()) {
-            return;
-        }
-        if (dotEnv != null && Files.isRegularFile(dotEnv)) {
-            try {
-                for (String line : Files.readAllLines(dotEnv, StandardCharsets.UTF_8)) {
-                    int eq = line.indexOf('=');
-                    if (eq < 0 || line.strip().startsWith("#")) {
-                        continue;
-                    }
-                    String envName = line.substring(0, eq).trim(), value = line.substring(eq + 1).trim();
-                    for (ApiKey k : KEYS) {
-                        if (k.envName().equals(envName) && apiKey(k.name()).isEmpty() && KEY_TEXT.matcher(value).matches()) {
-                            setApiKey(k.name(), value);
-                            log.info("Copied {} from .env to Settings (.env is no longer used)", k.label());
-                        }
-                    }
-                }
-            } catch (IOException e) {
-                log.warn("Couldn't read .env: {}", e.getMessage());
-            }
-        }
-        save(IMPORTED, "yes");
-    }
 
     // ---------------------------------------------------------------- theme
 

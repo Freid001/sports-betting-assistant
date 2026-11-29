@@ -533,3 +533,9 @@ test('Refresh options: only the server\'s; the old browser copy is never sent ba
   assert.doesNotMatch(src, /sendJson/);
   assert.match(src, /localStorage\.removeItem\(k\)/);
 });
+
+test('Settings: Delete Local Storage also clears this browser\'s remembered bits (a blank restart)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  const i = js.indexOf("F.sendJson('/api/settings/storage/delete')");
+  assert.match(js.slice(i, i + 400), /localStorage\.clear\(\)/);
+});

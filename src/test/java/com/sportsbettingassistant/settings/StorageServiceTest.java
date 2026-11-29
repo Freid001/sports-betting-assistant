@@ -92,17 +92,21 @@ class StorageServiceTest {
     }
 
     @Test
-    void deletingWipesEverythingButKeepsTheLocation() {
+    void deletingIsABlankRestartTheFileGoneAndTheLocationForgotten() {
         SettingsService settings = new SettingsService(store, tmp.resolve("no.env"));
         settings.setApiKey("odds-api", "abcdefgh1234");
         settings.setTheme("purple");
         storage.choose(store.file().toString());
 
+        java.nio.file.Path file = store.file();
+
         storage.delete();
 
         assertThat(settings.apiKey("odds-api")).isEmpty();
         assertThat(settings.theme().key()).isNotEqualTo("purple");
-        assertThat(storage.chosen()).isTrue();
+        assertThat(storage.chosen()).as("setup asks where to keep the data again").isFalse();
+        assertThat(java.nio.file.Files.exists(file)).as("the file's gone").isFalse();
+        assertThat(store.file()).as("in memory, like a new install").isNull();
         settings.setTheme("yellow");   // the empty database works
         assertThat(settings.theme().key()).isEqualTo("yellow");
     }

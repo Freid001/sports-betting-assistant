@@ -39,6 +39,16 @@ public final class StorageLocation {
         return v == null || v.isBlank() ? null : v.trim();
     }
 
+    /** Forgets the location (Delete Local Storage): the next start is like a new install's. */
+    public void forget() {
+        prefs.remove(KEY);
+        try {
+            prefs.flush();
+        } catch (BackingStoreException e) {
+            throw new IllegalStateException("Couldn't forget the database location: " + e.getMessage(), e);
+        }
+    }
+
     /** Remembers the database file's location (used from now on, and at every start). */
     public void save(String file) {
         prefs.put(KEY, file);

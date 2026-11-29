@@ -135,11 +135,13 @@ public class StorageService {
     }
 
     /**
-     * Deletes all the app's data: the database file is replaced by an empty one at the same location (which stays
-     * chosen). Keys, settings, bets, favourites, odds and stats all go. Can't be undone.
+     * Delete Local Storage: a blank restart, as if the app had just been downloaded. The database file is removed and
+     * its location forgotten (the registry entry), so setup asks for both again: keys, settings, bets, favourites,
+     * odds and stats all go. Can't be undone.
      */
     public Map<String, Object> delete() {
         store.wipe();
+        location.forget();
         return status();
     }
 
