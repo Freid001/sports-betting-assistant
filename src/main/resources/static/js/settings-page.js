@@ -463,13 +463,15 @@
         chips.appendChild(chip);
       });
       if (!favs.length) chips.appendChild(el('span', 'text-muted small', 'No favourites yet.'));
-      var addFav = el('button', 'btn btn-sm btn-outline-theme ms-1', favs.length ? 'Edit' : '+ Add');
+      // the button on the note's line, under the chips (not at the end of the chips, where it wraps about)
+      var addFav = el('button', 'btn btn-link btn-sm p-0 align-baseline', favs.length ? 'Edit favourites' : '+ Add favourites');
       addFav.type = 'button'; addFav.id = 'editFavourites';
       addFav.onclick = function () { Favourites.openModal($('favModal'), function () { loadRefresh(); }); };
-      chips.appendChild(addFav);
       favCell.appendChild(chips);
-      favCell.appendChild(el('div', 'text-muted small mt-1', favMatches.length + ' upcoming match' +
-        (favMatches.length === 1 ? '' : 'es') + ' in the next 30 days.'));
+      var favNote = el('div', 'text-muted small mt-1', favMatches.length + ' upcoming match' +
+        (favMatches.length === 1 ? '' : 'es') + ' in the next 30 days · ');
+      favNote.appendChild(addFav);
+      favCell.appendChild(favNote);
 
       function dimFavs() { favCell.parentNode.style.opacity = opts.scope === 'off' ? '.5' : ''; }
       dimFavs();
