@@ -460,7 +460,7 @@
       });
       if (!compList.length) compGroup.appendChild(el('span', 'text-muted small', 'Restart the app to pick competitions.'));
       compCell.appendChild(compGroup);
-      compCell.appendChild(el('div', 'text-muted small mt-1', 'The competitions Refresh Matches and Refresh Odds fetch. Pick any.'));
+      compCell.appendChild(el('div', 'text-muted small mt-1', 'The competitions Refresh Matches and Refresh Odds fetch.'));
 
       // Extra Markets: which matches get them (its own row), then every tick box together
       var extraCell = row(tb, 'Extra Markets');
@@ -674,9 +674,8 @@
       // half time only the score. Goals, cards and subs: 1 call when one needs its name (about 17 a match).
       var perMatch = Math.round((110 / (m || 1) + 95 / (m || 1) + 2 + 17 + 1) / 10) * 10;
       $('liveRefreshNote').textContent = !m
-        ? 'No live scores, stats, commentary or bet windows · 0 GOAL API calls per refresh'
-        : 'Refreshes the live score and stats every ' + (m === 1 ? 'minute' : m + ' minutes') +
-          ' · 2 GOAL API calls per refresh · 1 GOAL API call per event (goal, card, sub etc.) · about ' + perMatch + ' per match';
+        ? 'No live scores, stats, commentary or bet windows.'   // (the costs are in the Live Data card)
+        : 'Refreshes the live score and stats every ' + (m === 1 ? 'minute' : m + ' minutes') + '.';
     }
     note(current);
   }
@@ -712,9 +711,9 @@
       input.checked = !m ? k === 'off' : (k === 'on') === commentaryOn;
     });
     liveUsage();
-    box.textContent = !commentaryOn ? 'No running commentary · 0 GOAL API calls per refresh'
-      : !m ? 'No running commentary while data refresh is off · 0 GOAL API calls per refresh'
-      : 'Reads the running commentary at each data refresh · 1 GOAL API call per refresh · about ' + Math.round(95 / m + 1) + ' per match';
+    box.textContent = !commentaryOn ? 'No running commentary.'   // (the costs are in the Live Data card)
+      : !m ? 'No running commentary while data refresh is off.'
+      : 'Reads the running commentary at each data refresh.';
   }
   /**
    * Data refresh off: there are no bet windows, so the Live Odds toggle shows Off and can't be changed (what was
@@ -766,7 +765,7 @@
       input.checked = on && (window.BET_WINDOWS || []).indexOf(w) >= 0;
     });
     var note = $('betWindowsNote');
-    if (note) note.textContent = on ? 'The points in a followed game where the in-play odds are fetched. Pick any.'
+    if (note) note.textContent = on ? 'The points in a followed game where the in-play odds are fetched.'
       : 'No bet windows while ' + (!liveRefreshNow ? 'data refresh is' : !oddsOn() ? 'the bookmaker is' : 'live odds are') + ' off.';
   }
   function betWindows(current) {

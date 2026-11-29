@@ -326,3 +326,14 @@ test('Settings: Per data refresh is just the calls (no "(score, stats, commentar
   assert.match(js, /\['Per data refresh', pl\(perRefresh, 'call'\)\]/);
   assert.doesNotMatch(js, /\(score, stats/);
 });
+
+test('Settings: the Data Refresh and Commentary notes say what they do, not the GOAL API calls (the Live Data card has those)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.doesNotMatch(js, /GOAL API calls? per refresh/);
+  assert.match(js, /'No running commentary\.'/);
+});
+
+test('Settings: no "Pick any." in the notes', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.doesNotMatch(js, /Pick any\./);
+});
