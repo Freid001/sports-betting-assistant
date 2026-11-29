@@ -68,7 +68,7 @@ test('match card: live stats table with xG first, the bigger number in bold, and
   // the team columns the same width, so the stat names are in the middle (a long team name doesn't push them over)
   const table = c.box.querySelectorAll('.stats-table')[0];
   assert.equal(table.style.tableLayout, 'fixed');
-  assert.deepEqual(table.querySelectorAll('thead th').map(th => th.style.width), ['30%', '', '30%']);
+  assert.deepEqual(table.querySelectorAll('thead th').map(th => th.style.width || ''), ['30%', '', '30%']);
   assert.equal(rows[0].children[1].textContent, 'xG (est.)');
   assert.match(rows[0].children[1].getAttribute('data-bs-title'), /0\.12 per shot inside the box/);
   assert.ok(rows[0].children[0].classList.contains('fw-semibold'));
