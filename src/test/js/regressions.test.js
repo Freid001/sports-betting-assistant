@@ -292,9 +292,10 @@ test('Settings: Competitions copes with no list from the server (not "comps.forE
   assert.doesNotMatch(js, /comps\.forEach/);
 });
 
-test('Settings: each extra market tile just says "· 1 credit"', () => {
+test('Settings: each extra market tile says its total: 1 credit per favourite team match ("· 19 credits"), 0 while Off', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /x\.note\.textContent = ok \? '· 1 credit' : /);
+  assert.match(js, /var n = opts\.scope === 'off' \? 0 : favMatches\.length;/);
+  assert.match(js, /x\.note\.textContent = ok \? '· ' \+ n \+ ' credit'/);
   assert.doesNotMatch(js, /1 credit per match' \+ \(live/);
 });
 

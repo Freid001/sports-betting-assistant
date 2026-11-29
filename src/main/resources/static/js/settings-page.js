@@ -415,7 +415,9 @@
           var ok = has.indexOf(x.key) >= 0;
           x.cb.disabled = !oddsOn() || opts.scope === 'off' || !ok;
           x.row.classList.toggle('opacity-50', !oddsOn() || opts.scope === 'off' || !ok);
-          x.note.textContent = ok ? '· 1 credit' : '· not at ' + name;
+          // 1 credit for each favourite team's upcoming match ("· 19 credits"); none while Extra Markets is Off
+          var n = opts.scope === 'off' ? 0 : favMatches.length;
+          x.note.textContent = ok ? '· ' + n + ' credit' + (n === 1 ? '' : 's') : '· not at ' + name;
         });
       }
 
