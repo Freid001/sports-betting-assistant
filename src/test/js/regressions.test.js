@@ -271,5 +271,6 @@ test('Settings: a Favourite Teams row under Extra Markets, dimmed while it is Of
 test('Settings: Edit favourites sits on the note line under the chips, not at the end of the chips', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.match(js, /favNote\.appendChild\(addFav\)/);
+  assert.match(js, /btn btn-link btn-sm p-0 align-baseline link-secondary/);   // grey, like the note, not blue
   assert.doesNotMatch(js, /chips\.appendChild\(addFav\)/);
 });

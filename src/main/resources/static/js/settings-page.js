@@ -464,7 +464,7 @@
       });
       if (!favs.length) chips.appendChild(el('span', 'text-muted small', 'No favourites yet.'));
       // the button on the note's line, under the chips (not at the end of the chips, where it wraps about)
-      var addFav = el('button', 'btn btn-link btn-sm p-0 align-baseline', favs.length ? 'Edit favourites' : '+ Add favourites');
+      var addFav = el('button', 'btn btn-link btn-sm p-0 align-baseline link-secondary small', favs.length ? 'Edit favourites' : '+ Add favourites');
       addFav.type = 'button'; addFav.id = 'editFavourites';
       addFav.onclick = function () { Favourites.openModal($('favModal'), function () { loadRefresh(); }); };
       favCell.appendChild(chips);
