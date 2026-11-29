@@ -292,8 +292,11 @@ test('match card: with the timeline in the page header, the Load button goes the
   assert.match(usage(), /Estimated cost: 2 calls$/, 'stats only');
   pop.querySelector('[data-pm-commentary]').click();
   assert.ok(!w.calls.some(c => c.url.startsWith('/api/football/live/replay')), 'not loaded yet');
+  const told = [];
+  w.Live.onReplayed(m => told.push(m.fixture.id));   // the match page: shows the commentary etc. without a reload
   pop.querySelector('[data-save]').click();
   await settle();
+  assert.deepEqual(told, ['g1'], 'the page is told once it has loaded');
   const call = w.calls.find(c => c.url.startsWith('/api/football/live/replay') && c.method === 'POST');
   assert.ok(call.url.endsWith('&events=false&commentary=true'), 'what was ticked');
   assert.equal(w.store.postMatchParts, '{"events":false,"commentary":true}', 'remembered for next time');

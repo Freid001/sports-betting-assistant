@@ -299,6 +299,7 @@ window.Live = (function () {
         btn.disabled = true;
         replay(ev, choice).then(function (m) {
           drawCard(box, footLeft, m, m.fixture, ev);
+          replayed.forEach(function (fn) { fn(m); });   // the match page: its commentary, timeline and predictions
           notify('Loaded the stats for ' + ev.home_team + ' v ' + ev.away_team + '.', 'success');
         }).catch(function (e) {
           btn.disabled = false;
@@ -771,7 +772,11 @@ window.Live = (function () {
     return wrap;
   }
 
-  return { getState: getState, findFor: findFor, isTracked: isTracked, monitoring: monitoring, isLive: isLive,
+  /** Called with the game once Post-Match Analysis has loaded it (the page shows the rest without a reload). */
+  var replayed = [];
+  function onReplayed(fn) { replayed.push(fn); }
+
+  return { onReplayed: onReplayed, getState: getState, findFor: findFor, isTracked: isTracked, monitoring: monitoring, isLive: isLive,
            finished: finished, followingFor: followingFor, badge: badge, status: status, setTimelineHost: setTimelineHost, setHosts: setHosts, setTeamNames: setTeamNames, score: score, cardCounts: cardCounts, renderCard: renderCard,
            checklist: checklist, eventsUpTo: eventsUpTo, timelineBox: timelineBox, windowFor: windowFor, pointFor: pointFor, setup: setup, momentum: momentum, since: since,
            momentumLabel: momentumLabel, updatedText: updatedText, agoText: agoText, POST_MATCH_CALLS: POST_MATCH_CALLS };

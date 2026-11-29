@@ -1717,6 +1717,9 @@
         }
       });
   }
+  // Post-Match Analysis just loaded the game: read it again (saved, no calls) for the commentary, timeline and
+  // which predictions came true, as a reload would
+  if (Live.onReplayed) Live.onReplayed(function () { showLive(); });
   function showLive() {
     Live.setTimelineHost($('timeline'));
     Live.setHosts({ checklist: $('checklist'), players: $('players') });   // their own cards   // the match points sit under the score, as the page's navigation
