@@ -470,16 +470,18 @@ test('Settings: Storage\'s second tab is Cloud Backup', () => {
   assert.match(html, /aria-controls="storageCloud" aria-selected="false">Cloud Backup<\/button>/);
 });
 
-test('Settings: the Clear Data, Delete and Reset pop-ups just repeat the page\'s block (and Delete still asks for DELETE)', () => {
+test('Settings: the Clear Data, Delete and Reset pop-ups: the page\'s block on top, then boxes (Clears / Keeps ...)', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
   const modal = function (id) { const i = html.indexOf('id="' + id + '"'); return html.slice(i, html.indexOf('modal-footer', i)); };
-  assert.match(modal('clearData'), /alert alert-info px-3 py-2 mb-0"><div class="fw-semibold mb-1">Clear your data<\/div>/);
-  assert.match(modal('resetSettingsModal'), /alert alert-info px-3 py-2 mb-0"><div class="fw-semibold mb-1">Reset your settings<\/div>/);
-  assert.match(modal('deleteData'), /alert alert-danger px-3 py-2 mb-2"><div class="fw-semibold mb-1">Delete your local storage<\/div>/);
+  const order = function (m, a, b) { assert.ok(m.indexOf(a) >= 0 && m.indexOf(a) < m.indexOf(b), a + ' before ' + b); };
+  order(modal('clearData'), '>Clear your data</div>', '<div class="fw-semibold text-body">Clears</div>');
+  order(modal('clearData'), '>Clears</div>', '>Keeps</div>');
+  order(modal('resetSettingsModal'), '>Reset your settings</div>', '<div class="fw-semibold text-body">Resets</div>');
+  order(modal('resetSettingsModal'), '>Resets</div>', '>Keeps</div>');
+  order(modal('deleteData'), '>Delete your local storage</div>', '<div class="fw-semibold text-body">Deletes</div>');
+  order(modal('deleteData'), '>Deletes</div>', 'id="deleteDataConfirm"');
   assert.match(modal('deleteData'), /<li class="fw-semibold">This can't be undone!<\/li>/);
-  assert.match(modal('deleteData'), /id="deleteDataConfirm"/);
-  assert.doesNotMatch(modal('clearData'), /border rounded/);
-  assert.match(html, /<button type="button" class="btn btn-danger" id="deleteDataOk" disabled>Delete Local Storage<\/button>/);
+  assert.match(modal('deleteData'), /id="deleteDataFile"/);
   // Cloud Backup: just "Coming later"
   const i = html.indexOf('id="storageCloud"');
   assert.match(html.slice(i, i + 120), /<span class="text-muted">Coming later<\/span>/);
