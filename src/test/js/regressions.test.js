@@ -448,3 +448,9 @@ test('Settings: no API usage row is bold (the per match rows look like the rest)
   assert.match(js, /tr\.appendChild\(el\('td', 'ps-0 py-0 w-100', r\[0\]\)\);/);
   assert.doesNotMatch(js, /r\[1\] \? ' fw-semibold text-body'/);
 });
+
+test('Settings: Storage\'s delete is a solid red Delete Local Storage button, its warning in a red block', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /el\('button', 'btn btn-sm btn-danger', 'Delete Local Storage'\)/);
+  assert.match(js, /This can\\'t be undone\.', 'alert alert-danger px-2 py-1'\)/);
+});

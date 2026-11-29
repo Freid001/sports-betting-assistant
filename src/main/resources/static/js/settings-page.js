@@ -950,7 +950,7 @@
     clear.type = 'button';
     clear.title = 'Empties matches, odds, stats and live data but keeps your keys, settings and favourites (asks first)';
     clear.disabled = !st.chosen;
-    var del = el('button', 'btn btn-sm btn-outline-danger', 'Delete');
+    var del = el('button', 'btn btn-sm btn-danger', 'Delete Local Storage');   // solid red: it can't be undone
     del.type = 'button';
     del.title = 'Deletes all your data (asks first)';
     del.disabled = !st.chosen;
@@ -963,7 +963,8 @@
       r.appendChild(el('td'));   // (no name: the button says it; lined up under the database path)
       var td = el('td', 'pt-2');
       td.setAttribute('colspan', '2');
-      td.appendChild(el('div', 'small mb-1 ' + (cls || 'text-muted'), note));   // what it does, then the button
+      // what it does (a class for it: e.g. a red block), then the button
+      td.appendChild(el('div', 'small mb-1 ' + (cls || 'text-muted'), note));
       td.appendChild(button);
       r.appendChild(td);
       tb.appendChild(r);
@@ -971,7 +972,7 @@
     actionRow(clear, 'Empties the matches, teams, odds, stats, live match data and prediction log. Keeps your ' +
       'API keys, settings and favourite teams. A backup copy of the database is made first.');
     actionRow(del, '⚠ Deletes everything, including your API keys and settings, and starts again from setup. ' +
-      'This can\'t be undone.', 'text-danger');
+      'This can\'t be undone.', 'alert alert-danger px-2 py-1');   // in a red block
     t.appendChild(tb);
     box.appendChild(t);
 
