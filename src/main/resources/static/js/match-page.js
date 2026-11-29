@@ -1710,6 +1710,10 @@
         },
         team: function (side) { var i = side === 'home' ? 0 : 1; return shortNames[i] || shortTeam(names[i]); },
         logo: function (side) { var i = side === 'home' ? 0 : 1; return teamsCache ? F.logo(teamsCache, names[i], 18, ids[i]) : null; },
+        player: function (side, name) {   // his profile pop-up, when we have his season stats
+          var found = playerFor(name);
+          return found ? function () { showPlayer(found.p, found.team); } : null;
+        },
         photo: function (side, name) {   // from the squad (Refresh Matches), GOAL API's image server only
           var p = squadOf(side).find(function (x) { return F.samePlayer(x.name, name); });
           var url = p && p.stats && p.stats.image;

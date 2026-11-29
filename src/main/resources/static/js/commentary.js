@@ -92,20 +92,40 @@ var Commentary = (function () {
     if (l.side) {
       var crest = opts.logo ? opts.logo(l.side) : null;
       if (crest) row.appendChild(crest);
+      // opts.player(side, name): opens his profile (the match page's player pop-up), or null when we have no stats
+      var open = l.player && opts.player ? opts.player(l.side, l.player) : null;
+      var clickable = function (node) {
+        if (!open) return node;
+        node.style.cursor = 'pointer';
+        node.setAttribute('data-player', l.player);
+        node.addEventListener('click', function (e) { e.preventDefault(); open(); });
+        return node;
+      };
       if (l.player) {
         var url = opts.photo ? opts.photo(l.side, l.player) : null;
         if (url) {
-          var img = el('img', 'cm-face'); img.src = url; img.alt = l.player; img.loading = 'lazy';
-          img.onerror = function () { img.replaceWith(el('span', 'cm-face', initials(l.player))); };
+          var img = clickable(el('img', 'cm-face')); img.src = url; img.alt = l.player; img.loading = 'lazy';
+          img.onerror = function () { img.replaceWith(clickable(el('span', 'cm-face', initials(l.player)))); };
           row.appendChild(img);
         } else {
-          row.appendChild(el('span', 'cm-face', initials(l.player)));
+          row.appendChild(clickable(el('span', 'cm-face', initials(l.player))));
         }
       }
       var team = opts.team ? opts.team(l.side) : l.side;
       var what = el('span', 'cm-what');
       what.appendChild(el('span', '', (team ? team + ' ' : '') + (kind ? kind.label.toLowerCase() : l.text)));
-      if (l.player) what.appendChild(el('span', l.official ? 'fw-semibold' : 'cm-who', ' · ' + l.player));
+      if (l.player) {
+        what.appendChild(el('span', l.official ? 'fw-semibold' : 'cm-who', ' · '));
+        var who = el(open ? 'a' : 'span', l.official ? 'fw-semibold' : 'cm-who', l.player);
+        if (open) {   // like the player names in the stats tables: a dotted underline, his season stats on click
+          who.href = '#';
+          who.className += ' link-body-emphasis text-decoration-none';
+          who.style.borderBottom = '1px dotted currentColor';
+          who.title = 'Season stats';
+          clickable(who);
+        }
+        what.appendChild(who);
+      }
       else if (l.official) what.appendChild(el('span', 'cm-who fst-italic', ' · unnamed'));
       if (l.official && l.text) what.appendChild(el('span', 'cm-who', ' ' + l.text));   // the score; "for X" off
       row.appendChild(what);

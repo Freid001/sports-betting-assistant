@@ -172,3 +172,23 @@ test('the app\'s own Full time mark is at the stoppage time played (90+N\'), not
   const none = w.Commentary.merge([{ minute: "88'", sec: 205200, half: 2, side: 'home', kind: 'attack', text: 'attack' }], [{ kind: 'ft' }]);
   assert.equal(none.find(l => l.text === 'Full time').minute, "90'");
 });
+
+test('Commentary: a player we have season stats for is clickable (name and face) and opens his profile', () => {
+  const w = load(['football-data.js', 'commentary.js']);
+  const box = w.document.createElement('div');
+  const opened = [];
+  const opts = Object.assign({}, OPTS, {
+    // the match page: his profile pop-up when his stats are saved, null when not
+    player: (side, name) => (name === 'N Jackson' ? () => opened.push(side + ':' + name) : null)
+  });
+  w.Commentary.render(box, LINES.concat([{ clock: '03:10', minute: "4'", sec: 100190, side: 'home', player: 'L Davis', kind: 'attack', text: 'attack' }]), opts);
+  const links = box.querySelectorAll('a[data-player]');
+  assert.deepEqual(links.map(a => a.textContent), ['N Jackson'], 'only the player with stats is a link');
+  assert.equal(links[0].title, 'Season stats');
+  links[0].click();
+  box.querySelector('.cm-face[data-player]').click();
+  assert.deepEqual(opened, ['away:N Jackson', 'away:N Jackson'], 'the name and the face both open it');
+  assert.ok(!box.querySelectorAll('.cm-line').some(r => /L Davis/.test(r.textContent) && r.querySelector('[data-player]')),
+    'no stats: plain text');
+  assert.match(box.textContent, /Aston Villa dangerous attack · N Jackson/, 'reads the same as before');
+});
