@@ -958,7 +958,7 @@
     tr.appendChild(tdB);
     tb.appendChild(tr);
     // Clear Data and Delete: a row each, what it does and then the button
-    function actionRow(button, note, cls) {
+    function actionRow(button, note, cls, title) {
       var r = el('tr');
       r.appendChild(el('td'));   // (no name: the button says it; lined up under the database path)
       var td = el('td', 'pt-2');
@@ -966,13 +966,14 @@
       // what it does (a class for it: e.g. a red block), then the button
       // a block (normal size); a list of points shows as bullets
       var box = el('div', cls ? cls + ' mb-2' : 'small mb-1 text-muted');
+      if (title) box.appendChild(el('div', 'fw-semibold mb-1', title));   // the block's title, like the pop-ups'
       if (Array.isArray(note)) {
         var ul = el('ul', 'mb-0 ps-3');
         // a point is its text, or [text, true] for a bold one
         note.forEach(function (t) { ul.appendChild(Array.isArray(t) ? el('li', 'fw-semibold', t[0]) : el('li', null, t)); });
         box.appendChild(ul);
       } else {
-        box.textContent = note;
+        box.appendChild(document.createTextNode(note));
       }
       td.appendChild(box);
       td.appendChild(button);
@@ -980,8 +981,9 @@
       tb.appendChild(r);
     }
     actionRow(clear, ['Clears matches, odds and stats', 'Keeps your API keys, settings and favourites',
-      'Makes a backup first'], 'alert alert-info px-3 py-2');
-    actionRow(del, ['Deletes everything, including your API keys', ['This can\'t be undone!', true]], 'alert alert-danger px-3 py-2');   // in a red block
+      'Makes a backup first'], 'alert alert-info px-3 py-2', 'Clear your data');
+    actionRow(del, ['Deletes everything, including your API keys', ['This can\'t be undone!', true]], 'alert alert-danger px-3 py-2',
+      'Delete everything');   // in a red block
     t.appendChild(tb);
     box.appendChild(t);
 
