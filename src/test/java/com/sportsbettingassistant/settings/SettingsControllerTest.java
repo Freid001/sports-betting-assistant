@@ -47,6 +47,28 @@ class SettingsControllerTest {
     }
 
     @Test
+    void resetPutsTheDefaultsBackAndKeepsTheKey() {
+        controller.saveKey("goal-api", "{\"key\":\"good-key\"}");
+        settings.setLiveRefreshMinutes(10);
+        settings.setTheme("blue");
+        settings.setRefreshOptions(true, "favs", java.util.List.of("btts"));
+        var res = controller.reset();
+        assertThat(res.getStatusCode().value()).isEqualTo(200);
+        assertThat(settings.apiKey("goal-api")).isEqualTo("good-key");
+        assertThat(settings.liveRefreshMinutes()).isEqualTo(2);
+        assertThat(settings.theme().key()).isEqualTo("black");
+        assertThat(settings.refreshOptions()).containsEntry("scope", "off").containsEntry("markets", java.util.List.of());
+    }
+
+    @Test
+    void competitionsSwitchedOffAreSavedAndCanAllBeSwitchedOnAgain() {
+        controller.competitions("soccer_epl,soccer_fifa_world_cup");
+        assertThat(settings.competitionsOff()).containsExactly("soccer_epl", "soccer_fifa_world_cup");
+        controller.competitions("");
+        assertThat(settings.competitionsOff()).isEmpty();
+    }
+
+    @Test
     void aKeyThatWorksIsSaved() {
         var res = controller.saveKey("goal-api", "{\"key\":\"good-key\"}");
         assertThat(res.getStatusCode().value()).isEqualTo(200);
