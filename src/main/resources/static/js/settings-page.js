@@ -674,8 +674,8 @@
       // half time only the score. Goals, cards and subs: 1 call when one needs its name (about 17 a match).
       var perMatch = Math.round((110 / (m || 1) + 95 / (m || 1) + 2 + 17 + 1) / 10) * 10;
       $('liveRefreshNote').textContent = !m
-        ? 'No live scores, stats, commentary or bet windows.'   // (the costs are in the Live Data card)
-        : 'Refreshes the live score and stats every ' + (m === 1 ? 'minute' : m + ' minutes') + '.';
+        ? 'No live scores, stats, commentary or bet windows · 0 calls'   // what it does · its GOAL API calls
+        : 'Refreshes the live score and stats every ' + (m === 1 ? 'minute' : m + ' minutes') + ' · 2 calls per refresh';
     }
     note(current);
   }
@@ -711,9 +711,9 @@
       input.checked = !m ? k === 'off' : (k === 'on') === commentaryOn;
     });
     liveUsage();
-    box.textContent = !commentaryOn ? 'No running commentary.'   // (the costs are in the Live Data card)
-      : !m ? 'No running commentary while data refresh is off.'
-      : 'Reads the running commentary at each data refresh.';
+    box.textContent = !commentaryOn ? 'No running commentary · 0 calls'   // what it does · its GOAL API calls
+      : !m ? 'No running commentary while data refresh is off · 0 calls'
+      : 'Reads the running commentary at each data refresh · 1 call per refresh';
   }
   /**
    * Data refresh off: there are no bet windows, so the Live Odds toggle shows Off and can't be changed (what was

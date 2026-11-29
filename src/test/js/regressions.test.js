@@ -327,10 +327,13 @@ test('Settings: Per data refresh is just the calls (no "(score, stats, commentar
   assert.doesNotMatch(js, /\(score, stats/);
 });
 
-test('Settings: the Data Refresh and Commentary notes say what they do, not the GOAL API calls (the Live Data card has those)', () => {
+test('Settings: the Data Refresh and Commentary notes keep a short call count, like the Markets tiles ("· 0 calls")', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.doesNotMatch(js, /GOAL API calls? per refresh/);
-  assert.match(js, /'No running commentary\.'/);
+  assert.match(js, /'No running commentary · 0 calls'/);
+  assert.match(js, /'Reads the running commentary at each data refresh · 1 call per refresh'/);
+  assert.match(js, /' · 2 calls per refresh'/);
+  assert.match(js, /'No live scores, stats, commentary or bet windows · 0 calls'/);
 });
 
 test('Settings: no "Pick any." in the notes', () => {
