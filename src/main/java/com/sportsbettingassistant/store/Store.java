@@ -578,33 +578,27 @@ public class Store implements AutoCloseable {
     static final List<String> KEPT_ON_CLEAR = List.of("settings", "setting_values", "api_usage", "favourites");
 
     /**
-     * Clear Data: a backup copy of the database first ("…/sports-betting-assistant.before-clear-20261128-210512.db"),
-     * then every table but KEPT_ON_CLEAR is emptied, at once. Each favourite team is kept by its name (matched to the
-     * new teams after Refresh Matches). Whatever keeps data in memory hears of it (DataCleared) and forgets it.
-     * Returns the backup copy.
+     * Clear Data: every table but KEPT_ON_CLEAR is emptied, at once (no backup copy: it's the user's choice, and the
+     * matches and odds come back with Refresh Matches / Refresh Odds). Each favourite team is kept by its name (matched
+     * to the new teams after Refresh Matches). Whatever keeps data in memory hears of it (DataCleared) and forgets it.
      */
-    public synchronized Path clearData() {
+    public synchronized void clearData() {
         if (file == null) {
             throw new IllegalStateException("Nothing is saved to a file yet.");
         }
         if (depth > 0) {
             throw new IllegalStateException("Can't clear the data in the middle of saving.");
         }
-        String name = file.getFileName().toString().replaceFirst("\\.db$", "");
-        String stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
-        Path copy = file.resolveSibling(name + ".before-clear-" + stamp + ".db");
         List<String> tables = new ArrayList<>();
         try (Statement s = db.createStatement()) {
-            s.execute("VACUUM INTO '" + copy.toString().replace("'", "''") + "'");
             try (ResultSet rs = s.executeQuery("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")) {
                 while (rs.next()) {
                     tables.add(rs.getString(1));
                 }
             }
         } catch (SQLException e) {
-            throw new IllegalStateException("Couldn't make a backup copy first, so nothing was cleared: " + e.getMessage(), e);
+            throw new IllegalStateException("Couldn't read the tables, so nothing was cleared: " + e.getMessage(), e);
         }
-        log.info("Backed up the database to {} before clearing its data", copy);
         transaction(() -> {
             if (tables.contains("favourites") && tables.contains("teams")) {
                 update("UPDATE favourites SET name = COALESCE((SELECT t.name FROM teams t WHERE t.id = favourites.team_id), name), "
@@ -617,7 +611,7 @@ public class Store implements AutoCloseable {
             }
         });
         log.info("Cleared the data (kept: {})", KEPT_ON_CLEAR);
-        return copy;
+        
     }
 
     /** Published once Clear Data has emptied the tables: whatever keeps data in memory forgets it. */

@@ -945,7 +945,7 @@
     var save = el('button', 'btn btn-sm btn-theme', 'Save');
     save.type = 'button';
     save.title = 'Keep everything in this file: a new file gets a copy of your data (the old one is kept), an existing one is used as it is';
-    // Clear Data: empties the data but keeps the keys, settings and favourites (asks first; a backup copy first)
+    // Clear Data: empties the data but keeps the keys, settings and favourites (asks first)
     var clear = el('button', 'btn btn-sm btn-outline-theme', 'Clear Data');
     clear.type = 'button';
     clear.title = 'Empties matches, odds, stats and live data but keeps your keys, settings and favourites (asks first)';
@@ -980,8 +980,8 @@
       r.appendChild(td);
       tb.appendChild(r);
     }
-    actionRow(clear, ['Clears matches, odds and stats', 'Keeps your API keys, settings and favourites',
-      'Makes a backup first'], 'alert alert-info px-3 py-2', 'Clear your data');
+    actionRow(clear, ['Clears matches, odds and stats', 'Keeps your API keys, settings and favourites'
+      ], 'alert alert-info px-3 py-2', 'Clear your data');
     actionRow(del, ['Deletes everything, including your API keys', ['This can\'t be undone!', true]], 'alert alert-danger px-3 py-2',
       'Delete your local storage');   // in a red block
     t.appendChild(tb);
@@ -1009,8 +1009,7 @@
         $('clearDataOk').disabled = true;
         F.sendJson('/api/settings/storage/clear').then(function (r) {
           modal.hide();
-          notify('Data cleared. Your keys, settings and favourites are kept; a backup copy is at ' + r.backup +
-            '. Next: Refresh Matches on the Football page.', 'success');
+          notify('Data cleared. Your keys, settings and favourites are kept. Next: Refresh Matches on the Football page.', 'success');
           drawStorage(r);
           usage();   // the usage boxes (no matches saved now)
         }).catch(function (e) { notify(e.message, 'danger'); })

@@ -270,15 +270,14 @@ class StoreTest {
             s.update("INSERT INTO games (id, competition, kickoff_at, home_team_id, away_team_id) VALUES (1, 'PL', '2030-01-01T15:00:00Z', 57, 61)");
             s.update("INSERT INTO favourites (position, team_id) VALUES (1, 57)");
 
-            Path backup = s.clearData();
+            s.clearData();
 
             assertThat(s.first("SELECT value FROM settings WHERE name = 'key/goal-api'", rs -> rs.getString(1))).contains("k1");
             assertThat(s.first("SELECT COUNT(*) FROM games", rs -> rs.getInt(1)).orElse(-1)).isZero();
             assertThat(s.first("SELECT COUNT(*) FROM teams", rs -> rs.getInt(1)).orElse(-1)).isZero();
             assertThat(s.first("SELECT name FROM favourites WHERE team_id IS NULL", rs -> rs.getString(1))).contains("Arsenal FC");
-            assertThat(backup.getFileName().toString()).startsWith("clear.before-clear-").endsWith(".db");
-            try (Store old = new Store(backup)) {   // the copy has everything as it was
-                assertThat(old.first("SELECT COUNT(*) FROM games", rs -> rs.getInt(1)).orElse(0)).isEqualTo(1);
+            try (var files = java.nio.file.Files.list(db.getParent())) {   // no backup copy any more
+                assertThat(files.map(p -> p.getFileName().toString())).noneMatch(n -> n.contains("before-clear"));
             }
         }
     }

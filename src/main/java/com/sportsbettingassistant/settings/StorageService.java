@@ -75,16 +75,14 @@ public class StorageService {
 
     /**
      * Clear Data: empties everything but the keys, settings, call counts and favourites, now (a backup copy first;
-     * see Store.clearData). Returns the status with "backup": the copy's path.
+     * see Store.clearData; no backup copy). Returns the status.
      */
     public Map<String, Object> clear() {
-        Path backup = store.clearData();
+        store.clearData();
         if (events != null) {
-            events.publishEvent(new Store.DataCleared(backup));
+            events.publishEvent(new Store.DataCleared(null));
         }
-        Map<String, Object> out = new LinkedHashMap<>(status());
-        out.put("backup", backup.toString());
-        return out;
+        return new LinkedHashMap<>(status());
     }
 
     /**
