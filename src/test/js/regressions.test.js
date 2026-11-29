@@ -282,3 +282,8 @@ test('Settings: a Competitions row (pick any) above Extra Markets and Favourite 
   assert.match(js, /\/api\/settings\/competitions\?off=/);
   assert.match(js, /\/api\/odds\/cache\/tournaments\/all/);
 });
+
+test('Settings: Competitions copes with no list from the server (not "comps.forEach is not a function")', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /comps = Array\.isArray\(r\[6\]\) \? r\[6\] : \[\]/);
+});

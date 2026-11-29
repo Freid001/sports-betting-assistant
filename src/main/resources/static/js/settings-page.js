@@ -292,8 +292,8 @@
                  Favourites.load().catch(function () { return []; }),
                  F.getJson('/api/settings').catch(function () { return {}; }),
                  F.getJson('/api/odds/cache/tournaments/all').catch(function () { return []; })]).then(function (r) {
-      var book = r[0], offered = r[1] || {}, opts = r[2], matches = r[3], favs = r[4], comps = r[6] || [];
-      competitions = comps.filter(function (c) { return c.on; }).length;   // Before kick-off: 2 credits each
+      var book = r[0], offered = r[1] || {}, opts = r[2], matches = r[3], favs = r[4], comps = Array.isArray(r[6]) ? r[6] : [];   // (an older server: no list)
+      if (comps.length) competitions = comps.filter(function (c) { return c.on; }).length;   // Before kick-off: 2 credits each
       window.ODDS_ON = (r[5] || {}).odds !== false;   // the Bookmaker's Off
       var soon = matches.filter(function (m) {
         var t = new Date(m.commence_time).getTime();
@@ -456,6 +456,7 @@
         label.htmlFor = input.id;
         compGroup.append(input, label);
       });
+      if (!comps.length) compGroup.appendChild(el('span', 'text-muted small', 'Restart the app to pick competitions.'));
       compCell.appendChild(compGroup);
       compCell.appendChild(el('div', 'text-muted small mt-1', 'The competitions Refresh Matches and Refresh Odds fetch. Pick any.'));
 
