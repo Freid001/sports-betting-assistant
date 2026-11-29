@@ -228,3 +228,24 @@ test('Commentary: shots in GOAL API\'s own words: shot on goal, shot off goal', 
   assert.match(rows[0], /Aston Villa shot off goal · N Jackson/);
   assert.match(rows[1], /Ipswich shot on goal · L Davis/);
 });
+
+test('Commentary: a goal the score never counted (VAR, offside) shows as Goal disallowed, once it has settled', () => {
+  const w = load(['football-data.js', 'commentary.js']);
+  const at = (min, o) => Object.assign({ minute: min + "'", sec: 100000 + min * 60, player: null, text: '' }, o);
+  const lines = [at(10, { side: 'home', kind: 'goal', text: 'goal' }), at(12, { side: 'away', kind: 'attack', text: 'attack' }),
+                 at(30, { side: 'away', kind: 'attack', text: 'attack' })];
+  const draw = (score, more) => {
+    const box = w.document.createElement('div');
+    w.Commentary.render(box, lines.concat(more || []), Object.assign({}, OPTS, { score: () => score }));
+    return box.querySelectorAll('.cm-line').map(r => r.textContent);
+  };
+  // 0-0 twenty minutes on: Ipswich's 10' goal didn't count
+  assert.ok(draw({ home: 0, away: 0 }).some(r => /10'.*Ipswich goal disallowed$/.test(r)), 'no "(unknown)" either');
+  // 1-0: it counted (GOAL API just hasn't named the scorer)
+  assert.ok(draw({ home: 1, away: 0 }).some(r => /10'.*Ipswich goal · \(unknown\)/.test(r)));
+  // just in: the score may not have caught up yet, so not judged
+  const fresh = [at(31, { side: 'home', kind: 'goal', text: 'goal' })];
+  assert.ok(draw({ home: 0, away: 0 }, fresh).some(r => /31'.*Ipswich goal · \(unknown\)/.test(r)));
+  // the score not known: left alone
+  assert.ok(draw(null).some(r => /10'.*Ipswich goal · \(unknown\)/.test(r)));
+});

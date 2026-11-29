@@ -7,6 +7,7 @@ var Commentary = (function () {
   /** What each kind of line looks like: label shown, and its style (colour of the line's left edge and its dot). */
   var KINDS = {
     goal:       { label: 'Goal', cls: 'cm-goal' },
+    disallowed: { label: 'Goal disallowed', cls: 'cm-other' },   // a goal the score never counted (VAR, offside)
     shot:       { label: 'Shot on goal', cls: 'cm-shot' },
     miss:       { label: 'Shot off goal', cls: 'cm-miss' },
     danger:     { label: 'Dangerous attack', cls: 'cm-danger' },
@@ -220,7 +221,7 @@ var Commentary = (function () {
     styles();
     last = { box: box, lines: lines, opts: opts };   // for redraw (a point picked on the timeline)
     var upTo = opts.upTo ? opts.upTo() : null;   // a point in the match (HT, 60'...): only what had happened by then
-    lines = merge(lines, opts.events ? opts.events() : null)
+    lines = disallowed(merge(lines, opts.events ? opts.events() : null), opts.score ? opts.score() : null)
       .filter(function (l) { return upTo === null || upTo === undefined || (l.sec || 0) <= upTo; })
       .sort(function (a, b) { return (b.sec || 0) - (a.sec || 0); }).slice(0, MAX_LINES);
     var sig = lines.map(key).join('\n');
@@ -317,10 +318,32 @@ var Commentary = (function () {
     return m <= 45 ? 100000 + m * 60 : 200000 + m * 60;
   }
 
+  /**
+   * Goals the score never counted: GOAL API's commentary says "goal" the moment the ball goes in, before VAR or an
+   * offside flag. When a side's score is already made up by the goals feed's named goals (or is 0), its other
+   * commentary "goal" lines were ruled out: shown as Goal disallowed. Only once a line is 3 minutes old (the score
+   * can take a minute or two to catch up), and only when it's clear-cut (no guessing which of two was ruled out).
+   * score: {home, away} now, or null (not known: nothing changes).
+   */
+  function disallowed(lines, score) {
+    if (!score || isNaN(score.home) || isNaN(score.away)) return lines;
+    var newest = lines.reduce(function (t, l) { return Math.max(t, l.sec || 0); }, 0);
+    var out = lines;
+    ['home', 'away'].forEach(function (side) {
+      var named = out.filter(function (l) { return l.kind === 'goal' && l.side === side && l.official; }).length;
+      if (named < score[side]) return;   // some of its goals only in the commentary: can't tell which didn't count
+      out = out.map(function (l) {
+        var settled = newest - (l.sec || 0) >= 180 || newest >= 290000;   // 3 minutes on, or the game's over (FT)
+        return l.kind === 'goal' && l.side === side && !l.official && settled ? Object.assign({}, l, { kind: 'disallowed' }) : l;
+      });
+    });
+    return out;
+  }
+
   /** The lines last drawn, with the game's goals, cards and subs merged in (all of them, oldest first). */
   function lines() {
     if (!last) return [];
-    return merge(last.lines, last.opts.events ? last.opts.events() : null).slice()
+    return disallowed(merge(last.lines, last.opts.events ? last.opts.events() : null), last.opts.score ? last.opts.score() : null).slice()
       .sort(function (a, b) { return (a.sec || 0) - (b.sec || 0); });
   }
 

@@ -1948,6 +1948,10 @@
     var squadOf = function (side) { var ts = window.TopScorers || {}; return ((ts[side] || {}).squad) || []; };
     commentaryOpts = {
         events: function () { return (liveMatch && liveMatch.events) || []; },   // the goals (who scored), cards and subs
+        score: function () {   // the score now: commentary goals it never counted show as disallowed
+          var f = liveMatch && liveMatch.fixture;
+          return f ? { home: parseInt(f.homeScore, 10), away: parseInt(f.awayScore, 10) } : null;
+        },
         // a point picked on the timeline (HT, 60'...): the commentary up to then; LIVE and FT: all of it
         upTo: function () { return liveView && !liveView.live ? Commentary.cutoff(String(liveView.period)) : null; },
         paused: halfTime,
