@@ -81,14 +81,7 @@
         </div>
         <div class="tab-content">
             <div class="card-body small tab-pane fade show active" id="storage" role="tabpanel"><span class="text-muted">Loading…</span></div>
-            <div class="card-body small tab-pane fade" id="storageCloud" role="tabpanel">
-                <div class="fw-semibold mb-1">Coming later</div>
-                <div class="text-muted mb-2">Keeping your data in the cloud isn't built yet. The options to decide between:</div>
-                <ul class="text-muted mb-0 ps-3">
-                    <li><span class="fw-semibold text-body">Synced folder</span>: the database in OneDrive, Google Drive or Dropbox (one computer at a time).</li>
-                    <li><span class="fw-semibold text-body">Cloud backups</span>: a copy saved to the cloud, daily or on demand; the database stays on this computer.</li>
-                    <li><span class="fw-semibold text-body">Cloud database</span>: the data online, the same on every computer (a big change).</li>
-                </ul>
+            <div class="card-body small tab-pane fade" id="storageCloud" role="tabpanel"><span class="text-muted">Coming later</span>
             </div>
         </div>
     </div>
@@ -163,11 +156,8 @@
         <div class="modal-header"><h2 class="modal-title h5">Reset your settings?</h2>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
         <div class="modal-body small">
-            <!-- like the other pop-ups: a box each (Reset, Kept) -->
-            <div class="row g-2">
-                <div class="col-md-6"><div class="border rounded px-2 py-1 h-100 small"><div class="fw-semibold text-body">Reset</div><ul class="mb-1 ps-3 text-muted"><li>All competitions on</li><li>Extra Markets off</li><li>Data Refresh 2'</li><li>Bet Windows HT, 60', 80'</li><li>Theme, sounds and animations</li></ul></div></div>
-                <div class="col-md-6"><div class="border rounded px-2 py-1 h-100 small"><div class="fw-semibold text-body">Kept</div><ul class="mb-1 ps-3 text-muted"><li>API keys</li><li>Favourite teams</li><li>Matches, odds, stats and bets</li></ul></div></div>
-            </div>
+            <!-- the same block as on the page -->
+            <div class="alert alert-info px-3 py-2 mb-0"><div class="fw-semibold mb-1">Reset your settings</div><ul class="mb-0 ps-3"><li>Puts every setting back to the defaults</li><li>Keeps your API keys, favourites and data</li></ul></div>
         </div>
         <div class="modal-footer">
             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -182,12 +172,8 @@
         <div class="modal-header"><h2 class="modal-title h5">Clear your data?</h2>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
         <div class="modal-body small">
-            <!-- like the other pop-ups: a box each (Cleared, Kept), then what to do next in a blue block -->
-            <div class="row g-2 mb-2">
-                <div class="col-md-6"><div class="border rounded px-2 py-1 h-100 small"><div class="fw-semibold text-body">Cleared</div><ul class="mb-1 ps-3 text-muted"><li>Matches and teams</li><li>Tables and odds</li><li>Live match data</li><li>Prediction log</li></ul></div></div>
-                <div class="col-md-6"><div class="border rounded px-2 py-1 h-100 small"><div class="fw-semibold text-body">Kept</div><ul class="mb-1 ps-3 text-muted"><li>API keys</li><li>Settings</li><li>Favourite teams</li><li>Today's API usage</li></ul></div></div>
-            </div>
-            <div class="alert alert-info px-3 py-2 mb-0">Then run <span class="fw-semibold">Refresh Matches</span> on the Football page.</div>
+            <!-- the same block as on the page -->
+            <div class="alert alert-info px-3 py-2 mb-0"><div class="fw-semibold mb-1">Clear your data</div><ul class="mb-0 ps-3"><li>Clears matches, odds and stats</li><li>Keeps your API keys, settings and favourites</li></ul></div>
         </div>
         <div class="modal-footer">
             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -202,12 +188,8 @@
         <div class="modal-header"><h2 class="modal-title h5">Delete your local storage?</h2>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
         <div class="modal-body small">
-            <!-- like the other pop-ups: a red block, a box each (Deleted, Then), then type DELETE -->
-            <div class="alert alert-danger px-3 py-2 mb-2 fw-semibold">This can't be undone!</div>
-            <div class="row g-2 mb-2">
-                <div class="col-md-6"><div class="border rounded px-2 py-1 h-100 small"><div class="fw-semibold text-body">Deleted</div><ul class="mb-1 ps-3 text-muted"><li>API keys and settings</li><li>Favourites and bets</li><li>Odds, stats and live match data</li></ul></div></div>
-                <div class="col-md-6"><div class="border rounded px-2 py-1 h-100 small"><div class="fw-semibold text-body">Then</div><ul class="mb-1 ps-3 text-muted"><li>The file is emptied: <code class="text-break" id="deleteDataFile"></code></li><li>The app starts again from setup</li></ul></div></div>
-            </div>
+            <!-- the same block as on the page -->
+            <div class="alert alert-danger px-3 py-2 mb-2"><div class="fw-semibold mb-1">Delete your local storage</div><ul class="mb-0 ps-3"><li>Deletes everything, including your API keys</li><li class="fw-semibold">This can't be undone!</li></ul></div>
             <label class="form-label mb-1" for="deleteDataConfirm">Type <span class="fw-semibold">DELETE</span> to confirm</label>
             <input class="form-control form-control-sm" id="deleteDataConfirm" autocomplete="off" spellcheck="false">
         </div>

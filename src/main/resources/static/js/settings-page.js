@@ -1019,7 +1019,7 @@
     };
     del.onclick = function () {
       var modal = bootstrap.Modal.getOrCreateInstance($('deleteData'));
-      $('deleteDataFile').textContent = st.file;
+      if ($('deleteDataFile')) $('deleteDataFile').textContent = st.file;   // (the pop-up just repeats the page's block now)
       var confirm = $('deleteDataConfirm'), ok = $('deleteDataOk');
       confirm.value = '';
       ok.disabled = true;
