@@ -439,6 +439,8 @@
             .catch(function (e) { notify(e.message, 'danger'); });
         });
         var label = el('label', 'btn btn-sm btn-outline-theme', F.title(c.name));
+        // and how many teams it has: "Premier League 20 teams"
+        if (c.teams) label.appendChild(el('span', 'small opacity-75 ms-1', c.teams + ' teams'));
         label.htmlFor = input.id;
         compGroup.append(input, label);
       });

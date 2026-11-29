@@ -398,3 +398,8 @@ test('Settings: no separate Per match rows: the match total is in brackets on Pe
   assert.doesNotMatch(js, /\['Per match', pl\(oddsTotal/);
   assert.match(js, /' \(' \+ oddsTotal \+ ' per match\)'/);
 });
+
+test('Settings: each competition button says how many teams it has ("Premier League 20 teams")', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /if \(c\.teams\) label\.appendChild\(el\('span', 'small opacity-75 ms-1', c\.teams \+ ' teams'\)\)/);
+});

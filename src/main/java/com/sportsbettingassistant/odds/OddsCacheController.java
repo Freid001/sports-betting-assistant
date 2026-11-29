@@ -99,12 +99,16 @@ public class OddsCacheController {
         return cache.tournaments();
     }
 
-    /** Every configured tournament and whether it's on (Settings' Competitions). */
+    /** Every configured tournament, whether it's on (Settings' Competitions) and how many teams it has (0: not known). */
     @GetMapping("/tournaments/all")
     public List<java.util.Map<String, Object>> allTournaments() {
         List<String> on = cache.tournaments();
-        return cache.allTournaments().stream().map(k -> java.util.Map.<String, Object>of(
-                "key", k, "name", OddsCacheService.footballName(k), "on", on.contains(k))).toList();
+        return cache.allTournaments().stream().map(k -> {
+            String name = OddsCacheService.footballName(k);
+            String code = com.sportsbettingassistant.football.Competitions.CODES.get(name);
+            int teams = code == null ? 0 : com.sportsbettingassistant.football.Competitions.CLUBS.getOrDefault(code, 0);
+            return java.util.Map.<String, Object>of("key", k, "name", name, "on", on.contains(k), "teams", teams);
+        }).toList();
     }
 
     /** Refresh every configured tournament that has fixtures. Costs markets x 1 credit per active tournament. */
