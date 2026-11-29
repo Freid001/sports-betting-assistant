@@ -320,3 +320,9 @@ test('Settings: the Match Result tile says the total for the competitions on ("�
   assert.strictEqual(note(5), '· 10 credits');
   assert.strictEqual(note(null), '· 2 credits per competition');
 });
+
+test('Settings: Per data refresh is just the calls (no "(score, stats, commentary)")', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /\['Per data refresh', pl\(perRefresh, 'call'\)\]/);
+  assert.doesNotMatch(js, /\(score, stats/);
+});

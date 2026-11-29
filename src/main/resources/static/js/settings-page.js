@@ -621,7 +621,7 @@
             (oddsSplit[2] ? ' + main goal line' : '') : 'match result only') + ')' : '')],
         ['Per match', pl(oddsTotal, 'credit'), true]]),
       api('GOAL API', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
-        ['Per data refresh', pl(perRefresh, 'call') + (m ? ' (score, stats' + (talk ? ', commentary' : '') + ')' : '')],
+        ['Per data refresh', pl(perRefresh, 'call')],
         ['Per event', m ? '1 call (goal, card, sub etc.)' : '0 calls'],
         ['Per match', 'about ' + pl(perMatch, 'call'), true]]));
     // under each key's usage bar: how many more followed matches what's left covers (and how many the whole allowance)
