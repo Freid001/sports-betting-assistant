@@ -547,6 +547,14 @@
    * Odds API: credits per bet window × bet windows. GOAL API: calls per data refresh (score and stats, plus the
    * commentary) and about how many a match (as the notes above work them out), plus 1 per event.
    */
+  /** "67 credits (10 match results + 57 favourites' extra markets)", from the competitions on and the extras' credits. */
+  function beforeKickOff(comps, extras) {
+    if (!comps) return '2 credits per competition' + (extras ? ' + ' + extras + ' favourites\' extra markets' : '');
+    var results = 2 * comps, total = results + extras;
+    return total + ' credit' + (total === 1 ? '' : 's') + ' (' + results + ' match results' +
+      (extras ? ' + ' + extras + ' favourites\' extra markets' : '') + ')';
+  }
+
   function liveUsage() {
     var box = $('liveUsage');
     if (!box) return;
@@ -598,9 +606,9 @@
         // Refresh Odds' extra markets: for every match, favourite teams' matches only, or none
         // Refresh Odds: the match result (2 credits per competition, shared by all its matches: needed for the game's
         // odds at all, and for its bet windows), plus the extra markets for a favourite team's match
-        // "12 credits" (2 per competition × 6 competitions)
-        ['Before kick-off', (competitions ? pl(2 * competitions, 'credit') : '2 credits per competition') +
-          (preMatchScope !== 'off' && pre && preMatchFavGames ? ' + ' + pl(pre * preMatchFavGames, 'credit') + ' (favourite teams)' : '')],
+        // "67 credits (10 match results + 57 favourites' extra markets)": 2 per competition, plus each ticked extra
+        // market for each favourite team's upcoming match; just "10 credits (match results)" without extras
+        ['Before kick-off', beforeKickOff(competitions, preMatchScope !== 'off' && preMatchFavGames ? pre * preMatchFavGames : 0)],
         // "4 windows × 4 credits (1 match result + 3 extra markets)"
         ['Bet windows', pl(windows, 'window') + ' × ' + pl(odds, 'credit') +
           (odds ? ' (' + (oddsSplit[1] ? oddsSplit[0] + ' match result + ' + pl(oddsSplit[1], 'extra market') +
