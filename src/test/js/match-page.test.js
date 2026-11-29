@@ -344,3 +344,45 @@ test('Live card: on the TV & Radio tab the footer\'s "Updated" notes are hidden 
   assert.ok($(w, 'liveNote').classList.contains('d-none'));
   assert.ok($(w, 'commentaryNote').classList.contains('d-none'));
 });
+
+test('Prediction at full time: every line is settled, green ✓ or red ✗ (result, scorers, cards, fouls), none left open', async () => {
+  const kickoff = new Date(Date.now() - 20 * HOUR).toISOString();
+  // 1-1 at full time; a home player scored, an away player was booked; the away side committed more fouls and cards
+  const fixture = { id: 'g1', gameId: '191', eventId: null, home: 'Milton Keynes Dons', away: 'Notts County', tournament: 'england_league1',
+    kickoff, status: 'FINISHED', live: false, homeScore: '1', awayScore: '1', saved: true };
+  const at = (min, o) => Object.assign({ minute: min + "'", order: 100000 + min * 100, half: 1, elapsed: min, source: 'api' }, o);
+  const w = withHistory(16, false, {
+    '/api/football/live': { usage: {}, tracked: [], fixtures: [fixture] },
+    '/api/football/live/match/g1': { fixture, refreshMinutes: 5,
+      events: [at(20, { kind: 'goal', side: 'home', player: 'Somebody Else', score: '1 - 0' }),
+               at(30, { kind: 'goal', side: 'away', player: 'Another One', score: '1 - 1' }),
+               at(35, { kind: 'yellow', side: 'away', player: 'Card Man' })],
+      stats: { updatedAt: kickoff, final: true, homePlayers: [], awayPlayers: [],
+        rows: [{ label: 'Yellow cards', home: '0', away: '1' }, { label: 'Fouls', home: '8', away: '12' }] },
+      snapshots: [{ period: 'FT', homeScore: '1', awayScore: '1', rows: [] }] }
+  });
+  await settle(); await settle(); await settle();
+  // the squads (as Refresh Matches gives them): season cards and fouls, and goals, so the card and scorer lines are made
+  const player = (name, pos, o) => ({ name, position: pos, stats: Object.assign({ matchPlayed: '12', minutes: '1000' }, o) });
+  const squad = (n, fouls, cards) => [player(n + ' Striker', 'Attacker', { goals: '6', shotsTotal: '30' }),
+    player(n + ' Hardman', 'Midfielder', { foulsCommitted: String(fouls), yellowCards: String(cards) }),
+    player(n + ' Keeper', 'Goalkeeper', {})];
+  const team = (n, fouls, cards) => ({ team: n, squad: squad(n, fouls, cards), players: [n + ' Striker'],
+    scorers: [{ id: 1, name: n + ' Striker', goals: 6, assists: 0, games: 12, position: 'Forward', shots: 30, shotGames: 12, pens: 0 }] });
+  w.TopScorers = { home: team('Dons', 30, 6), away: team('County', 10, 2) };
+  w.onTopScorers();   // (as when the squads come in)
+  await settle(); await settle(); await settle();
+  // every tab's lines (hidden ones too): the call and each player marked
+  const open = $(w, 'prediction').querySelectorAll('tbody tr').map(tr => tr.children[1]).filter(v => v)
+    .flatMap(v => v.querySelectorAll('div').length ? v.querySelectorAll('div') : [v])
+    .filter(d => !/[✓✗]$/.test(d.textContent.trim()));
+  assert.deepEqual(open.map(d => d.textContent), [], 'nothing left open at full time');
+  const marked = $(w, 'prediction').querySelectorAll('div').filter(d => /[✓✗]$/.test(d.textContent));
+  assert.ok(marked.length >= 8, 'the lines were there to check: ' + marked.length + ' ' + $(w, 'prediction').textContent);
+  const text = $(w, 'prediction').textContent;
+  assert.match(text, /Most fouls[^✓✗]*[✓✗]/, 'fouls settled');
+  assert.match(text, /Most cards[^✓✗]*[✓✗]/, 'cards settled');
+  // a wrong call is red, the players who didn't score or weren't booked too
+  const wrong = $(w, 'prediction').querySelectorAll('div').filter(d => /✗$/.test(d.textContent));
+  assert.ok(wrong.length > 0 && wrong.every(d => d.classList.contains('text-danger')), 'red');
+});
