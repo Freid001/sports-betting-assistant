@@ -220,22 +220,50 @@ var Commentary = (function () {
   var LIT_MS = 12000;
   /** When each line first came in (its key -> time), so it stays lit through redraws. */
   var freshAt = {};
-  function newCount(box, n) {
+  /** New lines while the Timeline tab isn't shown: how many, and which (they light up when it's opened). */
+  var unseen = 0, unseenKeys = [];
+  function newCount(box, n, keys) {
     var card = box.closest ? box.closest('.card') : null, head = card && card.querySelector('.card-header');
     if (!head) return;
-    // on the Commentary tab when the card has tabs (Live Match), else by the heading
+    // on the Timeline tab when the card has tabs (the Live card), else by the heading
     var tab = box.id && card.querySelector('[data-bs-target="#' + box.id + '"]');
     if (tab) head = tab;
+    var hidden = !!tab && !tab.classList.contains('active');
     var old = head.querySelector('.cm-count');
     if (old) old.remove();
+    clearTimeout(countTimer);
+    if (hidden) {
+      // not being looked at: the count adds up and stays until the tab is opened, and those lines light up then
+      unseen += n;
+      unseenKeys = unseenKeys.concat(keys || []);
+      head.appendChild(el('span', 'cm-count ms-2', '+' + unseen + ' new'));
+      if (!tab.getAttribute('data-cm-watch')) {
+        tab.setAttribute('data-cm-watch', '1');
+        tab.addEventListener('shown.bs.tab', function () {
+          if (!unseen) return;
+          var now = Date.now();
+          unseenKeys.forEach(function (k, i) { freshAt[k] = now + i * 120; });
+          unseenKeys = [];
+          redraw();
+          countTimer = setTimeout(function () {   // seen: gone after the same 12 seconds
+            var b = tab.querySelector('.cm-count');
+            if (b) b.remove();
+            unseen = 0;
+            box.querySelectorAll('.cm-pill').forEach(function (p) { p.remove(); });
+          }, LIT_MS);
+        });
+      }
+      return;
+    }
+    unseen = 0;
     var badge = el('span', 'cm-count ms-2', '+' + n + ' new');
     head.appendChild(badge);
-    clearTimeout(countTimer);
     countTimer = setTimeout(function () {
       badge.remove();
       box.querySelectorAll('.cm-pill').forEach(function (p) { p.remove(); });
     }, LIT_MS);
   }
+
 
   var seen = null;   // the lines already drawn (null: none yet, so the first lot doesn't animate)
   var lastDrawn = '';
@@ -256,12 +284,12 @@ var Commentary = (function () {
       box.replaceChildren(el('div', 'text-muted', opts.empty || 'No commentary yet: GOAL API starts it at kick-off.'));
       return 0;
     }
-    var first = seen === null, fresh = 0, now = Date.now();
+    var first = seen === null, fresh = 0, now = Date.now(), freshKeys = [];
     seen = seen || {};
     var list = el('div', 'cm-list' + (animationsOn() ? '' : ' cm-still'));
     lines.forEach(function (l, i) {
       var k = key(l), isNew = !first && !seen[k];
-      if (isNew) freshAt[k] = now + fresh * 120;   // one after another, newest first
+      if (isNew) { freshAt[k] = now + fresh * 120; freshKeys.push(k); }   // one after another, newest first
       // a new line stays lit as long as the "+N new" badge (12s), redraws or not: it carries on from where it was
       var age = freshAt[k] !== undefined ? now - freshAt[k] : null, lit = age !== null && age < LIT_MS + 2000;
       var row = line(l, opts, lit, i === 0 && !!opts.live);
@@ -272,7 +300,7 @@ var Commentary = (function () {
       list.appendChild(row);
     });
     box.replaceChildren(list);
-    if (fresh) newCount(box, fresh);
+    if (fresh) newCount(box, fresh, freshKeys);
     return fresh;
   }
 

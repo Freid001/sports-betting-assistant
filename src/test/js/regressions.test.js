@@ -149,3 +149,29 @@ test('Timeline: a new line keeps its colour when the list is drawn again (more l
   w.Commentary.redraw();   // a redraw (e.g. the live stats refresh): still lit
   assert.deepEqual(lit(), ["3'", "2'"]);
 });
+
+test('Timeline: "+N new" on the tab adds up while it isn\'t open and stays until it\'s opened; those lines light up then', () => {
+  const w = load(['football-data.js', 'commentary.js'], { html: '<div class="card"><div class="card-header">' +
+    '<button class="nav-link active" data-bs-target="#liveStats">Stats</button><button class="nav-link" data-bs-target="#commentary">Timeline</button>' +
+    '</div><div id="liveStats"></div><div id="commentary"></div></div>' });
+  const box = w.document.getElementById('commentary'), tab = w.document.querySelector('[data-bs-target="#commentary"]');
+  const a = at(1, { side: 'home', kind: 'attack', text: 'attack' }), b = at(2, { side: 'away', kind: 'attack', text: 'attack' }),
+    c = at(3, { side: 'home', kind: 'corner', text: 'corner' }), d = at(4, { side: 'home', kind: 'corner', text: 'corner' });
+  const badge = () => (tab.querySelector('.cm-count') || {}).textContent;
+  w.Commentary.render(box, [a], OPTS);
+  w.Commentary.render(box, [a, b], OPTS);
+  assert.equal(badge(), '+1 new');
+  w.Commentary.render(box, [a, b, c, d], OPTS);
+  assert.equal(badge(), '+3 new', 'adds up while the Timeline tab isn\'t open');
+  w.tick();   // time passing (timers): still there, not seen yet
+  assert.equal(badge(), '+3 new');
+  // opened: the 3 light up now
+  w.document.querySelector('[data-bs-target="#liveStats"]').classList.remove('active');
+  tab.classList.add('active');
+  tab.dispatchEvent(new w.Event('shown.bs.tab'));
+  const lit = box.querySelectorAll('.cm-line').filter(r => r.classList.contains('cm-new')).map(r => r.textContent.slice(0, 2));
+  assert.deepEqual(lit, ["4'", "3'", "2'"]);
+  // while it's open, new lines show the usual "+N new" (not added to the old count)
+  w.Commentary.render(box, [a, b, c, d, at(5, { side: 'away', kind: 'attack', text: 'attack' })], OPTS);
+  assert.equal(badge(), '+1 new');
+});
