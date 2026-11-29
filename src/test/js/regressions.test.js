@@ -527,8 +527,9 @@ test('Settings: the theme tiles are kept narrow (not the full width)', () => {
   assert.match(html, /id="themePalette" style="max-width:30rem"/);
 });
 
-test('Refresh options: the old browser choices are copied to the server once, then removed (Reset Default Settings stays Extra Markets Off)', () => {
+test('Refresh options: only the server\'s; the old browser copy is never sent back (Reset Default Settings stays Extra Markets Off)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'football-data.js'), 'utf8');
-  assert.match(js, /\['matchResult', 'extraMarketsScope', 'extraMarkets'\]\.forEach\(function \(k\) \{ localStorage\.removeItem\(k\); \}\)/);
-  assert.match(js, /localStorage\.getItem\('matchResult'\) === null\) return r;/);
+  const src = js.slice(js.indexOf('function refreshOptions'), js.indexOf('function saveRefreshOptions'));
+  assert.doesNotMatch(src, /sendJson/);
+  assert.match(src, /localStorage\.removeItem\(k\)/);
 });

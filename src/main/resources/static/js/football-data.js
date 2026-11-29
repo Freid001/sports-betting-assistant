@@ -623,25 +623,14 @@ window.Football = (function () {
   }
 
   /**
-   * What Refresh Odds fetches, from Settings: {matchResult, scope ('off' | 'favs' | 'all'), markets: [...]}.
-   * They used to be kept in this browser: the first time, those choices are copied to the server.
+   * What Refresh Odds fetches, from Settings: {matchResult, scope ('off' | 'favs' | 'all'), markets: [...]}. Only
+   * the server's: the old copy some browsers kept isn't read any more (it brought Extra Markets back after Reset
+   * Default Settings), and it's removed.
    */
   function refreshOptions() {
+    try { ['matchResult', 'extraMarketsScope', 'extraMarkets'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
     return getJson('/api/settings').then(function (s) {
-      var r = s.refresh || { matchResult: true, scope: 'off', markets: [] };
-      if (r.saved) return r;
-      try {
-        // only if this browser still has the old choices, and only once: they're removed once copied (otherwise
-        // Reset Default Settings would bring them back, e.g. Extra Markets On)
-        if (localStorage.getItem('extraMarketsScope') === null && localStorage.getItem('extraMarkets') === null &&
-            localStorage.getItem('matchResult') === null) return r;
-        var old = { matchResult: localStorage.getItem('matchResult') !== 'off',
-                    scope: localStorage.getItem('extraMarketsScope') || 'off',
-                    markets: JSON.parse(localStorage.getItem('extraMarkets') || '[]') };
-        if (['off', 'favs', 'all'].indexOf(old.scope) < 0) old.scope = 'off';
-        ['matchResult', 'extraMarketsScope', 'extraMarkets'].forEach(function (k) { localStorage.removeItem(k); });
-        return sendJson('/api/settings/refresh', old).catch(function () { return old; });
-      } catch (e) { return r; }
+      return s.refresh || { matchResult: true, scope: 'off', markets: [] };
     });
   }
   function saveRefreshOptions(r) { return sendJson('/api/settings/refresh', r); }
