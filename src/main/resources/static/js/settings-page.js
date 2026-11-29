@@ -971,11 +971,11 @@
     save.type = 'button';
     save.title = 'Keep everything in this file: a new file gets a copy of your data (the old one is kept), an existing one is used as it is';
     // Clear Data: empties the data but keeps the keys, settings and favourites (asks first)
-    var clear = el('button', 'btn btn-sm btn-info', 'Clear Data');   // the colour of its (blue, info) block
+    var clear = el('button', 'btn btn-sm btn-info-emphasis', 'Clear Data');   // filled with its (info) block's text colour
     clear.type = 'button';
     clear.title = 'Empties matches, odds, stats and live data but keeps your keys, settings and favourites (asks first)';
     clear.disabled = !st.chosen;
-    var del = el('button', 'btn btn-sm btn-danger', 'Delete Local Storage');   // solid red: it can't be undone
+    var del = el('button', 'btn btn-sm btn-danger-emphasis', 'Delete Local Storage');   // its (danger) block's text colour
     del.type = 'button';
     del.title = 'Deletes all your data (asks first)';
     del.disabled = !st.chosen;
@@ -985,9 +985,8 @@
     // Clear Data and Delete: a row each, what it does and then the button
     function actionRow(button, note, cls, title) {
       var r = el('tr');
-      r.appendChild(el('td'));   // (no name: the button says it; lined up under the database path)
-      var td = el('td', 'pt-2');
-      td.setAttribute('colspan', '2');
+      var td = el('td', 'pt-2 px-0');   // the whole width (no empty name column on its left)
+      td.setAttribute('colspan', '3');
       // what it does (a class for it: e.g. a red block), then the button
       // a block (normal size); a list of points shows as bullets
       var box = el('div', cls ? cls + ' mb-2' : 'small mb-1 text-muted');

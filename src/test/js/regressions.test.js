@@ -410,7 +410,7 @@ test('Settings: Visual is now General, with a Reset Settings button (asks first,
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
   assert.match(html, /<div class="card-header py-2 fw-semibold">General<\/div>/);
   // at the bottom of the card, like Storage's Clear Data: what it does (bullets, in a blue block), then the button
-  assert.match(html, /<li>Keeps your API keys, favourites and data<\/li><\/ul>\s*<button type="button" class="btn btn-sm btn-info mt-2" id="resetSettings"/);
+  assert.match(html, /<li>Keeps your API keys, favourites and data<\/li><\/ul>\s*<button type="button" class="btn btn-sm btn-info-emphasis mt-2" id="resetSettings"/);
   assert.match(html, />Reset Default Settings<\/button>/);
   assert.doesNotMatch(html, />Visual</);
   assert.match(html, /id="resetSettings"/);
@@ -451,7 +451,7 @@ test('Settings: no API usage row is bold (the per match rows look like the rest)
 
 test('Settings: Clear Data, Delete Local Storage and Reset Default Settings notes: short bullets in blue / red blocks', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /el\('button', 'btn btn-sm btn-danger', 'Delete Local Storage'\)/);
+  assert.match(js, /el\('button', 'btn btn-sm btn-danger-emphasis', 'Delete Local Storage'\)/);
   assert.match(js, /actionRow\(clear, \['Clears matches, odds and stats', 'Keeps your API keys, settings and favourites'\s*\], 'alert alert-info px-3 py-2', 'Clear your data'\)/);
   // Clear Data makes no backup copy now
   assert.doesNotMatch(js, /backup/i);
@@ -566,8 +566,22 @@ test('Settings: the Clear Data, Delete Local Storage and Reset Default Settings 
 
 test('Settings: each block\'s button takes its colour (info: Clear Data, Reset Default Settings; danger: Delete Local Storage)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /el\('button', 'btn btn-sm btn-info', 'Clear Data'\)/);
-  assert.match(js, /el\('button', 'btn btn-sm btn-danger', 'Delete Local Storage'\)/);
+  assert.match(js, /el\('button', 'btn btn-sm btn-info-emphasis', 'Clear Data'\)/);
+  assert.match(js, /el\('button', 'btn btn-sm btn-danger-emphasis', 'Delete Local Storage'\)/);
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
-  assert.match(html, /class="btn btn-sm btn-info mt-2" id="resetSettings"/);
+  assert.match(html, /class="btn btn-sm btn-info-emphasis mt-2" id="resetSettings"/);
+});
+
+test('Settings: the block buttons are filled with their block\'s text colour (Bootstrap\'s info / danger text emphasis)', () => {
+  const frag = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'fragments.html'), 'utf8');
+  assert.match(frag, /\.btn-info-emphasis \{[^}]*--bs-btn-bg:var\(--bs-info-text-emphasis\)/);
+  assert.match(frag, /\.btn-danger-emphasis \{[^}]*--bs-btn-bg:var\(--bs-danger-text-emphasis\)/);
+});
+
+test('Settings: the Clear / Delete / Reset blocks use the whole width (no empty column on their left)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /var td = el\('td', 'pt-2 px-0'\);[^\n]*\n\s*td\.setAttribute\('colspan', '3'\);/);
+  assert.doesNotMatch(js, /r\.appendChild\(el\('td'\)\);   \/\/ \(no name/);
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
+  assert.match(html, /<td class="w-100 pt-2 px-0" colspan="2">/);
 });
