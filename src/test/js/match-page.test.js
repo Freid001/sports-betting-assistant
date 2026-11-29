@@ -195,7 +195,7 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
       '/api/football/live/match/g1': { fixture, events, snapshots: [], refreshMinutes: 5,
         stats: { final: true, rows: [], homePlayers: [{ name: 'A. Smith', shots: 4, onTarget: 2, goals: 1 }], awayPlayers: [] } }
     } });
-  const him = { name: 'Alex Smith', position: 'Attacker', stats: { matchPlayed: '10', goals: '3', image: 'https://media.goal-api.com/p/1.png' } };
+  const him = { name: 'Alex Smith', position: 'Attacker', stats: { matchPlayed: '10', goals: '3', shotsTotal: '15', yellowCards: '1', image: 'https://media.goal-api.com/p/1.png' } };
   const jones = { name: 'Ben Jones', position: 'Midfielder', stats: { matchPlayed: '5' } };   // set up the goal, didn't score
   w.TopScorers = { home: { team: 'MK Dons', squad: [him, jones] }, away: { team: 'Notts County', squad: [] } };
   await settle(); await settle();
@@ -221,12 +221,20 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   tabs[0].click();
   assert.ok(!body.querySelector('[data-photo]').classList.contains('d-none'), 'still there on This match');
   // the season's sections each in a box
-  assert.deepEqual(body.querySelectorAll('[data-section]').map(x => x.getAttribute('data-section')), ['Appearances', 'Attacking']);
+  assert.deepEqual(body.querySelectorAll('[data-section]').map(x => x.getAttribute('data-section')), ['Appearances', 'Attacking', 'Discipline']);
   // the match stats as boxes: the number, what it is, a note
   const tiles = body.querySelectorAll('[data-stat]').map(r => r.textContent);
   assert.deepEqual(tiles, ['1Goals', '0Assists', '4Shots', '2On target', '2Off target', '1Yellow cards', '0Red cards',
     '70\'Went offfor C Brown'], 'every stat, 0 too');
   assert.ok(!tiles.some(r => /Attacks/.test(r)), 'no commentary counts: they\'d only be a sample');
+  // Match Performance: his game against his season, for the 70 minutes he played (went off at 70')
+  const review = body.querySelector('[data-review]');
+  assert.equal(review.querySelector('[data-verdict]').textContent, 'Good');
+  assert.match(review.textContent, /for 70 minutes/);
+  assert.deepEqual(review.querySelectorAll('tr').map(r => r.textContent), [
+    'Goals1usually 0.2Average',        // 3 in 10 games: 0.23 for 70 minutes; 1 isn't a clear gap
+    'Shots4usually 1.2Good',          // 1.5 a game: 1.17 for 70 minutes
+    'Yellow cards1usually 0.1Average']);
   assert.doesNotMatch(body.textContent, /only names some moments/, 'no note');
   // his lines in the Commentary card, his side only, with the feeds' goal, card and sub, newest first like the card
   // drawn like the Commentary card: minute, crest, face (initials without a photo), team, what happened · who; newest first

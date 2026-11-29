@@ -388,6 +388,9 @@
       if (r[2]) tile.appendChild(el('div', 'small text-muted text-truncate', r[2]));   // the minutes, who for
       strip.appendChild(tile);
     });
+    var review = matchReview(p, { goals: goals.length, assists: assists.length, shots: shots, yellows: yellows.length,
+      reds: reds.length, on: on[0], off: off[0], seen: !!(shots || goals.length || assists.length || cards.length || on.length || off.length || moments.length) });
+    if (review) box.appendChild(review);
     if (moments.length) {
       var mb = el('div', 'border rounded');
       mb.appendChild(el('div', 'small fw-semibold px-2 pt-1 mb-1', 'Commentary moments'));
@@ -398,6 +401,66 @@
       mb.appendChild(list);
       box.appendChild(mb);
     }
+    return box;
+  }
+
+  /**
+   * Match Performance: his game against his season so far, scaled to the minutes he played (90, or from coming on / until
+   * going off): goals, assists, shots and cards, each Good / Average / Poor, and overall. Null when his season
+   * has too little to go on (under 3 games or 180 minutes) or nothing says he played.
+   */
+  function matchReview(p, g) {
+    var st = p.stats || {}, n = function (k) { var v = parseFloat(st[k]); return isNaN(v) ? null : v; };
+    var games = n('matchPlayed'), minutes = n('minutes');
+    if (!games || games < 3 || !g.seen) return null;
+    var minute = function (e) { var v = parseInt(String(e && e.minute || ''), 10); return isNaN(v) ? null : Math.min(90, v); };
+    var played = g.off ? minute(g.off) : 90;
+    if (g.on && minute(g.on) !== null) played = (played || 90) - minute(g.on);
+    played = Math.max(5, played || 90);
+    // his usual for those minutes: per 90 from his season minutes (per game if GOAL API has no minutes)
+    var usual = function (k) {
+      var v = n(k);
+      if (v === null) return null;
+      return minutes && minutes >= 180 ? v / minutes * played : v / games * (played / 90);
+    };
+    // [what, this game, his usual, more is better]
+    var lines = [['Goals', g.goals, usual('goals'), true], ['Assists', g.assists, usual('assists'), true],
+                 ['Shots', g.shots, usual('shotsTotal'), true], ['Yellow cards', g.yellows, usual('yellowCards'), false]]
+      .filter(function (l) { return l[2] !== null; });
+    if (!lines.length) return null;
+    var score = 0;
+    // the season tab's labels and colours
+    var LOOK = { better: ['Good', 'bg-success-subtle text-success-emphasis'], usual: ['Average', 'text-bg-light border'],
+                 worse: ['Poor', 'bg-warning-subtle text-warning-emphasis'] };
+    var box = el('div', 'border rounded px-2 py-1 mb-2');
+    box.setAttribute('data-review', '');
+    var head = el('div', 'd-flex align-items-center gap-2 mb-1');
+    head.appendChild(el('span', 'small fw-semibold', 'Match Performance'));
+    box.appendChild(head);
+    var t = el('table', 'table table-sm mb-1 stats-table'), tb = el('tbody');
+    lines.forEach(function (l) {
+      var got = l[1], exp = l[2];
+      // a clear gap, not a fraction of a goal: at least 1 more (or 1 fewer) than usual, and half as much again (or less)
+      var more = got - exp >= 1 && got >= exp * 1.5, less = exp - got >= 1 && got <= exp * 0.5;
+      var verdict = more ? (l[3] ? 'better' : 'worse') : less ? (l[3] ? 'worse' : 'better') : 'usual';
+      score += verdict === 'better' ? 1 : verdict === 'worse' ? -1 : 0;
+      var tr = el('tr');
+      tr.appendChild(el('td', 'text-muted text-nowrap', l[0]));
+      tr.appendChild(el('td', 'text-end fw-semibold', String(got)));
+      tr.appendChild(el('td', 'text-muted text-nowrap', 'usually ' + (Math.round(exp * 10) / 10)));
+      var vc = el('td', 'text-end');
+      vc.appendChild(el('span', 'badge ' + LOOK[verdict][1], LOOK[verdict][0]));
+      tr.appendChild(vc);
+      tb.appendChild(tr);
+    });
+    if (g.reds) score -= 2;   // sent off: a bad day whatever else
+    var overall = LOOK[score > 0 ? 'better' : score < 0 ? 'worse' : 'usual'];
+    var badge = el('span', 'badge ' + overall[1], overall[0]);
+    badge.setAttribute('data-verdict', overall[0]);
+    head.appendChild(badge);
+    head.appendChild(el('span', 'small text-muted ms-auto', 'vs his season, for ' + played + ' minutes' + (g.reds ? ' · sent off' : '')));
+    t.appendChild(tb);
+    box.appendChild(t);
     return box;
   }
 
