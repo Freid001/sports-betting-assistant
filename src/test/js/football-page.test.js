@@ -82,12 +82,11 @@ test('Refresh Matches pop-up: the GOAL API usage box and each box\'s calls, adde
   assert.match(status, /417 of 1,000 calls used today · 583 left/);
   assert.match(status, /Estimated cost: 25 calls/);
   const boxes = $(w, 'confirmBody').querySelectorAll('.border').map(b => b.textContent);
-  assert.equal(boxes.length, 4);
-  // tick tiles like Settings' Extra Markets: name, its cost, then what it is
+  assert.equal(boxes.length, 3);
+  // tick tiles like Settings' Extra Markets: name, its cost, then what it is; Squads include the missing players
   assert.match(boxes[0], /^Upcoming Matches12 calls/);
   assert.match(boxes[1], /^Results11 calls/);
-  assert.match(boxes[2], /^Squads0 calls/);
-  assert.match(boxes[3], /^Missing Players2 calls/);
+  assert.match(boxes[2], /^Squads2 calls/);
   const box = (k) => $(w, 'confirmBody').querySelector('[data-part="' + k + '"]');
   assert.ok(box('matches').checked && box('matches').disabled, 'the matches: always');
   assert.equal($(w, 'confirmFoot').textContent, '', 'no note by the buttons');
@@ -104,8 +103,7 @@ test('Refresh Matches pop-up after Clear Data: squads and players are estimated'
   const boxes = $(w, 'confirmBody').querySelectorAll('.border').map(b => b.textContent);
   // nothing known yet: the most each can cost
   assert.match(boxes[1], /^ResultsUp to 18 calls/);
-  assert.match(boxes[2], /^SquadsUp to 80 calls/);
-  assert.match(boxes[3], /^Missing PlayersUp to 20 calls/);
+  assert.match(boxes[2], /^SquadsUp to 100 calls/, '80 squads + 20 missing players');
   assert.match($(w, 'confirmStatus').textContent, /Maximum cost: 130 calls/);
 });
 
@@ -202,9 +200,7 @@ test('Refresh Matches: untick parts to save their calls; the estimate follows, R
   const estimate = () => /(?:Estimated|Maximum) cost: (\d+)/.exec($(w, 'confirmStatus').textContent)[1];
   assert.equal(estimate(), '130');
   box('squads').click();
-  assert.equal(estimate(), '50', 'no squads: 130 - 80');
-  box('players').click();
-  assert.equal(estimate(), '30');
+  assert.equal(estimate(), '30', 'no squads (or missing players): 130 - 100');
   box('results').click();
   assert.equal(estimate(), '12', 'the matches only');
   box('results').click();
@@ -212,5 +208,5 @@ test('Refresh Matches: untick parts to save their calls; the estimate follows, R
   await settle();
   const call = w.calls.find(c => c.method === 'POST' && c.url.startsWith('/api/football/stats/refresh'));
   assert.equal(call.url, '/api/football/stats/refresh?results=true&squads=false&players=false');
-  assert.equal(w.store.refreshMatchesParts, '{"results":true,"squads":false,"players":false}');
+  assert.equal(w.store.refreshMatchesParts, '{"results":true,"squads":false}');
 });
