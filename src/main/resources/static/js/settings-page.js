@@ -348,7 +348,8 @@
       function cost() {
         if (!costCell) return;
         var has = offered[book] || [];
-        var ticked = rows.filter(function (x) { return x.cb.checked && has.indexOf(x.key) >= 0; });
+        // Extra Markets Off: the bet windows fetch the match result only (as the server does)
+        var ticked = opts.scope === 'off' ? [] : rows.filter(function (x) { return x.cb.checked && has.indexOf(x.key) >= 0; });
         // in-play, Alternate Goals also asks for the main goal line (bookmakers often drop the other lines): 1 more
         var mainLine = ticked.some(function (x) { return x.key === 'alternate_totals'; }) ? 1 : 0;
         var perWindow = (result.cb.checked ? 1 : 0) + ticked.length + mainLine;
@@ -372,6 +373,7 @@
         costCell.prepend(pre);
         preMatchCredits = extras;   // Refresh Odds before kick-off: in the Live Data footer
         preMatchScope = opts.scope;
+        preMatchBasic = result.cb.checked;   // the match result (and main goals line): 2 credits per competition
         // the same total next to Live Odds (Live Data card), while it's on
         oddsPerWindow = perWindow;
         oddsSplit = [result.cb.checked ? 1 : 0, ticked.length, mainLine];
@@ -476,6 +478,7 @@
   var oddsSplit = [0, 0, 0]; // of them: [match result (Home / Draw / Away), extra markets, the main goal line]
   var preMatchScope = 'all'; // Refresh Odds' extra markets for: all matches, favourite teams only ('favs') or none ('off')
   var preMatchCredits = 0;  // Refresh Odds before kick-off, per match: 1 per ticked extra market (match result: per competition)
+  var preMatchBasic = true;  // Match Result ticked: Refresh Odds' 2 credits per competition (shared by all its matches)
   /**
    * The Live Data card's footer: what one followed live game costs with these settings.
    * Odds API: credits per bet window × bet windows. GOAL API: calls per data refresh (score and stats, plus the
@@ -530,12 +533,15 @@
       api('The Odds API', usageLevel(oddsTotal, (limits || {}).odds, 60, 25, 'a month', 'credits'), !oddsOn()
         ? [['Bookmaker', 'Off · no odds fetched'], ['Per match', '0 credits', true]] : [
         // Refresh Odds' extra markets: for every match, favourite teams' matches only, or none
-        ['Before kick-off', preMatchScope === 'off' ? '0 credits (extra markets off)'
-          : pl(pre, 'credit') + (pre ? ' (' + pl(pre, 'extra market') + (preMatchScope === 'favs' ? ', favourite teams only' : '') + ')' : '')],
+        // Refresh Odds: the match result (2 credits per competition, shared by all its matches: needed for the game's
+        // odds at all, and for its bet windows), plus the extra markets for a favourite team's match
+        ['Before kick-off', (preMatchBasic ? '2 credits per competition (match result and main goals line, shared by its matches)'
+          : 'Match result off: no odds for the game') +
+          (preMatchScope !== 'off' && pre ? ' + ' + pl(pre, 'credit') + ' (' + pl(pre, 'extra market') + ', favourite teams only)' : '')],
         // "4 windows × 4 credits (1 match result + 3 extra markets)"
         ['Bet windows', pl(windows, 'window') + ' × ' + pl(odds, 'credit') +
-          (odds ? ' (' + oddsSplit[0] + ' match result + ' + pl(oddsSplit[1], 'extra market') +
-            (oddsSplit[2] ? ' + main goal line' : '') + ')' : '')],
+          (odds ? ' (' + (oddsSplit[1] ? oddsSplit[0] + ' match result + ' + pl(oddsSplit[1], 'extra market') +
+            (oddsSplit[2] ? ' + main goal line' : '') : 'match result only') + ')' : '')],
         ['Per match', pl(oddsTotal, 'credit'), true]]),
       api('GOAL API', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
         ['Per data refresh', pl(perRefresh, 'call') + (m ? ' (score, stats' + (talk ? ', commentary' : '') + ')' : '')],
