@@ -258,3 +258,12 @@ test('Settings: "Before kick-off" extras are the exact total: extra markets × f
   assert.match(js, /pl\(pre \* preMatchFavGames, 'credit'\) \+ ' \(favourite teams\)'/);
   assert.doesNotMatch(js, /favourite teams only\)'/);
 });
+
+test('Settings: a Favourite Teams row under Extra Markets, dimmed while it is Off (chips with ×, Edit opens the Favourites pop-up)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
+  assert.ok(js.indexOf("row(tb, 'Favourite Teams')") >= 0 && js.indexOf("row(tb, 'Favourite Teams')") > js.indexOf("row(tb, 'Extra Markets')"));
+  assert.match(js, /opts\.scope === 'off' \? '\.5' : ''/);
+  assert.match(js, /Favourites\.openModal\(\$\('favModal'\)/);
+  assert.match(html, /id="favModal"/);
+});

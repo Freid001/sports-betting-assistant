@@ -441,8 +441,39 @@
       var extraCell = row(tb, 'Extra Markets');
       if (opts.scope === 'all') opts.scope = 'favs';   // (from before: every match) now On
       extraCell.appendChild(toggle('extraScope', [['favs', 'On'], ['off', 'Off']],
-        opts.scope, function (v) { opts.scope = v; update(); save(); }));
+        opts.scope, function (v) { opts.scope = v; update(); save(); dimFavs(); }));
       extraCell.appendChild(el('div', 'text-muted small mt-1', 'Fetches the markets below for your favourite teams, and at each bet window in games you follow live.'));
+
+      // Favourite Teams (under Extra Markets, which they decide; dimmed while it's Off): a chip each (× removes it), + Add / Edit opens the
+      // same Favourites pop-up as the Football page, and how many upcoming matches they play
+      var favCell = row(tb, 'Favourite Teams');
+      var chips = el('div', 'd-flex flex-wrap align-items-center gap-1');
+      favs.forEach(function (t) {
+        var chip = el('span', 'badge rounded-pill text-bg-light border d-inline-flex align-items-center gap-1 fw-normal fav-chip');
+        chip.appendChild(F.logo(t.crest ? [t] : [], t.name, 14));
+        chip.appendChild(el('span', null, t.shortName || t.name));
+        var x = el('button', 'btn-close ms-1');
+        x.type = 'button'; x.style.fontSize = '.5rem'; x.setAttribute('aria-label', 'Remove ' + t.name);
+        x.onclick = function () {
+          var keep = favs.filter(function (f) { return f !== t; });
+          F.sendJson('/api/football/favourites', { teams: keep }, 'PUT').then(loadRefresh)
+            .catch(function (e) { notify('Couldn\'t save favourites: ' + e.message, 'danger'); });
+        };
+        chip.appendChild(x);
+        chips.appendChild(chip);
+      });
+      if (!favs.length) chips.appendChild(el('span', 'text-muted small', 'No favourites yet.'));
+      var addFav = el('button', 'btn btn-sm btn-outline-theme ms-1', favs.length ? 'Edit' : '+ Add');
+      addFav.type = 'button'; addFav.id = 'editFavourites';
+      addFav.onclick = function () { Favourites.openModal($('favModal'), function () { loadRefresh(); }); };
+      chips.appendChild(addFav);
+      favCell.appendChild(chips);
+      favCell.appendChild(el('div', 'text-muted small mt-1', favMatches.length + ' upcoming match' +
+        (favMatches.length === 1 ? '' : 'es') + ' in the next 30 days.'));
+
+      function dimFavs() { favCell.parentNode.style.opacity = opts.scope === 'off' ? '.5' : ''; }
+      dimFavs();
+
 
       var marketsCell = row(tb, 'Markets');
       var grid = el('div', 'row row-cols-1 row-cols-md-2 g-2');
