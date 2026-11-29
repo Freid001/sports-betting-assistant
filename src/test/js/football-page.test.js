@@ -83,12 +83,11 @@ test('Refresh Matches pop-up: the GOAL API usage box and each box\'s calls, adde
   assert.match(status, /Estimated cost: 25 calls/);
   const boxes = $(w, 'confirmBody').querySelectorAll('.border').map(b => b.textContent);
   assert.equal(boxes.length, 3);
-  // tick tiles like Settings' Extra Markets: name, its cost, then what it is; Squads include the missing players
-  assert.equal(boxes[0], 'Upcoming Matches12 callsFetch the fixtures for the next 30 days, for all 6 competitions.');
-  assert.match(boxes[1], /^Results11 calls/);
-  assert.match(boxes[2], /^Squads2 calls/);
-  const box = (k) => $(w, 'confirmBody').querySelector('[data-part="' + k + '"]');
-  assert.ok(box('matches').checked && box('matches').disabled, 'the matches: always');
+  // name, what it fetches, its cost; Squads include the missing players; nothing to untick
+  assert.equal(boxes[0], 'Upcoming MatchesFetches the fixtures for the next 30 days, for all 6 competitions.12 calls');
+  assert.match(boxes[1], /^Results.*11 calls$/);
+  assert.match(boxes[2], /^Squads.*2 calls$/);
+  assert.equal($(w, 'confirmBody').querySelectorAll('input[type=checkbox]').length, 0, 'everything is needed: no tick boxes');
   assert.equal($(w, 'confirmFoot').textContent, '', 'no note by the buttons');
 });
 
@@ -102,8 +101,8 @@ test('Refresh Matches pop-up after Clear Data: squads and players are estimated'
   await settle();
   const boxes = $(w, 'confirmBody').querySelectorAll('.border').map(b => b.textContent);
   // nothing known yet: the most each can cost
-  assert.match(boxes[1], /^ResultsUp to 18 calls/);
-  assert.match(boxes[2], /^SquadsUp to 100 calls/, '80 squads + 20 missing players');
+  assert.match(boxes[1], /^Results.*Up to 18 calls$/);
+  assert.match(boxes[2], /^Squads.*Up to 100 calls$/, '80 squads + 20 missing players');
   assert.match($(w, 'confirmStatus').textContent, /Maximum cost: 130 calls/);
 });
 
@@ -113,7 +112,7 @@ test('Refresh Matches pop-up on an app not restarted (no estimate): the boxes ke
   $(w, 'refreshStats').click();
   await settle();
   const boxes = $(w, 'confirmBody').querySelectorAll('.border').map(b => b.textContent);
-  assert.match(boxes[0], /^Upcoming Matches2 calls per competition/);
+  assert.match(boxes[0], /^Upcoming Matches.*2 calls per competition$/);
   assert.match($(w, 'confirmStatus').textContent, /Estimated cost: 30–60 calls/);
 });
 
@@ -185,27 +184,4 @@ test('no Watch Live button: following a game and Post-Match are on its match pag
   const w = page([game(1, 20, 'Everton', 'Liverpool')]);
   await settle();
   assert.equal($(w, 'liveBtn'), null);
-});
-
-test('Refresh Matches: Upcoming Matches and Results always run; untick Squads to save its calls (remembered)', async () => {
-  const w = page([], {
-    '/api/football/stats/refresh': { running: false, done: 0, total: 0 },
-    'POST /api/football/stats/refresh': { running: true, done: 0, total: 12 },
-    '/api/football/stats/estimate': { competitions: 6, active: 6, statsCalls: 18, squads: 80, players: 20, gamesKnown: false, calls: 130 }
-  });
-  await settle();
-  $(w, 'refreshStats').click();
-  await settle();
-  const box = (k) => $(w, 'confirmBody').querySelector('[data-part="' + k + '"]');
-  const estimate = () => /(?:Estimated|Maximum) cost: (\d+)/.exec($(w, 'confirmStatus').textContent)[1];
-  assert.ok(box('matches').disabled && box('matches').checked, 'Upcoming Matches: always');
-  assert.ok(box('results').disabled && box('results').checked, 'Results: always (form and predictions need them)');
-  assert.equal(estimate(), '130');
-  box('squads').click();
-  assert.equal(estimate(), '30', 'no squads (or missing players): 130 - 100');
-  $(w, 'confirmOk').click();
-  await settle();
-  const call = w.calls.find(c => c.method === 'POST' && c.url.startsWith('/api/football/stats/refresh'));
-  assert.equal(call.url, '/api/football/stats/refresh?results=true&squads=false&players=false');
-  assert.equal(w.store.refreshMatchesParts, '{"squads":false}');
 });
