@@ -1059,7 +1059,7 @@
     showPrediction(a);
   }
 
-  var liveMatch = null, predTab = 'merged';
+  var liveMatch = null;
   /** The rows a prediction function would draw on the card, without drawing them. */
   function rowsOf(fn) {
     var keep = predCapture, rows = [];
@@ -1084,9 +1084,8 @@
   /**
    * The Prediction card follows the point picked on the timeline:
    *  - Pre-Match: the pre-match prediction (as it stood at kick-off), no tabs.
-   *  - a bet window (30', HT, 60', 80') or LIVE: two tabs. The window's own (e.g. "30'"): what had been predicted
-   *    going into it, the pre-match lines with the earlier windows' lines swapped in (marked with where each is
-   *    from), and how each did. "Rest of game": what this window (or LIVE) newly predicts.
+   *  - a bet window (30', HT, 60', 80') or LIVE: what had been predicted going into it, the pre-match lines with the
+   *    earlier windows' lines swapped in (marked with where each is from), and how each did.
    *  - FT: the lines as they finished (every window's), no tabs.
    * Settled lines: green ✓ (came true) or red ✗.
    */
@@ -1120,8 +1119,7 @@
         if (i >= 0) merged[i] = x; else merged.push(x);
       });
     };
-    // the window's own tab: what had been predicted GOING INTO it (pre-match + the earlier windows), how each did;
-    // Rest of game: what this window (or LIVE) newly predicts. FT: every window's.
+    // what had been predicted GOING INTO the point (pre-match + the earlier windows), how each did. FT: every window's.
     windows.forEach(function (sn) {
       var rows = rowsOf(function () { inPlayPrediction(a, sn); });
       if (frozenPred[sn.period]) rows = withLinks(frozenPred[sn.period], rows);
@@ -1137,18 +1135,8 @@
       return;
     }
     var name = point === 'LIVE' ? (liveView.label || 'LIVE') : periodName(point);
-    tabs.classList.remove('d-none');
-    tabs.querySelector('[data-pred="merged"]').textContent = name;
-    tabs.querySelectorAll('[data-pred]').forEach(function (b) {
-      b.classList.toggle('active', b.getAttribute('data-pred') === predTab);
-      b.onclick = function () { predTab = b.getAttribute('data-pred'); showPredictionCard(a); };
-    });
-    if (predTab === 'rest') {
-      draw('Prediction', own.map(function (r) { var x = r.slice(); x.from = point; x.noTag = true; return x; }),
-        'The rest of the game from ' + name + ': the score and time left then, and the stats so far.');
-    } else {
-      draw('Prediction', merged, 'Going into ' + name + ': what we\'d predicted up to then (pre-match, and the bet windows before it), and how each did. The new prediction is in Rest of game.');
-    }
+    tabs.classList.add('d-none');   // (no Rest of game tab: just what had been predicted going into the point)
+    draw('Prediction · ' + name, merged, 'Going into ' + name + ': what we\'d predicted up to then (pre-match, and the bet windows before it), and how each did.');
   }
 
   /** Minute each bet window stands for, and whether an event (from the Timeline) came after it. */

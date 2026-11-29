@@ -43,14 +43,17 @@ public class LiveOddsAtPoints {
 
     /**
      * Fetches a point's prices; if none came back (suspended markets, an error), tries again every minute, up to
-     * {@code retries} more times. A try that gets nothing costs nothing. Stops if Live Odds is switched off.
+     * {@code retries} more times. A try that gets nothing costs nothing. Stops if Live Odds is switched off, or the
+     * game isn't in the saved odds.
      */
     boolean fetchWithRetries(LiveService.PointSaved p, int retries, java.time.Duration every) {
         for (int i = 0; ; i++) {
             if (fetch(p)) {
                 return true;
             }
-            if (i >= retries || (settings != null && !settings.liveOdds()) || marketsFor(p) != null && marketsFor(p).isEmpty()) {
+            // no point trying again: the game has no saved odds (Refresh Odds not run for it), so nothing to fetch
+            if (i >= retries || (settings != null && !settings.liveOdds()) || marketsFor(p) != null && marketsFor(p).isEmpty()
+                    || odds.findEvent(p.gameId()).isEmpty()) {
                 return false;
             }
             log.info("Live odds at {} for {} v {}: none yet, trying again in {}s ({} of {}).", p.point(), p.home(), p.away(),
