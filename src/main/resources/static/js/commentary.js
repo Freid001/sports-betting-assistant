@@ -323,6 +323,9 @@ var Commentary = (function () {
       .sort(function (a, b) { return (a.sec || 0) - (b.sec || 0); });
   }
 
-  return { lines: lines, render: render, start: start, reset: reset, redraw: redraw, cutoff: cutoff, merge: merge, ago: ago, KINDS: KINDS };
+  /** One line drawn as the Commentary card draws it (e.g. a player's moments in his pop-up). */
+  function row(l, opts) { styles(); return line(l, opts || {}, false, false); }
+
+  return { row: row, lines: lines, render: render, start: start, reset: reset, redraw: redraw, cutoff: cutoff, merge: merge, ago: ago, KINDS: KINDS };
 })();
 if (typeof window !== 'undefined') window.Commentary = Commentary;

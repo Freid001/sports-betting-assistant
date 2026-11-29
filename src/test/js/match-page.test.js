@@ -224,15 +224,19 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   assert.deepEqual(body.querySelectorAll('[data-section]').map(x => x.getAttribute('data-section')), ['Appearances', 'Attacking']);
   // the match stats as boxes: the number, what it is, a note
   const tiles = body.querySelectorAll('[data-stat]').map(r => r.textContent);
-  assert.deepEqual(tiles, ['1Goals31\'', '0Assists', '4Shots', '2On target', '2Off target', '1Yellow cards55\'', '0Red cards',
+  assert.deepEqual(tiles, ['1Goals', '0Assists', '4Shots', '2On target', '2Off target', '1Yellow cards', '0Red cards',
     '70\'Went offfor C Brown'], 'every stat, 0 too');
   assert.ok(!tiles.some(r => /Attacks/.test(r)), 'no commentary counts: they\'d only be a sample');
-  assert.match(body.textContent, /only names some moments, so this isn't everything he did/);
+  assert.doesNotMatch(body.textContent, /only names some moments/, 'no note');
   // his lines in the Commentary card, his side only, with the feeds' goal, card and sub, newest first like the card
-  assert.match(body.textContent, /Commentary moments70'Went off for C Brown55'Yellow card45'Shot off target40'Shot on target31'Goal 1 - 020'Dangerous attack12'Attack/, 'newest first');
+  // drawn like the Commentary card: minute, crest, face (initials without a photo), team, what happened · who; newest first
+  const moments = body.querySelectorAll('.cm-line').map(r => r.textContent);
+  assert.deepEqual(moments, ["70'MKCBMilton substitution · C Brown for Alex Smith", "55'MKMilton yellow card · Alex Smith",
+    "45'MKMilton shot off target · A Smith", "40'MKMilton shot on target · A Smith", "31'MKMilton goal · Alex Smith 1 - 0",
+    "20'MKMilton dangerous attack · A Smith", "12'MKMilton attack · A Smith"]);
   assert.doesNotMatch(body.textContent, /60'Attack/, 'their A Smith');
   // a player who didn't score still has his Goals box, at 0 (and his assist)
   $(w, 'commentary').querySelectorAll('a[data-player]').find(x => x.textContent === 'B Jones').click();
   assert.deepEqual(body.querySelectorAll('[data-stat]').map(r => r.textContent),
-    ['0Goals', '1Assists31\'', '0Shots', '0On target', '0Off target', '0Yellow cards', '0Red cards']);
+    ['0Goals', '1Assists', '0Shots', '0On target', '0Off target', '0Yellow cards', '0Red cards']);
 });

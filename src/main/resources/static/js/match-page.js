@@ -352,20 +352,19 @@
     var shooter = shooters.find(function (x) { return his(x[0].name, x[1]); });
     shooter = shooter ? shooter[0] : null;
     var num = function (v) { var n = parseInt(v, 10); return isNaN(n) ? 0 : n; };
-    var mins = function (list) { return list.map(function (e) { return e.minute; }).join(', '); };
     var rows = [];
     // [what, the number or minute, a note under it]
     // every stat, 0 too; shots from the stats call (everyone with a shot is saved, so not listed is none)
     var shots = shooter ? num(shooter.shots) : 0, target = shooter ? num(shooter.onTarget) : 0;
     var yellows = cards.filter(function (e) { return e.kind === 'yellow'; });
     var reds = cards.filter(function (e) { return e.kind === 'red'; });
-    rows.push(['Goals', goals.length, mins(goals)]);
-    rows.push(['Assists', assists.length, mins(assists)]);
+    rows.push(['Goals', goals.length]);
+    rows.push(['Assists', assists.length]);
     rows.push(['Shots', shots]);
     rows.push(['On target', target]);
     rows.push(['Off target', Math.max(0, shots - target)]);
-    rows.push(['Yellow cards', yellows.length, mins(yellows)]);
-    rows.push(['Red cards', reds.length, reds.map(function (e) { return e.minute + (e.info === 'Second yellow' ? ' (2nd yellow)' : ''); }).join(', ')]);
+    rows.push(['Yellow cards', yellows.length]);   // (the minutes are in his Commentary moments)
+    rows.push(['Red cards', reds.length]);
     on.forEach(function (e) { rows.push(['Came on', e.minute, e.info || '']); });
     off.forEach(function (e) { rows.push(['Went off', e.minute, e.player ? 'for ' + e.player : '']); });
     // his lines in the Commentary card (its moments and the feeds' goals, cards and subs)
@@ -390,24 +389,13 @@
       strip.appendChild(tile);
     });
     if (moments.length) {
-      var mb = el('div', 'border rounded px-2 py-1');
-      mb.appendChild(el('div', 'small fw-semibold mb-1', 'Commentary moments'));
-      var list = el('div', 'small');
-      list.style.maxHeight = '11rem';
-      list.style.overflowY = 'auto';
-      moments.forEach(function (l) {
-        var kind = Commentary.KINDS[l.kind];
-        var what = l.kind === 'sub' ? (subOff(l) ? 'Went off' + (l.player ? ' for ' + l.player : '') : 'Came on' + (l.text ? ' ' + l.text : ''))
-          : (kind ? kind.label : l.text) + (l.official && l.kind === 'goal' && l.text ? ' ' + l.text : '');
-        var line = el('div', 'd-flex gap-2');
-        var when = el('span', 'text-muted text-end', l.minute || '');
-        when.style.minWidth = '2.6rem';
-        line.appendChild(when);
-        line.appendChild(el('span', '', what));
-        list.appendChild(line);
-      });
+      var mb = el('div', 'border rounded');
+      mb.appendChild(el('div', 'small fw-semibold px-2 pt-1 mb-1', 'Commentary moments'));
+      // drawn like the Commentary card's lines: minute, crest, face, what happened and who
+      var list = el('div', 'cm-list');
+      list.style.maxHeight = '14rem';
+      moments.forEach(function (l) { list.appendChild(Commentary.row(l, commentaryOpts)); });
       mb.appendChild(list);
-      mb.appendChild(el('div', 'small text-muted mt-1', 'GOAL API\'s commentary only names some moments, so this isn\'t everything he did.'));
       box.appendChild(mb);
     }
     return box;
@@ -1824,13 +1812,11 @@
     return !!f && /HALF.?TIME/i.test(String(f.status) + ' ' + String(f.period)) || !!f && /^(HT|Half Time)$/i.test(String(f.minute).trim());
   }
   /** The Commentary card: GOAL API's running commentary (read by the server every minute), one line a moment. */
+  var commentaryOpts = {};   // the Commentary card's (crests, faces, player links): the player pop-up draws his lines with them
   function startCommentary() {
     var names = [ev.home_team, ev.away_team], ids = [ev.home_team_id, ev.away_team_id];
     var squadOf = function (side) { var ts = window.TopScorers || {}; return ((ts[side] || {}).squad) || []; };
-    Commentary.start($('commentary'), $('commentaryNote'),
-      function () { return liveMatch && liveMatch.fixture ? liveMatch.fixture.id : null; },
-      function () { return !!(liveMatch && liveMatch.fixture && Live.isLive(liveMatch.fixture)); },
-      {
+    commentaryOpts = {
         events: function () { return (liveMatch && liveMatch.events) || []; },   // the goals (who scored), cards and subs
         // a point picked on the timeline (HT, 60'...): the commentary up to then; LIVE and FT: all of it
         upTo: function () { return liveView && !liveView.live ? Commentary.cutoff(String(liveView.period)) : null; },
@@ -1849,7 +1835,11 @@
           var url = p && p.stats && p.stats.image;
           return /^https:\/\/media\.goal-api\.com\//.test(url || '') ? url : null;
         }
-      });
+      };
+    Commentary.start($('commentary'), $('commentaryNote'),
+      function () { return liveMatch && liveMatch.fixture ? liveMatch.fixture.id : null; },
+      function () { return !!(liveMatch && liveMatch.fixture && Live.isLive(liveMatch.fixture)); },
+      commentaryOpts);
   }
   // Post-Match Analysis just loaded the game: read it again (saved, no calls) for the commentary, timeline and
   // which predictions came true, as a reload would
