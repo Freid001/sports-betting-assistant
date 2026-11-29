@@ -441,8 +441,7 @@
       if (opts.scope === 'all') opts.scope = 'favs';   // (from before: every match) now On
       extraCell.appendChild(toggle('extraScope', [['favs', 'On'], ['off', 'Off']],
         opts.scope, function (v) { opts.scope = v; update(); save(); }));
-      extraCell.appendChild(el('div', 'text-muted small mt-1', 'On: the markets below for your favourite teams\' matches when you ' +
-        'Refresh Odds, and for games you watch live at each bet window. Every other match gets the match result only.'));
+      extraCell.appendChild(el('div', 'text-muted small mt-1', 'Fetches the markets below for your favourite teams, and at each bet window in games you follow live.'));
 
       var marketsCell = row(tb, 'Markets');
       var grid = el('div', 'row row-cols-1 row-cols-md-2 g-2');
