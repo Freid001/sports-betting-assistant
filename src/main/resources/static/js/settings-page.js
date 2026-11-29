@@ -541,7 +541,7 @@
         // "12 credits" (2 per competition × 6 competitions), or 0 with the match result unticked
         ['Before kick-off', (!preMatchBasic ? '0 credits'
           : competitions ? pl(2 * competitions, 'credit') : '2 credits per competition') +
-          (preMatchScope !== 'off' && pre ? ' + ' + pl(pre, 'credit') + ' (' + pl(pre, 'extra market') + ', favourite teams only)' : '')],
+          (preMatchScope !== 'off' && pre ? ' + ' + pl(pre, 'credit') + ' per favourite team' : '')],
         // "4 windows × 4 credits (1 match result + 3 extra markets)"
         ['Bet windows', pl(windows, 'window') + ' × ' + pl(odds, 'credit') +
           (odds ? ' (' + (oddsSplit[1] ? oddsSplit[0] + ' match result + ' + pl(oddsSplit[1], 'extra market') +

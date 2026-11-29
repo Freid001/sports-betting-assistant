@@ -252,3 +252,9 @@ test('Settings: "Before kick-off" just says 0 credits when the match result is o
   assert.doesNotMatch(js, /Match result off: no odds for the game/);
   assert.match(js, /\(!preMatchBasic \? '0 credits'/);
 });
+
+test('Settings: "Before kick-off" extras just say "+ N credits per favourite team"', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /pl\(pre, 'credit'\) \+ ' per favourite team'/);
+  assert.doesNotMatch(js, /favourite teams only\)'/);
+});
