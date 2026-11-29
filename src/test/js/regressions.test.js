@@ -410,7 +410,7 @@ test('Settings: Visual is now General, with a Reset Settings button (asks first,
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
   assert.match(html, /<div class="card-header py-2 fw-semibold">General<\/div>/);
   // at the bottom of the card, like Storage's Clear Data: what it does (bullets, in a blue block), then the button
-  assert.match(html, /<li>Keeps your API keys, favourites and data<\/li><\/ul><\/div>\s*<button type="button" class="btn btn-sm btn-outline-theme" id="resetSettings"/);
+  assert.match(html, /<li>Keeps your API keys, favourites and data<\/li><\/ul>\s*<button type="button" class="btn btn-sm btn-outline-theme mt-2" id="resetSettings"/);
   assert.match(html, />Reset Default Settings<\/button>/);
   assert.doesNotMatch(html, />Visual</);
   assert.match(html, /id="resetSettings"/);
@@ -544,10 +544,22 @@ test('Settings: Storage\'s first row is Registry: green ✓ Registered or red �
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   const src = js.slice(js.indexOf('function storageState'), js.indexOf('function drawStorage'));
   const storageState = new Function(src + '; return storageState;')();
-  assert.deepStrictEqual(storageState(true), ['text-success', '✓ Registered']);
+  assert.deepStrictEqual(storageState(true), ['text-success', '✓']);
   assert.deepStrictEqual(storageState(false), ['text-danger', '✗ Not registered']);
   // "System Registry" (from the server), with its key / file under the tick
   assert.match(js, /el\('td', 'text-nowrap fw-semibold pt-2', st\.registry \|\| 'Registry'\)/);
-  assert.match(js, /if \(st\.registryKey\) regTd\.appendChild/);
+  // one line: ✓ then just the app's part of the key (the whole key on hover)
+  const src2 = js.slice(js.indexOf('function shortKey'), js.indexOf('function drawStorage'));
+  const shortKey = new Function(src2 + '; return shortKey;')();
+  assert.strictEqual(shortKey('HKEY_CURRENT_USER\\Software\\JavaSoft\\Prefs\\freid001\\sportsbettingassistant'), 'freid001\\sportsbettingassistant');
+  assert.strictEqual(shortKey('~/.java/.userPrefs/freid001/sportsbettingassistant/prefs.xml'), 'freid001/sportsbettingassistant');
+  assert.match(js, /keyEl\.title = st\.registryKey;/);
   assert.ok(js.indexOf("st.registry || 'Registry'") < js.indexOf("'Database'"));
+});
+
+test('Settings: the Clear Data, Delete Local Storage and Reset Default Settings buttons sit inside their blocks', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /button\.classList\.add\('mt-2'\);\s*box\.appendChild\(button\);/);
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
+  assert.match(html, />Reset Default Settings<\/button><\/div><\/td>/);
 });

@@ -911,7 +911,12 @@
    */
   /** Storage's Registry row: [text class, text] (the database's location remembered on this computer, or not). */
   function storageState(chosen) {
-    return chosen ? ['text-success', '✓ Registered'] : ['text-danger', '✗ Not registered'];
+    return chosen ? ['text-success', '✓'] : ['text-danger', '✗ Not registered'];
+  }
+  /** The app's own part of the key or file: "…\\Prefs\\freid001\\sportsbettingassistant" → "freid001\\sportsbettingassistant". */
+  function shortKey(k) {
+    var m = /freid001[\\/].*$/.exec(k);
+    return m ? m[0].replace(/[\\/]prefs\.xml$/, '') : k;
   }
   function drawStorage(st) {
     var box = $('storage');
@@ -932,8 +937,14 @@
     reg.appendChild(el('td', 'text-nowrap fw-semibold pt-2', st.registry || 'Registry'));
     var regTd = el('td', 'pt-2');
     regTd.setAttribute('colspan', '2');
-    regTd.appendChild(el('span', 'fw-semibold storage-state ' + state[0], state[1]));
-    if (st.registryKey) regTd.appendChild(el('div', 'text-muted small mt-1 font-monospace text-break', st.registryKey));
+    // one line: the tick, then (registered) just the app's own part of the key, the whole key on hover
+    var stateEl = el('span', 'fw-semibold storage-state ' + state[0], state[1]);
+    regTd.appendChild(stateEl);
+    if (st.chosen && st.registryKey) {
+      var keyEl = el('span', 'text-muted ms-2', shortKey(st.registryKey));
+      keyEl.title = st.registryKey;
+      regTd.appendChild(keyEl);
+    }
     reg.appendChild(regTd);
     tb.appendChild(reg);
     tr.appendChild(el('td', 'text-nowrap fw-semibold pt-2', 'Database'));
@@ -989,8 +1000,10 @@
       } else {
         box.appendChild(document.createTextNode(note));
       }
+      // the button inside the block, under its points
+      button.classList.add('mt-2');
+      box.appendChild(button);
       td.appendChild(box);
-      td.appendChild(button);
       r.appendChild(td);
       tb.appendChild(r);
     }
