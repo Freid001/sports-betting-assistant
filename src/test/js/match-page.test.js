@@ -218,12 +218,13 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   const photo = body.querySelector('[data-photo]');
   assert.ok(photo && !photo.classList.contains('d-none'));
   assert.equal(photo.parentNode, seasonPane.parentNode.parentNode, 'beside both tabs\' content, not inside This season');
-  assert.match(photo.textContent, /^Attacker$/, 'his position (number, age) under the picture');
+  // under it: position, shirt, age, games and rating (what GOAL API has)
+  assert.deepEqual(photo.querySelectorAll('[data-facts] tr').map(r => r.textContent), ['PositionAttacker', 'Games10']);
   assert.equal($(w, 'playerModalSub').textContent, 'MK', 'the header: his team (short name), no position');
   tabs[0].click();
   assert.ok(!body.querySelector('[data-photo]').classList.contains('d-none'), 'still there on This match');
   // the season's sections each in a box
-  assert.deepEqual(body.querySelectorAll('[data-section]').map(x => x.getAttribute('data-section')), ['Appearances', 'Attacking', 'Discipline']);
+  assert.deepEqual(body.querySelectorAll('[data-section]').map(x => x.getAttribute('data-section')), ['Attacking', 'Discipline'], '(games and rating are under his picture)');
   // the match stats as boxes: the number, what it is, a note
   const tiles = body.querySelectorAll('[data-stat]').map(r => r.textContent);
   assert.deepEqual(tiles, ['1Goals', '0Assists', '4Shots', '2On target', '2Off target', '1Yellow cards', '0Red cards',
@@ -232,7 +233,8 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   // Match Performance: his game against his season, for the 70 minutes he played (went off at 70')
   const review = body.querySelector('[data-review]');
   assert.equal(review.querySelector('[data-verdict]').textContent, 'Good');
-  assert.match(review.textContent, /Against his season so far, for the 70 minutes he played\./);
+  assert.equal(review.title, 'Against his season so far, for the 70 minutes he played', 'on hover only');
+  assert.doesNotMatch(review.textContent, /Against his season/);
   assert.deepEqual(review.querySelectorAll('tr').map(r => r.textContent), [
     'Goals1usually 0.2Average',        // 3 in 10 games: 0.23 for 70 minutes; 1 isn't a clear gap
     'Shots4usually 1.2Good',          // 1.5 a game: 1.17 for 70 minutes
@@ -249,7 +251,7 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   $(w, 'commentary').querySelectorAll('a[data-player]').find(x => x.textContent === 'B Jones').click();
   // no picture: a circle with his initials
   assert.equal(body.querySelector('[data-initials]').textContent, 'BJ');
-  assert.match(body.querySelector('[data-photo]').textContent, /Midfielder/);
+  assert.deepEqual(body.querySelectorAll('[data-facts] tr').map(r => r.textContent), ['PositionMidfielder', 'Games5']);
   assert.deepEqual(body.querySelectorAll('[data-stat]').map(r => r.textContent),
     ['0Goals', '1Assists', '0Shots', '0On target', '0Off target', '0Yellow cards', '0Red cards']);
 });

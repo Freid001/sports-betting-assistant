@@ -471,7 +471,7 @@
     head.appendChild(badge);
     t.appendChild(tb);
     box.appendChild(t);
-    box.appendChild(el('div', 'small text-muted', 'Against his season so far, for the ' + played + ' minutes he played' + (g.reds ? ' (sent off)' : '') + '.'));
+    box.title = 'Against his season so far, for the ' + played + ' minutes he played' + (g.reds ? ' (sent off)' : '');   // on hover
     return box;
   }
 
@@ -487,10 +487,9 @@
     $('playerModalTitle').textContent = p.name;
     // his photo (GOAL API's image server only): bottom right of the stats, hidden if there's none or it doesn't load
     var url = /^https:\/\/media\.goal-api\.com\//.test(st.image || '') ? st.image : null;
-    // the header: his team (and captain, injured); position, number and age go under his picture
+    // the header: his team (and captain, injured); position, shirt, age, games and rating go under his picture
     var sub = [shortTeam(team), /^(true|1|yes)$/i.test(st.isCaptain || '') ? 'Captain' : null,
                st.injured && !/^no$/i.test(st.injured) ? 'Injured' : null].filter(Boolean);
-    var about = [p.position, st.number ? '#' + st.number : null, st.age ? 'age ' + st.age : null].filter(Boolean).join(' · ');
     $('playerModalSub').textContent = sub.join(' · ');
     var body = $('playerModalBody');
     body.replaceChildren();
@@ -503,8 +502,8 @@
     var pos = p.position;
     // [label, value shown, metric for the label, the number it's judged on]
     var sections = [
-      ['Appearances', [['Games', n('matchPlayed')], ['Minutes', n('minutes')],
-        ['Rating', st.rating || null, 'rating', parseFloat(st.rating)],
+      // (games and rating are under his picture)
+      ['Appearances', [['Minutes', n('minutes')],
         ['Subbed off', n('substituteOut')], ['On the bench', n('substitutesOnBench')]]],
       ['Attacking', [['Goals', n('goals')], ['Goals per game', per(n('goals'), n('matchPlayed')), 'goals', pg('goals')],
         ['Assists', n('assists')], ['Assists per game', per(n('assists'), n('matchPlayed')), 'assists', pg('assists')],
@@ -594,7 +593,28 @@
     } else {
       spot.appendChild(initials());
     }
-    if (about) spot.appendChild(el('div', 'small text-muted mt-2 text-center', about));
+    // under it, a small card about him: position, shirt, age, games and his average rating (with its label)
+    var facts = [['Position', p.position], ['Shirt', st.number ? '#' + st.number : null], ['Age', st.age || null],
+                 ['Games', n('matchPlayed')], ['Rating', st.rating || null]]
+      .filter(function (f) { return f[1] !== null && f[1] !== undefined && f[1] !== ''; });
+    if (facts.length) {
+      var ft = el('table', 'table table-sm small mb-0 mt-2 stats-table'), fb = el('tbody');
+      ft.setAttribute('data-facts', '');
+      ft.style.width = '150px';
+      facts.forEach(function (f) {
+        var tr = el('tr');
+        tr.appendChild(el('td', 'text-muted', f[0]));
+        var v = el('td', 'text-end fw-semibold text-nowrap', String(f[1]));
+        if (f[0] === 'Rating') {
+          var grade = statGrade('rating', parseFloat(st.rating), p.position);
+          if (grade) { var gb = el('span', 'badge ms-1 ' + grade.cls, grade.text); gb.title = grade.why; v.appendChild(gb); }
+        }
+        tr.appendChild(v);
+        fb.appendChild(tr);
+      });
+      ft.appendChild(fb);
+      spot.appendChild(ft);
+    }
     if (!thisMatch && any) grid.appendChild(spot);   // with tabs it sits beside them, on both (below)
     var filed = String(st.filedUnder || '').toLowerCase(), club = String(team || '').toLowerCase();
     var elsewhere = filed && club && filed.indexOf(club) < 0 && club.indexOf(filed) < 0;   // e.g. Cole Palmer under England
