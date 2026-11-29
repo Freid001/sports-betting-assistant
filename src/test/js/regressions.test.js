@@ -496,3 +496,10 @@ test('Settings: under Theme, the theme\'s three colours as tiles (Main, Dark, Li
   const frag = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'fragments.html'), 'utf8');
   assert.match(frag, /\.theme-swatch-bar \{/);
 });
+
+test('Settings: the Delete, Clear and Reset pop-ups are titled like their buttons', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
+  ['Delete Local Storage', 'Clear Data', 'Reset to Defaults'].forEach(function (t) {
+    assert.ok(html.indexOf('<h2 class="modal-title h5">' + t + '</h2>') >= 0, t);
+  });
+});
