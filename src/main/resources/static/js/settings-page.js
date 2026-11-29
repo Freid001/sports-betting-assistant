@@ -82,6 +82,10 @@
   }
   var keyInfo = {};   // each API's key details by name ('odds-api', 'goal-api'), for its ⓘ
 
+  /** Which button a key row shows: true Save (no key saved, or the box isn't the saved key), false Remove. */
+  function keyButton(set, saved, typed) {
+    return !set || typed.trim() !== saved;
+  }
   function keyRow(k) {
     var tr = el('tr');
     keyInfo[k.name] = k;
@@ -118,9 +122,16 @@
       '); a key that doesn\'t work isn\'t saved';
     var remove = el('button', 'btn btn-sm btn-outline-theme', 'Remove');
     remove.title = 'Removes this key';
-    remove.disabled = !k.set;
     var tdB = el('td', 'text-nowrap'); [save, remove].forEach(function (b) { tdB.appendChild(b); b.classList.add('ms-1'); });
     tr.appendChild(tdB);
+    // one button at a time: the saved key unchanged → Remove; none saved, or the box changed → Save
+    function buttons() {
+      var showSave = keyButton(k.set, k.key || '', input.value);
+      save.classList.toggle('d-none', !showSave);
+      remove.classList.toggle('d-none', showSave);
+    }
+    input.addEventListener('input', buttons);
+    buttons();
 
     function send(value) {
       return F.sendJson('/api/settings/keys/' + k.name, { key: value }).then(function (r) {

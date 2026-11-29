@@ -591,3 +591,13 @@ test('Settings: the System Registry box is as wide as the Database box (the Save
   assert.match(js, /var regTd = el\('td', 'w-100 pt-2'\);/);
   assert.match(js, /reg\.appendChild\(regTd\);\s*reg\.appendChild\(el\('td'\)\);/);
 });
+
+test('Settings: an API key row shows Save or Remove, not both (saved and unchanged: Remove; else Save)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  const src = js.slice(js.indexOf('function keyButton'), js.indexOf('function keyRow'));
+  const keyButton = new Function(src + '; return keyButton;')();
+  assert.strictEqual(keyButton(false, '', ''), true);             // nothing saved: Save
+  assert.strictEqual(keyButton(true, 'abc', 'abc'), false);       // saved, unchanged: Remove
+  assert.strictEqual(keyButton(true, 'abc', 'abcd'), true);       // changed: Save
+  assert.match(js, /remove\.classList\.toggle\('d-none', showSave\)/);
+});
