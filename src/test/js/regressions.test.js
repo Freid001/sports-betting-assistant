@@ -482,12 +482,13 @@ test('Settings: the Clear Data, Delete and Reset pop-ups use boxes and blocks li
   assert.match(modal('deleteData'), /id="deleteDataFile"/);
 });
 
-test('Settings: under Theme, the theme\'s three colours (Main, Dark, Light), following the theme picked', () => {
+test('Settings: under Theme, the theme\'s three colours as tiles (Main, Dark, Light), following the theme picked', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
-  const p = html.slice(html.indexOf('id="themePalette"'), html.indexOf('id="themePalette"') + 900);
-  assert.match(p, /background:var\(--theme\)"><\/span>Main/);
-  assert.match(p, /background:var\(--theme-hover\)"><\/span>Dark/);
-  assert.match(p, /background:color-mix\(in srgb, var\(--theme\) 55%, #fff\)"><\/span>Light/);
+  const p = html.slice(html.indexOf('id="themePalette"'), html.indexOf('id="themePalette"') + 1500);
+  assert.match(p, /style="background:var\(--theme\)"><\/div><div class="px-2 py-1"><div class="fw-semibold text-body">Main/);
+  assert.match(p, /style="background:var\(--theme-hover\)"><\/div><div class="px-2 py-1"><div class="fw-semibold text-body">Dark/);
+  assert.match(p, /color-mix\(in srgb, var\(--theme\) 55%, #fff\)"><\/div><div class="px-2 py-1"><div class="fw-semibold text-body">Light/);
+  assert.doesNotMatch(html, /The colour of the top bar, card headers and buttons\./);
   const frag = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'fragments.html'), 'utf8');
-  assert.match(frag, /\.theme-swatch \{/);
+  assert.match(frag, /\.theme-swatch-bar \{/);
 });
