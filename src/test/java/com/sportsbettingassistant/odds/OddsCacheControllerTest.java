@@ -41,6 +41,27 @@ class OddsCacheControllerTest {
     }
 
     @Test
+    void competitionsSwitchedOffInSettingsAreLeftOutOfEveryRefreshButStillListed() {
+        MockEnvironment env = new MockEnvironment().withProperty("football.tournaments[0]", "epl")
+                .withProperty("football.tournaments[1]", "fifa_world_cup");
+        OddsCacheService cache = new OddsCacheService(new OddsApiClient("k", api.url()), store, env);
+        var settings = new com.sportsbettingassistant.settings.SettingsService(store, null);
+        cache.setSettings(settings);
+        OddsCacheController c = new OddsCacheController(cache);
+        assertThat(c.tournaments()).containsExactly("soccer_epl", "soccer_fifa_world_cup");   // all on to start with
+
+        settings.setCompetitionsOff(java.util.List.of("soccer_fifa_world_cup"));
+        assertThat(c.tournaments()).containsExactly("soccer_epl");
+        assertThat(c.allTournaments()).hasSize(2);
+        assertThat(c.allTournaments().get(1)).containsEntry("key", "soccer_fifa_world_cup")
+                .containsEntry("name", "fifa_world_cup").containsEntry("on", false);
+        assertThat(c.allTournaments().get(0)).containsEntry("on", true);
+
+        settings.setCompetitionsOff(java.util.List.of());
+        assertThat(c.tournaments()).hasSize(2);
+    }
+
+    @Test
     void quotaReadsTheCreditHeaders() {
         api.answer("/sports", 200, "[]", Map.of("x-requests-remaining", "481", "x-requests-used", "19"));
         assertThat(controller.quota()).containsEntry("remaining", "481").containsEntry("used", "19").containsEntry("ok", true);

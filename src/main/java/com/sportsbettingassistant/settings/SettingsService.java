@@ -288,6 +288,18 @@ public class SettingsService {
         saveOn("live-odds", on);
     }
 
+    /**
+     * Competitions: the configured ones (football.tournaments, as API sport keys) switched off in Settings. Saved as
+     * the ones off, so a newly configured competition starts on.
+     */
+    public List<String> competitionsOff() {
+        return values("competitions-off");
+    }
+
+    public void setCompetitionsOff(List<String> off) {
+        saveValues("competitions-off", off);
+    }
+
     /** The bet windows there are, in match order. */
     public static final List<String> BET_WINDOWS = List.of("30", "HT", "60", "80");
 

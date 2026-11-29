@@ -81,8 +81,20 @@ public class OddsCacheService {
         return sportKey.startsWith(FOOTBALL_API_PREFIX) ? sportKey.substring(FOOTBALL_API_PREFIX.length()) : sportKey;
     }
 
-    /** The configured football tournaments as API sport keys (football.tournaments). */
+    /**
+     * My football tournaments as API sport keys: the configured ones (football.tournaments) less any switched off in
+     * Settings' Competitions. Refresh Odds, Refresh Matches and the Football page all go by these.
+     */
     public List<String> tournaments() {
+        if (settings == null) {
+            return tournaments;
+        }
+        List<String> off = settings.competitionsOff();
+        return off.isEmpty() ? tournaments : tournaments.stream().filter(t -> !off.contains(t)).toList();
+    }
+
+    /** Every configured tournament (football.tournaments), on or off in Settings. */
+    public List<String> allTournaments() {
         return tournaments;
     }
 

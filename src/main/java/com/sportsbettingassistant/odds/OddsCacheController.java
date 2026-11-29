@@ -93,10 +93,18 @@ public class OddsCacheController {
         return cache.cachedSports();
     }
 
-    /** The configured tournament list. */
+    /** My tournament list (the configured ones less those switched off in Settings). */
     @GetMapping("/tournaments")
     public List<String> tournaments() {
         return cache.tournaments();
+    }
+
+    /** Every configured tournament and whether it's on (Settings' Competitions). */
+    @GetMapping("/tournaments/all")
+    public List<java.util.Map<String, Object>> allTournaments() {
+        List<String> on = cache.tournaments();
+        return cache.allTournaments().stream().map(k -> java.util.Map.<String, Object>of(
+                "key", k, "name", OddsCacheService.footballName(k), "on", on.contains(k))).toList();
     }
 
     /** Refresh every configured tournament that has fixtures. Costs markets x 1 credit per active tournament. */

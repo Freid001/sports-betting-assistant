@@ -290,8 +290,10 @@
                  // saved fixtures and favourites, for the Cost row (no API calls)
                  F.loadAll().then(function (d) { return d.matches; }).catch(function () { return []; }),
                  Favourites.load().catch(function () { return []; }),
-                 F.getJson('/api/settings').catch(function () { return {}; })]).then(function (r) {
-      var book = r[0], offered = r[1] || {}, opts = r[2], matches = r[3], favs = r[4];
+                 F.getJson('/api/settings').catch(function () { return {}; }),
+                 F.getJson('/api/odds/cache/tournaments/all').catch(function () { return []; })]).then(function (r) {
+      var book = r[0], offered = r[1] || {}, opts = r[2], matches = r[3], favs = r[4], comps = r[6] || [];
+      competitions = comps.filter(function (c) { return c.on; }).length;   // Before kick-off: 2 credits each
       window.ODDS_ON = (r[5] || {}).odds !== false;   // the Bookmaker's Off
       var soon = matches.filter(function (m) {
         var t = new Date(m.commence_time).getTime();
@@ -436,6 +438,26 @@
         }));
       var bookNote = el('div', 'text-muted small mt-1');
       bookCell.appendChild(bookNote);
+
+      // Competitions: which of the configured ones to include (Refresh Matches, Refresh Odds and the Football page
+      // go by these); pick any
+      var compCell = row(tb, 'Competitions');
+      var compGroup = el('div', 'd-flex flex-wrap gap-1');
+      compGroup.id = 'competitions';
+      comps.forEach(function (c) {
+        var input = el('input', 'btn-check');
+        input.type = 'checkbox'; input.id = 'comp-' + c.key; input.checked = c.on;
+        input.addEventListener('change', function () {
+          var off = comps.filter(function (k) { return !$('comp-' + k.key).checked; }).map(function (k) { return k.key; });
+          F.sendJson('/api/settings/competitions?off=' + encodeURIComponent(off.join(','))).then(loadRefresh)
+            .catch(function (e) { notify(e.message, 'danger'); });
+        });
+        var label = el('label', 'btn btn-sm btn-outline-theme', F.title(c.name));
+        label.htmlFor = input.id;
+        compGroup.append(input, label);
+      });
+      compCell.appendChild(compGroup);
+      compCell.appendChild(el('div', 'text-muted small mt-1', 'The competitions Refresh Matches and Refresh Odds fetch. Pick any.'));
 
       // Extra Markets: which matches get them (its own row), then every tick box together
       var extraCell = row(tb, 'Extra Markets');

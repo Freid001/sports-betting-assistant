@@ -232,6 +232,15 @@ public class SettingsController {
         return Json.ok(Map.of("betWindows", settings.betWindows()));
     }
 
+    /** Competitions switched off (API sport keys, comma-separated; empty: all on). */
+    @PostMapping("/api/settings/competitions")
+    @ResponseBody
+    public ResponseEntity<String> competitions(@RequestParam(defaultValue = "") String off) {
+        List<String> list = off.isBlank() ? List.of() : List.of(off.split(","));
+        settings.setCompetitionsOff(list);
+        return Json.ok(Map.of("off", settings.competitionsOff()));
+    }
+
     @PostMapping("/api/settings/refresh")
     @ResponseBody
     public ResponseEntity<String> refresh(@RequestBody String body) {

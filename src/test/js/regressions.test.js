@@ -274,3 +274,11 @@ test('Settings: Edit favourites sits on the note line under the chips, not at th
   assert.match(js, /btn btn-link btn-sm p-0 align-baseline link-secondary/);   // grey, like the note, not blue
   assert.doesNotMatch(js, /chips\.appendChild\(addFav\)/);
 });
+
+test('Settings: a Competitions row (pick any) above Extra Markets and Favourite Teams, saved as the ones off', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  const at = function (n) { return js.indexOf("row(tb, '" + n + "')"); };
+  assert.ok(at('Competitions') > at('Bookmaker') && at('Competitions') < at('Extra Markets') && at('Extra Markets') < at('Favourite Teams'));
+  assert.match(js, /\/api\/settings\/competitions\?off=/);
+  assert.match(js, /\/api\/odds\/cache\/tournaments\/all/);
+});
