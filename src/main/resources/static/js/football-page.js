@@ -392,7 +392,7 @@
     var parts = [{ title: 'Teams', text: 'Fetches the teams in each competition, once a season.', cost: '1 call per competition' },
        { title: 'Squads', text: 'Fetches each upcoming team\'s player stats.', cost: '1 call per team' },
        { title: 'Fixtures', text: 'Fetches the fixtures in each competition for the next 30 days.', cost: '1 call per competition' },
-       { title: 'Match Results', text: 'Fetches match results, league tables and top scorers.', cost: '3 calls per competition' }];
+       { title: 'Results', text: 'Fetches match results, league tables and top scorers.', cost: '3 calls per competition' }];
     confirmRefresh('Refresh Matches',
       null,
       parts,

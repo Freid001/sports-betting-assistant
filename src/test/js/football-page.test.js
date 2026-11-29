@@ -85,11 +85,11 @@ test('Refresh Matches pop-up: the GOAL API usage box and each box\'s calls, adde
   assert.equal(boxes.length, 4);
   // name, what it fetches, its cost; Squads include the missing players; nothing to untick
   // the cost beside the name (like Settings' Extra Markets), then what it fetches
-  // in order: Teams, Squads, Fixtures, Match Results (an estimate without the teams/fixtures split: 1 each per competition)
+  // in order: Teams, Squads, Fixtures, Results (an estimate without the teams/fixtures split: 1 each per competition)
   assert.equal(boxes[0], 'Teams6 callsFetches the teams in each competition, once a season.');
   assert.equal(boxes[1], "Squads2 callsFetches each upcoming team's player stats.");
   assert.equal(boxes[2], 'Fixtures6 callsFetches the fixtures in each competition for the next 30 days.');
-  assert.match(boxes[3], /^Match Results11 calls/);
+  assert.match(boxes[3], /^Results11 calls/);
   assert.equal($(w, 'confirmBody').querySelectorAll('input[type=checkbox]').length, 0, 'everything is needed: no tick boxes');
   assert.equal($(w, 'confirmFoot').textContent, '', 'no note by the buttons');
 });
@@ -104,7 +104,7 @@ test('Refresh Matches pop-up after Clear Data: squads and players are estimated'
   await settle();
   const boxes = $(w, 'confirmBody').querySelectorAll('.border').map(b => b.textContent);
   // nothing known yet: the most each can cost
-  assert.match(boxes[3], /^Match ResultsUp to 18 calls/);
+  assert.match(boxes[3], /^ResultsUp to 18 calls/);
   assert.match(boxes[1], /^SquadsUp to 100 calls/, '80 squads + 20 missing players');
   assert.match($(w, 'confirmStatus').textContent, /Maximum cost: 130 calls/);
 });
