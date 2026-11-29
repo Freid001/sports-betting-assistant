@@ -479,7 +479,7 @@ test('Settings: the Clear Data, Delete and Reset pop-ups just repeat the page\'s
   assert.match(modal('deleteData'), /<li class="fw-semibold">This can't be undone!<\/li>/);
   assert.match(modal('deleteData'), /id="deleteDataConfirm"/);
   assert.doesNotMatch(modal('clearData'), /border rounded/);
-  assert.match(html, /<button type="button" class="btn btn-danger" id="deleteDataOk" disabled>Delete local storage<\/button>/);
+  assert.match(html, /<button type="button" class="btn btn-danger" id="deleteDataOk" disabled>Delete Local Storage<\/button>/);
   // Cloud Backup: just "Coming later"
   const i = html.indexOf('id="storageCloud"');
   assert.match(html.slice(i, i + 120), /<span class="text-muted">Coming later<\/span>/);
@@ -502,4 +502,11 @@ test('Settings: the Delete, Clear and Reset pop-ups are titled like their button
   ['Delete Local Storage', 'Clear Data', 'Reset to Defaults'].forEach(function (t) {
     assert.ok(html.indexOf('<h2 class="modal-title h5">' + t + '</h2>') >= 0, t);
   });
+});
+
+test('Settings: the pop-ups\' buttons say the same as the page\'s (Delete Local Storage, Clear Data, Reset to Defaults)', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
+  assert.match(html, /id="deleteDataOk" disabled>Delete Local Storage<\/button>/);
+  assert.match(html, /id="clearDataOk">Clear Data<\/button>/);
+  assert.match(html, /id="resetSettingsOk">Reset to Defaults<\/button>/);
 });
