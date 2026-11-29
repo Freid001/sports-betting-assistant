@@ -601,10 +601,18 @@ window.Live = (function () {
 
   function statsTable(rows, ev) {
     var table = el('table', 'table table-sm align-middle mb-2 stats-table');
+    // the two team columns the same width, so the stat names sit in the middle whatever the names' lengths
+    table.style.tableLayout = 'fixed';
     var thead = el('thead'), hr = el('tr', 'text-muted');
-    hr.appendChild(el('th', 'text-start text-nowrap', namesOf(ev)[0]));
+    var side = function (cls, name) {
+      var th = el('th', cls + ' text-truncate', name);
+      th.style.width = '30%';
+      th.title = name;
+      return th;
+    };
+    hr.appendChild(side('text-start', namesOf(ev)[0]));
     hr.appendChild(el('th', 'text-center', ''));
-    hr.appendChild(el('th', 'text-end text-nowrap', namesOf(ev)[1]));
+    hr.appendChild(side('text-end', namesOf(ev)[1]));
     thead.appendChild(hr); table.appendChild(thead);
     var tb = el('tbody');
     (rows || []).forEach(function (r) {
