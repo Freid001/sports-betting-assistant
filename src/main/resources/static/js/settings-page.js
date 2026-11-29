@@ -293,6 +293,7 @@
                  F.getJson('/api/settings').catch(function () { return {}; }),
                  F.getJson('/api/odds/cache/tournaments/all').catch(function () { return []; })]).then(function (r) {
       var book = r[0], offered = r[1] || {}, opts = r[2], matches = r[3], favs = r[4], compList = Array.isArray(r[6]) ? r[6] : [];   // (an older server: no list)
+      matchesRefresh();   // Refresh Matches' calls follow the competitions on
       if (compList.length) competitions = compList.filter(function (c) { return c.on; }).length;   // Before kick-off: 2 credits each
       window.ODDS_ON = (r[5] || {}).odds !== false;   // the Bookmaker's Off
       var soon = matches.filter(function (m) {
@@ -556,6 +557,27 @@
     return total + ' credit' + (total === 1 ? '' : 's');
   }
 
+  /**
+   * Refresh Matches' GOAL API calls, as the Football page's pop-up works them out (teams, squads, fixtures, results):
+   * "Up to " where it's the most it can be. Null until known (or an older server).
+   */
+  var matchesCalls = null;
+  function matchesRefresh() {
+    F.getJson('/api/football/stats/estimate').then(function (est) {
+      matchesCalls = matchesRefreshText(est);
+      liveUsage();
+    }).catch(function () {});
+  }
+  function matchesRefreshText(est) {
+    if (!est || est.statsCalls === undefined) return null;
+    var teams = est.teamsCalls !== undefined ? est.teamsCalls : est.competitions;
+    var fixtures = est.fixturesCalls !== undefined ? est.fixturesCalls : est.competitions;
+    var squads = (est.squads || 0) + (est.players || 0), results = est.statsCalls;
+    var n = teams + fixtures + squads + results;
+    var most = (est.resultsMax && results > 0) || (est.squadsMax && squads > 0);
+    return (most ? 'up to ' : '') + n + ' call' + (n === 1 ? '' : 's');
+  }
+
   /** The Match Result tile: 2 credits per competition switched on, e.g. "· 10 credits" for 5. */
   function matchMarketsNote() {
     return competitions ? '· ' + 2 * competitions + ' credits' : '· 2 credits per competition';
@@ -619,6 +641,7 @@
         ['Per bet window', pl(odds, 'credit')],
         ['Per match', pl(oddsTotal, 'credit'), true]]),
       api('GOAL API', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
+        ['Per matches refresh', matchesCalls || '–'],   // Refresh Matches (the Football page)
         ['Per data refresh', pl(perRefresh, 'call')],
         ['Per event', m ? '1 call (goal, card, sub etc.)' : '0 calls'],
         ['Per match', 'about ' + pl(perMatch, 'call'), true]]));

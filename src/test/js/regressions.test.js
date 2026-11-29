@@ -348,3 +348,13 @@ test('Settings: Per odds refresh and Per bet window rows, just the credits (no b
   assert.match(js, /\['Per odds refresh', beforeKickOff\(/);
   assert.doesNotMatch(js, /' match result \+ '/);
 });
+
+test('Settings: GOAL API has a Per matches refresh row: Refresh Matches\' calls, worked out like the Football page', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /\['Per matches refresh', matchesCalls \|\| '–'\]/);
+  const src = js.slice(js.indexOf('function matchesRefreshText'), js.indexOf('/** The Match Result tile'));
+  const text = new Function(src + '; return matchesRefreshText;')();
+  assert.strictEqual(text({ teamsCalls: 0, fixturesCalls: 5, squads: 10, players: 2, statsCalls: 15 }), '32 calls');
+  assert.strictEqual(text({ teamsCalls: 6, fixturesCalls: 6, squads: 4, players: 0, statsCalls: 20, resultsMax: true }), 'up to 36 calls');
+  assert.strictEqual(text(null), null);
+});
