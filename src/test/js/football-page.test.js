@@ -84,7 +84,7 @@ test('Refresh Matches pop-up: the GOAL API usage box and each box\'s calls, adde
   const boxes = $(w, 'confirmBody').querySelectorAll('.border').map(b => b.textContent);
   assert.equal(boxes.length, 3);
   // tick tiles like Settings' Extra Markets: name, its cost, then what it is; Squads include the missing players
-  assert.match(boxes[0], /^Upcoming Matches12 calls/);
+  assert.equal(boxes[0], 'Upcoming Matches12 callsFetch the fixtures for the next 30 days, for all 6 competitions.');
   assert.match(boxes[1], /^Results11 calls/);
   assert.match(boxes[2], /^Squads2 calls/);
   const box = (k) => $(w, 'confirmBody').querySelector('[data-part="' + k + '"]');

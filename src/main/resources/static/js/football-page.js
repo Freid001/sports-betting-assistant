@@ -405,7 +405,7 @@
       F.usageBox($('confirmStatus'), Object.assign({}, usage, { cost: cost, costText: costText(cost) }));
     };
     var tick = function (key) { return function (on) { choice[key] = on; redraw(); }; };
-    var parts = [{ key: 'matches', always: true, title: 'Upcoming Matches', text: 'Fetch the fixtures for the next 30 days.', cost: '2 calls per competition' },
+    var parts = [{ key: 'matches', always: true, title: 'Upcoming Matches', text: 'Fetch the fixtures for the next 30 days, for all your competitions.', cost: '2 calls per competition' },
        { key: 'results', always: true, title: 'Results',
          text: 'Fetch FT game scores, the league table and top scorers.', cost: '3 calls per competition' },
        { key: 'squads', checked: choice.squads, onChange: tick('squads'), title: 'Squads',
@@ -432,6 +432,7 @@
               // squads include the top scorers missing from them (looked up one by one)
               calls = { matches: 2 * est.competitions, results: est.statsCalls, squads: est.squads + est.players };
               parts[0].costEl.textContent = pl(calls.matches, 'call');
+              parts[0].textEl.textContent = 'Fetch the fixtures for the next 30 days, for all ' + est.competitions + ' competitions.';
               // a number that's the most it can be (not known until it runs) says "Up to", and the bar "Maximum cost"
               var resultsMax = est.resultsMax !== undefined ? est.resultsMax : !est.gamesKnown;
               var squadsMax = est.squadsMax !== undefined ? est.squadsMax : !est.gamesKnown;
