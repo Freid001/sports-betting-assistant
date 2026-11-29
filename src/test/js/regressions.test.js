@@ -368,8 +368,14 @@ test('Settings: the API usage rows read cost first ("12 credits per match result
   assert.match(js, /\+ ' per match result refresh'\]/);
   assert.match(js, /\[pl\(preMatchScope === 'off' \? 0 : pre \* preMatchFavGames, 'credit'\) \+ ' per extra markets refresh'\]/);
   assert.match(js, /\[pl\(odds, 'credit'\) \+ ' per bet window' \+ \(oddsTotal \? ' \(' \+ oddsTotal \+ ' per match\)' : ''\), true\]/);
-  assert.match(js, /\[pl\(perRefresh, 'call'\) \+ ' per data refresh' \+ \(m \? ' \+ 1 call per event \(about ' \+ perMatch \+ ' per match\)' : ''\), true\]/);
+  assert.match(js, /\[pl\(perRefresh, 'call'\) \+ ' per data refresh' \+ \(m \? ' \+ 1 per event \(about ' \+ perMatch \+ ' per match\)' : ''\), true\]/);
   assert.doesNotMatch(js, /\['Per /);
   assert.match(js, /api\('The Odds API Usage'/);
   assert.match(js, /api\('GOAL API Usage'/);
+});
+
+test('Settings: the Live Odds note is short like the others ("· 5 credits per bet window"; off: "· 0 credits")', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.doesNotMatch(js, /Odds API credits? per refresh/);
+  assert.match(js, /' credit' \+\s*\(perWindow === 1 \? '' : 's'\) \+ ' per bet window'/);
 });

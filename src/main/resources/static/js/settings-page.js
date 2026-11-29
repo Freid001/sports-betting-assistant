@@ -383,13 +383,13 @@
         oddsSplit = [result.cb.checked ? 1 : 0, ticked.length, mainLine];
         liveUsage();
         $('liveOddsNote').textContent = !oddsOn()
-          ? 'No in-play odds while the bookmaker is off · 0 Odds API credits per refresh'
+          ? 'No in-play odds while the bookmaker is off · 0 credits'   // like the other notes: what it does · its cost
           : !liveRefreshNow
-          ? 'No bookmaker\'s in-play odds while data refresh is off · 0 Odds API credits per refresh'
+          ? 'No in-play odds while data refresh is off · 0 credits'
           : window.LIVE_ODDS === false
-          ? 'No bookmaker\'s in-play odds · 0 Odds API credits per refresh'
-          : 'Refreshes the bookmaker\'s in-play odds during each bet window · ' + perWindow + ' Odds API credit' +
-            (perWindow === 1 ? '' : 's') + ' per refresh · ' + windows * perWindow + ' per match';
+          ? 'No in-play odds · 0 credits'
+          : 'Refreshes the bookmaker\'s in-play odds at each bet window · ' + perWindow + ' credit' +
+            (perWindow === 1 ? '' : 's') + ' per bet window';
       }
       var costCell = null;
 
@@ -648,7 +648,7 @@
         [(matchesCalls ? matchesCalls[2] : '–') + ' per fixtures refresh'],
         [(matchesCalls ? matchesCalls[3] : '–') + ' per results refresh'],
         // the live refresh's calls, 1 more for each goal, card or sub, and a followed match's total in brackets
-        [pl(perRefresh, 'call') + ' per data refresh' + (m ? ' + 1 call per event (about ' + perMatch + ' per match)' : ''), true]],
+        [pl(perRefresh, 'call') + ' per data refresh' + (m ? ' + 1 per event (about ' + perMatch + ' per match)' : ''), true]],
         matchesPer(perMatch, (limits || {}).goal, 'a day')));
     // under each key's usage bar: how many more followed matches what's left covers (and how many the whole allowance)
     drawBar('odds-api', actual.odds, many(oddsTotal, (limits || {}).odds, 'a month', actual.odds, 'this month'));
