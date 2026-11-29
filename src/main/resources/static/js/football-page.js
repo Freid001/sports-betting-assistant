@@ -390,7 +390,7 @@
   // when a game has finished, squads every 3 days for teams playing soon), so there's nothing to untick
   $('refreshStats').addEventListener('click', function () {
     var parts = [{ title: 'Teams', text: 'Fetches the teams in each competition, once a season.', cost: '1 call per competition' },
-       { title: 'Squads', text: 'Fetches each upcoming team\'s player season stats.', cost: '1 call per team' },
+       { title: 'Squads', text: 'Fetches each upcoming team\'s player stats.', cost: '1 call per team' },
        { title: 'Fixtures', text: 'Fetches the fixtures in each competition for the next 30 days.', cost: '1 call per competition' },
        { title: 'Match Results', text: 'Fetches match results, league tables and top scorers.', cost: '3 calls per competition' }];
     confirmRefresh('Refresh Matches',
