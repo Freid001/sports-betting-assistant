@@ -107,8 +107,6 @@
     var group = el('div', 'input-group input-group-sm');
     group.appendChild(input); group.appendChild(show);
     var tdIn = el('td', 'w-100'); tdIn.appendChild(group);
-    // how much of the plan is used (filled in by usage() below)
-    var used = el('div', 'mt-2'); used.id = 'usage-' + k.name; tdIn.appendChild(used);
     tr.appendChild(tdIn);
 
     var save = el('button', 'btn btn-sm btn-theme', 'Save');
@@ -218,7 +216,7 @@
    * its free sports list) and GOAL API's calls today (the app's last count: no call). Read again every minute.
    */
   var actual = { odds: null, goal: null };
-  /** The usage bar under a key (API Keys tab). */
+  /** The usage bar at the bottom of each API's usage box (General tab: The Odds API Usage, GOAL API Usage). */
   function drawBar(name, now, more) {
     var box = $('usage-' + name);
     if (box) bar(box, now ? now.used : null, now ? now.limit : 0, now ? now.text : null, more || null);
@@ -593,7 +591,7 @@
     var perMatch = !m ? 0 : Math.round((110 / m + 95 / m + 2 + 17 + 1 + (talk ? 95 / m + 1 : 0)) / 10) * 10;
     // one API: its name and Low / Medium / High, then a small table: what each thing costs, per match, and how many
     // matches the allowance covers (and how many more what's left of it covers)
-    function api(name, level, rows, matches) {
+    function api(name, level, rows, matches, barId) {
       var col = el('div', 'col-md-6');
       var d = el('div', 'border rounded px-2 py-1 h-100 d-flex flex-column');   // a box, like the Extra Markets tiles
       col.appendChild(d);
@@ -619,6 +617,9 @@
       });
       t.appendChild(tb);
       d.appendChild(t);
+      // at the bottom: how much of the plan is used, and how many more matches that leaves (drawBar fills it in)
+      var used = el('div', 'mt-auto pt-2 api-bar'); used.id = 'usage-' + barId;
+      d.appendChild(used);
       return col;
     }
     var pl = function (n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); };
@@ -640,7 +641,7 @@
         [(competitions ? pl(2 * competitions, 'credit') : '2 credits per competition,') + ' per match result refresh'],
         [pl(preMatchScope === 'off' ? 0 : pre * preMatchFavGames, 'credit') + ' per extra markets refresh'],
         [pl(odds, 'credit') + ' per bet window' + (oddsTotal ? ' (' + oddsTotal + ' per match)' : ''), true]],
-        oddsOn() ? matchesPer(oddsTotal, (limits || {}).odds, 'a month') : null),
+        oddsOn() ? matchesPer(oddsTotal, (limits || {}).odds, 'a month') : null, 'odds-api'),
       api('GOAL API Usage', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
         // Refresh Matches (the Football page): its four parts, as in its pop-up
         [(matchesCalls ? matchesCalls[0] : '–') + ' per teams refresh'],
@@ -649,11 +650,11 @@
         [(matchesCalls ? matchesCalls[3] : '–') + ' per results refresh'],
         // the live refresh's calls, 1 more for each goal, card or sub, and a followed match's total in brackets
         [pl(perRefresh, 'call') + ' per data refresh' + (m ? ' + 1 per event (about ' + perMatch + ' per match)' : ''), true]],
-        matchesPer(perMatch, (limits || {}).goal, 'a day')));
+        matchesPer(perMatch, (limits || {}).goal, 'a day'), 'goal-api'));
     // under each key's usage bar: how many more followed matches what's left covers (and how many the whole allowance)
+    box.replaceChildren(grid);   // (first: the bars go in its boxes)
     drawBar('odds-api', actual.odds, many(oddsTotal, (limits || {}).odds, 'a month', actual.odds, 'this month'));
-    drawBar('goal-api', actual.goal, many(perMatch, (limits || {}).goal, 'a day', actual.goal, 'today'));
-    box.replaceChildren(grid);   // (what a followed match is predicted to use; the same on every tab)
+    drawBar('goal-api', actual.goal, many(perMatch, (limits || {}).goal, 'a day', actual.goal, 'today'));   // (what a followed match is predicted to use; the same on every tab)
   }
 
   /**

@@ -379,3 +379,11 @@ test('Settings: the Live Odds note is short like the others ("· 5 credits per b
   assert.doesNotMatch(js, /Odds API credits? per refresh/);
   assert.match(js, /' credit' \+\s*\(perWindow === 1 \? '' : 's'\) \+ ' per bet window'/);
 });
+
+test('Settings: each API\'s usage bar is at the bottom of its usage box (not under its key)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /var used = el\('div', 'mt-auto pt-2 api-bar'\); used\.id = 'usage-' \+ barId;/);
+  assert.doesNotMatch(js, /used\.id = 'usage-' \+ k\.name/);
+  // the boxes are on the page before their bars are drawn
+  assert.ok(js.indexOf('box.replaceChildren(grid);') < js.indexOf("drawBar('odds-api', actual.odds, many("));
+});
