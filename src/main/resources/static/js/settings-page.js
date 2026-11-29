@@ -425,23 +425,6 @@
       var table = el('table', 'table table-sm align-top mb-0'), tb = el('tbody');
       table.appendChild(tb);
 
-      var bookCell = row(tb, 'Bookmaker');
-      // Off: no odds are fetched at all (no Odds API credits); the bookmaker picked before is kept for when it's back
-      bookCell.appendChild(toggle('bookmaker',
-        Object.keys(offered).map(function (k) { return [k, F.bookmakerName(k)]; }).concat([['off', 'Off']]),
-        oddsOn() ? book : 'off',
-        function (v) {
-          var wasOn = oddsOn();
-          window.ODDS_ON = v !== 'off';
-          if (v !== 'off') { book = v; F.setBookmaker(v); }
-          if (wasOn !== oddsOn()) {
-            F.sendJson('/api/settings/odds?on=' + oddsOn()).catch(function (e) { notify(e.message, 'danger'); });
-          }
-          update(); oddsButtons(); windowButtons(); liveUsage();
-        }));
-      var bookNote = el('div', 'text-muted small mt-1');
-      bookCell.appendChild(bookNote);
-
       // Competitions: which of the configured ones to include (Refresh Matches, Refresh Odds and the Football page
       // go by these); pick any
       var compCell = row(tb, 'Competitions');
@@ -462,6 +445,23 @@
       if (!compList.length) compGroup.appendChild(el('span', 'text-muted small', 'Restart the app to pick competitions.'));
       compCell.appendChild(compGroup);
       compCell.appendChild(el('div', 'text-muted small mt-1', 'The competitions Refresh Matches and Refresh Odds fetch.'));
+
+      var bookCell = row(tb, 'Bookmaker');
+      // Off: no odds are fetched at all (no Odds API credits); the bookmaker picked before is kept for when it's back
+      bookCell.appendChild(toggle('bookmaker',
+        Object.keys(offered).map(function (k) { return [k, F.bookmakerName(k)]; }).concat([['off', 'Off']]),
+        oddsOn() ? book : 'off',
+        function (v) {
+          var wasOn = oddsOn();
+          window.ODDS_ON = v !== 'off';
+          if (v !== 'off') { book = v; F.setBookmaker(v); }
+          if (wasOn !== oddsOn()) {
+            F.sendJson('/api/settings/odds?on=' + oddsOn()).catch(function (e) { notify(e.message, 'danger'); });
+          }
+          update(); oddsButtons(); windowButtons(); liveUsage();
+        }));
+      var bookNote = el('div', 'text-muted small mt-1');
+      bookCell.appendChild(bookNote);
 
       // Extra Markets: which matches get them (its own row), then every tick box together
       var extraCell = row(tb, 'Extra Markets');
@@ -615,7 +615,7 @@
         tr.appendChild(el('td', 'ps-0 py-0 text-nowrap', r[0]));
         var v = el('td', 'py-0 w-100' + (r[2] ? ' fw-semibold text-body' : ''), r[1]);
         tr.appendChild(v);
-        // the Per match row (the bold one): Low / Medium / High Usage on its right
+        // the row with the per match total (the bold one): Low / Medium / High Usage on its right
         if (r[2] && level) {
           var cell = el('td', 'pe-0 py-0 text-end text-nowrap');
           var b = el('span', 'badge ' + level[1], level[0]);
@@ -647,9 +647,8 @@
         // "67 credits (10 match results + 57 favourites' extra markets)": 2 per competition, plus each ticked extra
         // market for each favourite team's upcoming match; just "10 credits (match results)" without extras
         ['Per odds refresh', beforeKickOff(competitions, preMatchScope !== 'off' && preMatchFavGames ? pre * preMatchFavGames : 0)],
-        // one bet window: "5 credits" (Per match has all of them)
-        ['Per bet window', pl(odds, 'credit')],
-        ['Per match', pl(oddsTotal, 'credit'), true]], oddsOn() ? matchesPer(oddsTotal, (limits || {}).odds, 'a month') : null),
+        // one bet window, and a followed match's total in brackets: "5 credits (23 per match)"
+        ['Per bet window', pl(odds, 'credit') + (oddsTotal ? ' (' + oddsTotal + ' per match)' : ''), true]], oddsOn() ? matchesPer(oddsTotal, (limits || {}).odds, 'a month') : null),
       api('GOAL API', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
         // Refresh Matches (the Football page): its four parts, as in its pop-up
         ['Per teams refresh', matchesCalls ? matchesCalls[0] : '–'],
@@ -657,8 +656,8 @@
         ['Per fixtures refresh', matchesCalls ? matchesCalls[2] : '–'],
         ['Per results refresh', matchesCalls ? matchesCalls[3] : '–'],
         // one line: the refresh's calls, and 1 more for each goal, card or sub it finds
-        ['Per data refresh', pl(perRefresh, 'call') + (m ? ' + 1 call per event (goal, card, sub etc.)' : '')],
-        ['Per match', 'about ' + pl(perMatch, 'call'), true]], matchesPer(perMatch, (limits || {}).goal, 'a day')));
+        // and a followed match's total in brackets: "2 calls + 1 call per event (about 230 per match)"
+        ['Per data refresh', pl(perRefresh, 'call') + (m ? ' + 1 call per event (about ' + perMatch + ' per match)' : ''), true]], matchesPer(perMatch, (limits || {}).goal, 'a day')));
     // under each key's usage bar: how many more followed matches what's left covers (and how many the whole allowance)
     drawBar('odds-api', actual.odds, many(oddsTotal, (limits || {}).odds, 'a month', actual.odds, 'this month'));
     drawBar('goal-api', actual.goal, many(perMatch, (limits || {}).goal, 'a day', actual.goal, 'today'));

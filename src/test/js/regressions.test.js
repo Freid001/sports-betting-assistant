@@ -277,10 +277,10 @@ test('Settings: Edit favourites sits on the note line under the chips, not at th
   assert.doesNotMatch(js, /chips\.appendChild\(addFav\)/);
 });
 
-test('Settings: a Competitions row (pick any) above Extra Markets and Favourite Teams, saved as the ones off', () => {
+test('Settings: a Competitions row (pick any) first, above Bookmaker, saved as the ones off', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   const at = function (n) { return js.indexOf("row(tb, '" + n + "')"); };
-  assert.ok(at('Competitions') > at('Bookmaker') && at('Competitions') < at('Extra Markets') && at('Extra Markets') < at('Favourite Teams'));
+  assert.ok(at('Competitions') < at('Bookmaker') && at('Bookmaker') < at('Extra Markets') && at('Extra Markets') < at('Favourite Teams'));
   assert.match(js, /\/api\/settings\/competitions\?off=/);
   assert.match(js, /\/api\/odds\/cache\/tournaments\/all/);
 });
@@ -344,7 +344,7 @@ test('Settings: no "Pick any." in the notes', () => {
 
 test('Settings: Per odds refresh and Per bet window rows, just the credits (no breakdown)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /\['Per bet window', pl\(odds, 'credit'\)\]/);
+  assert.match(js, /\['Per bet window', pl\(odds, 'credit'\) \+/);
   assert.match(js, /\['Per odds refresh', beforeKickOff\(/);
   assert.doesNotMatch(js, /' match result \+ '/);
 });
@@ -386,6 +386,13 @@ test('Settings: the API boxes\' badge says Low / Medium / High Usage (not just "
 
 test('Settings: Per data refresh and Per event are one line ("3 calls + 1 call per event (goal, card, sub etc.)")', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /\['Per data refresh', pl\(perRefresh, 'call'\) \+ \(m \? ' \+ 1 call per event \(goal, card, sub etc\.\)' : ''\)\]/);
+  assert.match(js, /\['Per data refresh', pl\(perRefresh, 'call'\) \+ \(m \? ' \+ 1 call per event \(about ' \+ perMatch \+ ' per match\)' : ''\), true\]/);
   assert.doesNotMatch(js, /\['Per event'/);
+});
+
+test('Settings: no separate Per match rows: the match total is in brackets on Per bet window / Per data refresh', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.doesNotMatch(js, /\['Per match', 'about '/);
+  assert.doesNotMatch(js, /\['Per match', pl\(oddsTotal/);
+  assert.match(js, /' \(' \+ oddsTotal \+ ' per match\)'/);
 });
