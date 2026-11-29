@@ -689,8 +689,8 @@
     return ' (about ' + n + ' match' + (n === 1 ? '' : 'es') + ' ' + per + ')';
   }
   function usageLevel(perMatch, allowance, low, mid, per, unit) {
-    // nothing while following games, but the refresh buttons (Refresh Matches / Refresh Odds) still use some
-    if (!perMatch) return ['No Live Usage', 'text-bg-secondary', 'Nothing used while following games (the refreshes above still use some)'];
+    // nothing while following games (the refresh buttons still use some): Low Usage
+    if (!perMatch) return ['Low Usage', 'text-bg-success', 'Nothing used while following games (the refreshes above still use some)'];
     if (!allowance) return null;
     var matches = Math.floor(allowance / perMatch);
     var tip = 'About ' + matches + ' followed match' + (matches === 1 ? '' : 'es') + ' ' + per + ' on your ' +
