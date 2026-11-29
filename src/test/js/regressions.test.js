@@ -545,7 +545,7 @@ test('Settings: Storage\'s first row is Registry: green ✓ Registered or red �
   const src = js.slice(js.indexOf('function storageState'), js.indexOf('function drawStorage'));
   const storageState = new Function(src + '; return storageState;')();
   assert.deepStrictEqual(storageState(true), ['text-success', '✓']);
-  assert.deepStrictEqual(storageState(false), ['text-danger', '✗ Not registered']);
+  assert.deepStrictEqual(storageState(false), ['text-danger', '✗']);
   // "System Registry" (from the server), with its key / file under the tick
   assert.match(js, /el\('td', 'text-nowrap fw-semibold pt-2', st\.registry \|\| 'Registry'\)/);
   // one line: ✓ then just the app's part of the key (the whole key on hover)
@@ -553,7 +553,9 @@ test('Settings: Storage\'s first row is Registry: green ✓ Registered or red �
   const shortKey = new Function(src2 + '; return shortKey;')();
   assert.strictEqual(shortKey('HKEY_CURRENT_USER\\Software\\JavaSoft\\Prefs\\freid001\\sportsbettingassistant'), 'freid001\\sportsbettingassistant');
   assert.strictEqual(shortKey('~/.java/.userPrefs/freid001/sportsbettingassistant/prefs.xml'), 'freid001/sportsbettingassistant');
-  assert.match(js, /keyEl\.title = st\.registryKey;/);
+  // in a box that can't be edited, like the Database path, the tick before it
+  assert.match(js, /keyBox\.type = 'text'; keyBox\.disabled = true;/);
+  assert.match(js, /keyBox\.placeholder = 'Not registered';/);
   assert.ok(js.indexOf("st.registry || 'Registry'") < js.indexOf("'Database'"));
 });
 
@@ -584,4 +586,11 @@ test('Settings: the Clear / Delete / Reset blocks use the whole width (no empty 
   assert.doesNotMatch(js, /r\.appendChild\(el\('td'\)\);   \/\/ \(no name/);
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
   assert.match(html, /<td class="w-100 pt-2 px-0" colspan="2">/);
+});
+
+test('Settings: the block buttons turn a little lighter on hover (not near-black)', () => {
+  const frag = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'fragments.html'), 'utf8');
+  assert.match(frag, /--bs-btn-hover-bg:color-mix\(in srgb, var\(--bs-info-text-emphasis\) 80%, #fff\)/);
+  assert.match(frag, /--bs-btn-hover-bg:color-mix\(in srgb, var\(--bs-danger-text-emphasis\) 80%, #fff\)/);
+  assert.doesNotMatch(frag, /#03343e|#3a0e12/);
 });

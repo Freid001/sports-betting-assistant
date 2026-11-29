@@ -61,13 +61,14 @@
       .site-bar { z-index:1030; box-shadow:0 2px 6px rgba(0,0,0,.15); }
       /* Match pages, while a followed game is live: under a live card's heading, fills up until its next refresh */
       .theme-swatch-bar { height:.75rem; }
-      /* a button inside an info / danger block: filled with the block's own text colour (Bootstrap's *-text-emphasis) */
+      /* a button inside an info / danger block: filled with the block's own text colour (Bootstrap's *-text-emphasis);
+         pointed at, a little lighter (like the theme buttons) */
       .btn-info-emphasis { --bs-btn-color:#fff; --bs-btn-bg:var(--bs-info-text-emphasis); --bs-btn-border-color:var(--bs-info-text-emphasis);
-                           --bs-btn-hover-color:#fff; --bs-btn-hover-bg:#03343e; --bs-btn-hover-border-color:#03343e;
-                           --bs-btn-active-color:#fff; --bs-btn-active-bg:#03343e; --bs-btn-active-border-color:#03343e; }
+                           --bs-btn-hover-color:#fff; --bs-btn-hover-bg:color-mix(in srgb, var(--bs-info-text-emphasis) 80%, #fff); --bs-btn-hover-border-color:color-mix(in srgb, var(--bs-info-text-emphasis) 80%, #fff);
+                           --bs-btn-active-color:#fff; --bs-btn-active-bg:color-mix(in srgb, var(--bs-info-text-emphasis) 80%, #fff); --bs-btn-active-border-color:color-mix(in srgb, var(--bs-info-text-emphasis) 80%, #fff); }
       .btn-danger-emphasis { --bs-btn-color:#fff; --bs-btn-bg:var(--bs-danger-text-emphasis); --bs-btn-border-color:var(--bs-danger-text-emphasis);
-                             --bs-btn-hover-color:#fff; --bs-btn-hover-bg:#3a0e12; --bs-btn-hover-border-color:#3a0e12;
-                             --bs-btn-active-color:#fff; --bs-btn-active-bg:#3a0e12; --bs-btn-active-border-color:#3a0e12;
+                             --bs-btn-hover-color:#fff; --bs-btn-hover-bg:color-mix(in srgb, var(--bs-danger-text-emphasis) 80%, #fff); --bs-btn-hover-border-color:color-mix(in srgb, var(--bs-danger-text-emphasis) 80%, #fff);
+                             --bs-btn-active-color:#fff; --bs-btn-active-bg:color-mix(in srgb, var(--bs-danger-text-emphasis) 80%, #fff); --bs-btn-active-border-color:color-mix(in srgb, var(--bs-danger-text-emphasis) 80%, #fff);
                              --bs-btn-disabled-color:#fff; --bs-btn-disabled-bg:var(--bs-danger-text-emphasis); --bs-btn-disabled-border-color:var(--bs-danger-text-emphasis); }   /* Settings' theme tiles: a strip of the colour */
       .card-refresh-bar { height:3px; background:rgba(var(--theme-rgb),.12); cursor:help; }
       .card-refresh-bar > div { height:100%; width:0; background:color-mix(in srgb, var(--theme) 55%, #fff); transition:width .5s linear; }   /* a lighter shade of the theme's colour, so it stands out */

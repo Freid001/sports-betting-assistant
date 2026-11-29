@@ -911,7 +911,7 @@
    */
   /** Storage's Registry row: [text class, text] (the database's location remembered on this computer, or not). */
   function storageState(chosen) {
-    return chosen ? ['text-success', '✓'] : ['text-danger', '✗ Not registered'];
+    return chosen ? ['text-success', '✓'] : ['text-danger', '✗'];
   }
   /** The app's own part of the key or file: "…\\Prefs\\freid001\\sportsbettingassistant" → "freid001\\sportsbettingassistant". */
   function shortKey(k) {
@@ -937,14 +937,16 @@
     reg.appendChild(el('td', 'text-nowrap fw-semibold pt-2', st.registry || 'Registry'));
     var regTd = el('td', 'pt-2');
     regTd.setAttribute('colspan', '2');
-    // one line: the tick, then (registered) just the app's own part of the key, the whole key on hover
-    var stateEl = el('span', 'fw-semibold storage-state ' + state[0], state[1]);
-    regTd.appendChild(stateEl);
-    if (st.chosen && st.registryKey) {
-      var keyEl = el('span', 'text-muted ms-2', shortKey(st.registryKey));
-      keyEl.title = st.registryKey;
-      regTd.appendChild(keyEl);
-    }
+    // like the Database row: the key in a box that can't be edited (fixed), with the tick (or cross) before it
+    var group = el('div', 'input-group input-group-sm');
+    var mark = el('span', 'input-group-text fw-semibold storage-state ' + state[0], state[1]);
+    var keyBox = el('input', 'form-control form-control-sm font-monospace');
+    keyBox.type = 'text'; keyBox.disabled = true;
+    keyBox.value = st.chosen && st.registryKey ? st.registryKey : '';
+    keyBox.placeholder = 'Not registered';
+    keyBox.title = st.registryKey || '';
+    group.append(mark, keyBox);
+    regTd.appendChild(group);
     reg.appendChild(regTd);
     tb.appendChild(reg);
     tr.appendChild(el('td', 'text-nowrap fw-semibold pt-2', 'Database'));
