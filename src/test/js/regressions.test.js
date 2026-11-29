@@ -251,7 +251,7 @@ test('Settings: Home / Draw / Away is always ticked and greyed (no "0 credits" f
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.doesNotMatch(js, /Match result off: no odds for the game/);
   assert.doesNotMatch(js, /!preMatchBasic \? '0 credits'/);
-  assert.match(js, /'Always fetched: who wins[^']*', true\);\s*result\.note\.textContent = '· 2 credits';\s*result\.cb\.disabled = true;/);
+  assert.match(js, /'Always fetched: who wins[^']*', true\);\s*result\.note\.textContent = matchMarketsNote\(\);\s*result\.cb\.disabled = true;/);
   assert.doesNotMatch(js, /result\.cb\.disabled = !oddsOn\(\)/);
 });
 
@@ -292,10 +292,9 @@ test('Settings: Competitions copes with no list from the server (not "comps.forE
   assert.doesNotMatch(js, /comps\.forEach/);
 });
 
-test('Settings: the Markets tiles just say "· 2 credits" (Home / Draw / Away) and "· 1 credit" (each extra)', () => {
+test('Settings: each extra market tile just says "· 1 credit"', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.match(js, /x\.note\.textContent = ok \? '· 1 credit' : /);
-  assert.doesNotMatch(js, /'· 2 credits per competition'/);
   assert.doesNotMatch(js, /1 credit per match' \+ \(live/);
 });
 
@@ -311,4 +310,12 @@ test('Settings: the Home / Draw / Away tile is called Match Markets (and the bet
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.match(js, /tick\('matchResult', 'Match Markets',/);
   assert.match(js, /' match market \+ '/);
+});
+
+test('Settings: the Match Markets tile says the total for the competitions on ("· 10 credits" for 5)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  const src = js.slice(js.indexOf('function matchMarketsNote'), js.indexOf('function liveUsage'));
+  const note = function (competitions) { return new Function('competitions', src + '; return matchMarketsNote();')(competitions); };
+  assert.strictEqual(note(5), '· 10 credits');
+  assert.strictEqual(note(null), '· 2 credits per competition');
 });

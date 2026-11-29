@@ -409,7 +409,7 @@
         result.cb.disabled = true;   // always on
         result.row.classList.toggle('opacity-50', !oddsOn());
         var live = window.LIVE_ODDS !== false;
-        result.note.textContent = '· 2 credits';   // (the Live Data card has the detail)
+        result.note.textContent = matchMarketsNote();   // 2 per competition: "· 10 credits" for 5
         var has = offered[book] || [], name = F.bookmakerName(book);
         rows.forEach(function (x) {
           var ok = has.indexOf(x.key) >= 0;
@@ -507,7 +507,7 @@
       // always ticked (greyed): the match odds everything else builds on; Bookmaker Off is the way to fetch nothing
       var result = tick('matchResult', 'Match Markets',
         'Always fetched: who wins, and the main over/under 2.5 goals line, for every match', true);
-      result.note.textContent = '· 2 credits';
+      result.note.textContent = matchMarketsNote();
       result.cb.disabled = true;
       result.row.style.cursor = 'default';
       var col1 = el('div', 'col'); col1.appendChild(result.row); grid.appendChild(col1);
@@ -553,6 +553,11 @@
     var results = 2 * comps, total = results + extras;
     return total + ' credit' + (total === 1 ? '' : 's') + ' (' + results + ' match market credits' +
       (extras ? ' + ' + extras + ' extra market credits' : '') + ')';
+  }
+
+  /** The Match Markets tile: 2 credits per competition switched on, e.g. "· 10 credits" for 5. */
+  function matchMarketsNote() {
+    return competitions ? '· ' + 2 * competitions + ' credits' : '· 2 credits per competition';
   }
 
   function liveUsage() {
