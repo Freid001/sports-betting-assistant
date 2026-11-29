@@ -442,3 +442,9 @@ test('Settings: the API ⓘ pop-up\'s Used for and Plans are boxes side by side,
   assert.match(js, /el\('div', 'border rounded px-2 py-1 h-100 small api-info-box'\)/);
   assert.match(js, /box\('Used for', info\.uses\);\s*box\('Plans', info\.plans, more\);/);
 });
+
+test('Settings: no API usage row is bold (the per match rows look like the rest)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /tr\.appendChild\(el\('td', 'ps-0 py-0 w-100', r\[0\]\)\);/);
+  assert.doesNotMatch(js, /r\[1\] \? ' fw-semibold text-body'/);
+});

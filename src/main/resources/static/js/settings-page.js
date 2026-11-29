@@ -620,8 +620,8 @@
       var t = el('table', 'table table-sm table-borderless mb-0 small'), tb = el('tbody');
       rows.forEach(function (r) {
         if (!r) return;
-        var tr = el('tr');   // [text, bold]
-        tr.appendChild(el('td', 'ps-0 py-0 w-100' + (r[1] ? ' fw-semibold text-body' : ''), r[0]));
+        var tr = el('tr');   // [text]: all rows alike (none bold)
+        tr.appendChild(el('td', 'ps-0 py-0 w-100', r[0]));
         tb.appendChild(tr);
       });
       t.appendChild(tb);
