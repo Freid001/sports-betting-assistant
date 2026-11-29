@@ -245,7 +245,7 @@ test('Settings: Home / Draw / Away is always ticked and greyed (no "0 credits" f
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.doesNotMatch(js, /Match result off: no odds for the game/);
   assert.doesNotMatch(js, /!preMatchBasic \? '0 credits'/);
-  assert.match(js, /'Always fetched: who wins[^']*', true\);\s*result\.note\.textContent = matchMarketsNote\(\);\s*result\.cb\.disabled = true;/);
+  assert.match(js, /'Who wins, and the main over\/under 2\.5 goals line, for every match', true\);\s*result\.note\.textContent = matchMarketsNote\(\);\s*result\.cb\.disabled = true;/);
   assert.doesNotMatch(js, /result\.cb\.disabled = !oddsOn\(\)/);
 });
 

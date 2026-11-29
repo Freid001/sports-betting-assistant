@@ -510,7 +510,7 @@
       // first, the match result: fetched for every match, whatever Extra Markets says
       // always ticked (greyed): the match odds everything else builds on; Bookmaker Off is the way to fetch nothing
       var result = tick('matchResult', 'Match Result',
-        'Always fetched: who wins, and the main over/under 2.5 goals line, for every match', true);
+        'Who wins, and the main over/under 2.5 goals line, for every match', true);
       result.note.textContent = matchMarketsNote();
       result.cb.disabled = true;
       result.row.style.cursor = 'default';
