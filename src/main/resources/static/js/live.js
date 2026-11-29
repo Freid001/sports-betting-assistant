@@ -601,18 +601,20 @@ window.Live = (function () {
 
   function statsTable(rows, ev) {
     var table = el('table', 'table table-sm align-middle mb-2 stats-table');
-    // the two team columns the same width, so the stat names sit in the middle whatever the names' lengths
+    // the two number columns the same width, so the stat names sit in the middle (with room for "Shots inside box"
+    // on one line); the team names in one header cell across the table, so a long name doesn't squeeze anything
     table.style.tableLayout = 'fixed';
+    var cols = el('colgroup');
+    ['22%', '56%', '22%'].forEach(function (wd) { var c = el('col'); c.style.width = wd; cols.appendChild(c); });
+    table.appendChild(cols);
     var thead = el('thead'), hr = el('tr', 'text-muted');
-    var side = function (cls, name) {
-      var th = el('th', cls + ' text-truncate', name);
-      th.style.width = '35%';
-      th.title = name;
-      return th;
-    };
-    hr.appendChild(side('text-start', namesOf(ev)[0]));
-    hr.appendChild(el('th', 'text-center', ''));
-    hr.appendChild(side('text-end', namesOf(ev)[1]));
+    var th = el('th');
+    th.colSpan = 3;
+    var names = el('div', 'd-flex justify-content-between gap-2');
+    names.appendChild(el('span', 'text-truncate', namesOf(ev)[0]));
+    names.appendChild(el('span', 'text-truncate text-end', namesOf(ev)[1]));
+    th.appendChild(names);
+    hr.appendChild(th);
     thead.appendChild(hr); table.appendChild(thead);
     var tb = el('tbody');
     (rows || []).forEach(function (r) {

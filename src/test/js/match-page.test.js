@@ -166,14 +166,23 @@ test('Prediction: a settled call is coloured all through, percentages and player
       assert.equal(a.style.color, 'inherit', d.textContent + ': its links take the line\'s colour');
     });
   });
-  // grouped in a reading order, each group headed: Score, Goals, Cards & fouls (the in-play lines with their kind)
-  const groups = $(w, 'prediction').querySelectorAll('[data-group]').map(g => g.textContent);
-  assert.deepEqual(groups.filter(g => ['Score', 'Goals', 'Cards & fouls'].includes(g)), groups, 'only these headings');
-  assert.equal(groups[0], 'Score');
+  // grouped in a reading order, each group a tab in the card's header: Score | Goals | Cards (in-play lines with their kind)
+  const tabs = $(w, 'predictionTabs').querySelectorAll('[data-tab]');
+  const names = tabs.map(t => t.textContent);
+  assert.deepEqual(names, ['Score', 'Goals', 'Cards'].filter(n => names.includes(n)), 'these, in this order (no card stats here: no Cards)');
+  assert.ok(names.length >= 2);
+  assert.ok(!$(w, 'predictionTabs').classList.contains('d-none'));
+  const shown = () => $(w, 'prediction').querySelectorAll('tbody').filter(b => !b.classList.contains('d-none')).map(b => b.getAttribute('data-group'));
+  assert.deepEqual(shown(), ['Score'], 'one group at a time, Score first');
+  tabs[1].click();
+  assert.deepEqual(shown(), ['Goals']);
+  assert.ok(tabs[1].classList.contains('active') && !tabs[0].classList.contains('active'));
+  assert.equal(w.store.predictionTab, 'Goals', 'remembered for next time');
+  tabs[0].click();
   // the 30' window's in-play lines sit in their group, not at the end; each group in its reading order
   const ORDER = ['HT Score', 'FT Score', 'Result', 'Goals', 'Both teams to score', 'Another goal', 'Next goal', 'Likely scorers',
-    'Most cards', 'Another yellow card', 'Likely booked', 'Most fouls'];
-  const labels = $(w, 'prediction').querySelectorAll('tr').filter(tr => !tr.querySelector('[data-group]'))
+    'Most fouls', 'Most cards', 'Another yellow card', 'Likely booked'];
+  const labels = $(w, 'prediction').querySelectorAll('tr')
     .map(tr => tr.children[0].childNodes[0].textContent).filter(l => ORDER.includes(l));
   assert.ok(labels.includes('Another goal'), 'the 30\' lines are there: ' + labels.join(', '));
   assert.deepEqual(labels, ORDER.filter(l => labels.includes(l)), 'in reading order');

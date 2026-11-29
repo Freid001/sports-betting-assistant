@@ -1121,7 +1121,6 @@
       if (note) card.appendChild(el('div', 'small text-muted', note));
     };
     if (point === 'PRE') {
-      tabs.classList.add('d-none');
       draw('Prediction · Pre-Match', pre.map(function (r) { return r.slice(); }), null);
       return;
     }
@@ -1148,12 +1147,10 @@
       own = rowsOf(function () { inPlayPrediction(a, liveView); });
     }
     if (point === 'FT') {
-      tabs.classList.add('d-none');
       draw('Prediction · FT', merged, null);
       return;
     }
     var name = point === 'LIVE' ? (liveView.label || 'LIVE') : periodName(point);
-    tabs.classList.add('d-none');   // (no Rest of game tab: just what had been predicted going into the point)
     draw('Prediction · ' + name, merged, null);
   }
 
@@ -1492,7 +1489,7 @@
     // in groups, in a reading order (the in-play lines go with their kind, not at the end): the score, goals, cards
     var GROUPS = [['Score', ['HT Score', 'FT Score', 'Result']],
                   ['Goals', ['Goals', 'Both teams to score', 'Another goal', 'Next goal', 'Likely scorers']],
-                  ['Cards & fouls', ['Most cards', 'Another yellow card', 'Likely booked', 'Most fouls']]];
+                  ['Cards & fouls', ['Most fouls', 'Most cards', 'Another yellow card', 'Likely booked']]];
     var groupOf = function (r) {
       for (var g = 0; g < GROUPS.length; g++) {
         var i = GROUPS[g][1].indexOf(r[0]);
@@ -1503,18 +1500,16 @@
     rows = rows.map(function (r, n) { return { r: r, k: groupOf(r), n: n }; })
       .sort(function (a, b) { return a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.n - b.n; })
       .map(function (x) { return x.r; });
-    var shownGroup = -1;
+    // each group its own part of the table, shown by its tab in the card's header (Score | Goals | Cards, like the
+    // Live Match card's Stats | Timeline)
+    var shownGroup = -1, bodies = [];
     rows.forEach(function (r) {
       var g = groupOf(r)[0];
-      if (g !== shownGroup && g < GROUPS.length) {   // the group's heading
+      if (g !== shownGroup) {
         shownGroup = g;
-        var hr = el('tr');
-        // styled like the Live Match card's own headings (e.g. "Shots on target (shots)"): bold and centred
-        var hd = el('td', 'section-label border-0 pb-1' + (tb.childNodes.length ? ' pt-3' : ' pt-1'), GROUPS[g][0]);
-        hd.colSpan = 2;
-        hd.setAttribute('data-group', GROUPS[g][0]);
-        hr.appendChild(hd);
-        tb.appendChild(hr);
+        tb = el('tbody');
+        tb.setAttribute('data-group', g < GROUPS.length ? GROUPS[g][0] : 'Other');
+        bodies.push(tb);
       }
       var tr = el('tr');
       var lab = el('td', 'text-muted text-nowrap align-top', r[0]);
@@ -1561,8 +1556,39 @@
       tr.appendChild(v);
       tb.appendChild(tr);
     });
-    t.appendChild(tb);
+    bodies.forEach(function (body) { t.appendChild(body); });
     card.appendChild(t);
+    predictionTabs(bodies);
+  }
+
+  /** The tab picked last (remembered in this browser): Score, Goals or Cards. */
+  var TAB_NAMES = { 'Cards & fouls': 'Cards' };
+  function predictionTabs(bodies) {
+    var tabs = $('predictionTabs');
+    if (!tabs) return;
+    var names = bodies.map(function (b) { return b.getAttribute('data-group'); });
+    var picked = null;
+    try { picked = localStorage.getItem('predictionTab'); } catch (e) { /* not remembered */ }
+    if (names.indexOf(picked) < 0) picked = names[0];
+    var show = function (name) {
+      picked = name;
+      bodies.forEach(function (b) { b.classList.toggle('d-none', b.getAttribute('data-group') !== name); });
+      tabs.querySelectorAll('[data-tab]').forEach(function (x) { x.classList.toggle('active', x.getAttribute('data-tab') === name); });
+    };
+    tabs.replaceChildren();
+    names.forEach(function (name) {
+      var li = el('li', 'nav-item'), b = el('button', 'nav-link py-0 px-2', TAB_NAMES[name] || name);
+      b.type = 'button';
+      b.setAttribute('data-tab', name);
+      b.addEventListener('click', function () {
+        show(name);
+        try { localStorage.setItem('predictionTab', name); } catch (e) { /* not remembered */ }
+      });
+      li.appendChild(b);
+      tabs.appendChild(li);
+    });
+    tabs.classList.toggle('d-none', names.length < 2);
+    show(picked);
   }
 
   /**
