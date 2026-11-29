@@ -457,11 +457,11 @@ test('Settings: Storage\'s delete is a solid red Delete Local Storage button, it
 
 test('Settings: Clear Data\'s note is a blue block, Delete Local Storage\'s a red one (normal size, no ⚠)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /A backup copy of the database is made first\.', 'alert alert-info px-3 py-2'\)/);
-  assert.match(js, /actionRow\(del, 'Deletes everything,/);
+  assert.match(js, /'Clears matches, odds and stats\. Keeps your API keys, settings and favourites\. Backs up first\.',\s*'alert alert-info px-3 py-2'\)/);
+  assert.match(js, /actionRow\(del, 'Deletes everything, including your API keys\. This can\\'t be undone\.'/);
   assert.match(js, /el\('div', cls \? cls \+ ' mb-2' : 'small mb-1 text-muted', note\)/);
   // padded like the other blocks (the key state's "✓ Your API Key Is Valid")
-  assert.match(js, /'This can\\'t be undone\.', 'alert alert-danger px-3 py-2'\)/);
+  assert.match(js, /This can\\'t be undone\.', 'alert alert-danger px-3 py-2'\)/);
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
   assert.match(html, /<div class="alert alert-info px-3 py-2 mb-2">Puts every setting back to the defaults\./);
 });

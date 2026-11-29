@@ -969,10 +969,9 @@
       r.appendChild(td);
       tb.appendChild(r);
     }
-    actionRow(clear, 'Empties the matches, teams, odds, stats, live match data and prediction log. Keeps your ' +
-      'API keys, settings and favourite teams. A backup copy of the database is made first.', 'alert alert-info px-3 py-2');
-    actionRow(del, 'Deletes everything, including your API keys and settings, and starts again from setup. ' +
-      'This can\'t be undone.', 'alert alert-danger px-3 py-2');   // in a red block
+    actionRow(clear, 'Clears matches, odds and stats. Keeps your API keys, settings and favourites. Backs up first.',
+      'alert alert-info px-3 py-2');
+    actionRow(del, 'Deletes everything, including your API keys. This can\'t be undone.', 'alert alert-danger px-3 py-2');   // in a red block
     t.appendChild(tb);
     box.appendChild(t);
 
