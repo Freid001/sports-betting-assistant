@@ -355,15 +355,17 @@
     var mins = function (list) { return list.map(function (e) { return e.minute; }).join(', '); };
     var rows = [];
     // [what, the number or minute, a note under it]
-    rows.push(['Goals', goals.length, mins(goals)]);   // always, 0 too
-    if (assists.length) rows.push(['Assists', assists.length, mins(assists)]);
-    if (shooter) {
-      var shots = num(shooter.shots), target = num(shooter.onTarget);
-      rows.push(['Shots', shots]);
-      rows.push(['On target', target]);
-      rows.push(['Off target', Math.max(0, shots - target)]);
-    }
-    cards.forEach(function (e) { rows.push([e.kind === 'red' ? 'Red card' : e.info === 'Second yellow' ? 'Second yellow' : 'Yellow card', e.minute]); });
+    // every stat, 0 too; shots from the stats call (everyone with a shot is saved, so not listed is none)
+    var shots = shooter ? num(shooter.shots) : 0, target = shooter ? num(shooter.onTarget) : 0;
+    var yellows = cards.filter(function (e) { return e.kind === 'yellow'; });
+    var reds = cards.filter(function (e) { return e.kind === 'red'; });
+    rows.push(['Goals', goals.length, mins(goals)]);
+    rows.push(['Assists', assists.length, mins(assists)]);
+    rows.push(['Shots', shots]);
+    rows.push(['On target', target]);
+    rows.push(['Off target', Math.max(0, shots - target)]);
+    rows.push(['Yellow cards', yellows.length, mins(yellows)]);
+    rows.push(['Red cards', reds.length, reds.map(function (e) { return e.minute + (e.info === 'Second yellow' ? ' (2nd yellow)' : ''); }).join(', ')]);
     on.forEach(function (e) { rows.push(['Came on', e.minute, e.info || '']); });
     off.forEach(function (e) { rows.push(['Went off', e.minute, e.player ? 'for ' + e.player : '']); });
     // his lines in the Commentary card (its moments and the feeds' goals, cards and subs), in match order
@@ -372,23 +374,23 @@
       return l.side && (his(l.player, l.side) || subOff(l));
     }) : [];
     var box = el('div', 'mb-2');
-    var grid = el('div', 'row g-2');
-    box.appendChild(grid);
-    // each stat a small box, like the Football page's pop-ups: the number big, what it is under it
+    // each stat a small box, like the Football page's pop-ups: the number big, what it is under it; all the same
+    // width, in one row where there's room
+    var strip = el('div', 'mb-2');
+    strip.style.display = 'grid';
+    strip.style.gap = '.5rem';
+    strip.style.gridTemplateColumns = 'repeat(auto-fill, minmax(5.5rem, 1fr))';   // a narrow window: the same size, wrapped
+    box.appendChild(strip);
     rows.forEach(function (r) {
-      var col = el('div', 'col-4 col-md-3 col-lg-2');
-      var tile = el('div', 'border rounded px-2 py-1 h-100 text-center');
+      var tile = el('div', 'border rounded px-2 py-1 text-center');
       tile.setAttribute('data-stat', r[0]);
       tile.appendChild(el('div', 'fs-5 fw-semibold lh-sm', String(r[1])));
       tile.appendChild(el('div', 'small text-muted', r[0]));
       if (r[2]) tile.appendChild(el('div', 'small text-muted text-truncate', r[2]));   // the minutes, who for
-      col.appendChild(tile);
-      grid.appendChild(col);
+      strip.appendChild(tile);
     });
     if (moments.length) {
-      var mc = el('div', 'col-12');
       var mb = el('div', 'border rounded px-2 py-1');
-      mc.appendChild(mb);
       mb.appendChild(el('div', 'small fw-semibold mb-1', 'Commentary moments'));
       var list = el('div', 'small');
       list.style.maxHeight = '11rem';
@@ -406,7 +408,7 @@
       });
       mb.appendChild(list);
       mb.appendChild(el('div', 'small text-muted mt-1', 'GOAL API\'s commentary only names some moments, so this isn\'t everything he did.'));
-      grid.appendChild(mc);
+      box.appendChild(mb);
     }
     return box;
   }
@@ -519,8 +521,6 @@
     if (!any) season.appendChild(el('div', 'text-muted', elsewhere
       ? 'GOAL API lists him under ' + st.filedUnder + ', not ' + team + ', so it has no club season stats for him. His goals and assists are in Top Players.'
       : 'No stats for him yet this season.'));
-    else season.appendChild(el('div', 'small text-muted mt-1', 'Labels compare him with a typical top-flight ' +
-      (pos ? pos.toLowerCase() : 'player') + ' (per game, 3+ games). With only a few games a label leans towards Average. Hover a label for the range.'));
     if (elsewhere && any) {
       season.appendChild(el('div', 'text-muted mt-2', 'GOAL API lists him under ' + st.filedUnder + ': these are the stats it has for him there.'));
     }

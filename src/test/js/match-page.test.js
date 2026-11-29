@@ -213,7 +213,7 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   assert.ok(seasonPane.classList.contains('d-none'), 'This season hidden at first');
   tabs[1].click();
   assert.ok(!seasonPane.classList.contains('d-none') && tabs[1].classList.contains('active') && !tabs[0].classList.contains('active'));
-  assert.ok(body.querySelector('[data-stat]').parentNode.parentNode.parentNode.classList.contains('d-none'), 'This match hidden');
+  assert.ok(body.querySelector('[data-stat]').parentNode.parentNode.classList.contains('d-none'), 'This match hidden');
   // his photo beside the tabs' content, so it stays on both
   const photo = body.querySelector('[data-photo]');
   assert.ok(photo && !photo.classList.contains('d-none'));
@@ -224,7 +224,8 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   assert.deepEqual(body.querySelectorAll('[data-section]').map(x => x.getAttribute('data-section')), ['Appearances', 'Attacking']);
   // the match stats as boxes: the number, what it is, a note
   const tiles = body.querySelectorAll('[data-stat]').map(r => r.textContent);
-  assert.deepEqual(tiles, ['1Goals31\'', '4Shots', '2On target', '2Off target', '55\'Yellow card', '70\'Went offfor C Brown']);
+  assert.deepEqual(tiles, ['1Goals31\'', '0Assists', '4Shots', '2On target', '2Off target', '1Yellow cards55\'', '0Red cards',
+    '70\'Went offfor C Brown'], 'every stat, 0 too');
   assert.ok(!tiles.some(r => /Attacks/.test(r)), 'no commentary counts: they\'d only be a sample');
   assert.match(body.textContent, /only names some moments, so this isn't everything he did/);
   // his lines in the Commentary card, his side only, with the feeds' goal, card and sub, in match order
@@ -232,5 +233,6 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   assert.doesNotMatch(body.textContent, /60'Attack/, 'their A Smith');
   // a player who didn't score still has his Goals box, at 0 (and his assist)
   $(w, 'commentary').querySelectorAll('a[data-player]').find(x => x.textContent === 'B Jones').click();
-  assert.deepEqual(body.querySelectorAll('[data-stat]').map(r => r.textContent), ['0Goals', '1Assists31\'']);
+  assert.deepEqual(body.querySelectorAll('[data-stat]').map(r => r.textContent),
+    ['0Goals', '1Assists31\'', '0Shots', '0On target', '0Off target', '0Yellow cards', '0Red cards']);
 });
