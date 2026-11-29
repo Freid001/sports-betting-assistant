@@ -88,7 +88,7 @@ test('Refresh Matches pop-up: the GOAL API usage box and each box\'s calls, adde
   // in order: Teams, Squads, Fixtures, Match Results (an estimate without the teams/fixtures split: 1 each per competition)
   assert.equal(boxes[0], 'Teams6 callsFetches the teams in each competition, once a season.');
   assert.equal(boxes[1], "Squads2 callsFetches each upcoming team's player season stats.");
-  assert.equal(boxes[2], 'Fixtures6 callsFetches the fixtures for the next 30 days, for all 6 competitions.');
+  assert.equal(boxes[2], 'Fixtures6 callsFetches the fixtures in each competition for the next 30 days.');
   assert.match(boxes[3], /^Match Results11 calls/);
   assert.equal($(w, 'confirmBody').querySelectorAll('input[type=checkbox]').length, 0, 'everything is needed: no tick boxes');
   assert.equal($(w, 'confirmFoot').textContent, '', 'no note by the buttons');
