@@ -1947,8 +1947,8 @@
   // Live Match's tabs: the bar and the footer note follow the tab shown
   document.querySelectorAll('#liveCard [data-bs-toggle="tab"]').forEach(function (tab) {
     tab.addEventListener('shown.bs.tab', function () {
-      var talk = tab.getAttribute('data-bs-target') === '#commentary';
-      $('liveNote').classList.toggle('d-none', talk);
+      var target = tab.getAttribute('data-bs-target'), talk = target === '#commentary';
+      $('liveNote').classList.toggle('d-none', target !== '#liveStats');   // (the BBC tab: no note)
       $('commentaryNote').classList.toggle('d-none', !talk);
       showBars();
     });
@@ -2061,26 +2061,40 @@
   // which predictions came true, as a reload would
   if (Live.onReplayed) Live.onReplayed(function () { showLive(); });
   /**
-   * "🎧 BBC Radio 5 Live" / "📺 BBC One" in the Live card's header when BBC has the game on the radio or TV: opens
-   * BBC Sport's live page for it in a new tab. Asked while the game is live (the server checks BBC a few times at
-   * most, and keeps what it found); at most once a minute from here.
+   * The Live card's BBC tab: whether BBC has the game on the radio or TV, and a button to its live page (BBC's player,
+   * in a new tab). Asked while the game is live (the server checks BBC a few times at most and keeps what it found);
+   * at most once a minute from here.
    */
   var bbcAskedAt = 0, bbcFound = null;
   function bbcButton(fx) {
-    var link = $('bbcLink');
-    if (!link) return;
+    var box = $('bbc');
+    if (!box) return;
     var show = function (c) {
-      if (!c || !c.url) return;
-      bbcFound = c;
-      link.href = c.url;
-      link.textContent = (c.kind === 'radio' ? '🎧 ' : '📺 ') + c.station;
-      link.title = (c.kind === 'radio' ? 'Listen' : 'Watch') + ' on ' + c.station + ': opens BBC Sport\'s live page in a new tab';
-      link.classList.remove('d-none');
+      c = c || {};
+      box.replaceChildren();
+      if (c.url) {
+        bbcFound = c;
+        var radio = c.kind === 'radio';
+        var a = el('a', 'btn btn-outline-theme', (radio ? '🎧 Listen live on ' : '📺 Watch live on ') + c.station);
+        a.id = 'bbcLink';
+        a.href = c.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        box.appendChild(el('div', 'mb-2', 'BBC has this game on ' + (radio ? 'the radio' : 'TV') + ':'));
+        box.appendChild(a);
+        box.appendChild(el('div', 'text-muted mt-2', 'Opens BBC Sport\'s live page for the game in a new tab, with BBC\'s player.'));
+      } else if (c.checks) {
+        box.appendChild(el('span', 'text-muted', c.done ? 'BBC doesn\'t have this game on the radio or TV.'
+          : 'BBC doesn\'t have this game on the radio or TV yet (checked ' + Live.agoText(Date.now() - new Date(c.checkedAt).getTime()) +
+            '; it can add commentary after kick-off, so it\'s checked again for a few minutes).'));
+      } else {
+        box.appendChild(el('span', 'text-muted', 'BBC\'s radio and TV coverage shows here once the game is live.'));
+      }
     };
     if (bbcFound) { show(bbcFound); return; }
     if (!Live.isLive(fx) || Date.now() - bbcAskedAt < 60000) return;
     bbcAskedAt = Date.now();
-    F.getJson('/api/football/live/match/' + encodeURIComponent(fx.id) + '/bbc').then(show).catch(function () { /* no button */ });
+    F.getJson('/api/football/live/match/' + encodeURIComponent(fx.id) + '/bbc').then(show).catch(function () { /* nothing to show */ });
   }
 
   function showLive() {

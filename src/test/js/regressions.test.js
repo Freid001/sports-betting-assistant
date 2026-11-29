@@ -13,11 +13,11 @@ const OPTS = { team: s => (s === 'home' ? 'Arsenal' : 'Man City'), photo: () => 
 
 // ---------------------------------------------------------------- the match page's layout (football-match.html)
 
-test('match page: the Live Match card has exactly two tabs, Stats and Timeline (not Commentary)', () => {
+test('match page: the Live card\'s tabs are Stats, Timeline and BBC (not Commentary)', () => {
   const html = template('football-match.html');
   const card = html.slice(html.indexOf('id="liveCard"'), html.indexOf('</ul>', html.indexOf('id="liveCard"')));
   const tabs = [...card.matchAll(/data-bs-toggle="tab"[^>]*>([^<]+)</g)].map(m => m[1].trim());
-  assert.deepEqual(tabs, ['Stats', 'Timeline']);
+  assert.deepEqual(tabs, ['Stats', 'Timeline', 'BBC']);
 });
 
 test('match page: the live card is called just "Live"', () => {

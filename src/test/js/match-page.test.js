@@ -10,13 +10,13 @@ const IDS = ['header', 'homeLogo', 'awayLogo', 'meta', 'teams', 'score', 'kickof
   'liveStats', 'liveNote', 'checklist', 'players', 'commentary', 'commentaryNote', 'form', 'stats', 'discipline', 'h2h',
   'topScorers', 'topFoulers', 'topDefenders', 'testLiveOdds', 'marketModal', 'marketModalBody', 'marketModalTitle',
   'playerModal', 'playerModalBody', 'playerModalTabs', 'playerModalSub', 'playerModalTitle', 'navStake', 'keyPlayers', 'valueCheck', 'timelineFilter'];
-const LIVE_CARD = '<div class="card" id="liveCard"><div class="card-header">Live<a class="d-none" id="bbcLink"></a>' +
+const LIVE_CARD = '<div class="card" id="liveCard"><div class="card-header">Live' +
   '<button class="nav-link active" data-bs-toggle="tab" data-bs-target="#liveStats">Stats</button>' +
   '<button class="nav-link" data-bs-toggle="tab" data-bs-target="#commentary">Timeline</button></div>' +
-  '<div id="liveStats"></div><div id="commentary"></div>' +
+  '<div id="liveStats"></div><div id="commentary"></div><div id="bbc"></div>' +
   '<div class="card-footer"><span id="liveNote"></span><span id="commentaryNote" class="d-none"></span></div></div>';
 const html = (id) => '<div id="page" data-match-id="' + id + '">' + LIVE_CARD +
-  IDS.filter(x => !['liveStats', 'commentary', 'liveNote', 'commentaryNote'].includes(x))
+  IDS.filter(x => !['liveStats', 'commentary', 'liveNote', 'commentaryNote', 'bbc'].includes(x))
     .map(x => '<div class="card"><div id="' + x + '"></div></div>').join('') + '</div>';
 
 const HOUR = 3600000;
@@ -302,7 +302,7 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
     'not listed, but his side\'s listed shots don\'t add up to its total: not known, not 0');
 });
 
-test('Live card: a BBC radio (or TV) button while the game is live and BBC has it; none otherwise', async () => {
+test('Live card: the BBC tab has the radio (or TV) button while the game is live and BBC has it; says so when not', async () => {
   const kickoff = new Date(Date.now() - 1 * HOUR).toISOString();
   const fixture = { id: 'g1', gameId: '191', eventId: null, home: 'Milton Keynes Dons', away: 'Notts County', tournament: 'england_league1',
     kickoff, status: 'LIVE', live: true, elapsed: '50', minute: '50', period: 'SECOND_HALF', homeScore: '0', awayScore: '0' };
@@ -315,13 +315,14 @@ test('Live card: a BBC radio (or TV) button while the game is live and BBC has i
   };
   const w = withHistory(16, false, routes);
   await settle(); await settle(); await settle();
-  const link = $(w, 'bbcLink');
-  assert.ok(!link.classList.contains('d-none'));
-  assert.equal(link.textContent, '🎧 BBC Radio 5 Live');
+  const link = $(w, 'bbc').querySelector('#bbcLink') || $(w, 'bbc').querySelector('a');
+  assert.ok(link, 'the button');
+  assert.equal(link.textContent, '🎧 Listen live on BBC Radio 5 Live');
   assert.equal(link.href, 'https://www.bbc.co.uk/sport/football/live/abc123');
-  assert.match(link.title, /^Listen on BBC Radio 5 Live/);
-  // BBC has nothing for it: no button
-  const none = withHistory(16, false, Object.assign({}, routes, { '/api/football/live/match/g1/bbc': {} }));
+  assert.equal(link.target, '_blank');
+  // checked, BBC has nothing (and has given up): it says so, no button
+  const none = withHistory(16, false, Object.assign({}, routes, { '/api/football/live/match/g1/bbc': { checks: 4, checkedAt: kickoff, done: true } }));
   await settle(); await settle(); await settle();
-  assert.ok($(none, 'bbcLink').classList.contains('d-none'));
+  assert.equal($(none, 'bbc').querySelector('a'), null);
+  assert.equal($(none, 'bbc').textContent, 'BBC doesn\'t have this game on the radio or TV.');
 });

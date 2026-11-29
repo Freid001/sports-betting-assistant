@@ -59,7 +59,8 @@ public class BbcCoverage {
     }
 
     /**
-     * The game's BBC coverage: {url, station, kind ("radio" / "tv")} once found, {} otherwise. Checks BBC only while
+     * The game's BBC coverage: {url, station, kind ("radio" / "tv")} once found; {checks, checkedAt, done} when checked
+     * and nothing found (yet); {} before any check. Checks BBC only while
      * the game is live (and not more than every 5 minutes, at most 4 times); else answers from what it has.
      */
     public synchronized Map<String, Object> coverage(String id, String home, String away, String kickoff, boolean live) {
@@ -76,6 +77,10 @@ public class BbcCoverage {
             out.put("url", SITE + s.page());
             out.put("station", s.station());
             out.put("kind", kind(s.station()));
+        } else if (s != null) {   // checked, nothing (yet): how many times, when, and whether it's given up
+            out.put("checks", s.checks());
+            out.put("checkedAt", s.at().toString());
+            out.put("done", s.checks() >= CHECKS);
         }
         return out;
     }

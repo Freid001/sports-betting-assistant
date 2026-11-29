@@ -58,7 +58,8 @@ class BbcCoverageTest {
         assertThat(bbc.coverage("g1", "Arsenal", "Manchester City", "2026-11-29T16:30:00Z", false)).isEmpty();
         assertThat(asked).as("not live (not being watched live): BBC isn't asked").isEmpty();
 
-        assertThat(bbc.coverage("g1", "Arsenal", "Manchester City", "2026-11-29T16:30:00Z", true)).isEmpty();
+        assertThat(bbc.coverage("g1", "Arsenal", "Manchester City", "2026-11-29T16:30:00Z", true))
+                .containsEntry("checks", 1).containsEntry("done", false).doesNotContainKey("url");
         assertThat(asked).hasSize(2);   // the fixtures page, then the game's page
         bbc.coverage("g1", "Arsenal", "Manchester City", "2026-11-29T16:30:00Z", true);
         assertThat(asked).as("asked again under 5 minutes later: not yet").hasSize(2);
@@ -81,10 +82,13 @@ class BbcCoverageTest {
         BbcCoverage bbc = new BbcCoverage(url -> { asked.add(url); return url.contains("scores-fixtures") ? FIXTURES : "<p>live text only</p>"; });
         Instant[] now = {Instant.parse("2026-11-29T16:35:00Z")};
         bbc.clock = () -> now[0];
+        Map<String, Object> last = null;
         for (int i = 0; i < 10; i++) {
-            assertThat(bbc.coverage("g1", "Arsenal", "Manchester City", "2026-11-29T16:30:00Z", true)).isEmpty();
+            last = bbc.coverage("g1", "Arsenal", "Manchester City", "2026-11-29T16:30:00Z", true);
+            assertThat(last).doesNotContainKey("url");
             now[0] = now[0].plus(Duration.ofMinutes(5));
         }
+        assertThat(last).containsEntry("checks", 4).containsEntry("done", true);
         assertThat(asked).as("the fixtures page once, the game's page 4 times").hasSize(5);
     }
 }
