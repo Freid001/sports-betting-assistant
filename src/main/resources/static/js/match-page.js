@@ -2082,7 +2082,6 @@
         a.rel = 'noopener noreferrer';
         box.appendChild(el('div', 'mb-2', 'BBC has this game on ' + (radio ? 'the radio' : 'TV') + ':'));
         box.appendChild(a);
-        box.appendChild(el('div', 'text-muted mt-2', 'Opens BBC Sport\'s live page for the game in a new tab, with BBC\'s player.'));
       } else if (c.checks) {
         box.appendChild(el('span', 'text-muted', c.done ? 'BBC doesn\'t have this game on the radio or TV.'
           : 'BBC doesn\'t have this game on the radio or TV yet (checked ' + Live.agoText(Date.now() - new Date(c.checkedAt).getTime()) +
