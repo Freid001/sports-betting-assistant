@@ -21,9 +21,9 @@ class HomeControllerTest {
         try (Store store = TempStore.in(tmp)) {
             SettingsService settings = new SettingsService(store, null);
             HomeController home = new HomeController(settings);
-            assertThat(home.index()).isEqualTo("redirect:/settings");   // no API keys yet
+            assertThat(home.index()).isEqualTo("redirect:/setup");   // no API keys yet
             settings.setApiKey("odds-api", "odds-key-1234");
-            assertThat(home.index()).isEqualTo("redirect:/settings");   // both are needed
+            assertThat(home.index()).isEqualTo("redirect:/setup");   // both are needed
             settings.setApiKey("goal-api", "goal-key-5678");
             assertThat(home.index()).isEqualTo("redirect:/football");
             assertThat(home.horseRacing()).isEqualTo("horse-racing");

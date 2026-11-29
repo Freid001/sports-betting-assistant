@@ -88,9 +88,16 @@ public class SettingsController {
         return Json.ok(out);
     }
 
+    /** Settings; a new install (not set up yet) gets the Setup page instead. */
     @GetMapping("/settings")
     public String page() {
-        return "settings";
+        return settings.ready() ? "settings" : "redirect:/setup";
+    }
+
+    /** Setup: a new install's three steps (General, Storage, API Keys); once set up, it's Settings. */
+    @GetMapping("/setup")
+    public String setup() {
+        return settings.ready() ? "redirect:/settings" : "setup";
     }
 
     @GetMapping("/api/settings")

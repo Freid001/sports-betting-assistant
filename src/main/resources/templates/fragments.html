@@ -255,7 +255,8 @@
                 <a class="nav-link" href="/football">Football</a>
                 <a class="nav-link" href="/horse-racing">Horse Racing</a>
             </th:block>
-            <a class="nav-link" href="/settings">Settings</a>
+            <!-- set up: Settings; a new install: Setup -->
+            <a class="nav-link" th:href="${ready != false} ? '/settings' : '/setup'" th:text="${ready != false} ? 'Settings' : 'Setup'">Settings</a>
         </div>
         <!-- Stake £ (right of the banner): pages that use it (Football list, match pages) put the input here -->
         <div id="navStake" class="ms-auto" th:classappend="${stakeBar == false} ? 'd-none'"></div>

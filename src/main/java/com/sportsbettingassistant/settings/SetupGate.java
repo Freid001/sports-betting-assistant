@@ -9,7 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * A new user (no API keys yet) gets the Settings page: the Bets, Football and Horse Racing pages need both keys,
+ * A new user (no API keys yet) gets the Setup page: the Bets, Football and Horse Racing pages need both keys,
  * so opening one of them goes to Settings until both are saved. The pages' data endpoints (/api/...) are left alone.
  */
 @Configuration
@@ -33,7 +33,7 @@ public class SetupGate implements WebMvcConfigurer, HandlerInterceptor {
         if (settings.ready()) {
             return true;
         }
-        response.sendRedirect("/settings");
+        response.sendRedirect("/setup");
         return false;
     }
 }

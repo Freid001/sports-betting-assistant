@@ -47,6 +47,16 @@ class SettingsControllerTest {
     }
 
     @Test
+    void aNewInstallGetsSetupAndOnceSetUpItsSettings() {
+        assertThat(controller.page()).isEqualTo("redirect:/setup");    // no keys yet
+        assertThat(controller.setup()).isEqualTo("setup");
+        settings.setApiKey("goal-api", "pasted-key-abcd");
+        settings.setApiKey("odds-api", "pasted-key-efgh");
+        assertThat(controller.page()).isEqualTo("settings");
+        assertThat(controller.setup()).isEqualTo("redirect:/settings");
+    }
+
+    @Test
     void resetPutsTheDefaultsBackAndKeepsTheKey() {
         controller.saveKey("goal-api", "{\"key\":\"good-key\"}");
         settings.setLiveRefreshMinutes(10);

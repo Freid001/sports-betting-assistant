@@ -601,3 +601,32 @@ test('Settings: an API key row shows Save or Remove, not both (saved and unchang
   assert.strictEqual(keyButton(true, 'abc', 'abcd'), true);       // changed: Save
   assert.match(js, /remove\.classList\.toggle\('d-none', showSave\)/);
 });
+
+test('Setup: three steps (General, Storage, API Keys) with Next / Back / Finish, using the Settings page\'s controls', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'setup.html'), 'utf8');
+  assert.match(html, /<h1 class="h3 mb-3">Setup<\/h1>/);
+  assert.match(html, /<div class="container pb-5">/);   // as wide as Settings (no narrower max-width)
+  const steps = ['1 · General', '2 · Storage', '3 · API Keys'];
+  steps.forEach(function (t) { assert.ok(html.indexOf('>' + t + '</div>') >= 0, t); });
+  assert.ok(html.indexOf('>1 · General</div>') < html.indexOf('>2 · Storage</div>') && html.indexOf('>2 · Storage</div>') < html.indexOf('>3 · API Keys</div>'));
+  ['id="themes"', 'id="stakeBar"', 'id="animations"', 'id="sounds"', 'id="storage"', 'id="keys"', 'id="setupStorageNext"', 'id="setupFinish"', 'id="apiInfo"']
+    .forEach(function (id) { assert.ok(html.indexOf(id) >= 0, id); });
+  assert.match(html, /window\.SETUP = true/);
+  assert.match(html, /\/js\/settings-page\.js[\s\S]*\/js\/setup-page\.js/);
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  // Settings-only parts are skipped on Setup (no Odds / Live Data, no Clear / Delete, no reload: Finish instead)
+  assert.match(js, /if \(!\$\('refreshBox'\)\) return;/);
+  assert.match(js, /if \(\$\('liveRefresh'\)\) F\.getJson/);
+  assert.match(js, /if \(!window\.SETUP\) actionRow\(clear/);
+  assert.match(js, /r\.ready && !wasReady && !window\.SETUP/);
+  assert.match(js, /if \(window\.SETUP\) name\.appendChild\(infoButton\(k\)\)/);
+  const nav = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'fragments.html'), 'utf8');
+  assert.match(nav, /\$\{ready != false\} \? 'Settings' : 'Setup'/);
+});
+
+test('Setup page script: Next (Storage) once a location is saved, Finish once both keys are, then Football', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'setup-page.js'), 'utf8');
+  assert.match(js, /\$\('setupStorageNext'\)\.disabled = !state\.chosen;/);
+  assert.match(js, /\$\('setupFinish'\)\.disabled = !state\.ready;/);
+  assert.match(js, /location\.href = '\/football'/);
+});

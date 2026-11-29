@@ -17,7 +17,7 @@ public class HomeController {
     /** The top menu does the navigating, so the home page goes straight to Football (Settings for a new user). */
     @GetMapping("/")
     public String index() {
-        return settings.ready() ? "redirect:/football" : "redirect:/settings";
+        return settings.ready() ? "redirect:/football" : "redirect:/setup";
     }
 
     /** Bets: every recommended bet across the upcoming games. */

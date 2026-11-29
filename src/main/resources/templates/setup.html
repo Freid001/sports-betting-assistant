@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: pageHead}"></head>
+<body>
+<nav th:replace="~{fragments :: navbar}"></nav>
+<!--
+  Setup page (/setup): a new install's three steps, one at a time, like the Settings page's cards (the same controls,
+  settings-page.js): 1 General (how it looks and sounds), 2 Storage (where the data's kept), 3 API Keys. Once both keys
+  and a location are saved it's done: Finish goes to Football, and from then on it's the Settings page.
+-->
+<div class="container pb-5">   <!-- as wide as the Settings page -->
+    <h1 class="h3 mb-3">Setup</h1>
+    <!-- the three steps: the current one filled, those done ticked -->
+    <div class="d-flex flex-wrap gap-2 mb-3" id="setupSteps">
+        <span class="badge rounded-pill setup-pill" data-step="1">1 · General</span>
+        <span class="badge rounded-pill setup-pill" data-step="2">2 · Storage</span>
+        <span class="badge rounded-pill setup-pill" data-step="3">3 · API Keys</span>
+    </div>
+
+    <div class="card shadow-sm mb-3 setup-step" data-step="1">
+        <div class="card-header py-2 fw-semibold">1 · General</div>
+        <div class="card-body small">
+            <p class="text-muted mb-2">How the app looks and sounds. You can change any of these later in Settings.</p>
+            <table class="table table-sm align-top mb-0"><tbody>
+                <tr>
+                    <td class="text-nowrap fw-semibold pt-2">Theme</td>
+                    <td class="w-100 pt-2"><div class="btn-group btn-group-sm flex-wrap" role="group" id="themes"><span class="text-muted">Loading…</span></div>
+                        <!-- the theme's colours as tiles, like the boxes elsewhere: a strip of the colour, its name and
+                             where it's used (they follow the theme picked straight away: CSS variables) -->
+                        <div class="row g-2 mt-1" id="themePalette" style="max-width:30rem">
+                            <div class="col-4"><div class="border rounded overflow-hidden h-100 small"><div class="theme-swatch-bar" style="background:var(--theme)"></div><div class="px-2 py-1"><div class="fw-semibold text-body">Main</div><div class="text-muted">Top bar, headers, buttons</div></div></div></div>
+                            <div class="col-4"><div class="border rounded overflow-hidden h-100 small"><div class="theme-swatch-bar" style="background:var(--theme-hover)"></div><div class="px-2 py-1"><div class="fw-semibold text-body">Hover</div><div class="text-muted">Buttons on hover</div></div></div></div>
+                            <div class="col-4"><div class="border rounded overflow-hidden h-100 small"><div class="theme-swatch-bar" style="background:color-mix(in srgb, var(--theme) 55%, #fff)"></div><div class="px-2 py-1"><div class="fw-semibold text-body">Light</div><div class="text-muted">Refresh bars</div></div></div></div>
+                        </div></td>
+                </tr>
+                <tr>
+                    <td class="text-nowrap fw-semibold pt-2">Stake Bar</td>
+                    <td class="w-100 pt-2"><div class="btn-group btn-group-sm" role="group" id="stakeBar"></div>
+                        <div class="text-muted small mt-1">Shows £ stake buttons in the top bar (on wide screens). Pick one to see what each bet would return.</div></td>
+                </tr>
+                <tr>
+                    <td class="text-nowrap fw-semibold pt-2">Animations</td>
+                    <td class="w-100 pt-2"><div class="btn-group btn-group-sm" role="group" id="animations"></div>
+                        <div class="text-muted small mt-1">The banners on a match page while it's being played: GOAL!, cards, penalties,
+                            kick-off, half time, full time and the note when a bet window's odds come in.</div></td>
+                </tr>
+                <tr>
+                    <td class="text-nowrap fw-semibold pt-2">Sounds</td>
+                    <td class="w-100 pt-2"><div class="btn-group btn-group-sm" role="group" id="sounds"></div>
+                        <div class="text-muted small mt-1">The crowd, the referee's whistle and the bet window chime on a match page.
+                            Your browser plays them once you've clicked on the page.</div></td>
+                </tr>
+                <tr>
+                    <td class="text-nowrap fw-semibold pt-2">Try them</td>
+                    <td class="w-100 pt-2"><div class="d-flex flex-wrap gap-2" id="alertTests"></div>
+                        <div class="text-muted small mt-1">Each button plays that alert here, with the settings above.</div></td>
+                </tr>
+            </tbody></table>
+        </div>
+        <div class="card-footer bg-transparent d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-theme" data-next>Next</button>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-3 setup-step d-none" data-step="2">
+        <div class="card-header py-2 fw-semibold">2 · Storage</div>
+        <div class="card-body small" id="storage"><span class="text-muted">Loading…</span></div>
+        <div class="card-footer bg-transparent d-flex justify-content-between gap-2">
+            <button type="button" class="btn btn-outline-theme" data-back>Back</button>
+            <button type="button" class="btn btn-theme" data-next id="setupStorageNext" disabled
+                    title="Save where to keep your data first">Next</button>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-3 setup-step d-none" data-step="3">
+        <div class="card-header py-2 fw-semibold">3 · API Keys</div>
+        <div class="card-body small">
+            <p class="text-muted mb-2">Paste each key and press Save. Click <span class="fw-semibold">ⓘ</span> next to
+                each one to see what it's for and to request a key.</p>
+            <div id="keys"><span class="text-muted">Loading…</span></div>
+        </div>
+        <div class="card-footer bg-transparent d-flex justify-content-between gap-2">
+            <button type="button" class="btn btn-outline-theme" data-back>Back</button>
+            <button type="button" class="btn btn-theme" id="setupFinish" disabled
+                    title="Save both keys first">Finish</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="removeKey" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <div class="modal-header"><h2 class="modal-title h5" id="removeKeyTitle"></h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+        <div class="modal-body small" id="removeKeyBody"></div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="button" class="btn btn-theme" id="removeKeyOk">Remove</button>
+        </div>
+    </div></div>
+</div>
+<div class="modal fade" id="apiInfo" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <div class="modal-header"><h2 class="modal-title h5" id="apiInfoTitle"></h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+        <div class="modal-body small" id="apiInfoBody"></div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            <a class="btn btn-theme" id="apiInfoGet" target="_blank" rel="noopener noreferrer">Request API Key</a>
+        </div>
+    </div></div>
+</div>
+<script>window.SETUP = true;   // settings-page.js: the setup page's parts only</script>
+<script src="/js/football-data.js"></script>
+<script src="/js/favourites.js"></script>
+<script src="/js/goal-alert.js"></script>
+<script src="/js/settings-page.js"></script>
+<script src="/js/setup-page.js"></script>
+</body>
+</html>

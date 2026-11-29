@@ -92,6 +92,7 @@
     if (typeof liveUsage === 'function') liveUsage();   // its usage box gets its ⓘ
     // the API's name (level with the key box); its ⓘ is on its usage box
     var name = el('td', 'text-nowrap fw-semibold pt-2', k.label);
+    if (window.SETUP) name.appendChild(infoButton(k));   // (Setup has no usage boxes: its ⓘ goes by the name)
     tr.appendChild(name);
 
     // the key, masked like a password; Show reveals it
@@ -136,7 +137,7 @@
     function send(value) {
       return F.sendJson('/api/settings/keys/' + k.name, { key: value }).then(function (r) {
         // the last key a new user needed: reload so the menu (Bets, Football...) appears
-        if (r.ready && !wasReady) { location.reload(); return r; }
+        if (r.ready && !wasReady && !window.SETUP) { location.reload(); return r; }   // (Setup: its Finish button)
         return load().then(function () { return r; });
       });
     }
@@ -282,8 +283,9 @@
   function load() {
     return F.getJson('/api/settings').then(function (s) {
       wasReady = s.ready !== false;
-      $('welcome').classList.toggle('d-none', wasReady);
-      $('stepKeys').classList.toggle('text-decoration-line-through', s.keysSet === true);
+      if ($('welcome')) $('welcome').classList.toggle('d-none', wasReady);   // (Settings only: Setup has its steps)
+      if ($('stepKeys')) $('stepKeys').classList.toggle('text-decoration-line-through', s.keysSet === true);
+      if (window.setupState) window.setupState({ ready: s.ready === true });
       var t = el('table', 'table table-sm align-top mb-0'), tb = el('tbody');
       s.keys.forEach(function (k) { tb.appendChild(keyRow(k)); });
       t.appendChild(tb);
@@ -304,6 +306,7 @@
    * markets for which matches. Saved as soon as anything changes; the Football page's Refresh Odds uses them.
    */
   function loadRefresh() {
+    if (!$('refreshBox')) return;   // (the Setup page has no Odds Data)
     Promise.all([F.syncBookmaker().then(function () { return F.bookmaker(); }),
                  F.getJson('/api/odds/cache/extra-markets'), F.refreshOptions(),
                  // saved fixtures and favourites, for the Cost row (no API calls)
@@ -847,7 +850,7 @@
     });
     windowButtons();
   }
-  F.getJson('/api/settings').then(function (s) {
+  if ($('liveRefresh')) F.getJson('/api/settings').then(function (s) {   // (the Setup page has no Live Data)
     liveRefresh(s.liveRefresh != null ? s.liveRefresh : 5);
     liveCommentary(s.liveCommentary !== false);
     window.ODDS_ON = s.odds !== false;   // the Bookmaker's Off
@@ -890,6 +893,7 @@
 
   /** Try them: one button per alert, played here as it would be on a match page. */
   (function alertTests() {
+    if (!$('alertTests')) return;
     var team = 'Home Team', score = '1–0';
     [['⚽ Goal', function () { GoalAlert.celebrate(team, null, null); }],
      ['🟨 Yellow Card', function () { GoalAlert.card('yellow', team, null); }],
@@ -923,7 +927,8 @@
   function drawStorage(st) {
     var box = $('storage');
     box.replaceChildren();
-    $('stepStorage').classList.toggle('text-decoration-line-through', !!st.chosen);
+    if ($('stepStorage')) $('stepStorage').classList.toggle('text-decoration-line-through', !!st.chosen);
+    if (window.setupState) window.setupState({ chosen: !!st.chosen });
     if (!st.chosen) {
       var ask = el('div', 'alert alert-info px-3 py-2 mb-2');
       ask.appendChild(el('div', 'fw-semibold mb-1', 'Where should the app keep your data?'));
@@ -1007,9 +1012,9 @@
       r.appendChild(td);
       tb.appendChild(r);
     }
-    actionRow(clear, ['Clears matches, odds and stats', 'Keeps your API keys, settings and favourites'
-      ], 'alert alert-info px-3 py-2', 'Clear your data');
-    actionRow(del, ['Deletes everything, including your API keys', ['This can\'t be undone!', true]], 'alert alert-danger px-3 py-2',
+    if (!window.SETUP) actionRow(clear, ['Clears matches, odds and stats', 'Keeps your API keys, settings and favourites'
+      ], 'alert alert-info px-3 py-2', 'Clear your data');   // (Setup: nothing to clear or delete yet)
+    if (!window.SETUP) actionRow(del, ['Deletes everything, including your API keys', ['This can\'t be undone!', true]], 'alert alert-danger px-3 py-2',
       'Delete your local storage');   // in a red block
     t.appendChild(tb);
     box.appendChild(t);
@@ -1020,7 +1025,7 @@
         notify(r.copied ? 'Your data is now kept in ' + r.file + ' (the old file is still there).'
           : r.existing ? 'Restart the app to load the database at ' + r.file + '.'
           : 'Your data is kept in ' + r.file + '.', 'success');
-        if (r.ready && !wasReady) { location.reload(); return; }   // the last setup step: the menu appears
+        if (r.ready && !wasReady && !window.SETUP) { location.reload(); return; }   // the last setup step: the menu appears
         drawStorage(r);
       }).catch(function (e) { notify(e.message, 'danger'); save.disabled = false; });
     }
