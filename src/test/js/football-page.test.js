@@ -86,10 +86,16 @@ test('Refresh Matches pop-up: the GOAL API usage box and each box\'s calls, adde
   // name, what it fetches, its cost; Squads include the missing players; nothing to untick
   // the cost beside the name (like Settings' Extra Markets), then what it fetches
   // in order: Teams, Squads, Fixtures, Results (an estimate without the teams/fixtures split: 1 each per competition)
-  assert.equal(boxes[0], 'Teams6 callsFetches the teams in each competition, once a season.');
+  assert.equal(boxes[0], 'Teams6 callsFetches the teams in each competition.');
   assert.equal(boxes[1], "Squads2 callsFetches each upcoming team's player stats.");
   assert.equal(boxes[2], 'Fixtures6 callsFetches the fixtures in each competition for the next 30 days.');
   assert.match(boxes[3], /^Results11 calls/);
+  // the names and words agreed on: Teams, Squads, Fixtures, Results (not "Match Results"; no "once a season")
+  assert.deepEqual(boxes.map(b => b.replace(/(Up to )?\d+ calls?/, ' | ')), [
+    'Teams | Fetches the teams in each competition.',
+    "Squads | Fetches each upcoming team's player stats.",
+    'Fixtures | Fetches the fixtures in each competition for the next 30 days.',
+    'Results | Fetches match results, league tables and top scorers.']);
   assert.equal($(w, 'confirmBody').querySelectorAll('input[type=checkbox]').length, 0, 'everything is needed: no tick boxes');
   assert.equal($(w, 'confirmFoot').textContent, '', 'no note by the buttons');
 });
