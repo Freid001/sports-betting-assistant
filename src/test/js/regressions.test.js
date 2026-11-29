@@ -521,3 +521,8 @@ test('Settings: the Dark theme tile says Buttons on hover', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
   assert.match(html, /<div class="fw-semibold text-body">Dark<\/div><div class="text-muted">Buttons on hover<\/div>/);
 });
+
+test('Settings: the theme tiles are kept narrow (not the full width)', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
+  assert.match(html, /id="themePalette" style="max-width:30rem"/);
+});
