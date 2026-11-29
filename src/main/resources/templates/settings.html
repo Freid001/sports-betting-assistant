@@ -157,11 +157,11 @@
         <div class="modal-header"><h2 class="modal-title h5">Reset your settings?</h2>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
         <div class="modal-body small">
-            <div class="mb-2"><span class="fw-semibold">Reset to the defaults:</span> competitions (all on), bookmaker,
-                extra markets (off), Data Refresh (2'), Bet Windows (HT, 60', 80'), Live Odds and Live Commentary (on),
-                theme, stake bar, animations and sounds.</div>
-            <div class="mb-0"><span class="fw-semibold">Kept:</span> your API keys, favourite teams, and all your data
-                (matches, odds, stats and bets).</div>
+            <!-- like the other pop-ups: a box each (Reset, Kept) -->
+            <div class="row g-2">
+                <div class="col-md-6"><div class="border rounded px-2 py-1 h-100 small"><div class="fw-semibold text-body">Reset</div><ul class="mb-1 ps-3 text-muted"><li>All competitions on</li><li>Extra Markets off</li><li>Data Refresh 2'</li><li>Bet Windows HT, 60', 80'</li><li>Theme, sounds and animations</li></ul></div></div>
+                <div class="col-md-6"><div class="border rounded px-2 py-1 h-100 small"><div class="fw-semibold text-body">Kept</div><ul class="mb-1 ps-3 text-muted"><li>API keys</li><li>Favourite teams</li><li>Matches, odds, stats and bets</li></ul></div></div>
+            </div>
         </div>
         <div class="modal-footer">
             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -170,18 +170,18 @@
     </div></div>
 </div>
 
-<!-- Storage's Clear Data: asks first; a backup copy first -->
+<!-- Storage's Clear Data: asks first -->
 <div class="modal fade" id="clearData" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
         <div class="modal-header"><h2 class="modal-title h5">Clear your data?</h2>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
         <div class="modal-body small">
-            <div class="mb-2"><span class="fw-semibold">Kept:</span> your API keys, all your settings (theme, bookmaker,
-                markets, bet windows, refresh), today's API usage and your favourite teams.</div>
-            <div class="mb-2"><span class="fw-semibold">Cleared:</span> matches, teams, tables, odds, live match data
-                (stats, bet windows, commentary, highlights) and the prediction log.</div>
-            <div class="alert alert-info px-3 py-2 mb-0">Then run <span class="fw-semibold">Refresh Matches</span> on the
-                Football page to fetch the matches and teams again.</div>
+            <!-- like the other pop-ups: a box each (Cleared, Kept), then what to do next in a blue block -->
+            <div class="row g-2 mb-2">
+                <div class="col-md-6"><div class="border rounded px-2 py-1 h-100 small"><div class="fw-semibold text-body">Cleared</div><ul class="mb-1 ps-3 text-muted"><li>Matches and teams</li><li>Tables and odds</li><li>Live match data</li><li>Prediction log</li></ul></div></div>
+                <div class="col-md-6"><div class="border rounded px-2 py-1 h-100 small"><div class="fw-semibold text-body">Kept</div><ul class="mb-1 ps-3 text-muted"><li>API keys</li><li>Settings</li><li>Favourite teams</li><li>Today's API usage</li></ul></div></div>
+            </div>
+            <div class="alert alert-info px-3 py-2 mb-0">Then run <span class="fw-semibold">Refresh Matches</span> on the Football page.</div>
         </div>
         <div class="modal-footer">
             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -196,17 +196,18 @@
         <div class="modal-header"><h2 class="modal-title h5">Delete your local storage?</h2>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
         <div class="modal-body small">
-            <div class="alert alert-danger px-3 py-2">This permanently deletes everything the app has saved, and it
-                <span class="fw-semibold">can't be undone</span>: your API keys, settings, bets, favourites, odds,
-                stats and live match data.</div>
-            <div class="mb-2">The file <code class="text-break" id="deleteDataFile"></code> is replaced by an empty one,
-                and the app starts again from setup. Make a copy of it first if you might want it back.</div>
+            <!-- like the other pop-ups: a red block, a box each (Deleted, Then), then type DELETE -->
+            <div class="alert alert-danger px-3 py-2 mb-2 fw-semibold">This can't be undone!</div>
+            <div class="row g-2 mb-2">
+                <div class="col-md-6"><div class="border rounded px-2 py-1 h-100 small"><div class="fw-semibold text-body">Deleted</div><ul class="mb-1 ps-3 text-muted"><li>API keys and settings</li><li>Favourites and bets</li><li>Odds, stats and live match data</li></ul></div></div>
+                <div class="col-md-6"><div class="border rounded px-2 py-1 h-100 small"><div class="fw-semibold text-body">Then</div><ul class="mb-1 ps-3 text-muted"><li>The file is emptied: <code class="text-break" id="deleteDataFile"></code></li><li>The app starts again from setup</li></ul></div></div>
+            </div>
             <label class="form-label mb-1" for="deleteDataConfirm">Type <span class="fw-semibold">DELETE</span> to confirm</label>
             <input class="form-control form-control-sm" id="deleteDataConfirm" autocomplete="off" spellcheck="false">
         </div>
         <div class="modal-footer">
             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-            <button type="button" class="btn btn-theme" id="deleteDataOk" disabled>Delete everything</button>
+            <button type="button" class="btn btn-danger" id="deleteDataOk" disabled>Delete local storage</button>
         </div>
     </div></div>
 </div>

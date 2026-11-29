@@ -469,3 +469,15 @@ test('Settings: Storage\'s second tab is Cloud Backup', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
   assert.match(html, /aria-controls="storageCloud" aria-selected="false">Cloud Backup<\/button>/);
 });
+
+test('Settings: the Clear Data, Delete and Reset pop-ups use boxes and blocks like the other pop-ups', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
+  const modal = function (id) { const i = html.indexOf('id="' + id + '"'); return html.slice(i, html.indexOf('modal-footer', i)); };
+  ['clearData', 'deleteData', 'resetSettingsModal'].forEach(function (id) {
+    assert.match(modal(id), /<div class="border rounded px-2 py-1 h-100 small"><div class="fw-semibold text-body">/, id);
+  });
+  assert.match(modal('clearData'), /<div class="fw-semibold text-body">Cleared<\/div>/);
+  assert.match(modal('deleteData'), /<div class="alert alert-danger px-3 py-2 mb-2 fw-semibold">This can't be undone!<\/div>/);
+  assert.match(html, /<button type="button" class="btn btn-danger" id="deleteDataOk" disabled>Delete local storage<\/button>/);
+  assert.match(modal('deleteData'), /id="deleteDataFile"/);
+});
