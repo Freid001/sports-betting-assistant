@@ -404,7 +404,14 @@ var Commentary = (function () {
     var newest = lines.reduce(function (t, l) { return Math.max(t, l.sec || 0); }, 0);
     var out = lines;
     ['home', 'away'].forEach(function (side) {
-      var named = out.filter(function (l) { return l.kind === 'goal' && l.side === side && l.official; }).length;
+      var namedGoals = out.filter(function (l) { return l.kind === 'goal' && l.side === side && l.official; })
+        .sort(function (x, y) { return (y.sec || 0) - (x.sec || 0); });
+      // more named goals than the score: VAR took one back after GOAL API named it; the latest ones are the ones
+      var takenBack = namedGoals.slice(0, Math.max(0, namedGoals.length - score[side]));
+      if (takenBack.length) {
+        out = out.map(function (l) { return takenBack.indexOf(l) >= 0 ? Object.assign({}, l, { kind: 'disallowed', text: '' }) : l; });
+      }
+      var named = namedGoals.length;
       if (named < score[side]) return;   // some of its goals only in the commentary: can't tell which didn't count
       out = out.map(function (l) {
         var settled = newest - (l.sec || 0) >= 180 || newest >= 290000;   // 3 minutes on, or the game's over (FT)

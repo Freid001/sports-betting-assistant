@@ -199,3 +199,13 @@ test('Timeline: the "+N" badge never fades to invisible while it\'s still there 
   const rule = /\.cm-count\{[^}]*\}/.exec(css)[0];
   assert.doesNotMatch(rule, /cm-pill|forwards/, rule);
 });
+
+test('Timeline: a named goal VAR took back (the score dropped below the named goals) shows as disallowed, the latest one', () => {
+  const r = rows([at(70, { side: 'away', kind: 'attack', text: 'attack' }), at(86, { side: 'away', kind: 'attack', text: 'attack' })],
+    { score: () => ({ home: 1, away: 2 }),
+      events: () => [
+        { kind: 'goal', side: 'home', player: 'K. Havertz', minute: "40'", order: 104000, half: 1, source: 'api', score: '1 - 1' },
+        { kind: 'goal', side: 'home', player: 'J. Timber', minute: "84'", order: 208400, half: 2, source: 'api', score: '2 - 2' }] });
+  assert.ok(r.some(x => /84'.*Arsenal goal disallowed · J\. Timber/.test(x)), r.join(' | '));
+  assert.ok(r.some(x => /40'.*Arsenal goal · K\. Havertz/.test(x)), 'the earlier one stands');
+});
