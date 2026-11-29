@@ -411,7 +411,7 @@ test('Settings: Visual is now General, with a Reset Settings button (asks first,
   assert.match(html, /<div class="card-header py-2 fw-semibold">General<\/div>/);
   // at the bottom of the card, like Storage's Clear Data: what it does (bullets, in a blue block), then the button
   assert.match(html, /<li>Keeps your API keys, favourites and data<\/li><\/ul><\/div>\s*<button type="button" class="btn btn-sm btn-outline-theme" id="resetSettings"/);
-  assert.match(html, />Reset to Defaults<\/button>/);
+  assert.match(html, />Reset Default Settings<\/button>/);
   assert.doesNotMatch(html, />Visual</);
   assert.match(html, /id="resetSettings"/);
   assert.match(html, /id="resetSettingsModal"/);
@@ -449,7 +449,7 @@ test('Settings: no API usage row is bold (the per match rows look like the rest)
   assert.doesNotMatch(js, /r\[1\] \? ' fw-semibold text-body'/);
 });
 
-test('Settings: Clear Data, Delete Local Storage and Reset to Defaults notes: short bullets in blue / red blocks', () => {
+test('Settings: Clear Data, Delete Local Storage and Reset Default Settings notes: short bullets in blue / red blocks', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.match(js, /el\('button', 'btn btn-sm btn-danger', 'Delete Local Storage'\)/);
   assert.match(js, /actionRow\(clear, \['Clears matches, odds and stats', 'Keeps your API keys, settings and favourites'\s*\], 'alert alert-info px-3 py-2', 'Clear your data'\)/);
@@ -505,14 +505,14 @@ test('Settings: under Theme, the theme\'s three colours as tiles (Main, Dark, Li
 
 test('Settings: the Delete, Clear and Reset pop-ups are titled like their buttons', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
-  ['Delete Local Storage', 'Clear Data', 'Reset to Defaults'].forEach(function (t) {
+  ['Delete Local Storage', 'Clear Data', 'Reset Default Settings'].forEach(function (t) {
     assert.ok(html.indexOf('<h2 class="modal-title h5">' + t + '</h2>') >= 0, t);
   });
 });
 
-test('Settings: the pop-ups\' buttons say the same as the page\'s (Delete Local Storage, Clear Data, Reset to Defaults)', () => {
+test('Settings: the pop-ups\' buttons say the same as the page\'s (Delete Local Storage, Clear Data, Reset Default Settings)', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
   assert.match(html, /id="deleteDataOk" disabled>Delete Local Storage<\/button>/);
   assert.match(html, /id="clearDataOk">Clear Data<\/button>/);
-  assert.match(html, /id="resetSettingsOk">Reset to Defaults<\/button>/);
+  assert.match(html, /id="resetSettingsOk">Reset Default Settings<\/button>/);
 });

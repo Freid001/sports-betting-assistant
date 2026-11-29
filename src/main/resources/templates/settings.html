@@ -19,7 +19,7 @@
         </ol>
     </div>
     <div class="card shadow-sm mb-3">
-        <!-- General: how the app looks and sounds, and at the bottom Reset to Defaults (like Storage's Clear Data) -->
+        <!-- General: how the app looks and sounds, and at the bottom Reset Default Settings (like Storage's Clear Data) -->
         <div class="card-header py-2 fw-semibold">General</div>
         <div class="card-body small">
             <table class="table table-sm align-top mb-0"><tbody>
@@ -63,7 +63,7 @@
                             <li>Puts every setting back to the defaults</li>
                             <li>Keeps your API keys, favourites and data</li></ul></div>
                         <button type="button" class="btn btn-sm btn-outline-theme" id="resetSettings"
-                                title="Puts every setting back to the defaults (asks first)">Reset to Defaults</button></td>
+                                title="Puts every setting back to the defaults (asks first)">Reset Default Settings</button></td>
                 </tr>
             </tbody></table>
         </div>
@@ -153,7 +153,7 @@
 <!-- General's Reset Settings: asks first -->
 <div class="modal fade" id="resetSettingsModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
-        <div class="modal-header"><h2 class="modal-title h5">Reset to Defaults</h2>
+        <div class="modal-header"><h2 class="modal-title h5">Reset Default Settings</h2>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
         <div class="modal-body small">
             <!-- the page's block (without its title: the pop-up's says it), then a box each, like the other pop-ups -->
@@ -165,7 +165,7 @@
         </div>
         <div class="modal-footer">
             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-            <button type="button" class="btn btn-theme" id="resetSettingsOk">Reset to Defaults</button>
+            <button type="button" class="btn btn-theme" id="resetSettingsOk">Reset Default Settings</button>
         </div>
     </div></div>
 </div>
