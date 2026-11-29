@@ -478,6 +478,10 @@
   var preMatchScope = 'all'; // Refresh Odds' extra markets for: all matches, favourite teams only ('favs') or none ('off')
   var preMatchCredits = 0;  // Refresh Odds before kick-off, per match: 1 per ticked extra market (match result: per competition)
   var preMatchBasic = true;  // Match Result ticked: Refresh Odds' 2 credits per competition (shared by all its matches)
+  var competitions = null;   // how many competitions Refresh Odds covers (null until known)
+  F.getJson('/api/odds/cache/tournaments').then(function (t) {
+    competitions = (t || []).length; if (typeof liveUsage === 'function') liveUsage();
+  }).catch(function () {});
   /**
    * The Live Data card's footer: what one followed live game costs with these settings.
    * Odds API: credits per bet window × bet windows. GOAL API: calls per data refresh (score and stats, plus the
@@ -534,8 +538,9 @@
         // Refresh Odds' extra markets: for every match, favourite teams' matches only, or none
         // Refresh Odds: the match result (2 credits per competition, shared by all its matches: needed for the game's
         // odds at all, and for its bet windows), plus the extra markets for a favourite team's match
-        ['Before kick-off', (preMatchBasic ? '2 credits per competition'
-          : '0 credits') +
+        // "12 credits" (2 per competition × 6 competitions), or 0 with the match result unticked
+        ['Before kick-off', (!preMatchBasic ? '0 credits'
+          : competitions ? pl(2 * competitions, 'credit') : '2 credits per competition') +
           (preMatchScope !== 'off' && pre ? ' + ' + pl(pre, 'credit') + ' (' + pl(pre, 'extra market') + ', favourite teams only)' : '')],
         // "4 windows × 4 credits (1 match result + 3 extra markets)"
         ['Bet windows', pl(windows, 'window') + ' × ' + pl(odds, 'credit') +
