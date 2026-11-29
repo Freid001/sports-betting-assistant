@@ -80,9 +80,21 @@ public final class DesktopMode {
         }
     }
 
-    /** The app's address for a port. */
+    /** The app's port (application.yaml's server.port): uncommon, so it's rarely taken by something else. */
+    public static final int PORT = 8517;
+
+    /** The app's address for a port, for checking it from here (127.0.0.1: always this computer). */
     public static String url(int port) {
-        return "http://localhost:" + port + "/";
+        return "http://127.0.0.1:" + port + "/";
+    }
+
+    /**
+     * The address the browser opens: http://sportsbetting.localhost:8517/ (Chrome, Edge and Firefox send any name
+     * ending .localhost to this computer, no setup); Safari doesn't, so on a Mac plain localhost.
+     */
+    public static String browserUrl(int port) {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        return "http://" + (os.contains("mac") ? "localhost" : "sportsbetting.localhost") + ":" + port + "/";
     }
 
     /** Whether this app is already running on the port (its home page answers with its name). */
@@ -127,8 +139,8 @@ public final class DesktopMode {
 
     /** Once the app has started: the icon by the clock (Open, Quit) and the browser at the app. */
     public static void started(ConfigurableApplicationContext context) {
-        int port = context.getEnvironment().getProperty("local.server.port", Integer.class, 8080);
-        String url = url(port);
+        int port = context.getEnvironment().getProperty("local.server.port", Integer.class, PORT);
+        String url = browserUrl(port);
         trayIcon(context, url);
         openBrowser(url);
     }

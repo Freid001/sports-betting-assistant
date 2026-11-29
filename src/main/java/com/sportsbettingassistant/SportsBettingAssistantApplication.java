@@ -17,11 +17,11 @@ public class SportsBettingAssistantApplication {
      */
     public static void main(String[] args) {
         boolean desktop = DesktopMode.isDesktop(SportsBettingAssistantApplication.class);
-        int port = Integer.getInteger("server.port", 8080);
+        int port = Integer.getInteger("server.port", DesktopMode.PORT);
         if (desktop) {
             DesktopMode.logToFile();
             if (DesktopMode.alreadyRunning(port)) {
-                DesktopMode.openBrowser(DesktopMode.url(port));
+                DesktopMode.openBrowser(DesktopMode.browserUrl(port));   // a second start: the running one
                 return;
             }
         }

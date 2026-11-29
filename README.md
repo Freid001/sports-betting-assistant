@@ -53,7 +53,7 @@ Requires **Java 25+** and **Maven 3.8+**. Node.js 22+ is only needed to run the 
    ```
    Use `mvn clean spring-boot:run` after Java or config changes (the app shows a green *Restart needed*
    pop-up when it spots them). Page and script changes only need a browser refresh.
-4. Open **http://localhost:8080**, then click **Refresh Odds** and **Refresh Matches** once to fill the pages.
+4. Open **http://sportsbetting.localhost:8517** (or http://localhost:8517), then click **Refresh Odds** and **Refresh Matches** once to fill the pages.
 
 ## Run it as a desktop program (Windows)
 
@@ -83,7 +83,7 @@ mvn package -Pinstaller
 
 makes `target\dist\Sports Betting Assistant-1.0.0.msi` (the version is `app.version` in `pom.xml`).
 
-Started any of these ways, it opens your browser at http://localhost:8080 and puts an icon by the clock: **Open** to
+Started any of these ways, it opens your browser at http://sportsbetting.localhost:8517 and puts an icon by the clock: **Open** to
 open the browser again, **Quit** to stop it. Starting it again while it's running just opens the browser. There's
 no console window, so its log goes to `%USERPROFILE%\.freid001\sports-betting-assistant\app.log`. Your data stays in the
 database chosen on the Settings page. `mvn spring-boot:run` still runs it the usual way (no browser, no icon).

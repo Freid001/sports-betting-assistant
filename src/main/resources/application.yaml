@@ -7,8 +7,12 @@ spring:
   main:
     banner-mode: off
 
+# Only this computer can open the app (127.0.0.1: not other devices on your network, which could otherwise see your
+# API keys), on an uncommon port (8080 is often taken). The browser opens http://sportsbetting.localhost:8517
+# (any name ending .localhost is this computer; http://localhost:8517 works too).
 server:
-  port: 8080
+  address: 127.0.0.1
+  port: 8517
 
 # The Odds API: bookmaker odds. Free plan = 500 credits/month, reset on the 1st.
 #   Refresh Odds:  one request per competition gets every match's match result from the bookmaker picked in
