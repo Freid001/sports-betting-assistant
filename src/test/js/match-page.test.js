@@ -25,15 +25,26 @@ function game(extra) {
     home_team: 'Milton Keynes Dons', away_team: 'Notts County', bookmakers: [], extras_fetched_at: {},
     home_team_id: 1, away_team_id: 2 }, extra || {});
 }
-function page(ev) {
+function page(ev, fetchedAt) {
   return load(['football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
     'goal-alert.js', 'match-page.js'], { html: html(ev.id), routes: {
       '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
-      '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
+      '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: fetchedAt || null },
       '/api/football/teams/england_league1': { teams: [] },
       '/api/football/live': { usage: {}, tracked: [], fixtures: [] }
     } });
 }
+
+test('no odds: before Refresh Odds it says how to get them; after, when none came, just "No odds found."', async () => {
+  const before = page(game({ commence_time: new Date(Date.now() + 20 * HOUR).toISOString() }));
+  await settle();
+  assert.equal($(before, 'bestBets').textContent, 'No odds to check yet.');
+  assert.match($(before, 'markets').textContent, /Refresh Odds/);
+  const after = page(game({ commence_time: new Date(Date.now() + 20 * HOUR).toISOString() }), new Date().toISOString());
+  await settle();
+  assert.equal($(after, 'bestBets').textContent, 'No odds found.');
+  assert.match($(after, 'markets').textContent, /^No .* odds found\.$/);
+});
 const $ = (w, id) => w.document.getElementById(id);
 
 test('a finished game shows its saved score and FT in the header, without following it live', async () => {

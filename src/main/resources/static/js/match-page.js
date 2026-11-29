@@ -826,8 +826,12 @@
     $('marketsTitle').textContent = 'Bets · ' + name + ' · Pre-Match';
     box.replaceChildren();
     if (!bk) {
-      box.appendChild(el('p', 'text-muted mb-0', 'No ' + name + ' odds saved for this match yet. Refresh Odds with ' + name + ' picked.'));
-      $('bestBets').replaceChildren(el('span', 'text-muted', 'No odds to check yet.'));
+      // Refresh Odds has run for this competition but brought nothing for this match (or not from this bookmaker):
+      // say so simply; not run yet: how to get them
+      var tried = !!ev.fetchedAt;
+      box.appendChild(el('p', 'text-muted mb-0', tried ? 'No ' + name + ' odds found.'
+        : 'No ' + name + ' odds saved for this match yet. Refresh Odds with ' + name + ' picked.'));
+      $('bestBets').replaceChildren(el('span', 'text-muted', tried ? 'No odds found.' : 'No odds to check yet.'));
       var noOdds = views ? ValueCheck.analyse(ev, views.home, views.away, ValueCheck.DEFAULT_STAKE) : null;   // needs no odds
       showPredictionCard(noOdds);
       if (noOdds) showPrediction(noOdds);   // Team Profile's Goals tab: Predicted Goals, and the better side in bold
