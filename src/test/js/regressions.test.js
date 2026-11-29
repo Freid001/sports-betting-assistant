@@ -253,8 +253,8 @@ test('Settings: "Before kick-off" just says 0 credits when the match result is o
   assert.match(js, /\(!preMatchBasic \? '0 credits'/);
 });
 
-test('Settings: "Before kick-off" extras just say "+ N credits per favourite team"', () => {
+test('Settings: "Before kick-off" extras are the exact total: extra markets × favourite teams\' matches, "(favourite teams)"', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /pl\(pre, 'credit'\) \+ ' per favourite team'/);
+  assert.match(js, /pl\(pre \* preMatchFavGames, 'credit'\) \+ ' \(favourite teams\)'/);
   assert.doesNotMatch(js, /favourite teams only\)'/);
 });

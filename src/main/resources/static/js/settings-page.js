@@ -373,6 +373,7 @@
         costCell.prepend(pre);
         preMatchCredits = extras;   // Refresh Odds before kick-off: in the Live Data footer
         preMatchScope = opts.scope;
+        preMatchFavGames = favMatches.length;   // favourite teams' upcoming matches: each gets the extra markets
         preMatchBasic = result.cb.checked;   // the match result (and main goals line): 2 credits per competition
         // the same total next to Live Odds (Live Data card), while it's on
         oddsPerWindow = perWindow;
@@ -478,6 +479,7 @@
   var preMatchScope = 'all'; // Refresh Odds' extra markets for: all matches, favourite teams only ('favs') or none ('off')
   var preMatchCredits = 0;  // Refresh Odds before kick-off, per match: 1 per ticked extra market (match result: per competition)
   var preMatchBasic = true;  // Match Result ticked: Refresh Odds' 2 credits per competition (shared by all its matches)
+  var preMatchFavGames = 0;  // favourite teams' upcoming matches (Refresh Odds fetches their extra markets)
   var competitions = null;   // how many competitions Refresh Odds covers (null until known)
   F.getJson('/api/odds/cache/tournaments').then(function (t) {
     competitions = (t || []).length; if (typeof liveUsage === 'function') liveUsage();
@@ -541,7 +543,7 @@
         // "12 credits" (2 per competition × 6 competitions), or 0 with the match result unticked
         ['Before kick-off', (!preMatchBasic ? '0 credits'
           : competitions ? pl(2 * competitions, 'credit') : '2 credits per competition') +
-          (preMatchScope !== 'off' && pre ? ' + ' + pl(pre, 'credit') + ' per favourite team' : '')],
+          (preMatchScope !== 'off' && pre && preMatchFavGames ? ' + ' + pl(pre * preMatchFavGames, 'credit') + ' (favourite teams)' : '')],
         // "4 windows × 4 credits (1 match result + 3 extra markets)"
         ['Bet windows', pl(windows, 'window') + ' × ' + pl(odds, 'credit') +
           (odds ? ' (' + (oddsSplit[1] ? oddsSplit[0] + ' match result + ' + pl(oddsSplit[1], 'extra market') +
