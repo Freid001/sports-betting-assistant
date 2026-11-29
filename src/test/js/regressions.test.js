@@ -516,3 +516,8 @@ test('Settings: the pop-ups\' buttons say the same as the page\'s (Delete Local 
   assert.match(html, /id="clearDataOk">Clear Data<\/button>/);
   assert.match(html, /id="resetSettingsOk">Reset Default Settings<\/button>/);
 });
+
+test('Settings: the Dark theme tile says Buttons on hover', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
+  assert.match(html, /<div class="fw-semibold text-body">Dark<\/div><div class="text-muted">Buttons on hover<\/div>/);
+});
