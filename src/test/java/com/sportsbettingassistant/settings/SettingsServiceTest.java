@@ -129,7 +129,7 @@ class SettingsServiceTest {
 
     @Test
     void resetSettingsPutsEverySettingBackButKeepsTheKeys() {
-        settings.setApiKey("odds-api", "abc123");
+        settings.setApiKey("odds-api", "pasted-key-abcd");
         settings.setLiveRefreshMinutes(10);
         settings.setBetWindows(List.of("30"));
         settings.setLiveOdds(false);
@@ -138,7 +138,7 @@ class SettingsServiceTest {
         settings.setRefreshOptions(true, "favs", List.of("btts"));
         settings.setOddsOn(false);
         settings.resetToDefaults();
-        assertThat(settings.apiKey("odds-api")).as("the key's kept").isEqualTo("abc123");
+        assertThat(settings.apiKey("odds-api")).as("the key is kept").isEqualTo("pasted-key-abcd");
         assertThat(settings.liveRefreshMinutes()).isEqualTo(2);
         assertThat(settings.betWindows()).containsExactly("HT", "60", "80");
         assertThat(settings.liveOdds()).isTrue();
