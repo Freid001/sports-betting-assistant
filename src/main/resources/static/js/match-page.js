@@ -371,8 +371,7 @@
     var moments = window.Commentary ? Commentary.lines().filter(function (l) {
       return l.side && (his(l.player, l.side) || subOff(l));
     }) : [];
-    var box = el('div', 'mb-3');
-    box.appendChild(el('div', 'section-label', 'This match'));
+    var box = el('div', 'mb-2');
     if (!rows.length && !moments.length) {
       box.appendChild(el('div', 'small text-muted', 'Nothing for him in this game\'s data from GOAL API.'));
       return box;
@@ -435,10 +434,7 @@
     var body = $('playerModalBody');
     body.replaceChildren();
     var thisMatch = matchSection(p, team);   // the game on this page, once it's under way
-    if (thisMatch) {
-      body.appendChild(thisMatch);
-      body.appendChild(el('div', 'section-label', 'This season'));
-    }
+    var season = el('div');   // his season so far (a tab beside This match once the game's under way)
     // per game / percentages, for the labels (3+ games needed)
     // what each label is judged on: [count, games] or [made, attempts], so small samples can be weighed
     var g = n('matchPlayed'), pg = function (k) { var v = n(k); return v !== null && g >= 3 ? [v, g] : null; };
@@ -480,7 +476,7 @@
     }
     var any = false;
     var grid = el('div', 'row g-3');   // sections side by side (three columns), so it fits without scrolling
-    body.appendChild(grid);
+    season.appendChild(grid);
     sections.forEach(function (sec) {
       var rows = sec[1].filter(function (r) { return r[1] !== null && r[1] !== undefined && r[1] !== ''; });
       if (!rows.length) return;
@@ -523,13 +519,36 @@
     }
     var filed = String(st.filedUnder || '').toLowerCase(), club = String(team || '').toLowerCase();
     var elsewhere = filed && club && filed.indexOf(club) < 0 && club.indexOf(filed) < 0;   // e.g. Cole Palmer under England
-    if (!any) body.appendChild(el('div', 'text-muted', elsewhere
+    if (!any) season.appendChild(el('div', 'text-muted', elsewhere
       ? 'GOAL API lists him under ' + st.filedUnder + ', not ' + team + ', so it has no club season stats for him. His goals and assists are in Top Players.'
       : 'No stats for him yet this season.'));
-    else body.appendChild(el('div', 'small text-muted mt-1', 'Labels compare him with a typical top-flight ' +
+    else season.appendChild(el('div', 'small text-muted mt-1', 'Labels compare him with a typical top-flight ' +
       (pos ? pos.toLowerCase() : 'player') + ' (per game, 3+ games). With only a few games a label leans towards Average. Hover a label for the range.'));
     if (elsewhere && any) {
-      body.appendChild(el('div', 'text-muted mt-2', 'GOAL API lists him under ' + st.filedUnder + ': these are the stats it has for him there.'));
+      season.appendChild(el('div', 'text-muted mt-2', 'GOAL API lists him under ' + st.filedUnder + ': these are the stats it has for him there.'));
+    }
+    if (thisMatch) {
+      // two tabs: This match (first) and This season
+      var tabs = el('ul', 'nav nav-tabs mb-3');
+      var panes = { match: thisMatch, season: season };
+      var pick = function (which) {
+        Object.keys(panes).forEach(function (k) {
+          panes[k].classList.toggle('d-none', k !== which);
+          tabs.querySelector('[data-tab="' + k + '"]').classList.toggle('active', k === which);
+        });
+      };
+      [['match', 'This match'], ['season', 'This season']].forEach(function (t) {
+        var li = el('li', 'nav-item'), b = el('button', 'nav-link', t[1]);
+        b.type = 'button';
+        b.setAttribute('data-tab', t[0]);
+        b.addEventListener('click', function () { pick(t[0]); });
+        li.appendChild(b);
+        tabs.appendChild(li);
+      });
+      body.append(tabs, thisMatch, season);
+      pick('match');
+    } else {
+      body.appendChild(season);
     }
     // From another pop-up (e.g. Show all): close it first, then come back to it when the player pop-up closes
     var open = document.querySelector('.modal.show:not(#playerModal)');

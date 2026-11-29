@@ -199,12 +199,20 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   w.TopScorers = { home: { team: 'MK Dons', squad: [him] }, away: { team: 'Notts County', squad: [] } };
   await settle(); await settle();
   const body = $(w, 'playerModalBody');
-  const labels = () => body.querySelectorAll('.section-label').map(x => x.textContent);
   const q = w.document.querySelector.bind(w.document);   // (the fake DOM has no :not(): no other pop-up is open)
   w.document.querySelector = sel => (sel.startsWith('.modal.show') ? null : q(sel));
   // his name in the commentary opens his pop-up
   $(w, 'commentary').querySelector('a[data-player]').click();
-  assert.deepEqual(labels(), ['This match', 'This season']);
+  // two tabs: This match shown first, This season a click away
+  const tabs = body.querySelectorAll('[data-tab]');
+  assert.deepEqual(tabs.map(t => t.textContent), ['This match', 'This season']);
+  assert.ok(tabs[0].classList.contains('active'));
+  const seasonPane = body.querySelector('[data-section]').parentNode.parentNode.parentNode;
+  assert.ok(seasonPane.classList.contains('d-none'), 'This season hidden at first');
+  tabs[1].click();
+  assert.ok(!seasonPane.classList.contains('d-none') && tabs[1].classList.contains('active') && !tabs[0].classList.contains('active'));
+  assert.ok(body.querySelector('[data-stat]').parentNode.parentNode.parentNode.classList.contains('d-none'), 'This match hidden');
+  tabs[0].click();
   // the season's sections each in a box
   assert.deepEqual(body.querySelectorAll('[data-section]').map(x => x.getAttribute('data-section')), ['Appearances', 'Attacking']);
   // the match stats as boxes: the number, what it is, a note
