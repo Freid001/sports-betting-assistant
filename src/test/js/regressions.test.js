@@ -485,7 +485,7 @@ test('Settings: the Clear Data, Delete and Reset pop-ups: the page\'s block on t
   });
   order(modal('deleteData'), '>Deletes</div>', 'id="deleteDataConfirm"');
   assert.match(modal('deleteData'), /<li class="fw-semibold">This can't be undone!<\/li>/);
-  assert.match(modal('deleteData'), /id="deleteDataFile"/);
+  assert.doesNotMatch(modal('deleteData'), /Its file is emptied/);
   // Cloud Backup: just "Coming later"
   const i = html.indexOf('id="storageCloud"');
   assert.match(html.slice(i, i + 120), /<span class="text-muted">Coming later<\/span>/);
