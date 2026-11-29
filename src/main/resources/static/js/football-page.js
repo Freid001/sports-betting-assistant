@@ -99,15 +99,23 @@
       // Status: Pre-Match until kick-off, then LIVE 10' 1–0 / HT 1–0 / FT 2–1 (score and minute as of GOAL API's last
       // refresh), or, without GOAL API's data for it, the clock's 10' / HT / FT
       var statusCell = el('td', 'text-nowrap text-center');   // the last column, after the odds
-      var lb = Live.badge(Live.findFor(liveState, m));
+      var listedFx = Live.findFor(liveState, m), lb = Live.badge(listedFx);
       var clock = F.clockStatus(m.commence_time);
-      if (lb) { lb.classList.remove('ms-1'); statusCell.appendChild(lb); }
-      else if (m.result) {   // finished, its score from the saved results (Refresh Matches)
+      var ftScore = function (score, title) {
         var ft = el('span', 'd-inline-flex align-items-center gap-1');
-        ft.append(F.statusBadge('FT'), el('span', 'fw-semibold live-score', m.result));
+        ft.append(F.statusBadge('FT'), el('span', 'fw-semibold live-score', score));
+        if (title) ft.title = title;
         statusCell.appendChild(ft);
+      };
+      if (lb) { lb.classList.remove('ms-1'); statusCell.appendChild(lb); }
+      else if (m.result) ftScore(m.result);   // finished, its score from the saved results
+      else if (clock === 'FT' && listedFx && Live.score(listedFx)) {
+        // GOAL API stuck "live" after the game ended: its last score (like the match page)
+        ftScore(Live.score(listedFx), 'GOAL API hasn\'t marked this game finished: the last score it gave');
       }
       else statusCell.appendChild(F.statusBadge(clock || 'Pre-Match'));   // same colours as live ones; not started yet: Pre-Match
+      // finished: no Home / Draw / Away prices (the markets are closed)
+      var over = !!m.result || clock === 'FT' || (listedFx && Live.finished(listedFx));
       // the competition in its own column (cut short with … if it's too long; the full name on hover)
       var compCell = el('td', 'text-muted text-truncate', m.comp || '');
       compCell.title = m.comp || '';
@@ -124,7 +132,9 @@
       tr.appendChild(matchCell);
       var chances = (ph && pd && pa) ? F.fairChances([ph, pd, pa]).chances : [null, null, null];
       [ph, pd, pa].forEach(function (p, i) {
-        var td = el('td', 'text-center'); td.appendChild(F.oddsBadge(p, chances[i])); tr.appendChild(td);
+        var td = el('td', 'text-center');
+        if (!over) td.appendChild(F.oddsBadge(p, chances[i]));
+        tr.appendChild(td);
       });
       tr.appendChild(statusCell);
       // Value check: best-value outcome + confidence, worked out from saved results (same as the match page)

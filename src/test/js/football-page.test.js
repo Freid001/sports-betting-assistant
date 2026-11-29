@@ -63,6 +63,27 @@ test('the list: Status is the last column; not started is Pre-Match, finished sh
   assert.equal(soon[7], 'Pre-Match');
 });
 
+test('a finished game has no Home / Draw / Away prices in the list (the markets are closed); a game to come has them', async () => {
+  const h2h = (h, d, a) => [{ key: 'skybet', title: 'Sky Bet', markets: [{ key: 'h2h', outcomes: [
+    { name: 'Arsenal', price: h }, { name: 'Draw', price: d }, { name: 'Chelsea', price: a }] }] }];
+  const w = page([game(1, -5, 'Arsenal', 'Chelsea', { result: '2–1', bookmakers: h2h(2.1, 3.4, 3.6) }),
+    game(2, 20, 'Arsenal', 'Chelsea', { bookmakers: h2h(2.1, 3.4, 3.6) })]);
+  await settle();
+  const [done, soon] = rows(w).map(cells);
+  assert.deepEqual(done.slice(4, 7), ['', '', ''], 'FT: no prices');
+  assert.ok(soon.slice(4, 7).every(c => c !== ''), 'to come: prices');
+});
+
+test('GOAL API stuck "live" hours after a game: the list shows FT and its last score (like the match page)', async () => {
+  const fx = { id: 'g1', gameId: '1', home: 'Crystal Palace', away: 'Hull', kickoff: at(-4.5), status: 'LIVE', live: true,
+    elapsed: '90', extra: '34', minute: '90+', period: 'SECOND_HALF', homeScore: '2', awayScore: '3' };
+  const w = page([game(1, -4.5, 'Crystal Palace', 'Hull')], { '/api/football/live': { usage: {}, tracked: [], fixtures: [fx] } });
+  await settle();
+  const status = rows(w)[0].querySelectorAll('td')[7];
+  assert.equal(status.textContent, 'FT2–3');
+  assert.match(status.querySelector('span').title, /hasn't marked this game finished/);
+});
+
 test('a finished game without a saved score yet shows FT from the clock, with no score', async () => {
   const w = page([game(1, -5, 'Arsenal', 'Chelsea')]);
   await settle();

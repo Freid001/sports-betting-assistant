@@ -2105,6 +2105,12 @@
       var listed = Live.findFor(state, ev);
       if (listed && !Live.isTracked(state, listed) && (Live.isLive(listed) || Live.finished(listed)) && Live.score(listed)) {
         showScore(Live.score(listed), Live.status(listed));
+      } else if (listed && !Live.isTracked(state, listed) && Live.score(listed) && !ev.result
+                 && Date.now() - new Date(ev.commence_time).getTime() > 3 * 3600000) {
+        // GOAL API's data stuck "live" hours after the game ended (it never marked it finished): its last score, as
+        // full time, saying so on hover; not saved as the result until GOAL API confirms it
+        showScore(Live.score(listed), 'FT');
+        $('score').title = 'GOAL API hasn\'t marked this game finished: the last score it gave';
       }
       return Live.renderCard($('liveStats'), $('liveNote'), state, ev).then(function (m) {
         // Re-read often (no API calls: the server refreshes followed games at the Data Refresh rate) while a followed

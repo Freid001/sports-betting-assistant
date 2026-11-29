@@ -411,4 +411,12 @@ test('header score: a game not followed shows the same score as the Football lis
   await settle(); await settle(); await settle();
   assert.equal($(w2, 'score').textContent, '0–1');
   assert.match($(w2, 'kickoff').textContent, /61/);
+  // GOAL API stuck on "live" hours after the game (Crystal Palace v Hull, 29 Nov: "LIVE 90+" at 6pm): its last score, as FT
+  ev.commence_time = kickoff;
+  const w3 = open(Object.assign({}, fixture, { status: 'LIVE', live: true, elapsed: '90', extra: '34', minute: '90+', period: 'SECOND_HALF',
+    homeScore: '2', awayScore: '3' }));
+  await settle(); await settle(); await settle();
+  assert.equal($(w3, 'score').textContent, '2–3');
+  assert.match($(w3, 'kickoff').textContent, /· FT$/);
+  assert.match($(w3, 'score').title, /hasn't marked this game finished/);
 });
