@@ -90,12 +90,8 @@
     </div>
 
     <div class="card shadow-sm mb-3">
-        <!-- General: how the app looks and sounds, and Reset Settings (every setting back to the defaults) -->
-        <div class="card-header py-2 d-flex align-items-center gap-2">
-            <span class="fw-semibold me-auto">General</span>
-            <button type="button" class="btn btn-sm btn-outline-theme py-0" id="resetSettings"
-                    title="Puts every setting back to the defaults (asks first)">Reset Settings</button>
-        </div>
+        <!-- General: how the app looks and sounds, and at the bottom Reset to Defaults (like Storage's Clear Data) -->
+        <div class="card-header py-2 fw-semibold">General</div>
         <div class="card-body small">
             <table class="table table-sm align-top mb-0"><tbody>
                 <tr>
@@ -124,6 +120,14 @@
                     <td class="text-nowrap fw-semibold pt-2">Try them</td>
                     <td class="w-100 pt-2"><div class="d-flex flex-wrap gap-2" id="alertTests"></div>
                         <div class="text-muted small mt-1">Each button plays that alert here, with the settings above.</div></td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td class="w-100 pt-2">
+                        <div class="text-muted small mb-1">Puts every setting back to the defaults. Keeps your API keys,
+                            favourite teams and data.</div>
+                        <button type="button" class="btn btn-sm btn-outline-theme" id="resetSettings"
+                                title="Puts every setting back to the defaults (asks first)">Reset to Defaults</button></td>
                 </tr>
             </tbody></table>
         </div>
@@ -159,7 +163,7 @@
         </div>
         <div class="modal-footer">
             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-            <button type="button" class="btn btn-theme" id="resetSettingsOk">Reset settings</button>
+            <button type="button" class="btn btn-theme" id="resetSettingsOk">Reset to defaults</button>
         </div>
     </div></div>
 </div>

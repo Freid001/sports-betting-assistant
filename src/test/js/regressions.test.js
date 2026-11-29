@@ -408,7 +408,10 @@ test('Settings: the usage bar is green, yellow at 75%+, red at 90%+ (all used: a
 test('Settings: Visual is now General, with a Reset Settings button (asks first, POST /api/settings/reset)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
-  assert.match(html, /<span class="fw-semibold me-auto">General<\/span>/);
+  assert.match(html, /<div class="card-header py-2 fw-semibold">General<\/div>/);
+  // at the bottom of the card, like Storage's Clear Data: what it does, then the button
+  assert.match(html, /Keeps your API keys,\s*favourite teams and data\.<\/div>\s*<button type="button" class="btn btn-sm btn-outline-theme" id="resetSettings"/);
+  assert.match(html, />Reset to Defaults<\/button>/);
   assert.doesNotMatch(html, />Visual</);
   assert.match(html, /id="resetSettings"/);
   assert.match(html, /id="resetSettingsModal"/);
