@@ -2100,6 +2100,12 @@
     Live.setTimelineHost($('timeline'));
     Live.setHosts({ checklist: $('checklist'), players: $('players') });   // their own cards   // the match points sit under the score, as the page's navigation
     Live.getState().then(function (state) {
+      // the score in the header from the same live data as the Football list (a game not followed too): live, or
+      // finished before Refresh Matches has saved its result, so the list and this page always agree
+      var listed = Live.findFor(state, ev);
+      if (listed && !Live.isTracked(state, listed) && (Live.isLive(listed) || Live.finished(listed)) && Live.score(listed)) {
+        showScore(Live.score(listed), Live.status(listed));
+      }
       return Live.renderCard($('liveStats'), $('liveNote'), state, ev).then(function (m) {
         // Re-read often (no API calls: the server refreshes followed games at the Data Refresh rate) while a followed
         // game isn't finished, or a game waiting to be listed kicks off within 3 hours

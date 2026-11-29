@@ -386,3 +386,29 @@ test('Prediction at full time: every line is settled, green ✓ or red ✗ (resu
   const wrong = $(w, 'prediction').querySelectorAll('div').filter(d => /✗$/.test(d.textContent));
   assert.ok(wrong.length > 0 && wrong.every(d => d.classList.contains('text-danger')), 'red');
 });
+
+test('header score: a game not followed shows the same score as the Football list (GOAL API\'s live list), before its result is saved', async () => {
+  const kickoff = new Date(Date.now() - 4 * HOUR).toISOString();
+  const ev = game({ commence_time: kickoff });   // no saved result
+  const fixture = { id: 'g1', gameId: '191', eventId: null, home: 'Milton Keynes Dons', away: 'Notts County', tournament: 'england_league1',
+    kickoff, status: 'FINISHED', live: false, homeScore: '0', awayScore: '1' };
+  const open = fx => load(['football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
+    'goal-alert.js', 'match-page.js'], { html: html(ev.id), routes: {
+      '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
+      '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
+      '/api/football/teams/england_league1': { teams: [] },
+      '/api/football/live': { usage: {}, tracked: [], fixtures: [fx] }   // not followed
+    } });
+  const w = open(fixture);
+  await settle();
+  await settle(); await settle();
+  assert.equal($(w, 'score').textContent, '0–1');
+  assert.match($(w, 'kickoff').textContent, /· FT$/);
+  // still playing (kicked off an hour ago): its live score and minute
+  const ko2 = new Date(Date.now() - 1 * HOUR).toISOString();
+  ev.commence_time = ko2;
+  const w2 = open(Object.assign({}, fixture, { kickoff: ko2, status: 'LIVE', live: true, elapsed: '61', minute: '61', period: 'SECOND_HALF' }));
+  await settle(); await settle(); await settle();
+  assert.equal($(w2, 'score').textContent, '0–1');
+  assert.match($(w2, 'kickoff').textContent, /61/);
+});
