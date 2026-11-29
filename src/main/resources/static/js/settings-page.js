@@ -643,8 +643,9 @@
         // Refresh Odds' two parts, like Refresh Matches' in the GOAL API box: the match result (2 per competition) and
         // the extra markets for favourite teams' matches (1 per ticked market per match; the rate until any are saved)
         ['Per match result refresh', competitions ? pl(2 * competitions, 'credit') : '2 credits per competition'],
+        // per match, and the favourite teams' upcoming matches in brackets: "3 credits (about 57 for favourite teams)"
         ['Per extra markets refresh', preMatchScope === 'off' || !pre ? '0 credits'
-          : preMatchFavGames ? pl(pre * preMatchFavGames, 'credit') : pl(pre, 'credit') + ' per match'],
+          : pl(pre, 'credit') + (preMatchFavGames ? ' (about ' + pre * preMatchFavGames + ' for favourite teams)' : '')],
         // one bet window, and a followed match's total in brackets: "5 credits (23 per match)"
         ['Per bet window', pl(odds, 'credit') + (oddsTotal ? ' (' + oddsTotal + ' per match)' : ''), true]], oddsOn() ? matchesPer(oddsTotal, (limits || {}).odds, 'a month') : null),
       api('GOAL API', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
