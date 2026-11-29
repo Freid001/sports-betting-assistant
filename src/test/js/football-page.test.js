@@ -102,10 +102,11 @@ test('Refresh Matches pop-up after Clear Data: squads and players are estimated'
   $(w, 'refreshStats').click();
   await settle();
   const boxes = $(w, 'confirmBody').querySelectorAll('.border').map(b => b.textContent);
-  assert.match(boxes[1], /^Results18 calls/);
-  assert.match(boxes[2], /^SquadsAbout 80 calls \(estimated teams\)/);
-  assert.match(boxes[3], /^PlayersAbout 20 calls \(estimated\)/);
-  assert.match($(w, 'confirmStatus').textContent, /Estimated cost: 130 calls/);
+  // nothing known yet: the most each can cost
+  assert.match(boxes[1], /^ResultsUp to 18 calls/);
+  assert.match(boxes[2], /^SquadsUp to 80 calls/);
+  assert.match(boxes[3], /^PlayersUp to 20 calls/);
+  assert.match($(w, 'confirmStatus').textContent, /Maximum cost: 130 calls/);
 });
 
 test('Refresh Matches pop-up on an app not restarted (no estimate): the boxes keep their rule of thumb', async () => {
@@ -198,7 +199,7 @@ test('Refresh Matches: untick parts to save their calls; the estimate follows, R
   $(w, 'refreshStats').click();
   await settle();
   const box = (k) => $(w, 'confirmBody').querySelector('[data-part="' + k + '"]');
-  const estimate = () => /Estimated cost: (\d+)/.exec($(w, 'confirmStatus').textContent)[1];
+  const estimate = () => /(?:Estimated|Maximum) cost: (\d+)/.exec($(w, 'confirmStatus').textContent)[1];
   assert.equal(estimate(), '130');
   box('squads').click();
   assert.equal(estimate(), '50', 'no squads: 130 - 80');

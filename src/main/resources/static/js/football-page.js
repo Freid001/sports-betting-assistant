@@ -394,10 +394,12 @@
   }
   $('refreshStats').addEventListener('click', function () {
     var choice = refreshChoice(), usage = null, calls = null;   // calls: each part's, once worked out
+    var maximum = false;   // after a clear: the estimate is the most it can cost
+    var costText = function (cost) { return (maximum ? 'Maximum cost: ' : 'Estimated cost: ') + cost + (cost === 1 ? ' call' : ' calls'); };
     var redraw = function () {   // the bar's estimate: the ticked parts added up
       if (!usage || !calls) return;
       var cost = calls.matches + ['results', 'squads', 'players'].reduce(function (t, k) { return t + (choice[k] ? calls[k] : 0); }, 0);
-      F.usageBox($('confirmStatus'), Object.assign({}, usage, { cost: cost, costText: 'Estimated cost: ' + cost + (cost === 1 ? ' call' : ' calls') }));
+      F.usageBox($('confirmStatus'), Object.assign({}, usage, { cost: cost, costText: costText(cost) }));
     };
     var tick = function (key) { return function (on) { choice[key] = on; redraw(); }; };
     var parts = [{ key: 'matches', always: true, title: 'Upcoming Matches', text: 'Fixtures for the next 30 days, in every competition.', cost: '2 calls per competition' },
@@ -428,9 +430,12 @@
               // each part's cost worked out from what's saved
               calls = { matches: 2 * est.competitions, results: est.statsCalls, squads: est.squads, players: est.players };
               parts[0].costEl.textContent = pl(calls.matches, 'call');
-              parts[1].costEl.textContent = pl(calls.results, 'call');
-              parts[2].costEl.textContent = !est.gamesKnown ? 'About ' + pl(est.squads, 'call') + ' (estimated teams)' : pl(est.squads, 'call');
-              parts[3].costEl.textContent = !est.gamesKnown ? 'About ' + pl(est.players, 'call') + ' (estimated)' : pl(est.players, 'call');
+              // after a clear nothing is known yet: the most each can cost (every competition, every team)
+              var most = !est.gamesKnown ? 'Up to ' : '';
+              parts[1].costEl.textContent = most + pl(calls.results, 'call');
+              parts[2].costEl.textContent = most + pl(est.squads, 'call');
+              parts[3].costEl.textContent = most + pl(est.players, 'call');
+              maximum = !est.gamesKnown;
             }
             var limit = parseFloat(u.limit), left = parseFloat(u.remaining);
             var reset = u.reset ? new Date(parseFloat(u.reset) * 1000) : null;
@@ -443,7 +448,7 @@
             };
             if (calls) {
               var cost = calls.matches + ['results', 'squads', 'players'].reduce(function (t, k) { return t + (choice[k] ? calls[k] : 0); }, 0);
-              return { usage: Object.assign({ cost: cost, costText: 'Estimated cost: ' + cost + (cost === 1 ? ' call' : ' calls') }, usage) };
+              return { usage: Object.assign({ cost: cost, costText: costText(cost) }, usage) };
             }
             var last = st.total > 0 ? st.total : 0;   // an app not restarted (no estimate): the last run's count
             return { usage: Object.assign({ cost: last || 60, costText: !last ? 'Estimated cost: 30–60 calls' : 'Estimated cost: ' + last + ' calls' }, usage) };
