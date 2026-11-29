@@ -245,7 +245,7 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   // drawn like the Commentary card: minute, crest, face (initials without a photo), what happened · who; newest first
   const moments = body.querySelectorAll('.cm-line').map(r => r.textContent);
   assert.deepEqual(moments, ["70'MKCBSubstitution · C Brown for Alex Smith", "55'MKYellow card · Alex Smith",
-    "45'MKShot off target · A Smith", "40'MKShot on target · A Smith", "31'MKGoal · Alex Smith 1 - 0",
+    "45'MKShot off goal · A Smith", "40'MKShot on goal · A Smith", "31'MKGoal · Alex Smith 1 - 0",
     "20'MKDangerous attack · A Smith", "12'MKAttack · A Smith"], 'no team name: it\'s his pop-up');
   assert.doesNotMatch(body.textContent, /60'Attack/, 'their A Smith');
   // a player who didn't score still has his Goals box, at 0 (and his assist)

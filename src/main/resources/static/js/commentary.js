@@ -7,8 +7,8 @@ var Commentary = (function () {
   /** What each kind of line looks like: label shown, and its style (colour of the line's left edge and its dot). */
   var KINDS = {
     goal:       { label: 'Goal', cls: 'cm-goal' },
-    shot:       { label: 'Shot on target', cls: 'cm-shot' },
-    miss:       { label: 'Shot off target', cls: 'cm-miss' },
+    shot:       { label: 'Shot on goal', cls: 'cm-shot' },
+    miss:       { label: 'Shot off goal', cls: 'cm-miss' },
     danger:     { label: 'Dangerous attack', cls: 'cm-danger' },
     attack:     { label: 'Attack', cls: 'cm-attack' },
     possession: { label: 'In possession', cls: 'cm-ball' },
@@ -114,7 +114,7 @@ var Commentary = (function () {
       }
       var team = opts.team ? opts.team(l.side) : l.side;
       var what = el('span', 'cm-what');
-      // no team name (e.g. a player's own moments in his pop-up): "Shot on target"
+      // no team name (e.g. a player's own moments in his pop-up): "Shot on goal"
       what.appendChild(el('span', '', team ? team + ' ' + (kind ? kind.label.toLowerCase() : l.text) : (kind ? kind.label : capital(l.text))));
       if (l.player) {
         what.appendChild(el('span', l.official ? 'fw-semibold' : 'cm-who', ' · '));

@@ -217,3 +217,14 @@ test('Commentary: redrawn when the squads come in, so the players become links (
   assert.equal(box.querySelectorAll('a[data-player]').length, 1);
   assert.equal(box.querySelectorAll('.cm-new').length, 0, 'nothing slides in');
 });
+
+test('Commentary: shots in GOAL API\'s own words: shot on goal, shot off goal', () => {
+  const w = load(['football-data.js', 'commentary.js']);
+  const box = w.document.createElement('div');
+  w.Commentary.render(box, [
+    { minute: "10'", sec: 100600, side: 'home', player: 'L Davis', kind: 'shot', text: 'shot on goal' },
+    { minute: "12'", sec: 100720, side: 'away', player: 'N Jackson', kind: 'miss', text: 'shot off goal' }], OPTS);
+  const rows = box.querySelectorAll('.cm-line').map(r => r.textContent);
+  assert.match(rows[0], /Aston Villa shot off goal · N Jackson/);
+  assert.match(rows[1], /Ipswich shot on goal · L Davis/);
+});

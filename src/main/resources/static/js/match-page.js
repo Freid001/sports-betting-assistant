@@ -418,7 +418,7 @@
       // drawn like the Commentary card's lines: minute, crest, face, what happened and who
       var list = el('div', 'cm-list');
       list.style.maxHeight = '14rem';
-      // without his team's name (it's his pop-up): "73' [crest] [face] Shot on target · J Diamond"
+      // without his team's name (it's his pop-up): "73' [crest] [face] Shot on goal · J Diamond"
       var own = Object.assign({}, commentaryOpts, { team: function () { return ''; } });
       moments.forEach(function (l) { list.appendChild(Commentary.row(l, own)); });
       mb.appendChild(list);
