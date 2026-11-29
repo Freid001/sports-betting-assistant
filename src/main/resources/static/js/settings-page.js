@@ -983,7 +983,7 @@
     actionRow(clear, ['Clears matches, odds and stats', 'Keeps your API keys, settings and favourites',
       'Makes a backup first'], 'alert alert-info px-3 py-2', 'Clear your data');
     actionRow(del, ['Deletes everything, including your API keys', ['This can\'t be undone!', true]], 'alert alert-danger px-3 py-2',
-      'Delete everything');   // in a red block
+      'Delete your local storage');   // in a red block
     t.appendChild(tb);
     box.appendChild(t);
 

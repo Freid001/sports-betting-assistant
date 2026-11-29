@@ -453,7 +453,7 @@ test('Settings: Clear Data, Delete Local Storage and Reset to Defaults notes: sh
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.match(js, /el\('button', 'btn btn-sm btn-danger', 'Delete Local Storage'\)/);
   assert.match(js, /actionRow\(clear, \['Clears matches, odds and stats', 'Keeps your API keys, settings and favourites',\s*'Makes a backup first'\], 'alert alert-info px-3 py-2', 'Clear your data'\)/);
-  assert.match(js, /actionRow\(del, \['Deletes everything, including your API keys', \['This can\\'t be undone!', true\]\], 'alert alert-danger px-3 py-2',\s*'Delete everything'\)/);
+  assert.match(js, /actionRow\(del, \['Deletes everything, including your API keys', \['This can\\'t be undone!', true\]\], 'alert alert-danger px-3 py-2',\s*'Delete your local storage'\)/);
   assert.match(js, /Array\.isArray\(t\) \? el\('li', 'fw-semibold', t\[0\]\)/);   // the bold one
   assert.match(js, /if \(Array\.isArray\(note\)\)/);
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
