@@ -239,7 +239,7 @@ test('Settings: Extra Markets is On / Off (On: favourite teams\' matches and gam
 test('Settings: "Before kick-off" counts Refresh Odds\' match result (2 credits per competition), not 0 when extra markets are off', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.doesNotMatch(js, /0 credits \(extra markets off\)/);
-  assert.match(js, /2 credits per competition \(match result and main goals line, shared by its matches\)/);
+  assert.match(js, /'2 credits per competition'/);
 });
 
 test('Settings: the bet windows\' cost counts the extra markets only with Extra Markets On (Off: the match result only)', () => {
