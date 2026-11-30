@@ -698,3 +698,8 @@ test('Storage: once saved, a blue block still says where the data is kept and ho
   assert.match(js, /'Everything the app saves goes into the \.db file below\. You can move it later in Settings\.'/);
   assert.match(js, /To move it, Browse… to a new location and press ' \+\s*'Save: your data is copied there and the old file is kept\.'/);
 });
+
+test('Setup: the API Keys block puts what to do (Click ⓘ ...) on its own line', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'setup.html'), 'utf8');
+  assert.match(html, /Both have free plans\.<\/div>\s*<div>Click <span class="fw-semibold">ⓘ<\/span> to see how to get a key, then paste it and press Save\.<\/div>/);
+});
