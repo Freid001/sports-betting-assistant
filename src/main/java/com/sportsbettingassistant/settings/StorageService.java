@@ -171,8 +171,13 @@ public class StorageService {
             java.awt.FileDialog d = new java.awt.FileDialog(owner, "Where should the app keep your data?", java.awt.FileDialog.SAVE);
             d.setAlwaysOnTop(true);
             if (start != null) {
-                if (start.getParent() != null) {
-                    d.setDirectory(start.getParent().toString());
+                // its folder if it's there, else the nearest one that is (e.g. Documents: nothing is made until Save)
+                Path dir = start.getParent();
+                while (dir != null && !java.nio.file.Files.isDirectory(dir)) {
+                    dir = dir.getParent();
+                }
+                if (dir != null) {
+                    d.setDirectory(dir.toString());
                 }
                 d.setFile(start.getFileName().toString());
             }
