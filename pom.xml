@@ -1,7 +1,7 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
   xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
-  <groupId>com.sportsbettingassistant</groupId>
+  <groupId>io.github.freid001</groupId>
   <artifactId>sports-betting-assistant</artifactId>
   <version>0.0.1-SNAPSHOT</version>
   <name>Sports Betting Assistant</name>
@@ -116,7 +116,7 @@
         <configuration>
           <excludes>
             <!-- Only starts the app; nothing to test. -->
-            <exclude>com/sportsbettingassistant/SportsBettingAssistantApplication.class</exclude>
+            <exclude>io/github/freid001/sportsbettingassistant/SportsBettingAssistantApplication.class</exclude>
             <!-- The desktop start (browser, icon by the clock): needs a screen, tried by hand. -->
             <!-- (the desktop start is the template's now) -->
           </excludes>

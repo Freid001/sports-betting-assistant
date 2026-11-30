@@ -216,7 +216,7 @@ Wording conventions:
 ## Project layout
 
 ```
-src/main/java/com/sportsbettingassistant/
+src/main/java/io/github/freid001/sportsbettingassistant/
   SportsBettingAssistantApplication.java   starts the app (LocalApp.run: the template's)
   BettingUi.java   its pages in the top bar, and its pieces of the template's pages
   controller/   the Bets and Horse Racing pages

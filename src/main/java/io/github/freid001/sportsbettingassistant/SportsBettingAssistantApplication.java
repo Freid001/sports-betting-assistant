@@ -1,0 +1,21 @@
+package io.github.freid001.sportsbettingassistant;
+
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableScheduling;
+
+import io.github.freid001.localapp.LocalApp;
+
+/**
+ * Sports Betting Assistant, built on the Java Local App Template (io.github.freid001:java-local-app-template): the
+ * template gives it Setup, Settings, Storage, API keys, themes and the desktop start; this app adds its pages and
+ * pieces (see BettingUi, BettingSchema, the settings package).
+ */
+@SpringBootApplication
+@EnableScheduling
+public class SportsBettingAssistantApplication {
+
+    /** Starts the app. From its jar (double-clicked, or the .exe made from it) it runs as a desktop program. */
+    public static void main(String[] args) {
+        LocalApp.run(SportsBettingAssistantApplication.class, args);
+    }
+}

@@ -374,7 +374,7 @@ test('Settings: the Live Odds note is short like the others ("· 5 credits per b
 });
 
 test('Settings: the cards go General, then Storage, then APIs (the template\'s, with the app\'s APIs card for its keys)', () => {
-  const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'java', 'com', 'sportsbettingassistant', 'BettingUi.java'), 'utf8');
+  const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'java', 'io', 'github', 'freid001', 'sportsbettingassistant', 'BettingUi.java'), 'utf8');
   assert.match(ui, /new UiSlot\("keysCard", "betting\/settings", "apisCard", 10\)/);
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8');
   assert.match(html, /<div id="apisCard"><\/div>/, 'the kit\'s card, built by settings-page.js (settings-page.test.js)');
