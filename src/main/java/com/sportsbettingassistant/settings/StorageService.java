@@ -159,9 +159,17 @@ public class StorageService {
         Path start = suggested == null || suggested.isBlank() ? null : Path.of(suggested.trim().replace("\"", ""));
         String[] picked = new String[1];
         Runnable open = () -> {
-            java.awt.Frame owner = new java.awt.Frame();
-            owner.setAlwaysOnTop(true);   // in front of the browser
+            // a tiny always-on-top window (shown: Windows only puts a dialog in front if its owner is showing) so the
+            // file window opens in front of the browser, not hidden behind it
+            java.awt.Frame owner = new java.awt.Frame("Sports Betting Assistant");
+            owner.setUndecorated(true);
+            owner.setSize(1, 1);
+            owner.setLocationRelativeTo(null);
+            owner.setAlwaysOnTop(true);
+            owner.setVisible(true);
+            owner.toFront();
             java.awt.FileDialog d = new java.awt.FileDialog(owner, "Where should the app keep your data?", java.awt.FileDialog.SAVE);
+            d.setAlwaysOnTop(true);
             if (start != null) {
                 if (start.getParent() != null) {
                     d.setDirectory(start.getParent().toString());
