@@ -22,10 +22,7 @@
   }
 
   // ---- left (wide): what our model expects, then what to bet on ----
-  var prediction = el('div');
-  prediction.id = 'prediction';
-  prediction.appendChild(loading());
-  var predictionCard = card({ title: 'Prediction', body: prediction, updated: ' ',
+  var predictionCard = card({ title: 'Prediction', body: loading(), updated: ' ',
     source: 'our model · ' }, { title: 'predictionTitle', note: 'predictionNote' });
   // its source: our model, from goal-api.com's numbers
   predictionCard.querySelector('.card-footer').lastElementChild.appendChild(UI.link(GOAL[0], GOAL[1], { external: true }));
@@ -33,8 +30,8 @@
   var predictionTabs = el('ul', 'nav nav-pills small d-none');
   predictionTabs.id = 'predictionTabs';
   predictionCard.querySelector('.card-header').appendChild(predictionTabs);
-  // its body is its tables (a group per tab), edge to edge like Card With Table's
-  predictionCard.querySelector('.card-body').classList.add('ui-flush');
+  // its body (#prediction) is its tables (a group per tab), edge to edge like Card With Table's
+  predictionCard.querySelector('.card-body').id = 'prediction';
 
   var betsCard = card({ title: 'Bets', updated: ' ', source: ODDS,
     tabs: [['bestBets', 'Recommended', loading()], ['markets', 'Markets', loading()]] }, { title: 'marketsTitle', note: 'marketsNote' });
@@ -73,6 +70,12 @@
   // Top Players: the top 10 of both teams, one table per tab
   var playersCard = card({ title: 'Top Players', source: GOAL, tabs: [['topScorers', 'Scorers', loading()],
     ['topFoulers', 'Foulers', loading()], ['topDefenders', 'Defenders', loading()]] }, {});
+
+  // table cards (ui-flush): Prediction, Bets, Team Profile and Top Players' tables go edge to edge, like Card With
+  // Table's; anything else in them (a note, Show all) keeps the card's spacing
+  [predictionCard, betsCard, profileCard, playersCard].forEach(function (c) {
+    c.querySelectorAll('.card-body').forEach(function (b) { b.classList.add('ui-flush'); });
+  });
 
   document.getElementById('leftCards').append(predictionCard, betsCard);
   document.getElementById('rightCards').prepend(highlightsCard, liveCard, profileCard, playersCard);

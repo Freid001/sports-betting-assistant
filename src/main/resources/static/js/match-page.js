@@ -773,7 +773,7 @@
     if (live) return inPlayBets(a, live);
     // little history (e.g. Champions League clubs: their games in it only, or internationals): say so, and how it's handled
     if (a.level && (a.level.name === 'Low' || a.level.name === 'Very Low')) {
-      var thin = el('div', 'alert alert-light border small px-2 py-1 mb-2');
+      var thin = el('div', 'alert alert-light border small px-2 py-1 mx-3 my-2');   // (in the edge-to-edge card: a gap round it)
       thin.appendChild(el('span', 'fw-semibold', 'Little history: '));
       thin.appendChild(document.createTextNode(a.games + ' game' + (a.games === 1 ? '' : 's') + ' each (confidence ' +
         a.level.name + '), so our stats move the bookmaker\'s chances by at most ' +
@@ -1416,7 +1416,8 @@
     });
     var bodies = groups.map(function (x) {
       var name = x.g < GROUPS.length ? GROUPS[x.g][0] : 'Other';
-      var t = UI.table({ rows: x.rows.map(function (r) { return { r: r }; }), className: 'stats-table', columns: [
+      // (no heading row: each line says what it is; the group is the tab)
+      var t = UI.table({ headers: false, rows: x.rows.map(function (r) { return { r: r }; }), className: 'stats-table', columns: [
         { key: 'what', label: name, sort: false, cellClass: 'text-muted text-nowrap align-top', render: function (v, x) { return what(x.r); } },
         { key: 'call', label: 'Our Call', align: 'end', sort: false, cellClass: 'fw-semibold', render: function (v, x) { return call(x.r); } }] });
       t.setAttribute('data-group', name);

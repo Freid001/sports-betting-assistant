@@ -168,6 +168,7 @@ test('Prediction: a settled call is coloured all through, percentages and player
   // (each group the kit's table)
   const shown = () => $(w, 'prediction').querySelectorAll('.ui-table').filter(b => !b.classList.contains('d-none')).map(b => b.getAttribute('data-group'));
   assert.deepEqual(shown(), ['Score'], 'one group at a time, Score first');
+  assert.ok($(w, 'prediction').querySelector('thead').classList.contains('d-none'), 'no heading row: each line says what it is');
   tabs[1].click();
   assert.deepEqual(shown(), ['Goals']);
   assert.ok(tabs[1].classList.contains('active') && !tabs[0].classList.contains('active'));
@@ -416,8 +417,11 @@ test('the cards are the kit\'s: left Prediction and Bets, right Highlights (hidd
   assert.deepEqual(titles('leftCards'), ['Prediction', 'Bets']);
   assert.deepEqual(titles('rightCards'), ['Highlights', 'Live', 'Team Profile', 'Top Players']);
   assert.ok(w.document.getElementById('highlightsCard').classList.contains('d-none'), 'only shown with a video');
-  assert.ok(w.document.getElementById('prediction').closest('.card-body').classList.contains('ui-flush'),
-    'Prediction\'s tables go edge to edge, like Card With Table');
+  // table cards: their tables edge to edge, like Card With Table
+  for (const id of ['prediction', 'bestBets', 'markets', 'form', 'stats', 'discipline', 'topScorers']) {
+    assert.ok(w.document.getElementById(id).classList.contains('ui-flush'), id + ': edge to edge');
+  }
+  assert.ok(!w.document.getElementById('liveStats').classList.contains('ui-flush'), 'Live: not a table card');
   const tabs = id => w.document.getElementById(id).closest('.card').querySelectorAll('.card-header .nav-link').map(t => t.textContent);
   assert.deepEqual(tabs('bestBets'), ['Recommended', 'Markets']);
   assert.deepEqual(tabs('liveStats'), ['Stats', 'Timeline', 'TV & Radio']);
