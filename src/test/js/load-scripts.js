@@ -34,7 +34,7 @@ function fakeFetch(routes, calls) {
   };
 }
 
-/** options: { routes, storage, html } (html: the page's elements, e.g. football.html's ids). */
+/** options: { routes, storage, html, before(window) } (html: the page's elements, e.g. football.html's ids). */
 function load(files, options) {
   options = options || {};
   const store = Object.assign({}, options.storage || {});
@@ -71,6 +71,7 @@ function load(files, options) {
   if (options.kit !== false) {
     for (const f of KIT_FILES) vm.runInContext(fs.readFileSync(path.join(KIT, f), 'utf8'), sandbox, { filename: path.join(KIT, f) });
   }
+  if (options.before) options.before(sandbox);   // e.g. a stand-in for the template's page script (window.Settings)
   for (const f of [].concat(files)) {
     vm.runInContext(fs.readFileSync(path.join(JS, f), 'utf8'), sandbox, { filename: path.join(JS, f) });
   }

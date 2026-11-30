@@ -332,21 +332,18 @@ test('Settings: GOAL API has Refresh Matches\' four parts as rows (teams, squads
 test('Settings: each API box\'s title has the Low / Medium / High Usage badge on its right (no "About 21 matches a month")', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.doesNotMatch(js, /api-matches/);
-  assert.doesNotMatch(js, /if \(r\[1\] && level\)/);
-  assert.match(js, /var b = el\('span', 'badge flex-shrink-0 ' \+ level\[1\], level\[0\]\);\s*b\.title = level\[2\];\s*head\.appendChild\(b\);/);
+  assert.match(js, /level: level,/, 'the kit\'s usage box puts the level badge on the title\'s right');   // (settings-page.test.js)
 });
-
 test('Settings: the API boxes\' badge says Low / Medium / High Usage (not just "High")', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /\['Low Usage', 'text-bg-success'/);
-  assert.match(js, /\['Medium Usage', 'text-bg-warning'/);
-  assert.match(js, /\['High Usage', 'text-bg-danger'/);
+  assert.match(js, /\['Low Usage', 'success'/);
+  assert.match(js, /\['Medium Usage', 'warning'/);
+  assert.match(js, /\['High Usage', 'danger'/);
   // nothing used following games (e.g. Data Refresh off): just Low Usage (the refreshes still use some)
-  assert.match(js, /if \(!perMatch\) return \['Low Usage', 'text-bg-success'/);
+  assert.match(js, /if \(!perMatch\) return \['Low Usage', 'success'/);
   assert.doesNotMatch(js, /No Live Usage/);
   assert.doesNotMatch(js, /'No Usage'/);
 });
-
 test('Settings: no separate Per match rows: the match total is in brackets on Per bet window / Per data refresh', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.doesNotMatch(js, /\['Per match', 'about '/);
@@ -376,35 +373,12 @@ test('Settings: the Live Odds note is short like the others ("· 5 credits per b
   assert.match(js, /' credit' \+\s*\(perWindow === 1 \? '' : 's'\) \+ ' per bet window'/);
 });
 
-test('Settings: each API\'s usage bar is at the bottom of its usage box (not under its key)', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /var used = el\('div', 'mt-auto pt-2 api-bar'\); used\.id = 'usage-' \+ barId;/);
-  assert.doesNotMatch(js, /used\.id = 'usage-' \+ k\.name/);
-  // the boxes are on the page before their bars are drawn
-  assert.ok(js.indexOf('box.replaceChildren(grid);') < js.indexOf("drawBar('odds-api', actual.odds, many("));
-});
-
-test('Settings: each API\'s ⓘ (what it\'s for, plans, getting a key) is on its usage box\'s title, not the key row', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /if \(S\.keys\[barId\]\) title\.appendChild\(infoButton\(S\.keys\[barId\]\)\)/);   // the template's ⓘ
-  assert.doesNotMatch(js, /function keyRow/);   // the key rows are the template's
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8');
-  assert.match(html, /id="keys" data-info="app"/);   // so the template leaves the ⓘ off the key rows
-});
-
 test('Settings: the cards go General, then Storage, then APIs (the template\'s, with the app\'s APIs card for its keys)', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'java', 'com', 'sportsbettingassistant', 'BettingUi.java'), 'utf8');
   assert.match(ui, /new UiSlot\("keysCard", "betting\/settings", "apisCard", 10\)/);
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8');
-  assert.match(html, /<span class="fw-semibold me-auto">APIs<\/span>/);
+  assert.match(html, /<div id="apisCard"><\/div>/, 'the kit\'s card, built by settings-page.js (settings-page.test.js)');
 });
-
-test('Settings: no API usage row is bold (the per match rows look like the rest)', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /tr\.appendChild\(el\('td', 'ps-0 py-0 w-100', r\[0\]\)\);/);
-  assert.doesNotMatch(js, /r\[1\] \? ' fw-semibold text-body'/);
-});
-
 test('Refresh options: only the server\'s; the old browser copy is never sent back (Reset Default Settings stays Extra Markets Off)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'football-data.js'), 'utf8');
   const src = js.slice(js.indexOf('function refreshOptions'), js.indexOf('function saveRefreshOptions'));

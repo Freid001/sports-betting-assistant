@@ -1,7 +1,7 @@
 // The app's own parts of the Setup and Settings pages (the template's core/settings.html, core/setup.html, with the
 // pieces in templates/betting/settings.html): the Stake Bar, Animations, Sounds and Try them rows, the APIs card's Odds
 // Data and Live Data tabs, and each API's usage box (its ⓘ). The template's settings.js does the theme, keys, storage,
-// Clear Data, Delete and Reset; this uses its window.Settings (onLoad, onOff, infoButton, usageBar, keys, keyValid).
+// Clear Data, Delete and Reset; this uses its window.Settings (onLoad, onOff, showInfo, keys, keyValid) and its kit (UI).
 // Needs football-data.js, favourites.js and goal-alert.js loaded first (and the template's scripts).
 (function () {
   var F = window.Football, el = F.el;
@@ -9,19 +9,36 @@
   if ($('navStake')) $('navStake').appendChild(F.stakeInput(function () {}));   // the Stake bar in the top banner, as on every page
 
   var S = window.Settings;   // the template's (settings.js)
+
+  /**
+   * The APIs card (Settings only), the kit's: API Keys (the template's key rows go in #keys; their ⓘ is on the usage
+   * boxes: data-info="app"), Odds Data (#refreshBox) and Live Data (its rows: Data Refresh, Bet Windows, Live Odds, Live
+   * Commentary), one tab each; its footer (#liveUsage) is the usage of both APIs.
+   */
+  (function apisCard() {
+    var spot = $('apisCard');
+    if (!spot) return;
+    var group = function (id) { var g = el('div', 'btn-group btn-group-sm'); g.setAttribute('role', 'group'); g.id = id; return g; };
+    var note = function (id, text) { var n = el('div', 'text-muted small mt-1', text || ''); n.id = id; return n; };
+    var liveData = UI.rows([
+      ['Data Refresh', [group('liveRefresh'), note('liveRefreshNote')]],
+      ['Bet Windows', [group('betWindows'), note('betWindowsNote', 'The points in a followed game where the in-play odds are fetched.')]],
+      ['Live Odds', [group('liveOdds'), note('liveOddsNote', 'Refreshes the bookmaker\'s in-play odds during each bet window.')]],
+      ['Live Commentary', [group('liveCommentary'), note('liveCommentaryNote')]]]);
+    var usageFoot = el('div');
+    usageFoot.id = 'liveUsage';
+    var card = UI.card({ title: 'APIs', footer: usageFoot, tabs: [
+      ['keys', 'API Keys', UI.loading()], ['refreshBox', 'Odds Data', UI.loading()], ['liveData', 'Live Data', liveData]] });
+    card.querySelector('#keys').setAttribute('data-info', 'app');
+    spot.replaceWith(card);
+  })();
   var keyValid = S.keyValid;   // false once a key is known not to work (the usage check failing)
-  function infoButton(k) { return S.infoButton(k); }
 
   /**
    * Each API's allowance as it last reported it, for the API usage footer: The Odds API's credits this month (from
    * its free sports list) and GOAL API's calls today (the app's last count: no call). Read again every minute.
    */
   var actual = { odds: null, goal: null };
-  /** The usage bar at the bottom of each API's usage box (General tab: The Odds API Usage, GOAL API Usage). */
-  function drawBar(name, now, more) {
-    var box = $('usage-' + name);
-    if (box) S.usageBar(box, now ? now.used : null, now ? now.limit : 0, now ? now.text : null, more || null);
-  }
   /**
    * Reads both APIs' usage without reloading the page: GOAL API's from the app (no call) every time; The Odds API's
    * through its free /sports call, at most once a minute (or when forced: page load, a key saved).
@@ -38,9 +55,8 @@
         text: Math.round(used).toLocaleString('en-GB') + ' of ' + Math.round(left + used).toLocaleString('en-GB') +
           ' credits used · ' + Math.round(left).toLocaleString('en-GB') + ' left · resets on the 1st' };
       limits.odds = actual.odds ? actual.odds.limit : null;
-      drawBar('odds-api', actual.odds);
       liveUsage();
-    }).catch(function () { actual.odds = null; drawBar('odds-api', null); liveUsage(); });
+    }).catch(function () { actual.odds = null; liveUsage(); });
     F.getJson('/api/football/live').then(function (st) {
       var u = st.usage || {}, limit = parseFloat(u.limit), left = parseFloat(u.remaining);
       var reset = u.reset ? new Date(parseFloat(u.reset) * 1000) : null;
@@ -49,9 +65,8 @@
           ' calls used · ' + Math.round(left).toLocaleString('en-GB') + ' left' +
           (reset && !isNaN(reset) ? ' · resets ' + reset.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '') };
       limits.goal = actual.goal ? actual.goal.limit : null;
-      drawBar('goal-api', actual.goal);
       liveUsage();
-    }).catch(function () { actual.goal = null; drawBar('goal-api', null); liveUsage(); });
+    }).catch(function () { actual.goal = null; liveUsage(); });
   }
   // every 15 seconds while the page is shown (GOAL API's goes up as Live Stats and refreshes use it), and at once on
   // coming back to the tab
@@ -61,7 +76,13 @@
 
   // the template's settings loaded (and again after a key's saved): the app's rows, and both APIs' usage
   S.onLoad(function (s) {
-    if ($('stakeBar')) stakeBar(s.stakeBar !== false);
+    // Stake Bar: shown or hidden straight away, and on every page from now on
+    S.onOff('stakeBar', s.stakeBar !== false, function (on) {
+      return F.sendJson('/api/settings/stake-bar?on=' + on).then(function () {
+        window.STAKE_BAR = on;
+        $('navStake').classList.toggle('d-none', !on);
+      });
+    });
     S.onOff('animations', s.animations !== false, function (on) {
       return F.sendJson('/api/settings/animations?on=' + on).then(function () { GoalAlert.setAnimations(on); });
     });
@@ -374,36 +395,14 @@
     var talk = m && commentaryOn;
     var perRefresh = m ? 2 + (talk ? 1 : 0) : 0;
     var perMatch = !m ? 0 : Math.round((110 / m + 95 / m + 2 + 17 + 1 + (talk ? 95 / m + 1 : 0)) / 10) * 10;
-    // one API: its name and Low / Medium / High, then a small table: what each thing costs, per match, and how many
-    // matches the allowance covers (and how many more what's left of it covers)
-    function api(name, level, rows, matches, barId) {
-      var col = el('div', 'col-md-6');
-      var d = el('div', 'border rounded px-2 py-1 h-100 d-flex flex-column');   // a box, like the Extra Markets tiles
-      col.appendChild(d);
-      var head = el('div', 'd-flex align-items-baseline gap-2 mb-1');
-      var title = el('span', 'fw-semibold me-auto text-body', name);
-      if (S.keys[barId]) title.appendChild(infoButton(S.keys[barId]));   // ⓘ: what it's for, plans, getting a key
-      head.appendChild(title);
-      // on the title's right: Low / Medium / High Usage (its tooltip: how many followed matches the allowance covers)
-      if (level) {
-        var b = el('span', 'badge flex-shrink-0 ' + level[1], level[0]);
-        b.title = level[2];
-        head.appendChild(b);
-      }
-      d.appendChild(head);
-      var t = el('table', 'table table-sm table-borderless mb-0 small'), tb = el('tbody');
-      rows.forEach(function (r) {
-        if (!r) return;
-        var tr = el('tr');   // [text]: all rows alike (none bold)
-        tr.appendChild(el('td', 'ps-0 py-0 w-100', r[0]));
-        tb.appendChild(tr);
-      });
-      t.appendChild(tb);
-      d.appendChild(t);
-      // at the bottom: how much of the plan is used, and how many more matches that leaves (drawBar fills it in)
-      var used = el('div', 'mt-auto pt-2 api-bar'); used.id = 'usage-' + barId;
-      d.appendChild(used);
-      return col;
+    // one API: the kit's usage box (UI.usage): its name (its ⓘ: what it's for, plans, getting a key) and Low / Medium /
+    // High Usage, what each thing costs (one line each, none bold), and at the bottom how much of the plan is used and
+    // how many more followed matches that leaves
+    function api(name, level, rows, now, more, barId) {
+      var key = S.keys[barId];
+      return { api: name, info: key ? function () { S.showInfo(key); } : null, level: level,
+        costs: rows.filter(Boolean).map(function (r) { return [r[0]]; }),
+        used: now ? now.used : null, limit: now ? now.limit : 0, text: now ? now.text : null, right: more || null };
     }
     var pl = UI.plural;
     // ["11 more matches today", "About 20 followed matches a day at these settings"]
@@ -415,10 +414,9 @@
     };
     var part = function (i) { return matchesCalls ? matchesCalls[i][0] : '–'; };
     var note = function (i) { return matchesCalls ? matchesCalls[i][1] : ''; };
-    var grid = el('div', 'row g-3');
-    grid.append(
-      // each row: the cost first, then what it's for ("12 credits per match result refresh"); the bold one has the
-      // per match total in brackets and the Low / Medium / High Usage badge
+    box.replaceChildren(UI.usages([
+      // each row: the cost first, then what it's for ("12 credits per match result refresh"); the last one has the
+      // per match total in brackets (the box's Low / Medium / High Usage badge goes by it)
       api('The Odds API Usage', usageLevel(oddsTotal, (limits || {}).odds, 60, 25, 'a month', 'credits'), !oddsOn()
         ? [['No odds fetched (Bookmaker: Off)', true]] : [
         // Refresh Odds: the match result (2 credits per competition, shared by all its matches) and the extra markets
@@ -426,7 +424,7 @@
         [(competitions ? pl(2 * competitions, 'credit') : '2 credits per competition,') + ' per match result refresh'],
         [pl(preMatchScope === 'off' ? 0 : pre * preMatchFavGames, 'credit') + ' per extra markets refresh'],
         [pl(odds, 'credit') + ' per bet window' + (oddsTotal ? ' (' + oddsTotal + ' per match)' : ''), true]],
-        oddsOn() ? matchesPer(oddsTotal, (limits || {}).odds, 'a month') : null, 'odds-api'),
+        actual.odds, many(oddsTotal, (limits || {}).odds, 'a month', actual.odds, 'this month'), 'odds-api'),
       api('GOAL API Usage', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
         // Refresh Matches (the Football page): its four parts, as in its pop-up
         // "326 calls per squads refresh (max)"
@@ -436,38 +434,23 @@
         [part(3) + ' per results refresh' + note(3)],
         // the live refresh's calls, 1 more for each goal, card or sub, and a followed match's total in brackets
         [pl(perRefresh, 'call') + ' per data refresh' + (m ? ' + 1 per event (about ' + perMatch + ' per match)' : ''), true]],
-        matchesPer(perMatch, (limits || {}).goal, 'a day'), 'goal-api'));
-    // under each key's usage bar: how many more followed matches what's left covers (and how many the whole allowance)
-    box.replaceChildren(grid);   // (first: the bars go in its boxes)
-    drawBar('odds-api', actual.odds, many(oddsTotal, (limits || {}).odds, 'a month', actual.odds, 'this month'));
-    drawBar('goal-api', actual.goal, many(perMatch, (limits || {}).goal, 'a day', actual.goal, 'today'));   // (what a followed match is predicted to use; the same on every tab)
+        // under each usage bar: how many more followed matches what's left covers (and how many the whole allowance)
+        actual.goal, many(perMatch, (limits || {}).goal, 'a day', actual.goal, 'today'), 'goal-api')]));
   }
 
   /**
    * Low / Medium / High: how many followed matches the allowance covers at these settings (green: low or more;
    * yellow: between; red: fewer than mid). [label, colour, tooltip], or null if the allowance isn't known.
    */
-  /** "About 21 matches a month": how many followed matches the allowance covers (null if not known or nothing's used). */
-  function matchesPer(perMatch, allowance, per) {
-    if (!perMatch || !allowance) return null;
-    var n = Math.floor(allowance / perMatch);
-    return 'About ' + n + ' match' + (n === 1 ? '' : 'es') + ' ' + per;
-  }
-  /** " (about 3 matches a day)": how many followed matches the allowance covers ("" if it isn't known or nothing's used). */
-  function howMany(perMatch, allowance, per) {
-    if (!perMatch || !allowance) return '';
-    var n = Math.floor(allowance / perMatch);
-    return ' (about ' + n + ' match' + (n === 1 ? '' : 'es') + ' ' + per + ')';
-  }
   function usageLevel(perMatch, allowance, low, mid, per, unit) {
     // nothing while following games (the refresh buttons still use some): Low Usage
-    if (!perMatch) return ['Low Usage', 'text-bg-success', 'Nothing used while following games (the refreshes above still use some)'];
+    if (!perMatch) return ['Low Usage', 'success', 'Nothing used while following games (the refreshes above still use some)'];
     if (!allowance) return null;
     var matches = Math.floor(allowance / perMatch);
     var tip = 'About ' + matches + ' followed match' + (matches === 1 ? '' : 'es') + ' ' + per + ' on your ' +
       allowance.toLocaleString() + ' ' + unit;
-    return matches >= low ? ['Low Usage', 'text-bg-success', tip] : matches >= mid ? ['Medium Usage', 'text-bg-warning', tip]
-      : ['High Usage', 'text-bg-danger', tip];
+    return matches >= low ? ['Low Usage', 'success', tip] : matches >= mid ? ['Medium Usage', 'warning', tip]
+      : ['High Usage', 'danger', tip];
   }
   var limits = { goal: null, odds: null };   // each API's allowance (filled in by usage())
   /** Data Refresh: how often followed games are refreshed while on (or Off); ~2 GOAL calls each time for one game. */
@@ -618,26 +601,6 @@
     betWindows(s.betWindows || ALL_WINDOWS);
   }).catch(function () { liveRefresh(5); liveCommentary(true); liveOdds(true); betWindows(ALL_WINDOWS); });
 
-  /** Stake Bar: On | Off buttons like Live Refresh; shown or hidden straight away, and on every page from now on. */
-  function stakeBar(current) {
-    var group = $('stakeBar');
-    group.replaceChildren();
-    [[true, 'On'], [false, 'Off']].forEach(function (o) {
-      var input = el('input', 'btn-check');
-      input.type = 'radio'; input.name = 'stakeBar'; input.id = 'stake-' + o[1].toLowerCase(); input.checked = o[0] === current;
-      input.addEventListener('change', function () {
-        var on = o[0];
-        F.sendJson('/api/settings/stake-bar?on=' + on).then(function () {
-          window.STAKE_BAR = on;
-          $('navStake').classList.toggle('d-none', !on);
-        }).catch(function (e) { notify(e.message, 'danger'); });
-      });
-      var label = el('label', 'btn btn-outline-theme', o[1]);
-      label.htmlFor = input.id;
-      group.append(input, label);
-    });
-  }
-  var onOff = S.onOff;   // On | Off buttons in the group with this id (the template's)
 
   /** Try them: one button per alert, played here as it would be on a match page. */
   (function alertTests() {
@@ -653,10 +616,8 @@
      ['Full Time', function () { GoalAlert.phaseBanner('ft', '2–1'); }],
      ['🔔 Bet Window', function () { GoalAlert.windowOpen('🔔 60\' bet window: new odds are in, Recommended Bets updated'); }]
     ].forEach(function (t) {
-      var b = el('button', 'btn btn-sm btn-outline-theme', t[0]);
-      b.type = 'button';
-      b.addEventListener('click', function () { GoalAlert.stop(); t[1](); });   // again: restart it, don't stack
-      $('alertTests').appendChild(b);
+      // again: restart it, don't stack
+      $('alertTests').appendChild(UI.button(t[0], { kind: 'outline', size: 'sm', onClick: function () { GoalAlert.stop(); t[1](); } }));
     });
   })();
 })();
