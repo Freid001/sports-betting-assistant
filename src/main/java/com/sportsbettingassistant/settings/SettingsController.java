@@ -104,6 +104,9 @@ public class SettingsController {
     @ResponseBody
     public ResponseEntity<String> moveStorage(@RequestBody String body) {
         Map<String, Object> out = new LinkedHashMap<>(storage.choose(Json.text(Json.parse(body).get("path"))));
+        if (Boolean.TRUE.equals(out.get("opened"))) {
+            settings.reread();   // an existing database opened now: its theme, keys... from it
+        }
         out.putAll(storage.status());
         out.put("ready", settings.ready());
         return Json.ok(out);

@@ -104,6 +104,11 @@ public class SettingsService {
         saveDefaultsIfNew();
     }
 
+    /** Another database opened (Storage: an existing one picked): what's kept in memory is read from it again. */
+    public void reread() {
+        theme = null;
+    }
+
     /** The defaults in use (from application.yaml, or the built-in ones). */
     public Map<String, Object> defaults() {
         Map<String, Object> out = new LinkedHashMap<>(defaults);

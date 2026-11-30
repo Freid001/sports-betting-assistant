@@ -124,14 +124,18 @@ public class StorageService {
             copied = true;
         }
         location.save(target.toString());
-        if (copied) {
-            store.switchTo(target);   // same data, so the app carries on in it with no restart
+        // nothing saved to a file yet (a new install, or after Delete Local Storage) and an existing database picked:
+        // it's opened now, so its data (keys, settings, matches...) is there straight away, no restart
+        boolean openNow = existing && now == null;
+        if (copied || openNow) {
+            store.switchTo(target);   // (copied: the same data, so the app carries on in it with no restart)
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("file", target.toString());
         out.put("copied", copied);
         out.put("existing", existing);
-        out.put("restart", existing);
+        out.put("restart", existing && !openNow);
+        out.put("opened", openNow);
         out.put("old", copied && now != null ? now.toString() : null);
         return out;
     }

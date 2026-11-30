@@ -78,6 +78,21 @@ class StorageServiceTest {
     }
 
     @Test
+    void anExistingDatabasePickedOnANewInstallIsOpenedStraightAway() throws Exception {
+        java.nio.file.Path old = tmp.resolve("old/existing.db");
+        try (Store before = new Store(old)) {
+            new SettingsService(before, tmp.resolve("no.env")).setApiKey("odds-api", "abcdefgh1234");
+        }
+        try (Store memory = new Store((java.nio.file.Path) null)) {   // a new install: nothing saved to a file yet
+            StorageService s = new StorageService(memory, location);
+            Map<String, Object> r = s.choose(old.toString());
+            assertThat(r).containsEntry("opened", true).containsEntry("restart", false);
+            assertThat(memory.file()).isEqualTo(old.toAbsolutePath().normalize());
+            assertThat(new SettingsService(memory, tmp.resolve("no.env")).apiKey("odds-api")).isEqualTo("abcdefgh1234");
+        }
+    }
+
+    @Test
     void nothingIsChosenAtFirstSoTheAppIsNotSetUp() {
         Map<String, Object> st = storage.status();
         assertThat(st.get("file")).isEqualTo(tmp.resolve("test.db").toAbsolutePath().normalize().toString());

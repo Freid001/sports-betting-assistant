@@ -1154,10 +1154,12 @@
       save.disabled = true;
       return F.sendJson('/api/settings/storage', { path: path }).then(function (r) {
         notify(r.copied ? 'Your data is now kept in ' + r.file + ' (the old file is still there).'
+          : r.opened ? 'Carrying on with the data in ' + r.file + '.'
           : r.existing ? 'Restart the app to load the database at ' + r.file + '.'
           : 'Your data is kept in ' + r.file + '.', 'success');
         if (r.ready && !wasReady && !window.SETUP) { location.reload(); return; }   // the last setup step: the menu appears
         drawStorage(r);
+        if (r.opened) load();   // an existing database: its keys (and settings) are there now
       }).catch(function (e) { notify(e.message, 'danger'); save.disabled = false; throw e; });
     }
     save.onclick = function () {

@@ -671,3 +671,9 @@ test('Storage: the guidance says it saves into a .db file; choose a location bel
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.match(js, /'This app saves everything into a \.db file on your computer\. Choose a location below for a new ' \+\s*'\.db file, or select an existing \.db file\.'/);
 });
+
+test('Storage: an existing .db picked on a new install is used straight away (its keys load; no restart)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /r\.opened \? 'Carrying on with the data in '/);
+  assert.match(js, /if \(r\.opened\) load\(\);/);
+});
