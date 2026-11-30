@@ -1025,20 +1025,23 @@
       F.getJson('/api/settings/storage/places').then(function (r) {
         (r.places || []).forEach(function (p, i) {
           choices.appendChild(placeChoice(p.file, p.name + (i === 0 ? ' (recommended)' : p.name === 'OneDrive' ? ' (synced)' : ''),
-            p.file + (p.exists ? ' · has data: carries on with it' : ''), i === 0));
+            p.file, i === 0, p.exists));
         });
         choices.appendChild(placeChoice('other', 'Somewhere else…', 'Pick a folder, or an existing .db file', false));
         otherShown();
       });
     }
-    function placeChoice(value, title, note, checked) {
+    function placeChoice(value, title, note, checked, hasData) {
       var lab = el('label', 'd-flex gap-2 border rounded px-2 py-1 mb-1');
       lab.style.cursor = 'pointer';
       var r = el('input', 'form-check-input mt-1 flex-shrink-0');
       r.type = 'radio'; r.name = 'storagePlace'; r.value = value; r.checked = checked;
       r.addEventListener('change', otherShown);
       var words = el('div');
-      words.append(el('div', 'fw-semibold', title), el('div', 'text-muted small font-monospace text-break', note));
+      var head = el('div', 'fw-semibold', title);
+      // a database already there: said plainly (a green badge), as it's used as it is
+      if (hasData) head.appendChild(el('span', 'badge text-bg-success ms-2 fw-normal', 'Existing data found: it will be used'));
+      words.append(head, el('div', 'text-muted small font-monospace text-break', note));
       lab.append(r, words);
       return lab;
     }

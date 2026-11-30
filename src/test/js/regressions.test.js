@@ -683,3 +683,9 @@ test('Choose a Folder: clicking an existing .db file uses it straight away (noth
   assert.match(js, /item\('🗄 ' \+ n \+ ' \(use this file\)', function \(\) \{ useFile\(n\); \}/);
   assert.match(js, /useFile = function \(n\) \{\s*done = true; modal\.hide\(\);/);
 });
+
+test('Storage choices: a place with a database already there gets a green Existing data found badge', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /if \(hasData\) head\.appendChild\(el\('span', 'badge text-bg-success ms-2 fw-normal', 'Existing data found: it will be used'\)\)/);
+  assert.doesNotMatch(js, /has data: carries on with it/);
+});
