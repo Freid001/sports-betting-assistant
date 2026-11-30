@@ -699,7 +699,9 @@ test('Storage: once saved, a blue block still says where the data is kept and ho
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.match(js, /el\('div', 'fw-semibold mb-1', 'Where your data is kept'\)/);
   assert.match(js, /'Everything the app saves goes into the \.db file below\. You can move it later in Settings\.'/);
-  assert.match(js, /To move it, Browse… to a new location and press ' \+\s*'Save: your data is copied there and the old file is kept\.'/);
+  // only on Setup: Settings doesn't need it once set up
+  assert.match(js, /\} else if \(window\.SETUP\) \{\s*\/\/ Setup, saved/);
+  assert.doesNotMatch(js, /To move it, Browse…/);
 });
 
 test('Setup: the API Keys block puts what to do (Click ⓘ ...) on its own line', () => {
