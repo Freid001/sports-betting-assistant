@@ -932,9 +932,8 @@
     if (!st.chosen) {
       var ask = el('div', 'alert alert-info px-3 py-2 mb-2');
       ask.appendChild(el('div', 'fw-semibold mb-1', 'Where should the app keep your data?'));
-      ask.appendChild(el('div', null, 'Everything it saves goes in one database file: odds, stats, bets, favourites ' +
-        'and these settings. Pick a folder you back up, e.g. Documents, and press Save. Point it at an existing .db ' +
-        'file to carry on with that data.'));
+      ask.appendChild(el('div', null, 'Everything the app saves goes in one SQLite database file. Pick a folder for it, ' +
+        'or point it at an existing .db file to carry on with that data, then press Save.'));
       box.appendChild(ask);
     }
     var t = el('table', 'table table-sm align-top mb-0'), tb = el('tbody'), tr = el('tr');
@@ -952,7 +951,7 @@
     regTd.appendChild(keyBox);
     reg.appendChild(regTd);
     reg.appendChild(el('td'));
-    tb.appendChild(reg);
+    if (st.chosen || !window.SETUP) tb.appendChild(reg);   // (Setup: only once saved, not an empty red box at first)
     tr.appendChild(el('td', 'text-nowrap fw-semibold pt-2', 'Database'));
     var input = el('input', 'form-control form-control-sm font-monospace');
     input.type = 'text'; input.spellcheck = false; input.autocomplete = 'off';
@@ -962,7 +961,8 @@
     tdIn.appendChild(input);
     var mb = st.size >= 0 ? (st.size / 1048576).toFixed(1) + ' MB' : '';
     var when = st.modified ? new Date(st.modified).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-    tdIn.appendChild(el('div', 'text-muted small mt-1', !st.file ? 'Not saved to a file yet: the app keeps everything ' +
+    // (Setup, nothing saved yet: no note, its blue block says what to do)
+    if (!(window.SETUP && !st.file)) tdIn.appendChild(el('div', 'text-muted small mt-1', !st.file ? 'Not saved to a file yet: the app keeps everything ' +
       'in memory until you press Save.' : (st.chosen ? '' : 'Now at ' + st.file + ' · ') +
       [mb, when ? 'last saved ' + when : ''].filter(Boolean).join(' · ')));
     if (st.next) {

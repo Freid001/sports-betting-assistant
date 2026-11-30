@@ -645,3 +645,10 @@ test('Setup: the guidance on each step is in a blue info block', () => {
   assert.match(html, /<div class="alert alert-info px-3 py-2 mb-2">Paste each key and press Save\./);
   assert.doesNotMatch(html, /<p class="text-muted mb-2">/);
 });
+
+test('Storage: shorter guidance (one SQLite file); Setup hides the empty Registry row and the not-saved note at first', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /'Everything the app saves goes in one SQLite database file\. Pick a folder for it, ' \+\s*'or point it at an existing \.db file to carry on with that data, then press Save\.'/);
+  assert.match(js, /if \(st\.chosen \|\| !window\.SETUP\) tb\.appendChild\(reg\);/);
+  assert.match(js, /if \(!\(window\.SETUP && !st\.file\)\) tdIn\.appendChild/);
+});
