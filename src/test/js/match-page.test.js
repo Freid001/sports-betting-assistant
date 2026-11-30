@@ -416,6 +416,8 @@ test('the cards are the kit\'s: left Prediction and Bets, right Highlights (hidd
   assert.deepEqual(titles('leftCards'), ['Prediction', 'Bets']);
   assert.deepEqual(titles('rightCards'), ['Highlights', 'Live', 'Team Profile', 'Top Players']);
   assert.ok(w.document.getElementById('highlightsCard').classList.contains('d-none'), 'only shown with a video');
+  assert.ok(w.document.getElementById('prediction').closest('.card-body').classList.contains('ui-flush'),
+    'Prediction\'s tables go edge to edge, like Card With Table');
   const tabs = id => w.document.getElementById(id).closest('.card').querySelectorAll('.card-header .nav-link').map(t => t.textContent);
   assert.deepEqual(tabs('bestBets'), ['Recommended', 'Markets']);
   assert.deepEqual(tabs('liveStats'), ['Stats', 'Timeline', 'TV & Radio']);

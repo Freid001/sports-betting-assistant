@@ -33,6 +33,8 @@
   var predictionTabs = el('ul', 'nav nav-pills small d-none');
   predictionTabs.id = 'predictionTabs';
   predictionCard.querySelector('.card-header').appendChild(predictionTabs);
+  // its body is its tables (a group per tab), edge to edge like Card With Table's
+  predictionCard.querySelector('.card-body').classList.add('ui-flush');
 
   var betsCard = card({ title: 'Bets', updated: ' ', source: ODDS,
     tabs: [['bestBets', 'Recommended', loading()], ['markets', 'Markets', loading()]] }, { title: 'marketsTitle', note: 'marketsNote' });
