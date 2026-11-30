@@ -236,7 +236,7 @@ src/main/resources/
   static/js/    football-data.js (shared helpers), value-check.js, match-stats.js, live.js, favourites.js, guide.js
                 (pages are built from the template's kit: UI, Cards and Footers, and its notify / progress pop-ups)
 src/test/java/  JUnit tests (support/FakeServer.java stands in for the APIs)
-src/test/js/    Node tests (fake-dom.js is a small fake browser)
+src/test/js/    Node tests (on the template's loader and small fake browser)
 ```
 
 Built with Spring Boot 4, SQLite, Thymeleaf, Bootstrap 5 and plain JavaScript.
@@ -252,5 +252,5 @@ node --test --experimental-test-coverage "src/test/js/*.test.js"   # page script
 - Java coverage report: `target/site/jacoco/index.html` (open it after `mvn test`).
 - API clients are tested against a small fake web server, so tests never call the real APIs or use credits.
 - The JavaScript tests run the real page scripts in a small fake browser with Node's built-in test runner,
-  so there is nothing to install. They load the template's kit (ui.js, cards.js) from the template's folder beside
-  this one (`../java-local-app-template`), or from `KIT_JS` if it's somewhere else.
+  so there is nothing to install. They use the template's test loader and load its kit (app.js, ui.js, cards.js) from
+  the template's folder beside this one (`../java-local-app-template`), or from `TEMPLATE_DIR` if it's somewhere else.

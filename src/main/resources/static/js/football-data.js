@@ -3,12 +3,7 @@ window.Football = (function () {
   var NAMES = { epl: 'Premier League', uefa_champs_league: 'UEFA Champions League', england_league1: 'English League One',
                 uefa_nations_league: 'UEFA Nations League', uefa_european_championship: 'UEFA Euro', fifa_world_cup: 'FIFA World Cup' };
 
-  function el(tag, cls, text) {
-    var e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text !== undefined && text !== null) e.textContent = text;
-    return e;
-  }
+  var el = App.el;   // a new element (the template's)
   // ---- Poisson goals maths (the value check, in-play and the match page all use these) ----
   /** P(exactly k goals) when l are expected. */
   function pois(k, l) { var p = Math.exp(-l); for (var i = 1; i <= k; i++) p *= l / i; return p; }
@@ -67,32 +62,8 @@ window.Football = (function () {
   function day(iso) { return new Date(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); }
   function time(iso) { return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
 
-  /**
-   * GET (or send) JSON from our own server. Rejects with an Error whose message is the server's
-   * {"message"} if it gave one, "the app needs a restart…" for a route the running app doesn't have yet
-   * (new code not loaded), else "HTTP <status>". The status is on error.status.
-   */
-  function getJson(url, opts) {
-    return fetch(url, opts).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (body) {
-        if (!r.ok) {
-          var e = new Error(body.message || (r.status === 404 ? 'the app needs a restart to load this' : 'HTTP ' + r.status));
-          e.status = r.status;
-          throw e;
-        }
-        return body;
-      });
-    });
-  }
-  /** POST (or method) a JSON body, or nothing, and read the JSON answer. */
-  function sendJson(url, body, method) {
-    var opts = { method: method || 'POST' };
-    if (body !== undefined) {
-      opts.headers = { 'Content-Type': 'application/json' };
-      opts.body = JSON.stringify(body);
-    }
-    return getJson(url, opts);
-  }
+  // our own server's JSON: the template's (app.js), as F.getJson / F.sendJson too
+  var getJson = App.getJson, sendJson = App.sendJson;
 
   /**
    * Loads every cached tournament. Resolves to { tournaments, matches, notes }. First reads the bookmaker picked in
