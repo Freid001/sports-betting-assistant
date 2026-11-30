@@ -24,10 +24,10 @@ class DesktopModeTest {
     }
 
     @Test
-    void theRegistryAndTheLogAreUnderFreid001AndTheOldPlaceIsMovedAcross() {
-        assertThat(app.registryNode()).isEqualTo("freid001/sportsbettingassistant");
-        assertThat(app.oldRegistryNode()).isEqualTo("io/github/freid001/sportsbettingassistant");
-        assertThat(DesktopMode.logFile(app).toString().replace('\\', '/')).endsWith("/.freid001/sports-betting-assistant/app.log");
+    void theRegistryAndTheLogAreUnderIoGithubFreid001AndTheOldPlaceIsMovedAcross() {
+        assertThat(app.registryNode()).isEqualTo("io.github.freid001/sportsbettingassistant");
+        assertThat(app.oldRegistryNode()).isEqualTo("freid001/sportsbettingassistant");
+        assertThat(DesktopMode.logFile(app).toString().replace('\\', '/')).endsWith("/.io.github.freid001/sports-betting-assistant/app.log");
         assertThat(app.about()).contains("github.com/Freid001/sports-betting-assistant");
     }
 }
