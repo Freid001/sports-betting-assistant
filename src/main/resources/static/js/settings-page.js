@@ -915,6 +915,82 @@
    * Storage: the database file in use (everything the app saves, these settings too), and a box to use another one
    * from the next start: a new file gets a copy of your data, an existing one is used as it is.
    */
+  /**
+   * The app's own folder browser (Storage's Browse…): a pop-up like the others listing this computer's folders and
+   * .db files (the app runs here, so it can). Resolves to the .db file's full path picked, or null if cancelled.
+   */
+  function pickLocation(start) {
+    var m = $('folderPicker');
+    if (!m) return Promise.resolve(null);
+    var modal = bootstrap.Modal.getOrCreateInstance(m);
+    var cur = null, sep = '\\';
+    var nameBox = $('folderPickerName');
+    var startDir = start || '';
+    var cut = Math.max(startDir.lastIndexOf('\\'), startDir.lastIndexOf('/'));
+    if (/\.db$/i.test(startDir) && cut > 0) { nameBox.value = startDir.slice(cut + 1); startDir = startDir.slice(0, cut); }
+    else nameBox.value = 'sports-betting-assistant.db';
+    function open(dir, fallback) {
+      F.getJson('/api/settings/storage/folders?dir=' + encodeURIComponent(dir || '')).then(draw).catch(function () {
+        if (fallback !== undefined) open(fallback); else notify('Couldn\'t open that folder.', 'warning');
+      });
+    }
+    function draw(f) {
+      cur = f.dir; sep = f.dir.indexOf('/') >= 0 && f.dir.indexOf('\\') < 0 ? '/' : '\\';
+      // quick places and drives
+      var quick = $('folderPickerQuick'); quick.replaceChildren();
+      [['Home', f.home], ['Documents', f.home + sep + 'Documents'], ['Desktop', f.home + sep + 'Desktop']]
+        .concat((f.roots || []).map(function (r) { return [r, r]; })).forEach(function (q) {
+          var b = el('button', 'btn btn-sm btn-outline-theme', q[0]); b.type = 'button';
+          b.onclick = function () { open(q[1]); };
+          quick.appendChild(b);
+        });
+      // where we are: each part clickable
+      var crumbs = $('folderPickerPath'); crumbs.replaceChildren();
+      var parts = f.dir.split(/[\\/]/).filter(Boolean), acc = f.dir.charAt(0) === '/' ? '' : '';
+      parts.forEach(function (p, i) {
+        acc = i === 0 ? (f.dir.charAt(0) === '/' ? '/' + p : p + sep) : acc + (acc.slice(-1) === sep ? '' : sep) + p;
+        var go = acc, a = el('a', 'link-secondary', p); a.href = '#';
+        a.onclick = function (e) { e.preventDefault(); open(go); };
+        if (i) crumbs.appendChild(el('span', 'text-muted mx-1', '›'));
+        crumbs.appendChild(a);
+      });
+      // its folders (in) and .db files (pick one: carries on with that data)
+      var list = $('folderPickerList'); list.replaceChildren();
+      if (f.parent) list.appendChild(item('📁 ..', function () { open(f.parent); }));
+      f.folders.forEach(function (n) { list.appendChild(item('📁 ' + n, function () { open(f.dir + sep + n); })); });
+      f.files.forEach(function (n) { list.appendChild(item('🗄 ' + n, function () { nameBox.value = n; }, 'text-success')); });
+      if (!f.folders.length && !f.files.length) list.appendChild(el('div', 'text-muted px-2 py-1', 'No folders here.'));
+    }
+    function item(text, onClick, cls) {
+      var b = el('button', 'list-group-item list-group-item-action py-1 ' + (cls || ''), text); b.type = 'button';
+      b.onclick = onClick;
+      return b;
+    }
+    $('folderPickerNew').onclick = function () {
+      var n = $('folderPickerNewName').value.trim();
+      if (!n) { notify('Type a name for the new folder.', 'warning'); return; }
+      F.sendJson('/api/settings/storage/folders?dir=' + encodeURIComponent(cur) + '&name=' + encodeURIComponent(n))
+        .then(function (r) { $('folderPickerNewName').value = ''; open(r.dir); })
+        .catch(function (e) { notify(e.message, 'danger'); });
+    };
+    // where to start: the folder given (or the nearest one there is), else home
+    var parentOfStart = startDir.replace(/[\\/][^\\/]*$/, '');
+    open(startDir, parentOfStart && parentOfStart !== startDir ? parentOfStart : '');
+    return new Promise(function (resolve) {
+      var done = false;
+      $('folderPickerOk').onclick = function () {
+        var n = nameBox.value.trim() || 'sports-betting-assistant.db';
+        if (!/\.(db|sqlite3?)$/i.test(n)) n += '.db';
+        done = true; modal.hide();
+        resolve(cur + (cur.slice(-1) === sep ? '' : sep) + n);
+      };
+      m.addEventListener('hidden.bs.modal', function once() {
+        m.removeEventListener('hidden.bs.modal', once);
+        if (!done) resolve(null);
+      });
+      modal.show();
+    });
+  }
   function storage() {
     F.getJson('/api/settings/storage').then(drawStorage)
       .catch(function (e) { $('storage').replaceChildren(el('span', 'text-danger', 'Couldn\'t read the storage: ' + e.message)); });
@@ -932,10 +1008,40 @@
     if (!st.chosen) {
       var ask = el('div', 'alert alert-info px-3 py-2 mb-2');
       ask.appendChild(el('div', 'fw-semibold mb-1', 'Where should the app keep your data?'));
-      ask.appendChild(el('div', null, 'Everything the app saves goes in one SQLite database file. Pick a folder for it with Browse…, ' +
-        'or point it at an existing .db file to carry on with that data.'));
+      ask.appendChild(el('div', null, 'Everything the app saves goes in one SQLite database file on your computer. Documents is a good ' +
+        'place, or pick somewhere else (an existing .db file carries on with that data).'));
       box.appendChild(ask);
     }
+    var choices = null;   // Setup, nothing saved yet: the quick places, then Somewhere else… (the Database box)
+    if (window.SETUP && !st.chosen) {
+      choices = el('div', 'mb-2 storage-choices');
+      box.appendChild(choices);
+      F.getJson('/api/settings/storage/places').then(function (r) {
+        (r.places || []).forEach(function (p, i) {
+          choices.appendChild(placeChoice(p.file, p.name + (i === 0 ? ' (recommended)' : p.name === 'OneDrive' ? ' (synced)' : ''),
+            p.file + (p.exists ? ' · has data: carries on with it' : ''), i === 0));
+        });
+        choices.appendChild(placeChoice('other', 'Somewhere else…', 'Pick a folder, or an existing .db file', false));
+        otherShown();
+      });
+    }
+    function placeChoice(value, title, note, checked) {
+      var lab = el('label', 'd-flex gap-2 border rounded px-2 py-1 mb-1');
+      lab.style.cursor = 'pointer';
+      var r = el('input', 'form-check-input mt-1 flex-shrink-0');
+      r.type = 'radio'; r.name = 'storagePlace'; r.value = value; r.checked = checked;
+      r.addEventListener('change', otherShown);
+      var words = el('div');
+      words.append(el('div', 'fw-semibold', title), el('div', 'text-muted small font-monospace text-break', note));
+      lab.append(r, words);
+      return lab;
+    }
+    // the Database box (and Browse…) only with Somewhere else… picked
+    function otherShown() {
+      var p = document.querySelector('input[name="storagePlace"]:checked');
+      if (dbRow) dbRow.classList.toggle('d-none', !(p && p.value === 'other'));
+    }
+    var dbRow = null;
     var t = el('table', 'table table-sm align-top mb-0'), tb = el('tbody'), tr = el('tr');
     // first, Registry: whether the database's location is remembered on this computer (its tooltip: where)
     // ("System Registry"), its key (Windows) or file (Mac, Linux) under it like the database's details
@@ -953,6 +1059,7 @@
     reg.appendChild(el('td'));
     if (st.chosen || !window.SETUP) tb.appendChild(reg);   // (Setup: only once saved, not an empty red box at first)
     tr.appendChild(el('td', 'text-nowrap fw-semibold pt-2', 'Database'));
+    if (choices) { dbRow = tr; tr.classList.add('d-none'); }   // (Setup: shown with Somewhere else…)
     var input = el('input', 'form-control form-control-sm font-monospace');
     input.type = 'text'; input.spellcheck = false; input.autocomplete = 'off';
     input.placeholder = 'Full path of the .db file';
@@ -963,14 +1070,11 @@
     // Browse…: the computer's own Save dialog (the app runs here, so it can open one); the path picked goes in the box
     var browse = el('button', 'btn btn-sm btn-outline-theme', 'Browse…');
     browse.type = 'button';
-    browse.title = 'Pick a folder and file name with your computer\'s own file window';
+    browse.title = 'Pick a folder (or an existing .db file)';
     browse.onclick = function () {
-      browse.disabled = true;
-      var from = input.value.trim() || st.suggested;   // the box, else the suggested Documents folder
-      F.sendJson('/api/settings/storage/browse?start=' + encodeURIComponent(from)).then(function (r) {
-        if (r.path) { input.value = r.path; input.dispatchEvent(new Event('input')); }
-      }).catch(function (e) { notify(e.message, 'warning'); })
-        .then(function () { browse.disabled = false; });
+      pickLocation(input.value.trim() || st.suggested).then(function (p) {   // the app's own folder browser
+        if (p) { input.value = p; input.dispatchEvent(new Event('input')); }
+      });
     };
     // Browse… is part of the box (like a key's Show button)
     var pathGroup = el('div', 'input-group input-group-sm');
@@ -1008,7 +1112,8 @@
     tr.appendChild(tdB);
     // Setup's Next: saves the path typed (or picked), then goes on; already saved and unchanged: just goes on
     window.setupSaveStorage = function () {
-      var v = input.value.trim();
+      var picked = document.querySelector('input[name="storagePlace"]:checked');   // Setup's choices (nothing saved yet)
+      var v = picked && picked.value !== 'other' ? picked.value : input.value.trim();
       if (!v) { notify('Type or browse to where the database file should go first.', 'warning'); return Promise.reject(); }
       if (st.chosen && v === (st.next || st.file)) return Promise.resolve();
       return choose(v);

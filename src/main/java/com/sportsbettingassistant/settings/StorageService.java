@@ -147,56 +147,96 @@ public class StorageService {
         return status();
     }
 
+    /** The app's folder and file name in a place, e.g. Documents\Sports Betting Assistant\sports-betting-assistant.db. */
+    static final String FOLDER = "Sports Betting Assistant", FILE = "sports-betting-assistant.db";
+
     /**
-     * Browse…: the computer's own Save dialog (the app runs on this computer, so it can open one), starting at
-     * {@code suggested}. Returns the .db file picked, or null if cancelled. Not when there's no screen (the app run
-     * from a terminal or IDE: then the path is typed).
+     * The quick places to keep the data, for Storage's choices: Documents (recommended), and OneDrive if this computer
+     * has it (synced, so it's backed up). Each: {name, file (the .db's full path), exists (already a database there)}.
      */
-    public String browse(String suggested) {
-        if (java.awt.GraphicsEnvironment.isHeadless()) {
-            throw new IllegalStateException("Browse only works when the app is started as a program (double-click): type the path instead.");
+    public java.util.List<Map<String, Object>> places() {
+        Path home = Path.of(System.getProperty("user.home"));
+        java.util.List<Map<String, Object>> out = new java.util.ArrayList<>();
+        place(out, "Documents", home.resolve("Documents"), true);
+        String od = System.getenv("OneDrive");
+        Path oneDrive = od != null && !od.isBlank() ? Path.of(od) : home.resolve("OneDrive");
+        place(out, "OneDrive", oneDrive, false);
+        return out;
+    }
+
+    private static void place(java.util.List<Map<String, Object>> out, String name, Path base, boolean always) {
+        if (!always && !Files.isDirectory(base)) {
+            return;   // (no OneDrive on this computer)
         }
-        Path start = suggested == null || suggested.isBlank() ? null : Path.of(suggested.trim().replace("\"", ""));
-        String[] picked = new String[1];
-        Runnable open = () -> {
-            // a tiny always-on-top window (shown: Windows only puts a dialog in front if its owner is showing) so the
-            // file window opens in front of the browser, not hidden behind it
-            java.awt.Frame owner = new java.awt.Frame("Sports Betting Assistant");
-            owner.setUndecorated(true);
-            owner.setSize(1, 1);
-            owner.setLocationRelativeTo(null);
-            owner.setAlwaysOnTop(true);
-            owner.setVisible(true);
-            owner.toFront();
-            java.awt.FileDialog d = new java.awt.FileDialog(owner, "Where should the app keep your data?", java.awt.FileDialog.SAVE);
-            d.setAlwaysOnTop(true);
-            if (start != null) {
-                // its folder if it's there, else the nearest one that is (e.g. Documents: nothing is made until Save)
-                Path dir = start.getParent();
-                while (dir != null && !java.nio.file.Files.isDirectory(dir)) {
-                    dir = dir.getParent();
+        Path file = base.resolve(FOLDER).resolve(FILE);
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("name", name);
+        p.put("file", file.toString());
+        p.put("exists", Files.isRegularFile(file));
+        out.add(p);
+    }
+
+    /**
+     * The in-app folder browser ("Somewhere else…"): a folder's subfolders and .db files (hidden ones left out), its
+     * parent, and this computer's drives. {@code dir} blank: the home folder. The app only listens on this computer
+     * (127.0.0.1), so only you can see these.
+     */
+    public Map<String, Object> folders(String dir) {
+        Path d = dir == null || dir.isBlank() ? Path.of(System.getProperty("user.home")) : Path.of(dir.trim()).toAbsolutePath().normalize();
+        if (!Files.isDirectory(d)) {
+            throw new IllegalArgumentException("That folder doesn't exist: " + d);
+        }
+        java.util.List<String> folders = new java.util.ArrayList<>(), files = new java.util.ArrayList<>();
+        try (var list = Files.list(d)) {
+            list.forEach(p -> {
+                String n = p.getFileName().toString();
+                try {
+                    if (n.startsWith(".") || n.startsWith("$") || Files.isHidden(p)) {
+                        return;
+                    }
+                } catch (IOException e) {
+                    return;
                 }
-                if (dir != null) {
-                    d.setDirectory(dir.toString());
+                if (Files.isDirectory(p)) {
+                    folders.add(n);
+                } else if (n.toLowerCase(java.util.Locale.ROOT).endsWith(".db")) {
+                    files.add(n);
                 }
-                d.setFile(start.getFileName().toString());
-            }
-            d.setVisible(true);   // waits until a file is picked or it's cancelled
-            if (d.getFile() != null) {
-                picked[0] = Path.of(d.getDirectory(), d.getFile()).toString();
-            }
-            d.dispose();
-            owner.dispose();
-        };
+            });
+        } catch (IOException | SecurityException e) {
+            throw new IllegalArgumentException("Couldn't open " + d + ": " + e.getMessage());
+        }
+        folders.sort(String.CASE_INSENSITIVE_ORDER);
+        files.sort(String.CASE_INSENSITIVE_ORDER);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("dir", d.toString());
+        out.put("parent", d.getParent() == null ? null : d.getParent().toString());
+        out.put("folders", folders);
+        out.put("files", files);
+        java.util.List<String> roots = new java.util.ArrayList<>();
+        for (java.io.File r : java.io.File.listRoots()) {
+            roots.add(r.getPath());
+        }
+        out.put("roots", roots);
+        out.put("home", System.getProperty("user.home"));
+        return out;
+    }
+
+    /** New folder (the folder browser): {@code name} made in {@code dir}; returns its path. */
+    public String newFolder(String dir, String name) {
+        String n = name == null ? "" : name.trim();
+        if (n.isEmpty() || n.matches(".*[\\\\/:*?\"<>|].*") || n.equals(".") || n.equals("..")) {
+            throw new IllegalArgumentException("A folder name can't be empty or have \\ / : * ? \" < > | in it.");
+        }
+        Path d = Path.of(dir.trim());
+        if (!Files.isDirectory(d)) {
+            throw new IllegalArgumentException("That folder doesn't exist: " + d);
+        }
         try {
-            java.awt.EventQueue.invokeAndWait(open);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return null;
-        } catch (java.lang.reflect.InvocationTargetException e) {
-            throw new IllegalStateException("Couldn't open the file dialog: " + e.getCause().getMessage(), e);
+            return Files.createDirectories(d.resolve(n)).toString();
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Couldn't make the folder: " + e.getMessage());
         }
-        return picked[0] == null ? null : withDb(picked[0]);
     }
 
     /** A picked file name without .db (or .sqlite) gets .db added. */

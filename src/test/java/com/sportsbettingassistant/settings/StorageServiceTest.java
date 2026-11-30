@@ -54,14 +54,27 @@ class StorageServiceTest {
     }
 
     @Test
-    void browseAddsDbToAPickedFileAndSaysToTypeThePathWithoutAScreen() {
-        assertThat(StorageService.withDb("C:/data/bets")).isEqualTo("C:/data/bets.db");
-        assertThat(StorageService.withDb("C:/data/bets.db")).isEqualTo("C:/data/bets.db");
-        assertThat(StorageService.withDb("C:/data/bets.SQLITE")).isEqualTo("C:/data/bets.SQLITE");
-        if (java.awt.GraphicsEnvironment.isHeadless()) {   // (tests: no screen)
-            org.assertj.core.api.Assertions.assertThatThrownBy(() -> storage.browse("C:/x.db"))
-                    .hasMessageContaining("type the path");
-        }
+    void thePlacesStartWithDocumentsAndTheFolderBrowserListsFoldersAndDbFiles() throws Exception {
+        var places = storage.places();
+        assertThat(places.get(0)).containsEntry("name", "Documents");
+        assertThat((String) places.get(0).get("file")).endsWith("Sports Betting Assistant" + java.io.File.separator + "sports-betting-assistant.db");
+
+        java.nio.file.Path dir = tmp.resolve("browse");
+        java.nio.file.Files.createDirectories(dir.resolve("Bets"));
+        java.nio.file.Files.createDirectories(dir.resolve(".hidden"));
+        java.nio.file.Files.writeString(dir.resolve("old.db"), "");
+        java.nio.file.Files.writeString(dir.resolve("notes.txt"), "");
+        Map<String, Object> f = storage.folders(dir.toString());
+        assertThat(f.get("folders")).isEqualTo(java.util.List.of("Bets"));   // not hidden ones
+        assertThat(f.get("files")).isEqualTo(java.util.List.of("old.db"));   // only .db files
+        assertThat(f.get("parent")).isEqualTo(dir.toAbsolutePath().normalize().getParent().toString());
+
+        assertThat(storage.newFolder(dir.toString(), "Mine")).endsWith("Mine");
+        assertThat(java.nio.file.Files.isDirectory(dir.resolve("Mine"))).isTrue();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> storage.newFolder(dir.toString(), "a/b"))
+                .isInstanceOf(IllegalArgumentException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> storage.folders(dir.resolve("nope").toString()))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

@@ -647,25 +647,22 @@ test('Setup: the guidance on each step is in a blue info block', () => {
   assert.doesNotMatch(html, /<p class="text-muted mb-2">/);
 });
 
-test('Storage: shorter guidance (one SQLite file); Setup hides the empty Registry row and the not-saved note at first', () => {
+test('Storage: Setup offers Documents (recommended), OneDrive and Somewhere else…; Browse… is the app\'s own folder browser', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /'Everything the app saves goes in one SQLite database file\. Pick a folder for it with Browse…, ' \+\s*'or point it at an existing \.db file to carry on with that data\.'/);
-  assert.match(js, /if \(st\.chosen \|\| !window\.SETUP\) tb\.appendChild\(reg\);/);
-  assert.match(js, /if \(!\(window\.SETUP && !st\.file\)\) tdIn\.appendChild/);
-});
-
-test('Storage: Browse… opens the computer\'s file window (server), Setup has no Save (Next saves)', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /el\('button', 'btn btn-sm btn-outline-theme', 'Browse…'\)/);
-  assert.match(js, /\/api\/settings\/storage\/browse\?start=/);
-  assert.match(js, /if \(!window\.SETUP\) \{ save\.classList\.add\('ms-1'\); tdB\.appendChild\(save\); \}/);
-  assert.match(js, /pathGroup\.append\(input, browse\);/);   // Browse… part of the box
-  assert.match(js, /window\.setupSaveStorage = function/);
-  assert.match(js, /return F\.sendJson\('\/api\/settings\/storage', \{ path: path \}\)/);
-});
-
-test('Storage: nothing saved yet, the path box is empty (Browse… picks it, starting at the suggested Documents folder)', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /F\.getJson\('\/api\/settings\/storage\/places'\)/);
+  assert.match(js, /placeChoice\('other', 'Somewhere else…'/);
+  assert.match(js, /\(i === 0 \? ' \(recommended\)'/);
+  assert.match(js, /var v = picked && picked\.value !== 'other' \? picked\.value : input\.value\.trim\(\);/);
+  // Browse…: the in-app browser (no Windows pop-up)
+  assert.match(js, /pickLocation\(input\.value\.trim\(\) \|\| st\.suggested\)/);
+  assert.match(js, /\/api\/settings\/storage\/folders\?dir=/);
+  assert.doesNotMatch(js, /storage\/browse/);
+  ['settings.html', 'setup.html'].forEach(function (t) {
+    const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', t), 'utf8');
+    ['id="folderPicker"', 'id="folderPickerQuick"', 'id="folderPickerPath"', 'id="folderPickerList"', 'id="folderPickerName"', 'id="folderPickerOk"']
+      .forEach(function (id) { assert.ok(html.indexOf(id) >= 0, t + ' ' + id); });
+  });
+  // Settings and Setup: nothing typed in the box until saved
   assert.match(js, /input\.value = st\.chosen \? \(st\.next \|\| st\.file\) : '';/);
-  assert.match(js, /var from = input\.value\.trim\(\) \|\| st\.suggested;/);
+  assert.match(js, /if \(!window\.SETUP\) \{ save\.classList\.add\('ms-1'\); tdB\.appendChild\(save\); \}/);
 });

@@ -79,13 +79,25 @@ public class SettingsController {
     }
 
     /** Storage: keep everything in this .db file ({"path": "..."}): a new one gets a copy of the data and is used now. */
-    /** Browse…: the computer's Save dialog; {"path": the .db picked, or null if cancelled}. */
-    @PostMapping("/api/settings/storage/browse")
+    /** Storage's quick places: Documents (recommended) and OneDrive (if this computer has it). */
+    @GetMapping("/api/settings/storage/places")
     @ResponseBody
-    public ResponseEntity<String> browseStorage(@RequestParam(defaultValue = "") String start) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("path", storage.browse(start));
-        return Json.ok(out);
+    public ResponseEntity<String> storagePlaces() {
+        return Json.ok(Map.of("places", storage.places()));
+    }
+
+    /** The in-app folder browser: a folder's subfolders and .db files ({@code dir} blank: home). */
+    @GetMapping("/api/settings/storage/folders")
+    @ResponseBody
+    public ResponseEntity<String> storageFolders(@RequestParam(defaultValue = "") String dir) {
+        return Json.ok(storage.folders(dir));
+    }
+
+    /** The folder browser's New folder. */
+    @PostMapping("/api/settings/storage/folders")
+    @ResponseBody
+    public ResponseEntity<String> newStorageFolder(@RequestParam String dir, @RequestParam String name) {
+        return Json.ok(Map.of("dir", storage.newFolder(dir, name)));
     }
 
     @PostMapping("/api/settings/storage")
