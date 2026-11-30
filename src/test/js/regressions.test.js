@@ -666,3 +666,8 @@ test('Storage: Setup offers Documents (recommended), OneDrive and Somewhere else
   assert.match(js, /input\.value = st\.chosen \? \(st\.next \|\| st\.file\) : '';/);
   assert.match(js, /if \(!window\.SETUP\) \{ save\.classList\.add\('ms-1'\); tdB\.appendChild\(save\); \}/);
 });
+
+test('Storage: the guidance says it saves into a .db file; choose a location below, or an existing .db file', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /'This app saves everything into a \.db file on your computer\. Choose a location below for a new ' \+\s*'\.db file, or select an existing \.db file to carry on with that data\.'/);
+});

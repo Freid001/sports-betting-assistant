@@ -1008,8 +1008,8 @@
     if (!st.chosen) {
       var ask = el('div', 'alert alert-info px-3 py-2 mb-2');
       ask.appendChild(el('div', 'fw-semibold mb-1', 'Where should the app keep your data?'));
-      ask.appendChild(el('div', null, 'Everything the app saves goes in one SQLite database file on your computer. Documents is a good ' +
-        'place, or pick somewhere else (an existing .db file carries on with that data).'));
+      ask.appendChild(el('div', null, 'This app saves everything into a .db file on your computer. Choose a location below for a new ' +
+        '.db file, or select an existing .db file to carry on with that data.'));
       box.appendChild(ask);
     }
     var choices = null;   // Setup, nothing saved yet: the quick places, then Somewhere else… (the Database box)
