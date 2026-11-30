@@ -430,3 +430,33 @@ test('the cards are the kit\'s: left Prediction and Bets, right Highlights (hidd
     assert.ok(w.document.getElementById(id), id + ': the page fills it in');
   }
 });
+
+test('Top Players is the kit\'s table (a top 10, click a number to rank by it); Discipline is the kit\'s comparison', async () => {
+  const w = page(game());
+  await settle();
+  const pl = (id, name, st) => ({ id, name, position: 'Attacker', stats: Object.assign({ matchPlayed: '10' }, st) });
+  w.TopScorers = {
+    home: { team: 'Milton Keynes Dons', scorers: [{ id: 1, name: 'Alex Smith', goals: 6, assists: 1 }],
+      squad: [pl(1, 'Alex Smith', { shotsTotal: '30', goals: '6', foulsCommitted: '12', yellowCards: '2' }),
+              pl(2, 'Ben Jones', { shotsTotal: '8', goals: '2', foulsCommitted: '20', yellowCards: '4' })] },
+    away: { team: 'Notts County', scorers: [{ id: 3, name: 'Carl Brown', goals: 4, assists: 3 }],
+      squad: [pl(3, 'Carl Brown', { shotsTotal: '10', goals: '4', foulsCommitted: '5', yellowCards: '1' })] } };
+  w.onTopScorers();
+  const scorers = $(w, 'topScorers');
+  assert.ok(scorers.querySelector('.ui-table'), 'the kit\'s table');
+  assert.deepEqual(scorers.querySelectorAll('th').map(th => th.textContent), ['Player', 'Team', 'Pos', 'Goals', 'Assists', 'Shots', 'Per game', 'Conv.']);
+  const names = () => scorers.querySelectorAll('tbody tr').map(tr => tr.children[0].textContent);
+  assert.deepEqual(names(), ['Alex Smith', 'Carl Brown', 'Ben Jones'], 'most goals first');
+  scorers.querySelectorAll('th')[4].click();   // Assists: highest first
+  assert.deepEqual(names(), ['Carl Brown', 'Alex Smith', 'Ben Jones']);
+  assert.match(scorers.querySelectorAll('th')[7].title, /^Conversion/);
+  // Discipline: home | a game | away, the higher in bold, Predicted Cards in bold
+  const d = $(w, 'discipline').querySelector('.ui-compare');
+  assert.ok(d, 'the kit\'s comparison');
+  const fouls = d.querySelectorAll('tbody tr')[0].children;
+  assert.deepEqual(fouls.map(td => td.textContent), ['3.2', 'Fouls', '0.5']);
+  assert.ok(fouls[0].classList.contains('fw-bold'));
+  const last = d.querySelectorAll('tbody tr').pop();
+  assert.equal(last.children[1].textContent, 'Predicted Cards');
+  assert.ok(last.classList.contains('fw-bold'));
+});

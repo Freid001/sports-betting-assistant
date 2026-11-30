@@ -86,31 +86,15 @@ window.MatchStats = (function () {
    * One row of a team comparison, laid out like Live Match Stats and the Checklist: home value on the left, what it
    * is in the middle (grey), away value on the right.
    */
+  /** A row of a team comparison: home's value, what it is (hint: more on hover), away's. */
   function row(tbody, label, home, away, hint) {
-    var tr = el('tr');
-    var cell = function (v, cls) {
-      var td = el('td', cls);
-      if (v instanceof Node) td.appendChild(v); else td.textContent = v;
-      return td;
-    };
-    tr.appendChild(cell(home, 'text-start text-nowrap'));
-    var th = el('td', 'text-center text-muted text-nowrap', label);
-    if (hint) { th.setAttribute('data-bs-toggle', 'tooltip'); th.setAttribute('data-bs-title', hint); th.style.cursor = 'help'; }
-    tr.appendChild(th);
-    tr.appendChild(cell(away, 'text-end text-nowrap'));
-    tbody.appendChild(tr);
+    tbody.add({ label: label, left: home, right: away, tip: hint });
   }
 
-  /** A team comparison table: home team name on the left, away on the right (headers ['', home, away]). */
+  /** A team comparison table (the kit's UI.compare): home team's name on the left, away's on the right (headers ['', home, away]). */
   function table(headers) {
-    var t = el('table', 'table table-sm align-middle mb-0 stats-table');
-    var tr = el('tr');
-    tr.appendChild(el('th', 'text-start text-nowrap', headers[1]));
-    tr.appendChild(el('th', 'text-center', ''));
-    tr.appendChild(el('th', 'text-end text-nowrap', headers[2]));
-    var thead = el('thead'); thead.appendChild(tr); t.appendChild(thead);
-    var tb = el('tbody'); t.appendChild(tb);
-    return { table: t, body: tb };
+    var t = UI.compare({ left: headers[1], right: headers[2] });
+    return { table: t, body: t.body };
   }
 
   /**

@@ -661,54 +661,28 @@
   }
 
   /**
-   * One top-10 table: rows [{name, position, team, cols, sort?}], by score (default: the first column, then the next).
-   * Click a number column's heading to rank by that column instead (highest first); click it again to go back.
+   * One top-10 table, the kit's (UI.table as a leaderboard): rows [{name, position, team, cols, sort?}], by score
+   * (default: the first column, then the next). Click a number column's heading to rank by that column (highest
+   * first); click it again for the other way. Names open the player pop-up.
    */
-  function leaderboard(id, rows, heads, empty, score, sortCol) {
+  var FULL = { Int: 'Interceptions', Clr: 'Clearances', Yellow: 'Yellow cards', Red: 'Red cards',
+               'Per game': 'Shots per game', 'Conv.': 'Conversion: goals per shot (5+ shots to rank)', Shots: 'Total shots' };
+  function leaderboard(id, rows, heads, empty, score) {
     var box = $(id);
-    box.replaceChildren();
-    var all = rows.slice();
-    var val = function (x, c) { var v = x.sort ? x.sort[c] : parseFloat(x.cols[c]); return isNaN(v) || v === null ? -1 : v; };
     var by = score || function (c) { return c[0] * 1000 + (c[1] || 0); };
-    rows = rows.slice().sort(sortCol != null
-      ? function (a, b) { return val(b, sortCol) - val(a, sortCol) || by(b.cols, b) - by(a.cols, a); }
-      : function (a, b) { return by(b.cols, b) - by(a.cols, a); }).slice(0, 10);
-    if (!rows.length) { box.appendChild(el('span', 'text-muted', empty)); return; }
-    var t = el('table', 'table table-sm align-middle mb-0 stats-table');
-    var head = el('tr');
-    var FULL = { Int: 'Interceptions', Clr: 'Clearances', Yellow: 'Yellow cards', Red: 'Red cards',
-                 'Per game': 'Shots per game', 'Conv.': 'Conversion: goals per shot (5+ shots to rank)', Shots: 'Total shots' };
-    ['Player', 'Team', 'Pos'].concat(heads).forEach(function (h, i) {
-      var c = i - 3;
-      var th = el('th', 'text-nowrap' + (c >= 0 ? ' text-center' : ''));
-      if (c >= 0) {
-        var a = el('a', 'link-body-emphasis text-decoration-none', h + (sortCol === c ? ' ▼' : ''));
-        a.href = '#';
-        a.title = (FULL[h] || h) + (sortCol === c ? ' · click to go back to the usual order' : ' · click to rank by this');
-        a.addEventListener('click', function (e) {
-          e.preventDefault();
-          leaderboard(id, all, heads, empty, score, sortCol === c ? null : c);
-        });
-        th.appendChild(a);
-      } else {
-        th.textContent = h;
-      }
-      head.appendChild(th);
-    });
-    var thead = el('thead'); thead.appendChild(head); t.appendChild(thead);
-    var tb = el('tbody');
-    rows.forEach(function (x) {
-      var tr = el('tr');
-      tr.appendChild(playerCell(x.name));
-      tr.appendChild(el('td', 'text-muted text-nowrap', shortTeam(x.team)));
-      var pos = el('td', 'text-muted', x.position ? POS_SHORT[x.position] || x.position : '–');
-      if (x.position) pos.title = x.position;
-      tr.appendChild(pos);
-      x.cols.forEach(function (v, c) { tr.appendChild(el('td', 'text-center' + (sortCol === c ? ' fw-semibold' : ''), String(v))); });
-      tb.appendChild(tr);
-    });
-    t.appendChild(tb);
-    box.appendChild(t);
+    rows = rows.slice().sort(function (a, b) { return by(b.cols, b) - by(a.cols, a); });
+    if (!rows.length) { box.replaceChildren(el('span', 'text-muted', empty)); return; }
+    var val = function (x, c) { var v = x.sort ? x.sort[c] : parseFloat(x.cols[c]); return isNaN(v) || v === null ? -1 : v; };
+    var columns = [
+      { key: 'name', label: 'Player', sort: false, cellClass: 'text-nowrap', render: function (v) { return playerCell(v).firstChild || v; } },   // (his name: a link to his pop-up)
+      { key: 'team', label: 'Team', sort: false, cellClass: 'text-muted text-nowrap', format: function (v) { return shortTeam(v); } },
+      { key: 'position', label: 'Pos', sort: false, cellClass: 'text-muted',
+        format: function (v) { return v ? POS_SHORT[v] || v : '–'; }, cellTitle: function (v) { return v || null; } }
+    ].concat(heads.map(function (h, c) {
+      return { key: 'c' + c, label: h, align: 'center', desc: true, title: (FULL[h] || h) + ' · click to rank by this',
+        sortValue: function (x) { return val(x, c); }, format: function (v, x) { return String(x.cols[c]); } };
+    }));
+    box.replaceChildren(UI.table({ columns: columns, rows: rows, limit: 10, className: 'stats-table' }));
   }
 
   /**
@@ -1682,24 +1656,12 @@
       return { label: d[0], home: rate('home', d[1]), away: rate('away', d[1]), dp: d[2] };
     }).filter(function (r) { return r.home !== null || r.away !== null; });
     if (!rows.length) { box.appendChild(el('span', 'text-muted', 'No player stats yet: run Refresh Matches on the Football page.')); return; }
-    var t = el('table', 'table table-sm align-middle mb-0 stats-table profile-table');
-    var hr = el('tr');
-    hr.appendChild(el('th', 'text-start text-nowrap', shortTeam(ev.home_team)));
-    hr.appendChild(el('th', 'text-center text-muted fw-normal', 'A game'));
-    hr.appendChild(el('th', 'text-end text-nowrap', shortTeam(ev.away_team)));
-    var th = el('thead'); th.appendChild(hr); t.appendChild(th);
-    var tb = el('tbody');
-    rows.forEach(function (r) {
-      var tr = el('tr');
-      var cell = function (v, other, cls) {   // the higher number in bold, like Goals Profile
-        var td = el('td', cls + (v !== null && other !== null && v > other ? ' fw-bold' : ''), v === null ? '–' : v.toFixed(r.dp));
-        return td;
-      };
-      tr.appendChild(cell(r.home, r.away, 'text-start'));
-      tr.appendChild(el('td', 'text-center text-muted', r.label));   // like Goals Profile's labels
-      tr.appendChild(cell(r.away, r.home, 'text-end'));
-      tb.appendChild(tr);
-    });
+    // home | what | away (the kit's UI.compare), the higher number in bold, like Goals
+    var t = UI.compare({ left: shortTeam(ev.home_team), middle: 'A game', right: shortTeam(ev.away_team),
+      rows: rows.map(function (r) {
+        var f = function (v) { return v === null ? null : v.toFixed(r.dp); };
+        return { label: r.label, left: f(r.home), right: f(r.away), higher: true };
+      }) });
     // Predicted Cards: each team's yellow + red cards a game (like Predicted Goals), the match total on hover
     var cards = function (side) {
       var y = rate(side, 'yellowCards'), red = rate(side, 'redCards');
@@ -1707,42 +1669,23 @@
     };
     var ch = cards('home'), ca = cards('away');
     if (ch !== null && ca !== null) {
-      var tr = el('tr', 'fw-bold');
-      var label = el('td', 'text-center', 'Predicted Cards');
-      label.setAttribute('data-bs-toggle', 'tooltip');
-      label.setAttribute('data-bs-title', 'Cards each team is expected to get in this match (yellow and red cards a game ' +
-        'this season): about ' + (ch + ca).toFixed(1) + ' in all.');
-      label.style.cursor = 'help';
-      tr.appendChild(el('td', 'text-start', ch.toFixed(1)));
-      tr.appendChild(label);
-      tr.appendChild(el('td', 'text-end', ca.toFixed(1)));
-      tb.appendChild(tr);
+      t.add({ label: 'Predicted Cards', left: ch.toFixed(1), right: ca.toFixed(1), bold: true,
+        tip: 'Cards each team is expected to get in this match (yellow and red cards a game this season): about ' +
+          (ch + ca).toFixed(1) + ' in all.' });
     }
-    t.appendChild(tb);
     box.appendChild(t);
-    if (window.bootstrap) box.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (n) { bootstrap.Tooltip.getOrCreateInstance(n); });
   }
 
   function showPrediction(a) {
     var tables = $('stats').querySelectorAll('table'), table = tables[tables.length - 1];
     var body = table && table.querySelector('tbody');
     if (!body) return;
-    table.classList.add('profile-table');   // centred labels, like Discipline Profile
     ['predictedRow', 'shotsRow', 'injuredRow'].forEach(function (id) { var old = $(id); if (old) old.remove(); });
     var short = function (n) { return n.split(' ')[0]; };
     var inp = a.model.inputs || {}, hp = (inp.home || {}).profile, ap = (inp.away || {}).profile;
     // The season data the model also uses (squad stats from Refresh Matches): shots per game and who's injured
-    function extraRow(id, text, tip, home, away) {
-      var tr = el('tr');
-      tr.id = id;
-      var label = el('td', 'text-center', text);
-      label.setAttribute('data-bs-toggle', 'tooltip');
-      label.setAttribute('data-bs-title', tip);
-      label.style.cursor = 'help';
-      tr.appendChild(el('td', 'text-start', home));
-      tr.appendChild(label);
-      tr.appendChild(el('td', 'text-end', away));
-      body.appendChild(tr);
+    function extraRow(id, text, tip, home, away) {   // a row of the Goals comparison (the kit's)
+      body.add({ id: id, label: text, tip: tip, left: home, right: away });
     }
     if ((hp && hp.shotsPerGame) || (ap && ap.shotsPerGame)) {
       extraRow('shotsRow', 'Shots per game', 'Season so far, from the squad\'s player stats. Steadier than goals: the ' +
@@ -1759,24 +1702,17 @@
           return p && p.injured.length ? short(i ? ev.away_team : ev.home_team) + ': ' + p.injured.join(', ') : null;
         }).filter(Boolean).join('. '), inj(hp), inj(ap));
     }
-    var tr = el('tr', 'fw-bold');
-    tr.id = 'predictedRow';
-    var label = el('td', 'text-center', 'Predicted Goals');
-    label.setAttribute('data-bs-toggle', 'tooltip');
     var used = ['goals scored and conceded in recent home games (' + short(ev.home_team) + ') and away games (' + short(ev.away_team) + ')'];
     if ((hp && hp.shotGoals) || (ap && ap.shotGoals)) used.push('season shots per game');
     if ((hp && hp.keeperGoals) || (ap && ap.keeperGoals)) used.push('the keepers\' shots faced');
     if ((hp && hp.injured.length) || (ap && ap.injured.length)) used.push('injured players');
-    label.setAttribute('data-bs-title', 'Goals each team is expected to score in this match: our view, the bookmaker\'s ' +
-      'odds nudged towards our stats (' + used.join(', ').replace(/, ([^,]*)$/, ' and $1') + '), the same as the ' +
-      'Prediction, Markets and Recommended Bets. Stats alone say ' + a.model.lh.toFixed(1) + ' – ' + a.model.la.toFixed(1) +
-      '. Confidence: ' + a.level.name + ' (' + a.games + ' games each).');
-    label.style.cursor = 'help';
-    // home | label | away, like the other rows
-    tr.appendChild(el('td', 'text-start', (a.view || a.model).lh.toFixed(1)));
-    tr.appendChild(label);
-    tr.appendChild(el('td', 'text-end', (a.view || a.model).la.toFixed(1)));
-    body.appendChild(tr);
+    // home | label | away, like the other rows, all in bold
+    body.add({ id: 'predictedRow', label: 'Predicted Goals', bold: true,
+      left: (a.view || a.model).lh.toFixed(1), right: (a.view || a.model).la.toFixed(1),
+      tip: 'Goals each team is expected to score in this match: our view, the bookmaker\'s ' +
+        'odds nudged towards our stats (' + used.join(', ').replace(/, ([^,]*)$/, ' and $1') + '), the same as the ' +
+        'Prediction, Markets and Recommended Bets. Stats alone say ' + a.model.lh.toFixed(1) + ' – ' + a.model.la.toFixed(1) +
+        '. Confidence: ' + a.level.name + ' (' + a.games + ' games each).' });
     // the better side of each row in bold (like Discipline Profile): more is better, except conceding / failing to score
     var BETTER = { 'Avg scored': 1, 'Avg conceded': -1, 'Over 2.5 goals': 1, 'Both teams scored': 1, 'Clean sheets': 1,
                    'Failed to score': -1, 'Leading at half-time': 1, 'Shots per game': 1 };
