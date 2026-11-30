@@ -13,7 +13,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.env.MockEnvironment;
 
 import com.sportsbettingassistant.support.FakeServer;
-import com.sportsbettingassistant.store.Store;
+import io.github.freid001.localapp.store.Store;
 import com.sportsbettingassistant.support.TempStore;
 
 class OddsCacheControllerTest {
@@ -45,7 +45,7 @@ class OddsCacheControllerTest {
         MockEnvironment env = new MockEnvironment().withProperty("football.tournaments[0]", "epl")
                 .withProperty("football.tournaments[1]", "fifa_world_cup");
         OddsCacheService cache = new OddsCacheService(new OddsApiClient("k", api.url()), store, env);
-        var settings = new com.sportsbettingassistant.settings.SettingsService(store, null);
+        var settings = com.sportsbettingassistant.settings.SettingsService.on(store);
         cache.setSettings(settings);
         OddsCacheController c = new OddsCacheController(cache);
         assertThat(c.tournaments()).containsExactly("soccer_epl", "soccer_fifa_world_cup");   // all on to start with

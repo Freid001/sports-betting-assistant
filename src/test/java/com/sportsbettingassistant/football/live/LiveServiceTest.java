@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 import java.nio.file.Path;
-import com.sportsbettingassistant.json.Json;
+import io.github.freid001.localapp.json.Json;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -21,7 +21,7 @@ import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.env.MockEnvironment;
-import com.sportsbettingassistant.store.Store;
+import io.github.freid001.localapp.store.Store;
 import com.sportsbettingassistant.support.TempStore;
 
 /** Live Stats: xG estimate, stats layout, and when GOAL API calls are (and aren't) made. */
@@ -541,7 +541,7 @@ class LiveServiceTest {
     void liveCommentaryOffMakesNoCommentaryCallsAndOnItFollowsRefreshDataLive() {
         FakeApi api = new FakeApi();
         LiveService live = service(api, 20);
-        var settings = new com.sportsbettingassistant.settings.SettingsService(store, null);
+        var settings = com.sportsbettingassistant.settings.SettingsService.on(store);
         live.setSettings(settings);
         Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofMinutes(20)), "LIVE", true);
         api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
@@ -589,7 +589,7 @@ class LiveServiceTest {
         live.track(List.of("g1"));
         assertThat((List<Object>) live.state().get("fixtures")).isNotEmpty();
 
-        live.onCleared(new com.sportsbettingassistant.store.Store.DataCleared(null));
+        live.onCleared(new io.github.freid001.localapp.store.Store.DataCleared(null));
 
         assertThat((List<Object>) live.state().get("fixtures")).isEmpty();
         assertThat((List<Object>) live.state().get("tracked")).isEmpty();
@@ -798,7 +798,7 @@ class LiveServiceTest {
         assertThat(lines.get(0).get("sec")).isEqualTo(100_040);
         assertThat(restarted.commentary("g1").get("updatedAt")).isEqualTo(readAt);
 
-        restarted.onCleared(new com.sportsbettingassistant.store.Store.DataCleared(null));   // Clear Data: gone too
+        restarted.onCleared(new io.github.freid001.localapp.store.Store.DataCleared(null));   // Clear Data: gone too
         assertThat((List<Object>) restarted.commentary("g1").get("lines")).isEmpty();
     }
 
@@ -963,7 +963,7 @@ class LiveServiceTest {
         new com.sportsbettingassistant.football.Games(store).alsoKnownAs(game, com.sportsbettingassistant.football.Games.GOAL, "g1");
         api.answers.put("/fixtures/g1/statistics", statsWithHalves());
         LiveService live = service(api, 20);
-        var settings = new com.sportsbettingassistant.settings.SettingsService(store, null);
+        var settings = com.sportsbettingassistant.settings.SettingsService.on(store);
         live.setSettings(settings);
         settings.setLiveCommentary(false);
         settings.setLiveRefreshMinutes(0);   // (Data Refresh off doesn't matter here: Post-Match is by hand)

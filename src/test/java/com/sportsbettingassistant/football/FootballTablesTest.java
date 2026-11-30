@@ -10,7 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.sportsbettingassistant.store.Store;
+import io.github.freid001.localapp.store.Store;
 import com.sportsbettingassistant.support.TempStore;
 
 /** Answers saved into tables (in football-data.org's shapes, which GoalStats builds) and read back as the pages use them. */

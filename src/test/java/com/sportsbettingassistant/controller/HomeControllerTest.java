@@ -2,31 +2,25 @@ package com.sportsbettingassistant.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
-import com.sportsbettingassistant.settings.SettingsService;
-import com.sportsbettingassistant.store.Store;
-import com.sportsbettingassistant.support.TempStore;
+import com.sportsbettingassistant.BettingUi;
+
+import io.github.freid001.localapp.AppInfo;
+import io.github.freid001.localapp.web.NavItem;
 
 class HomeControllerTest {
 
-    @TempDir
-    Path tmp;
-
     @Test
-    void aNewUserGoesToSettingsThenHomeIsFootball() {
-        try (Store store = TempStore.in(tmp)) {
-            SettingsService settings = new SettingsService(store, null);
-            HomeController home = new HomeController(settings);
-            assertThat(home.index()).isEqualTo("redirect:/setup");   // no API keys yet
-            settings.setApiKey("odds-api", "odds-key-1234");
-            assertThat(home.index()).isEqualTo("redirect:/setup");   // both are needed
-            settings.setApiKey("goal-api", "goal-key-5678");
-            assertThat(home.index()).isEqualTo("redirect:/football");
-            assertThat(home.horseRacing()).isEqualTo("horse-racing");
-        }
+    void theAppsPagesAreBetsFootballAndHorseRacingAndItOpensAtFootball() {
+        HomeController home = new HomeController();
+        assertThat(home.bets()).isEqualTo("bets");
+        assertThat(home.horseRacing()).isEqualTo("horse-racing");
+        BettingUi ui = new BettingUi();
+        assertThat(List.of(ui.betsLink(), ui.footballLink(), ui.horseRacingLink()).stream().map(NavItem::label))
+                .containsExactly("Bets", "Football", "Horse Racing");
+        assertThat(AppInfo.load(java.util.Map.of()).home()).isEqualTo("/football");   // "/" once set up (the template's)
     }
 }

@@ -13,8 +13,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.sportsbettingassistant.json.Json;
-import com.sportsbettingassistant.store.Store;
+import io.github.freid001.localapp.json.Json;
+import io.github.freid001.localapp.store.Store;
 
 /**
  * Favourite teams, saved in the favourites table so they survive restarts.

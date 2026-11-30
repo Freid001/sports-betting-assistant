@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.json.BasicJsonParser;
 
-import com.sportsbettingassistant.store.Store;
+import io.github.freid001.localapp.store.Store;
 import com.sportsbettingassistant.support.TempStore;
 
 /** Favourites: the team list for the pop-up, and saving favourites so they survive a restart. */

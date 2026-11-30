@@ -1,232 +1,17 @@
-// The Settings page (templates/settings.html): storage, API keys, odds, general, animations.
-// Needs football-data.js, favourites.js and goal-alert.js loaded first.
+// The app's own parts of the Setup and Settings pages (the template's core/settings.html, core/setup.html, with the
+// pieces in templates/betting/settings.html): the Stake Bar, Animations, Sounds and Try them rows, the APIs card's Odds
+// Data and Live Data tabs, and each API's usage box (its ⓘ). The template's settings.js does the theme, keys, storage,
+// Clear Data, Delete and Reset; this uses its window.Settings (onLoad, onOff, infoButton, usageBar, keys, keyValid).
+// Needs football-data.js, favourites.js and goal-alert.js loaded first (and the template's scripts).
 (function () {
   var F = window.Football, el = F.el;
   function $(id) { return document.getElementById(id); }
-  $('navStake').appendChild(F.stakeInput(function () {}));   // the Stake bar in the top banner, as on every page
+  if ($('navStake')) $('navStake').appendChild(F.stakeInput(function () {}));   // the Stake bar in the top banner, as on every page
 
-  // Bootstrap Icons "eye" and "eye-slash", drawn inline (colour follows the button's text)
-  var EYE = ['M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8M1.173 8a13 13 0 0 1 1.66-2.043C4.12 4.668 5.88 3.5 8 3.5s3.879 1.168 5.168 2.457A13 13 0 0 1 14.828 8q-.086.13-.195.288c-.335.48-.83 1.12-1.465 1.755C11.879 11.332 10.119 12.5 8 12.5s-3.879-1.168-5.168-2.457A13 13 0 0 1 1.172 8z',
-             'M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M4.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0'];
-  var EYE_SLASH = ['M13.359 11.238C15.06 9.72 16 8 16 8s-3-5.5-8-5.5a7 7 0 0 0-2.79.588l.77.771A6 6 0 0 1 8 3.5c2.12 0 3.879 1.168 5.168 2.457A13 13 0 0 1 14.828 8q-.086.13-.195.288c-.335.48-.83 1.12-1.465 1.755q-.247.248-.517.486z',
-                   'M11.297 9.176a3.5 3.5 0 0 0-4.474-4.474l.823.823a2.5 2.5 0 0 1 2.829 2.829zm-2.943 1.299.822.822a3.5 3.5 0 0 1-4.474-4.474l.823.823a2.5 2.5 0 0 0 2.829 2.829',
-                   'M3.35 5.47q-.27.24-.518.487A13 13 0 0 0 1.172 8l.195.288c.335.48.83 1.12 1.465 1.755C4.121 11.332 5.881 12.5 8 12.5c.716 0 1.39-.133 2.02-.36l.77.772A7 7 0 0 1 8 13.5C3 13.5 0 8 0 8s.939-1.721 2.641-3.238l.708.709zm10.296 8.884-12-12 .708-.708 12 12z'];
-  function icon(paths) {
-    var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('width', '16'); svg.setAttribute('height', '16'); svg.setAttribute('viewBox', '0 0 16 16');
-    svg.setAttribute('fill', 'currentColor'); svg.setAttribute('aria-hidden', 'true');
-    paths.forEach(function (d) { var p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); svg.appendChild(p); });
-    return svg;
-  }
+  var S = window.Settings;   // the template's (settings.js)
+  var keyValid = S.keyValid;   // false once a key is known not to work (the usage check failing)
+  function infoButton(k) { return S.infoButton(k); }
 
-  /** The ⓘ pop-up for each API: what it's used for, and its plans (with a link to the plans page). */
-  var INFO = {
-    'odds-api': { uses: ['Bookmaker odds for every match', 'Recommended Bets', 'In-play odds during followed games'],
-                  plans: ['Free: 500 credits a month', 'Paid: from $30 a month (20,000 credits) up to $249 (15 million)'],
-                  plansUrl: 'https://the-odds-api.com/#get-access' },
-    'goal-api': { uses: ['Results, form and league tables', 'Top scorers and head to head', 'Team badges',
-                         'Live scores and match stats'],
-                  plans: ['Free: 1,000 calls a day', 'Paid plans available'],
-                  plansUrl: 'https://goal-api.com/pricing' }
-  };
-  var INFO_ICON = ['M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16',
-                   'm8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0'];
-  // false once a key is known not to work (Save tries it; or the usage check failing); a saved key counts as valid until then
-  var keyValid = {};
-  /** The ⓘ pop-up's key state: [alert class, text] (a saved key is valid until it's known not to work). */
-  function keyState(set, valid) {
-    return !set ? ['alert-info', 'No API Key Saved']
-      : valid === false ? ['alert-danger', '✗ Your API Key Is Invalid'] : ['alert-success', '✓ Your API Key Is Valid'];
-  }
-  function showInfo(k) {
-    var info = INFO[k.name] || { uses: [], plans: [] };
-    var have = k.set && keyValid[k.name] !== false;   // a working key saved: manage it rather than request one
-    var state = keyState(k.set, keyValid[k.name]);
-    $('apiInfoTitle').textContent = k.label;
-    var body = $('apiInfoBody');
-    body.replaceChildren();
-    // a box each (Used for, Plans), side by side like the Refresh Matches / Refresh Odds pop-ups' boxes
-    var grid = el('div', 'row g-2');
-    function box(title, items, link) {   // a box each (the UI kit's), side by side
-      var col = el('div', 'col-md-6');
-      col.appendChild(UI.box(title, items, link));
-      grid.appendChild(col);
-    }
-    // the key's state, one line: green ✓ valid, red ✗ invalid, blue: none saved yet
-    var how = el('div', 'alert ' + state[0] + ' px-3 py-2 mb-3 fw-semibold api-key-state', state[1]);
-    body.appendChild(how);
-    var more = el('a', 'text-muted', 'See the plans');
-    more.href = info.plansUrl; more.target = '_blank'; more.rel = 'noopener noreferrer';
-    box('Used for', info.uses);
-    box('Plans', info.plans, more);
-    body.appendChild(grid);
-    $('apiInfoGet').href = k.getKey;
-    $('apiInfoGet').textContent = have ? 'Manage API Key' : 'Request API Key';
-    bootstrap.Modal.getOrCreateInstance($('apiInfo')).show();
-  }
-
-  /** ⓘ: what the API's for, its plans, Request API Key (on its usage box's title). */
-  function infoButton(k) {
-    var info = el('button', 'btn btn-link p-0 ms-1 align-baseline text-muted');
-    info.type = 'button'; info.title = 'What it\'s used for, plans and how to get a key';
-    info.setAttribute('aria-label', info.title);
-    info.appendChild(icon(INFO_ICON));
-    info.onclick = function () { showInfo(k); };
-    return info;
-  }
-  var keyInfo = {};   // each API's key details by name ('odds-api', 'goal-api'), for its ⓘ
-
-  /** Which button a key row shows: true Save (no key saved, or the box isn't the saved key), false Remove. */
-  function keyButton(set, saved, typed) {
-    return !set || typed.trim() !== saved;
-  }
-  function keyRow(k) {
-    var tr = el('tr');
-    keyInfo[k.name] = k;
-    if (typeof liveUsage === 'function') liveUsage();   // its usage box gets its ⓘ
-    // the API's name (level with the key box); its ⓘ is on its usage box
-    var name = el('td', 'text-nowrap fw-semibold pt-2', k.label);
-    if (window.SETUP) name.appendChild(infoButton(k));   // (Setup has no usage boxes: its ⓘ goes by the name)
-    tr.appendChild(name);
-
-    // the key, masked like a password; Show reveals it
-    var input = el('input', 'form-control form-control-sm font-monospace');
-    input.type = 'password'; input.autocomplete = 'off'; input.spellcheck = false;
-    input.value = k.key || '';
-    input.placeholder = 'Paste your key';
-    var show = el('button', 'btn btn-sm btn-outline-theme d-inline-flex align-items-center');
-    show.type = 'button';
-    function eye(open) {   // eye: show the key; crossed-out eye: hide it again
-      show.replaceChildren(icon(open ? EYE : EYE_SLASH));
-      show.title = open ? 'Show the key' : 'Hide the key';
-      show.setAttribute('aria-label', show.title);
-    }
-    eye(true);
-    show.onclick = function () {
-      var hidden = input.type === 'password';
-      input.type = hidden ? 'text' : 'password';
-      eye(!hidden);
-    };
-    var group = el('div', 'input-group input-group-sm');
-    group.appendChild(input); group.appendChild(show);
-    var tdIn = el('td', 'w-100'); tdIn.appendChild(group);
-    tr.appendChild(tdIn);
-
-    var save = el('button', 'btn btn-sm btn-theme', 'Save');
-    save.title = 'Checks the key works, then saves it (' + (k.name === 'goal-api' ? '1 GOAL API call' : 'free: no credits used') +
-      '); a key that doesn\'t work isn\'t saved';
-    var remove = el('button', 'btn btn-sm btn-outline-theme', 'Remove');
-    remove.title = 'Removes this key';
-    var tdB = el('td', 'text-nowrap'); [save, remove].forEach(function (b) { tdB.appendChild(b); b.classList.add('ms-1'); });
-    tr.appendChild(tdB);
-    // one button at a time: the saved key unchanged → Remove; none saved, or the box changed → Save
-    function buttons() {
-      var showSave = keyButton(k.set, k.key || '', input.value);
-      save.classList.toggle('d-none', !showSave);
-      remove.classList.toggle('d-none', showSave);
-    }
-    input.addEventListener('input', buttons);
-    buttons();
-
-    function send(value) {
-      return F.sendJson('/api/settings/keys/' + k.name, { key: value }).then(function (r) {
-        // the last key a new user needed: reload so the menu (Bets, Football...) appears
-        if (r.ready && !wasReady && !window.SETUP) { location.reload(); return r; }   // (Setup: its Finish button)
-        return load().then(function () { return r; });
-      });
-    }
-    save.onclick = function () {
-      var v = input.value.trim();
-      if (!v) { notify('Paste a key first.', 'warning'); return; }
-      // the server tries the key first and only keeps one that works
-      save.disabled = true;
-      send(v).then(function () {
-        keyValid[k.name] = true;
-        notify(k.label + ' key is valid.', 'success');
-      }).catch(function (e) { notify(k.label + ': ' + e.message, 'danger'); })
-        .then(function () { save.disabled = false; });
-    };
-    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') save.onclick(); });
-    remove.onclick = function () {
-      // ask first: without the key, the app can't fetch from that API (and Bets / Football are hidden)
-      $('removeKeyTitle').textContent = 'Remove ' + k.label + ' key?';
-      var body = $('removeKeyBody');
-      body.replaceChildren(
-        el('p', 'mb-2', 'The app won\'t be able to use ' + k.label + ' until you add a key again.'),
-        el('p', 'mb-0 text-muted', 'Bets, Football and Horse Racing are hidden until both keys are saved. ' +
-          'Your saved odds and stats are kept.'));
-      var modal = bootstrap.Modal.getOrCreateInstance($('removeKey'));
-      $('removeKeyOk').onclick = function () {
-        modal.hide();
-        send('').then(function () { notify(k.label + ' key removed.', 'success'); })
-          .catch(function (e) { notify(e.message, 'danger'); });
-      };
-      modal.show();
-    };
-    return tr;
-  }
-
-  /** Theme: one button group like Stake Bar and Live Refresh, each with a little square of its colour. */
-  function themes(list, current) {
-    var group = $('themes');
-    group.replaceChildren();
-    list.forEach(function (t) {
-      var input = el('input', 'btn-check');
-      input.type = 'radio'; input.name = 'theme'; input.id = 'theme-' + t.key; input.checked = t.key === current;
-      input.addEventListener('change', function () {
-        F.sendJson('/api/settings/theme?key=' + encodeURIComponent(t.key)).then(function () {
-          // the new colours straight away (every page uses them from now on)
-          var root = document.documentElement.style;
-          root.setProperty('--theme', t.color); root.setProperty('--theme-hover', t.hover); root.setProperty('--theme-rgb', t.rgb);
-          root.setProperty('--theme-text', t.text); root.setProperty('--theme-text-rgb', t.textRgb); root.setProperty('--theme-ink', t.ink);
-          root.setProperty('--theme-accent', (window.THEME_ACCENTS || {})[t.key] || '#ffffff');
-        }).catch(function (e) { notify(e.message, 'danger'); });
-      });
-      var label = el('label', 'btn btn-outline-theme text-nowrap d-inline-flex align-items-center gap-1');
-      label.htmlFor = input.id;
-      var sw = el('span');
-      sw.style.cssText = 'display:inline-block;width:.75rem;height:.75rem;border-radius:.2rem;border:1px solid rgba(255,255,255,.6);' +
-        'box-shadow:0 0 0 1px rgba(0,0,0,.2);background:' + t.color;
-      label.append(sw, document.createTextNode(t.name));
-      group.append(input, label);
-    });
-  }
-
-  /**
-   * Usage bars under the keys, from what each API reported on its last answer (no calls for GOAL API; The Odds
-   * API's figures come from its free sports list). Theme colour, orange past 75% used, red past 90%.
-   */
-  /**
-   * The usage bar's colour by how much is used, at GitHub's budget alert points (75%, 90%): green (plenty left),
-   * yellow (75% or more), red (90% or more, and a full red bar once it's all used).
-   */
-  function barColour(pct) {
-    return pct >= 90 ? 'bg-danger' : pct >= 75 ? 'bg-warning' : 'bg-success';
-  }
-  function bar(box, used, limit, text, right) {
-    box.replaceChildren();
-    if (!(limit > 0) || used === null || isNaN(used)) {
-      box.appendChild(el('div', 'small text-muted', text || 'Usage shows after the first call.'));
-      return;
-    }
-    var pct = Math.max(0, Math.min(100, 100 * used / limit));
-    var outer = el('div', 'progress');
-    outer.style.height = '.4rem';
-    outer.setAttribute('role', 'progressbar');
-    outer.setAttribute('aria-valuenow', String(Math.round(pct)));
-    var inner = el('div', 'progress-bar ' + barColour(pct));
-    inner.style.width = pct + '%';
-    outer.appendChild(inner);
-    // under it: the usage on the left; on the right (if given) how many more matches it covers
-    var under = el('div', 'small text-muted mt-1 d-flex justify-content-between gap-3');
-    under.appendChild(el('span', '', text));
-    if (right) {
-      var r = el('span', 'fw-semibold text-body text-nowrap', right[0]);
-      r.title = right[1];
-      under.appendChild(r);
-    }
-    box.append(outer, under);
-  }
   /**
    * Each API's allowance as it last reported it, for the API usage footer: The Odds API's credits this month (from
    * its free sports list) and GOAL API's calls today (the app's last count: no call). Read again every minute.
@@ -235,7 +20,7 @@
   /** The usage bar at the bottom of each API's usage box (General tab: The Odds API Usage, GOAL API Usage). */
   function drawBar(name, now, more) {
     var box = $('usage-' + name);
-    if (box) bar(box, now ? now.used : null, now ? now.limit : 0, now ? now.text : null, more || null);
+    if (box) S.usageBar(box, now ? now.used : null, now ? now.limit : 0, now ? now.text : null, more || null);
   }
   /**
    * Reads both APIs' usage without reloading the page: GOAL API's from the app (no call) every time; The Odds API's
@@ -243,6 +28,7 @@
    */
   var oddsCheckedAt = 0;
   function usage(force) {
+    if (!$('liveUsage')) return;   // (Setup has no usage boxes: no calls)
     var oddsDue = force === true || Date.now() - oddsCheckedAt >= 60000;
     if (oddsDue) oddsCheckedAt = Date.now();
     if (oddsDue) F.getJson('/api/odds/cache/quota').then(function (q) {
@@ -273,28 +59,20 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) usage(); });
 
 
-  var wasReady = true;   // both keys saved when the page loaded
-  function load() {
-    return F.getJson('/api/settings').then(function (s) {
-      wasReady = s.ready !== false;
-      if ($('welcome')) $('welcome').classList.toggle('d-none', wasReady);   // (Settings only: Setup has its steps)
-      if ($('stepKeys')) $('stepKeys').classList.toggle('text-decoration-line-through', s.keysSet === true);
-      if (window.setupState) window.setupState({ ready: s.ready === true });
-      var t = el('table', 'table table-sm align-top mb-0'), tb = el('tbody');
-      s.keys.forEach(function (k) { tb.appendChild(keyRow(k)); });
-      t.appendChild(tb);
-      $('keys').replaceChildren(t);
-      usage(true);   // (both, also The Odds API straight after a key is saved)
-      themes(s.themes, s.theme);
-      stakeBar(s.stakeBar !== false);
-      onOff('animations', s.animations !== false, function (on) {
-        return F.sendJson('/api/settings/animations?on=' + on).then(function () { GoalAlert.setAnimations(on); });
-      });
-      onOff('sounds', s.sounds !== false, function (on) {
-        return F.sendJson('/api/settings/sounds?on=' + on).then(function () { window.MATCH_ALERTS.sounds = on; });
-      });
-    }).catch(function (e) { $('keys').replaceChildren(el('span', 'text-danger', 'Couldn\'t load settings: ' + e.message)); });
-  }
+  // the template's settings loaded (and again after a key's saved): the app's rows, and both APIs' usage
+  S.onLoad(function (s) {
+    if ($('stakeBar')) stakeBar(s.stakeBar !== false);
+    S.onOff('animations', s.animations !== false, function (on) {
+      return F.sendJson('/api/settings/animations?on=' + on).then(function () { GoalAlert.setAnimations(on); });
+    });
+    S.onOff('sounds', s.sounds !== false, function (on) {
+      return F.sendJson('/api/settings/sounds?on=' + on).then(function () { window.MATCH_ALERTS.sounds = on; });
+    });
+    if (typeof liveUsage === 'function') liveUsage();   // each usage box's ⓘ (the keys are known now)
+    usage(true);   // (both, also The Odds API straight after a key is saved)
+  });
+  document.addEventListener('settings:cleared', function () { usage(); });   // Clear Data: the usage boxes (no matches now)
+
   /**
    * Refresh Odds: the bookmaker (the whole app shows its odds), the match result for every match, and which extra
    * markets for which matches. Saved as soon as anything changes; the Football page's Refresh Odds uses them.
@@ -604,7 +382,7 @@
       col.appendChild(d);
       var head = el('div', 'd-flex align-items-baseline gap-2 mb-1');
       var title = el('span', 'fw-semibold me-auto text-body', name);
-      if (keyInfo[barId]) title.appendChild(infoButton(keyInfo[barId]));   // ⓘ: what it's for, plans, getting a key
+      if (S.keys[barId]) title.appendChild(infoButton(S.keys[barId]));   // ⓘ: what it's for, plans, getting a key
       head.appendChild(title);
       // on the title's right: Low / Medium / High Usage (its tooltip: how many followed matches the allowance covers)
       if (level) {
@@ -859,19 +637,7 @@
       group.append(input, label);
     });
   }
-  /** On | Off buttons (like Stake Bar) in the group with this id; save(on) saves the choice. */
-  function onOff(id, current, save) {
-    var group = $(id);
-    group.replaceChildren();
-    [[true, 'On'], [false, 'Off']].forEach(function (o) {
-      var input = el('input', 'btn-check');
-      input.type = 'radio'; input.name = id; input.id = id + '-' + o[1].toLowerCase(); input.checked = o[0] === current;
-      input.addEventListener('change', function () { save(o[0]).catch(function (e) { notify(e.message, 'danger'); }); });
-      var label = el('label', 'btn btn-outline-theme', o[1]);
-      label.htmlFor = input.id;
-      group.append(input, label);
-    });
-  }
+  var onOff = S.onOff;   // On | Off buttons in the group with this id (the template's)
 
   /** Try them: one button per alert, played here as it would be on a match page. */
   (function alertTests() {
@@ -892,244 +658,5 @@
       b.addEventListener('click', function () { GoalAlert.stop(); t[1](); });   // again: restart it, don't stack
       $('alertTests').appendChild(b);
     });
-  })();
-  /**
-   * Storage: the database file in use (everything the app saves, these settings too), and a box to use another one
-   * from the next start: a new file gets a copy of your data, an existing one is used as it is.
-   */
-  var pickLocation = window.FolderPicker.pick;   // Browse…: the app's own folder browser (folder-picker.js)
-  function storage() {
-    F.getJson('/api/settings/storage').then(drawStorage)
-      .catch(function (e) { $('storage').replaceChildren(el('span', 'text-danger', 'Couldn\'t read the storage: ' + e.message)); });
-  }
-  /**
-   * One row like an API key's: the .db file's path in the box, Save (keep everything in the path typed) and Delete
-   * (asks first: everything goes). Under it the file's size and when it last saved. A new install gets the suggested
-   * Documents path and a note saying this comes first.
-   */
-  function drawStorage(st) {
-    var box = $('storage');
-    box.replaceChildren();
-    if ($('stepStorage')) $('stepStorage').classList.toggle('text-decoration-line-through', !!st.chosen);
-    if (window.setupState) window.setupState({ chosen: !!st.chosen });
-    if (!st.chosen) {
-      var ask = el('div', 'alert alert-info px-3 py-2 mb-2');
-      ask.appendChild(el('div', 'fw-semibold mb-1', 'Where should the app keep your data?'));
-      ask.appendChild(el('div', null, 'This app saves everything into a .db file on your computer. Choose a location below for a new ' +
-        '.db file, or select an existing .db file.'));
-      box.appendChild(ask);
-    } else if (window.SETUP) {
-      // Setup, saved: still a word on where it is (Settings doesn't need it once set up)
-      var kept = el('div', 'alert alert-info px-3 py-2 mb-2');
-      kept.appendChild(el('div', 'fw-semibold mb-1', 'Where your data is kept'));
-      kept.appendChild(el('div', null, 'Everything the app saves goes into the .db file below. You can move it later in Settings.'));
-      box.appendChild(kept);
-    }
-    var choices = null;   // Setup, nothing saved yet: the quick places, then Somewhere else… (the Database box)
-    if (window.SETUP && !st.chosen) {
-      choices = el('div', 'mb-2 storage-choices');
-      box.appendChild(choices);
-      F.getJson('/api/settings/storage/places').then(function (r) {
-        (r.places || []).forEach(function (p, i) {
-          choices.appendChild(placeChoice(p.file, p.name + (i === 0 ? ' (recommended)' : p.name === 'OneDrive' ? ' (synced)' : ''),
-            p.file, i === 0, p.exists));
-        });
-        choices.appendChild(placeChoice('other', 'Somewhere else…', 'Pick a folder, or an existing .db file', false));
-        otherShown();
-      });
-    }
-    function placeChoice(value, title, note, checked, hasData) {   // the UI kit's choice; existing data: a green badge
-      return UI.choice('storagePlace', value, title, note, checked, hasData ? 'Existing data found: it will be used' : null, otherShown);
-    }
-    // the Database box (and Browse…) only with Somewhere else… picked
-    function otherShown() {
-      var p = document.querySelector('input[name="storagePlace"]:checked');
-      if (dbRow) dbRow.classList.toggle('d-none', !(p && p.value === 'other'));
-    }
-    var dbRow = null;
-    var t = el('table', 'table table-sm align-top mb-0'), tb = el('tbody'), tr = el('tr');
-    // first, Registry: whether the database's location is remembered on this computer (its tooltip: where)
-    // ("System Registry"), its key (Windows) or file (Mac, Linux) under it like the database's details
-    var reg = el('tr');
-    reg.appendChild(el('td', 'text-nowrap fw-semibold pt-2', st.registry || 'Registry'));
-    var regTd = el('td', 'w-100 pt-2');   // the same width as the Database box (its Save button's column left empty)
-    // like the Database row: the key in a box that can't be edited (fixed); nothing registered: "Not registered", red
-    var keyBox = el('input', 'form-control form-control-sm font-monospace storage-state' + (st.chosen ? '' : ' is-invalid'));
-    keyBox.type = 'text'; keyBox.disabled = true;
-    keyBox.value = st.chosen && st.registryKey ? st.registryKey : '';
-    keyBox.placeholder = 'Not registered';
-    keyBox.title = st.registryKey || '';
-    regTd.appendChild(keyBox);
-    reg.appendChild(regTd);
-    reg.appendChild(el('td'));
-    if (st.chosen || !window.SETUP) tb.appendChild(reg);   // (Setup: only once saved, not an empty red box at first)
-    tr.appendChild(el('td', 'text-nowrap fw-semibold pt-2', 'Database'));
-    if (choices) { dbRow = tr; tr.classList.add('d-none'); }   // (Setup: shown with Somewhere else…)
-    var input = el('input', 'form-control form-control-sm font-monospace');
-    input.type = 'text'; input.spellcheck = false; input.autocomplete = 'off';
-    input.placeholder = 'Full path of the .db file';
-    // nothing saved yet: empty (pick one with Browse…, which starts at the suggested Documents folder)
-    input.value = st.chosen ? (st.next || st.file) : '';
-    if (!st.chosen) input.placeholder = 'Press Browse… to pick where to keep your data';
-    var tdIn = el('td', 'w-100');
-    // Browse…: the computer's own Save dialog (the app runs here, so it can open one); the path picked goes in the box
-    var browse = el('button', 'btn btn-sm btn-outline-theme', 'Browse…');
-    browse.type = 'button';
-    browse.title = 'Pick a folder (or an existing .db file)';
-    browse.onclick = function () {
-      pickLocation(input.value.trim() || st.suggested).then(function (p) {   // the app's own folder browser
-        if (p) { input.value = p; input.dispatchEvent(new Event('input')); }
-      });
-    };
-    // Browse… is part of the box (like a key's Show button)
-    var pathGroup = el('div', 'input-group input-group-sm');
-    pathGroup.append(input, browse);
-    tdIn.appendChild(pathGroup);
-    var mb = st.size >= 0 ? (st.size / 1048576).toFixed(1) + ' MB' : '';
-    var when = st.modified ? new Date(st.modified).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-    // (Setup, nothing saved yet: no note, its blue block says what to do)
-    if (!(window.SETUP && !st.file)) tdIn.appendChild(el('div', 'text-muted small mt-1', !st.file ? 'Not saved to a file yet: the app keeps everything ' +
-      'in memory until you press Save.' : (st.chosen ? '' : 'Now at ' + st.file + ' · ') +
-      [mb, when ? 'last saved ' + when : ''].filter(Boolean).join(' · ')));
-    if (st.next) {
-      var warn = el('div', 'alert alert-warning px-3 py-2 mt-2 mb-0');
-      warn.appendChild(document.createTextNode('Restart the app to load this database. Until then it keeps saving to '));
-      warn.appendChild(el('code', 'text-break', st.file));
-      warn.appendChild(document.createTextNode('.'));
-      tdIn.appendChild(warn);
-    }
-    tr.appendChild(tdIn);
-    var save = el('button', 'btn btn-sm btn-theme', 'Save');
-    save.type = 'button';
-    save.title = 'Keep everything in this file: a new file gets a copy of your data (the old one is kept), an existing one is used as it is';
-    // Clear Data: empties the data but keeps the keys, settings and favourites (asks first)
-    var clear = el('button', 'btn btn-sm btn-info-emphasis', 'Clear Data');   // filled with its (info) block's text colour
-    clear.type = 'button';
-    clear.title = 'Empties matches, odds, stats and live data but keeps your keys, settings and favourites (asks first)';
-    clear.disabled = !st.chosen;
-    var del = el('button', 'btn btn-sm btn-danger-emphasis', 'Delete Local Storage');   // its (danger) block's text colour
-    del.type = 'button';
-    del.title = 'Deletes all your data (asks first)';
-    del.disabled = !st.chosen;
-    // Setup: no Save (its Next saves); Settings: Save
-    var tdB = el('td', 'text-nowrap');
-    if (!window.SETUP) { save.classList.add('ms-1'); tdB.appendChild(save); }
-    tr.appendChild(tdB);
-    // Setup's Next: saves the path typed (or picked), then goes on; already saved and unchanged: just goes on
-    window.setupSaveStorage = function () {
-      var picked = document.querySelector('input[name="storagePlace"]:checked');   // Setup's choices (nothing saved yet)
-      var v = picked && picked.value !== 'other' ? picked.value : input.value.trim();
-      if (!v) { notify('Type or browse to where the database file should go first.', 'warning'); return Promise.reject(); }
-      if (st.chosen && v === (st.next || st.file)) return Promise.resolve();
-      return choose(v);
-    };
-    tb.appendChild(tr);
-    // Clear Data and Delete: a row each, what it does and then the button
-    // Clear Data and Delete Local Storage: in the card's footer, side by side (a block each, its button inside)
-    var footer = $('storageActions'), footRow = null;
-    if (footer) {
-      footRow = el('div', 'row g-2');
-      footer.replaceChildren(footRow);
-    }
-    function actionRow(button, note, cls, title) {
-      var r = el('tr');
-      var td = el('td', 'pt-2 px-0');   // the whole width (no empty name column on its left)
-      td.setAttribute('colspan', '3');
-      // what it does, in its coloured block, with the button inside (the UI kit's block)
-      var box = UI.block(cls.indexOf('danger') >= 0 ? 'danger' : 'info', title, note, button);
-      if (footRow) {   // (Settings: the footer)
-        box.classList.remove('mb-2');
-        box.classList.add('mb-0', 'h-100');
-        var col = el('div', 'col-md-6');
-        col.appendChild(box);
-        footRow.appendChild(col);
-        return;
-      }
-      td.appendChild(box);
-      r.appendChild(td);
-      tb.appendChild(r);
-    }
-    if (!window.SETUP) actionRow(clear, ['Clears matches, odds and stats', 'Keeps your API keys, settings and favourites'
-      ], 'alert alert-info px-3 py-2', 'Clear your data');   // (Setup: nothing to clear or delete yet)
-    if (!window.SETUP) actionRow(del, ['Deletes everything, including your API keys', ['This can\'t be undone!', true]], 'alert alert-danger px-3 py-2',
-      'Delete your local storage');   // in a red block
-    t.appendChild(tb);
-    box.appendChild(t);
-
-    function choose(path) {
-      save.disabled = true;
-      return F.sendJson('/api/settings/storage', { path: path }).then(function (r) {
-        notify(r.copied ? 'Your data is now kept in ' + r.file + ' (the old file is still there).'
-          : r.opened ? 'Carrying on with the data in ' + r.file + '.'
-          : r.existing ? 'Restart the app to load the database at ' + r.file + '.'
-          : 'Your data is kept in ' + r.file + '.', 'success');
-        if (r.ready && !wasReady && !window.SETUP) { location.reload(); return; }   // the last setup step: the menu appears
-        drawStorage(r);
-        if (r.opened) load();   // an existing database: its keys (and settings) are there now
-      }).catch(function (e) { notify(e.message, 'danger'); save.disabled = false; throw e; });
-    }
-    save.onclick = function () {
-      var v = input.value.trim();
-      if (!v) { notify('Type the full path of the .db file first.', 'warning'); return; }
-      if (st.chosen && v === (st.next || st.file)) { notify('That\'s the file in use already.', 'info'); return; }
-      choose(v).catch(function () {});
-    };
-    clear.onclick = function () {
-      var modal = bootstrap.Modal.getOrCreateInstance($('clearData'));
-      $('clearDataOk').onclick = function () {
-        $('clearDataOk').disabled = true;
-        F.sendJson('/api/settings/storage/clear').then(function (r) {
-          modal.hide();
-          notify('Data cleared. Your keys, settings and favourites are kept. Next: Refresh Matches on the Football page.', 'success');
-          drawStorage(r);
-          usage();   // the usage boxes (no matches saved now)
-        }).catch(function (e) { notify(e.message, 'danger'); })
-          .then(function () { $('clearDataOk').disabled = false; });
-      };
-      modal.show();
-    };
-    del.onclick = function () {
-      var modal = bootstrap.Modal.getOrCreateInstance($('deleteData'));
-      if ($('deleteDataFile')) $('deleteDataFile').textContent = st.file;   // (the pop-up just repeats the page's block now)
-      var confirm = $('deleteDataConfirm'), ok = $('deleteDataOk');
-      confirm.value = '';
-      ok.disabled = true;
-      confirm.oninput = function () { ok.disabled = confirm.value.trim() !== 'DELETE'; };
-      ok.onclick = function () {
-        if (confirm.value.trim() !== 'DELETE') return;
-        ok.disabled = true;
-        F.sendJson('/api/settings/storage/delete').then(function () {
-          modal.hide();
-          try { localStorage.clear(); } catch (e) {}   // this browser's remembered bits too (tabs, filters): a blank restart
-          location.reload();   // keys, settings and the location are gone: back to setup
-        }).catch(function (e) { notify(e.message, 'danger'); ok.disabled = false; });
-      };
-      modal.show();
-      setTimeout(function () { confirm.focus(); }, 300);
-    };
-  }
-  storage();
-  load();
-  // Storage's footer (Clear Data, Delete Local Storage) is for Local: hidden on the Cloud tab
-  document.querySelectorAll('[data-bs-target="#storage"], [data-bs-target="#storageCloud"]').forEach(function (t) {
-    t.addEventListener('shown.bs.tab', function () {
-      if ($('storageActions')) $('storageActions').classList.toggle('d-none', t.getAttribute('data-bs-target') === '#storageCloud');
-    });
-  });
-
-  // General's Reset Settings: asks first, then every setting back to the defaults (keys, favourites and data kept);
-  // the page loads again with them
-  (function () {
-    var btn = $('resetSettings');
-    if (!btn) return;
-    btn.onclick = function () {
-      var modal = bootstrap.Modal.getOrCreateInstance($('resetSettingsModal'));
-      $('resetSettingsOk').onclick = function () {
-        $('resetSettingsOk').disabled = true;
-        F.sendJson('/api/settings/reset').then(function () { location.reload(); })
-          .catch(function (e) { $('resetSettingsOk').disabled = false; notify('Couldn\'t reset: ' + e.message, 'danger'); });
-      };
-      modal.show();
-    };
   })();
 })();

@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments :: pageHead}"></head>
+<head th:replace="~{core/fragments :: pageHead}"></head>
 <body>
 <style>
   /* Markets: every badge fills its column, so each column is a block of equal-width badges with even gaps */
   .market-table td .badge { display:block; width:100%; min-width:0 !important; text-align:center; }
 </style>
-<nav th:replace="~{fragments :: navbar}"></nav>
+<nav th:replace="~{core/fragments :: navbar}"></nav>
 <!--
   Match page (/football/match/{id}).
   Each outcome appears once, in the Markets card, with its odds, chance and price verdict on one row; related markets

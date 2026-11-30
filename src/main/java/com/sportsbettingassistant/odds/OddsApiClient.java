@@ -13,7 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-import com.sportsbettingassistant.json.Json;
+import io.github.freid001.localapp.json.Json;
 
 /**
  * Read-only client for The Odds API (https://the-odds-api.com/liveapi/guides/v4/).

@@ -251,7 +251,7 @@ test('Settings: Home / Draw / Away is always ticked and greyed (no "0 credits" f
 
 test('Settings: a Favourite Teams row under Extra Markets, dimmed while it is Off (chips with ×, Edit opens the Favourites pop-up)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8');
   assert.ok(js.indexOf("row(tb, 'Favourite Teams')") >= 0 && js.indexOf("row(tb, 'Favourite Teams')") > js.indexOf("row(tb, 'Extra Markets')"));
   assert.match(js, /opts\.scope === 'off' \? '\.5' : ''/);
   assert.match(js, /Favourites\.openModal\(\$\('favModal'\)/);
@@ -310,7 +310,7 @@ test('Settings: the Data Refresh and Commentary notes keep a short call count, l
 test('Settings: no "Pick any." in the notes', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.doesNotMatch(js, /Pick any\./);
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'page.html'), 'utf8');
   assert.doesNotMatch(html, /Pick any\./);
 });
 
@@ -321,7 +321,7 @@ test('Settings: GOAL API has Refresh Matches\' four parts as rows (teams, squads
   });
   assert.doesNotMatch(js, /'Per matches refresh'/);
   const src = js.slice(js.indexOf('function matchesRefreshText'), js.indexOf('/** The Match Result tile'));
-  const text = new Function('var window = {};' + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'ui.js'), 'utf8') + 'var UI = window.UI;' + src + '; return matchesRefreshText;')();
+  const text = new Function('var UI = { plural: function (n, w) { return n + " " + w + (n === 1 ? "" : "s"); } };' + src + '; return matchesRefreshText;')();
   assert.deepStrictEqual(text({ competitions: 6, squads: 10, players: 2, statsCalls: 3 }),
     [['6 calls', ''], ['12 calls', ''], ['6 calls', ''], ['3 calls', '']]);
   // the most it can be: the number first, "(max)" after (not "up to ...")
@@ -389,141 +389,23 @@ test('Settings: each API\'s usage bar is at the bottom of its usage box (not und
 
 test('Settings: each API\'s ⓘ (what it\'s for, plans, getting a key) is on its usage box\'s title, not the key row', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /if \(keyInfo\[barId\]\) title\.appendChild\(infoButton\(keyInfo\[barId\]\)\)/);
-  const row = js.slice(js.indexOf('function keyRow'), js.indexOf('function keyRow') + 600);
-  assert.doesNotMatch(row, /name\.appendChild\(info\)/);
+  assert.match(js, /if \(S\.keys\[barId\]\) title\.appendChild\(infoButton\(S\.keys\[barId\]\)\)/);   // the template's ⓘ
+  assert.doesNotMatch(js, /function keyRow/);   // the key rows are the template's
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8');
+  assert.match(html, /id="keys" data-info="app"/);   // so the template leaves the ⓘ off the key rows
 });
 
-test('Settings: the usage bar is green, yellow at 75%+, red at 90%+ (all used: a full red bar)', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  const src = js.slice(js.indexOf('function barColour'), js.indexOf('function bar('));
-  const barColour = new Function(src + '; return barColour;')();
-  assert.strictEqual(barColour(30), 'bg-success');
-  assert.strictEqual(barColour(64), 'bg-success');
-  assert.strictEqual(barColour(75), 'bg-warning');
-  assert.strictEqual(barColour(95), 'bg-danger');
-  assert.strictEqual(barColour(100), 'bg-danger');
-});
-
-test('Settings: Visual is now General, with a Reset Settings button (asks first, POST /api/settings/reset)', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
-  assert.match(html, /<div class="card-header py-2 fw-semibold">General<\/div>/);
-  // at the bottom of the card, like Storage's Clear Data: what it does (bullets, in a blue block), then the button
-  assert.match(html, /<li>Keeps your API keys, favourites and data<\/li><\/ul>\s*<button type="button" class="btn btn-sm btn-info-emphasis mt-2" id="resetSettings"/);
-  assert.match(html, />Reset Default Settings<\/button>/);
-  assert.doesNotMatch(html, />Visual</);
-  assert.match(html, /id="resetSettings"/);
-  assert.match(html, /id="resetSettingsModal"/);
-  assert.match(js, /F\.sendJson\('\/api\/settings\/reset'\)/);
-});
-
-test('Settings: the cards go General, then Storage, then APIs', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
-  const g = html.indexOf('<div class="card-header py-2 fw-semibold">General</div>');
-  const st = html.indexOf('<span class="fw-semibold me-auto">Storage</span>');
-  const api = html.indexOf('<span class="fw-semibold me-auto">APIs</span>');
-  assert.ok(g > 0 && g < st && st < api);
-});
-
-test('Settings: the API ⓘ pop-up shows the key\'s state in one line: green valid, red invalid, blue none saved', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  const src = js.slice(js.indexOf('function keyState'), js.indexOf('function showInfo'));
-  const keyState = new Function(src + '; return keyState;')();
-  assert.deepStrictEqual(keyState(true, undefined), ['alert-success', '✓ Your API Key Is Valid']);
-  assert.deepStrictEqual(keyState(true, false), ['alert-danger', '✗ Your API Key Is Invalid']);
-  assert.deepStrictEqual(keyState(false, undefined), ['alert-info', 'No API Key Saved']);
-  assert.doesNotMatch(js, /Your key is saved/);
-  assert.doesNotMatch(js, /How to get your key/);
-});
-
-test('Settings: the API ⓘ pop-up\'s Used for and Plans are boxes side by side, like the refresh pop-ups', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /col\.appendChild\(UI\.box\(title, items, link\)\)/);   // the UI kit's box
-  assert.match(js, /box\('Used for', info\.uses\);\s*box\('Plans', info\.plans, more\);/);
+test('Settings: the cards go General, then Storage, then APIs (the template\'s, with the app\'s APIs card for its keys)', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'java', 'com', 'sportsbettingassistant', 'BettingUi.java'), 'utf8');
+  assert.match(ui, /new UiSlot\("keysCard", "betting\/settings", "apisCard", 10\)/);
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8');
+  assert.match(html, /<span class="fw-semibold me-auto">APIs<\/span>/);
 });
 
 test('Settings: no API usage row is bold (the per match rows look like the rest)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.match(js, /tr\.appendChild\(el\('td', 'ps-0 py-0 w-100', r\[0\]\)\);/);
   assert.doesNotMatch(js, /r\[1\] \? ' fw-semibold text-body'/);
-});
-
-test('Settings: Clear Data, Delete Local Storage and Reset Default Settings notes: short bullets in blue / red blocks', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /el\('button', 'btn btn-sm btn-danger-emphasis', 'Delete Local Storage'\)/);
-  assert.match(js, /actionRow\(clear, \['Clears matches, odds and stats', 'Keeps your API keys, settings and favourites'\s*\], 'alert alert-info px-3 py-2', 'Clear your data'\)/);
-  // Clear Data makes no backup copy now
-  assert.doesNotMatch(js, /backup/i);
-  assert.match(js, /actionRow\(del, \['Deletes everything, including your API keys', \['This can\\'t be undone!', true\]\], 'alert alert-danger px-3 py-2',\s*'Delete your local storage'\)/);
-  assert.match(js, /UI\.block\(cls\.indexOf\('danger'\) >= 0 \? 'danger' : 'info', title, note, button\)/);   // the UI kit's block (bold bullets: ui.test.js)
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
-  assert.match(html, /<li>Puts every setting back to the defaults<\/li>/);
-  // each block has a title
-  assert.match(html, /<div class="fw-semibold mb-1">Reset your settings<\/div>/);
-});
-
-test('Settings: Storage\'s second tab is Cloud Backup', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
-  assert.match(html, /aria-controls="storageCloud" aria-selected="false">Cloud Backup<\/button>/);
-});
-
-test('Settings: the Clear Data, Delete and Reset pop-ups: the page\'s block on top, then boxes (Clears / Keeps ...)', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
-  const modal = function (id) { const i = html.indexOf('id="' + id + '"'); return html.slice(i, html.indexOf('modal-footer', i)); };
-  const order = function (m, a, b) { assert.ok(m.indexOf(a) >= 0 && m.indexOf(a) < m.indexOf(b), a + ' before ' + b); };
-  order(modal('clearData'), '>Clears matches, odds and stats</li>', '<div class="fw-semibold text-body">Clears</div>');
-  order(modal('clearData'), '>Clears</div>', '>Keeps</div>');
-  order(modal('resetSettingsModal'), '>Puts every setting back to the defaults</li>', '<div class="fw-semibold text-body">Resets</div>');
-  order(modal('resetSettingsModal'), '>Resets</div>', '>Keeps</div>');
-  order(modal('deleteData'), '>Deletes everything, including your API keys</li>', '<div class="fw-semibold text-body">Deletes</div>');
-  // the blocks in the pop-ups have no title (the pop-up's own title says it)
-  ['Clear your data', 'Reset your settings', 'Delete your local storage'].forEach(function (t) {
-    ['clearData', 'resetSettingsModal', 'deleteData'].forEach(function (id) { assert.ok(modal(id).indexOf('>' + t + '</div>') < 0, id + ': ' + t); });
-  });
-  order(modal('deleteData'), '>Deletes</div>', 'id="deleteDataConfirm"');
-  assert.match(modal('deleteData'), /<li class="fw-semibold">This can't be undone!<\/li>/);
-  assert.doesNotMatch(modal('deleteData'), /Its file is emptied/);
-  // Cloud Backup: just "Coming later"
-  const i = html.indexOf('id="storageCloud"');
-  assert.match(html.slice(i, i + 120), /<span class="text-muted">Coming later<\/span>/);
-  assert.doesNotMatch(html, /Synced folder/);
-});
-
-test('Settings: under Theme, the theme\'s three colours as tiles (Main, Dark, Light), following the theme picked', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
-  const p = html.slice(html.indexOf('id="themePalette"'), html.indexOf('id="themePalette"') + 1500);
-  assert.match(p, /style="background:var\(--theme\)"><\/div><div class="px-2 py-1"><div class="fw-semibold text-body">Main/);
-  assert.match(p, /style="background:var\(--theme-hover\)"><\/div><div class="px-2 py-1"><div class="fw-semibold text-body">Hover/);
-  assert.match(p, /color-mix\(in srgb, var\(--theme\) 55%, #fff\)"><\/div><div class="px-2 py-1"><div class="fw-semibold text-body">Light/);
-  assert.doesNotMatch(html, /The colour of the top bar, card headers and buttons\./);
-  const frag = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'fragments.html'), 'utf8') +
-    fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'css', 'app.css'), 'utf8');   // (the styles)
-  assert.match(frag, /\.theme-swatch-bar \{/);
-});
-
-test('Settings: the Delete, Clear and Reset pop-ups are titled like their buttons', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
-  ['Delete Local Storage', 'Clear Data', 'Reset Default Settings'].forEach(function (t) {
-    assert.ok(html.indexOf('<h2 class="modal-title h5">' + t + '</h2>') >= 0, t);
-  });
-});
-
-test('Settings: the pop-ups\' buttons say the same as the page\'s (Delete Local Storage, Clear Data, Reset Default Settings)', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
-  assert.match(html, /id="deleteDataOk" disabled>Delete Local Storage<\/button>/);
-  assert.match(html, /id="clearDataOk">Clear Data<\/button>/);
-  assert.match(html, /id="resetSettingsOk">Reset Default Settings<\/button>/);
-});
-
-test('Settings: the Hover theme tile says Buttons on hover (lighter on most themes, darker on Sunflower / Tangerine: not "Dark")', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
-  assert.match(html, /<div class="fw-semibold text-body">Hover<\/div><div class="text-muted">Buttons on hover<\/div>/);
-});
-
-test('Settings: the theme tiles are kept narrow (not the full width)', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
-  assert.match(html, /id="themePalette" style="max-width:30rem"/);
 });
 
 test('Refresh options: only the server\'s; the old browser copy is never sent back (Reset Default Settings stays Extra Markets Off)', () => {
@@ -533,218 +415,23 @@ test('Refresh options: only the server\'s; the old browser copy is never sent ba
   assert.match(src, /localStorage\.removeItem\(k\)/);
 });
 
-test('Settings: Delete Local Storage also clears this browser\'s remembered bits (a blank restart)', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  const i = js.indexOf("F.sendJson('/api/settings/storage/delete')");
-  assert.match(js.slice(i, i + 400), /localStorage\.clear\(\)/);
-});
-
-test('Settings: Storage\'s first row is System Registry: its key in a fixed box (none: "Not registered", red)', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /el\('td', 'text-nowrap fw-semibold pt-2', st\.registry \|\| 'Registry'\)/);
-  assert.match(js, /keyBox\.type = 'text'; keyBox\.disabled = true;/);
-  assert.match(js, /keyBox\.placeholder = 'Not registered';/);
-  assert.match(js, /\(st\.chosen \? '' : ' is-invalid'\)/);
-  assert.doesNotMatch(js, /function storageState/);   // no tick any more
-  assert.ok(js.indexOf("st.registry || 'Registry'") < js.indexOf("'Database'"));
-});
-
-test('Settings: the Clear Data, Delete Local Storage and Reset Default Settings buttons sit inside their blocks', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /UI\.block\(.*, title, note, button\)/);   // the button goes inside (ui.test.js)
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
-  assert.match(html, />Reset Default Settings<\/button><\/div>\s*<\/div>/);
-});
-
-test('Settings: each block\'s button takes its colour (info: Clear Data, Reset Default Settings; danger: Delete Local Storage)', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /el\('button', 'btn btn-sm btn-info-emphasis', 'Clear Data'\)/);
-  assert.match(js, /el\('button', 'btn btn-sm btn-danger-emphasis', 'Delete Local Storage'\)/);
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
-  assert.match(html, /class="btn btn-sm btn-info-emphasis mt-2" id="resetSettings"/);
-});
-
-test('Settings: the block buttons are filled with their block\'s text colour (Bootstrap\'s info / danger text emphasis)', () => {
-  const frag = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'fragments.html'), 'utf8') +
-    fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'css', 'app.css'), 'utf8');   // (the styles)
-  assert.match(frag, /\.btn-info-emphasis \{[^}]*--bs-btn-bg:var\(--bs-info-text-emphasis\)/);
-  assert.match(frag, /\.btn-danger-emphasis \{[^}]*--bs-btn-bg:var\(--bs-danger-text-emphasis\)/);
-});
-
-test('Settings: the Clear / Delete / Reset blocks use the whole width (no empty column on their left)', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /var td = el\('td', 'pt-2 px-0'\);[^\n]*\n\s*td\.setAttribute\('colspan', '3'\);/);
-  assert.doesNotMatch(js, /r\.appendChild\(el\('td'\)\);   \/\/ \(no name/);
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
-  assert.match(html, /<div class="card-footer bg-transparent small">\s*<div class="alert alert-info px-3 py-2 mb-0">/);   // now in General's footer
-});
-
-test('Settings: the block buttons turn a little lighter on hover (not near-black)', () => {
-  const frag = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'fragments.html'), 'utf8') +
-    fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'css', 'app.css'), 'utf8');   // (the styles)
-  assert.match(frag, /--bs-btn-hover-bg:color-mix\(in srgb, var\(--bs-info-text-emphasis\) 80%, #fff\)/);
-  assert.match(frag, /--bs-btn-hover-bg:color-mix\(in srgb, var\(--bs-danger-text-emphasis\) 80%, #fff\)/);
-  assert.doesNotMatch(frag, /#03343e|#3a0e12/);
-});
-
-test('Settings: the System Registry box is as wide as the Database box (the Save column left empty)', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /var regTd = el\('td', 'w-100 pt-2'\);/);
-  assert.match(js, /reg\.appendChild\(regTd\);\s*reg\.appendChild\(el\('td'\)\);/);
-});
-
-test('Settings: an API key row shows Save or Remove, not both (saved and unchanged: Remove; else Save)', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  const src = js.slice(js.indexOf('function keyButton'), js.indexOf('function keyRow'));
-  const keyButton = new Function(src + '; return keyButton;')();
-  assert.strictEqual(keyButton(false, '', ''), true);             // nothing saved: Save
-  assert.strictEqual(keyButton(true, 'abc', 'abc'), false);       // saved, unchanged: Remove
-  assert.strictEqual(keyButton(true, 'abc', 'abcd'), true);       // changed: Save
-  assert.match(js, /remove\.classList\.toggle\('d-none', showSave\)/);
-});
-
-test('Setup: three steps (General, Storage, API Keys) with Next / Back / Finish, using the Settings page\'s controls', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'setup.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
-  assert.match(html, /<h1 class="h3 mb-3">Setup<\/h1>/);
-  assert.match(html, /<div class="container pb-5">/);   // as wide as Settings (no narrower max-width)
-  // each card's header: its name, and "Step n of 3" on the right (no numbered pills)
-  const at = function (t, n) { return html.indexOf('<span class="fw-semibold me-auto">' + t + '</span><span class="small text-muted">Step ' + n + ' of 3</span>'); };
-  assert.ok(at('General', 1) > 0 && at('General', 1) < at('Storage', 2) && at('Storage', 2) < at('API Keys', 3));
-  assert.doesNotMatch(html, /setup-pill/);
-  ['id="themes"', 'id="stakeBar"', 'id="animations"', 'id="sounds"', 'id="storage"', 'id="keys"', 'id="setupStorageNext"', 'id="setupFinish"', 'id="apiInfo"']
-    .forEach(function (id) { assert.ok(html.indexOf(id) >= 0, id); });
-  assert.match(html, /window\.SETUP = true/);
-  assert.match(html, /\/js\/settings-page\.js[\s\S]*\/js\/setup-page\.js/);
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  // Settings-only parts are skipped on Setup (no Odds / Live Data, no Clear / Delete, no reload: Finish instead)
-  assert.match(js, /if \(!\$\('refreshBox'\)\) return;/);
-  assert.match(js, /if \(\$\('liveRefresh'\)\) F\.getJson/);
-  assert.match(js, /if \(!window\.SETUP\) actionRow\(clear/);
-  assert.match(js, /r\.ready && !wasReady && !window\.SETUP/);
-  assert.match(js, /if \(window\.SETUP\) name\.appendChild\(infoButton\(k\)\)/);
-  const nav = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'fragments.html'), 'utf8');
-  assert.match(nav, /\$\{ready != false\} \? 'Settings' : 'Setup'/);
-});
-
-test('Setup page script: Next (Storage) once a location is saved, Finish once both keys are, then Football', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'setup-page.js'), 'utf8');
-  // Storage's Next saves the location first (no Save button on Setup)
-  assert.match(js, /if \(step === 2 && window\.setupSaveStorage\)/);
-  assert.match(js, /\$\('setupFinish'\)\.disabled = !state\.ready;/);
-  assert.match(js, /location\.href = '\/football'/);
-});
-
-test('Setup: the guidance on each step is in a blue info block', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'setup.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
-  // the first step: a welcome (what the app is, the three steps, a link to the README)
-  assert.match(html, /<div class="fw-semibold mb-1">Welcome!<\/div>/);
-  // one paragraph (what it is, it runs locally, change later in Settings), then Read more on GitHub on its own line
-  assert.match(html, /<div class="mb-3">Sports Betting Assistant uses team stats to make predictions and spot bookmaker odds\s+that look like good value\. It runs locally on your computer, so there are a few things to set up\s+before you can get started\. These can be changed later in Settings\.<\/div>/);
-  assert.match(html, /class="alert-link">Read more on GitHub<\/a><\/div>/);
-  assert.doesNotMatch(html, /never places bets/);
-  assert.doesNotMatch(html, /<span class="fw-semibold">Storage<\/span>: where your data is kept/);   // no list of the steps
-  assert.match(html, /href="https:\/\/github\.com\/Freid001\/sports-betting-assistant#readme"/);
-  // step 3: a title and a few words, like the other steps' blocks
-  assert.match(html, /<div class="fw-semibold mb-1">Which API keys does the app need\?<\/div>/);
-  // the two APIs link to their websites; free & paid plans
-  assert.match(html, /<a href="https:\/\/the-odds-api\.com"[^>]*>The Odds API<\/a>/);
-  assert.match(html, /<a href="https:\/\/goal-api\.com"[^>]*>GOAL API<\/a>/);
-  assert.match(html, /Both have free &amp; paid plans\./);
-  assert.doesNotMatch(html, /<p class="text-muted mb-2">/);
-});
-
-test('Storage: Setup offers Documents (recommended), OneDrive and Somewhere else…; Browse… is the app\'s own folder browser', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /F\.getJson\('\/api\/settings\/storage\/places'\)/);
-  assert.match(js, /placeChoice\('other', 'Somewhere else…'/);
-  assert.match(js, /\(i === 0 \? ' \(recommended\)'/);
-  assert.match(js, /var v = picked && picked\.value !== 'other' \? picked\.value : input\.value\.trim\(\);/);
-  // Browse…: the in-app browser (no Windows pop-up)
-  assert.match(js, /pickLocation\(input\.value\.trim\(\) \|\| st\.suggested\)/);
-  assert.match(js, /var pickLocation = window\.FolderPicker\.pick;/);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'folder-picker.js'), 'utf8'), /\/api\/settings\/storage\/folders\?dir=/);
-  assert.doesNotMatch(js, /storage\/browse/);
-  ['settings.html', 'setup.html'].forEach(function (t) {
-    const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', t), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
-    ['id="folderPicker"', 'id="folderPickerQuick"', 'id="folderPickerPath"', 'id="folderPickerList"', 'id="folderPickerName"', 'id="folderPickerOk"']
-      .forEach(function (id) { assert.ok(html.indexOf(id) >= 0, t + ' ' + id); });
-  });
-  // Settings and Setup: nothing typed in the box until saved
-  assert.match(js, /input\.value = st\.chosen \? \(st\.next \|\| st\.file\) : '';/);
-  assert.match(js, /if \(!window\.SETUP\) \{ save\.classList\.add\('ms-1'\); tdB\.appendChild\(save\); \}/);
-});
-
-test('Storage: the guidance says it saves into a .db file; choose a location below, or an existing .db file', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /'This app saves everything into a \.db file on your computer\. Choose a location below for a new ' \+\s*'\.db file, or select an existing \.db file\.'/);
-});
-
-test('Storage: an existing .db picked on a new install is used straight away (its keys load; no restart)', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /r\.opened \? 'Carrying on with the data in '/);
-  assert.match(js, /if \(r\.opened\) load\(\);/);
-});
-
-test('Choose a Folder: clicking an existing .db file uses it straight away (nothing new is made)', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'folder-picker.js'), 'utf8');
-  assert.match(js, /item\('🗄 ' \+ n \+ ' \(use this file\)', function \(\) \{ useFile\(n\); \}/);
-  assert.match(js, /useFile = function \(n\) \{\s*done = true; modal\.hide\(\);/);
-});
-
-test('Storage choices: a place with a database already there gets a green Existing data found badge', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /hasData \? 'Existing data found: it will be used' : null/);   // UI.choice's green badge (ui.test.js)
-  assert.doesNotMatch(js, /has data: carries on with it/);
-});
-
-test('Storage: once saved, a blue block still says where the data is kept and how to move it', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /el\('div', 'fw-semibold mb-1', 'Where your data is kept'\)/);
-  assert.match(js, /'Everything the app saves goes into the \.db file below\. You can move it later in Settings\.'/);
-  // only on Setup: Settings doesn't need it once set up
-  assert.match(js, /\} else if \(window\.SETUP\) \{\s*\/\/ Setup, saved/);
-  assert.doesNotMatch(js, /To move it, Browse…/);
-});
-
 test('Setup: the API Keys block puts what to do (Click ⓘ ...) on its own line', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'setup.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8');
   assert.match(html, /Both have free &amp; paid plans\.<\/div>\s*<div>Click <span class="fw-semibold">ⓘ<\/span> to see how to get a key\.<\/div>/);
 });
 
-test('Setup: a space above Click ⓘ in the API Keys block', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'setup.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
+test('Setup: a space above Click ⓘ in the API Keys block, and the welcome is the app\'s', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8');
   assert.match(html, /<div class="mb-3">The app uses/);
-  assert.match(html, /<div class="mb-3">Sports Betting Assistant uses team stats/);   // and above Read more on GitHub
+  const yaml = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'application.yaml'), 'utf8');
+  assert.match(yaml, /Sports Betting Assistant uses team stats to make predictions/);   // Setup's welcome (local-app.description)
+  assert.match(yaml, /about: https:\/\/github\.com\/Freid001\/sports-betting-assistant#readme/);   // its Read more
 });
 
-test('Settings: the Reset / Clear / Delete blocks sit in their cards\' footers (Storage\'s side by side, hidden on Cloud Backup)', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
-  assert.match(html, /<div class="card-footer bg-transparent small" id="storageActions"><\/div>/);
-  assert.match(js, /var footer = \$\('storageActions'\), footRow = null;/);
-  assert.match(js, /var col = el\('div', 'col-md-6'\);/);
-  assert.match(js, /classList\.toggle\('d-none', t\.getAttribute\('data-bs-target'\) === '#storageCloud'\)/);
-  assert.match(html, /<!-- the card's action in its footer: Reset Default Settings -->\s*<div class="card-footer bg-transparent small">/);
-});
-
-test('Styles: the app\'s CSS lives in static/css/app.css, linked from the page head', () => {
-  const frag = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'fragments.html'), 'utf8');
-  assert.match(frag, /<link rel="stylesheet" href="\/css\/app\.css">/);
+test('Styles: the app\'s own CSS lives in static/css/app.css, linked from the page head (on top of the template\'s)', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'page.html'), 'utf8');
+  assert.match(page, /<link rel="stylesheet" href="\/css\/app\.css">/);
   const css = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'css', 'app.css'), 'utf8');
-  assert.match(css, /\.card-header \{ background:var\(--theme\)/);
-  assert.match(css, /\.btn-theme \{/);
-});
-
-test('Templates: Settings and Setup share their General rows and pop-ups from parts.html (one copy)', () => {
-  const dir = path.join(__dirname, '..', '..', 'main', 'resources', 'templates');
-  ['settings.html', 'setup.html'].forEach(function (t) {
-    const html = fs.readFileSync(path.join(dir, t), 'utf8');
-    ['generalRows', 'removeKeyModal', 'apiInfoModal', 'folderPickerModal'].forEach(function (f) {
-      assert.ok(html.indexOf('~{parts :: ' + f + '}') >= 0, t + ' uses ' + f);
-    });
-    assert.ok(html.indexOf('id="themes"') < 0, t + ': no copy of its own');
-  });
-  const parts = fs.readFileSync(path.join(dir, 'parts.html'), 'utf8');
-  ['th:fragment="generalRows"', 'th:fragment="removeKeyModal"', 'th:fragment="apiInfoModal"', 'th:fragment="folderPickerModal"']
-    .forEach(function (f) { assert.ok(parts.indexOf(f) >= 0, f); });
+  assert.match(css, /\.odds-very-good \{/);
+  assert.doesNotMatch(css, /\.btn-theme \{/);   // the template's
 });

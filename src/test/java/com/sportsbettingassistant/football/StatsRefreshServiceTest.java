@@ -17,7 +17,7 @@ import com.sportsbettingassistant.football.live.GoalApiClient;
 import com.sportsbettingassistant.odds.OddsApiClient;
 import com.sportsbettingassistant.odds.OddsCacheService;
 import com.sportsbettingassistant.support.FakeServer;
-import com.sportsbettingassistant.store.Store;
+import io.github.freid001.localapp.store.Store;
 import com.sportsbettingassistant.support.TempStore;
 
 /** Refresh Matches (which GOAL API calls it makes), league tables worked out from results, and a team's results. */

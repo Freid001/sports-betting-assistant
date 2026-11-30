@@ -26,8 +26,8 @@ import org.springframework.stereotype.Service;
 
 import com.sportsbettingassistant.football.Competitions;
 import com.sportsbettingassistant.football.Games;
-import com.sportsbettingassistant.json.Json;
-import com.sportsbettingassistant.store.Store;
+import io.github.freid001.localapp.json.Json;
+import io.github.freid001.localapp.store.Store;
 
 /**
  * Live Stats from GOAL API for the games you tick (up to max-games).
@@ -1196,7 +1196,7 @@ public class LiveService {
      */
     /** Clear Data (Settings): forget every game and its live data held here, then save that (nothing). */
     @org.springframework.context.event.EventListener
-    public synchronized void onCleared(com.sportsbettingassistant.store.Store.DataCleared e) {
+    public synchronized void onCleared(io.github.freid001.localapp.store.Store.DataCleared e) {
         fixtures.clear();
         tracked.clear();
         stats.clear();

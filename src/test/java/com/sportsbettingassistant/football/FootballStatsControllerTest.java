@@ -16,7 +16,7 @@ import com.sportsbettingassistant.football.live.GoalApiClient;
 import com.sportsbettingassistant.odds.OddsApiClient;
 import com.sportsbettingassistant.odds.OddsCacheService;
 import com.sportsbettingassistant.support.FakeServer;
-import com.sportsbettingassistant.store.Store;
+import io.github.freid001.localapp.store.Store;
 import com.sportsbettingassistant.support.TempStore;
 
 /** The match page's data: read from the tables, "Not saved yet" when missing, head to head on demand. */

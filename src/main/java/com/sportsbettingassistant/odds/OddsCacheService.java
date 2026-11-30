@@ -15,8 +15,8 @@ import org.springframework.core.env.Environment;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-import com.sportsbettingassistant.json.Json;
-import com.sportsbettingassistant.store.Store;
+import io.github.freid001.localapp.json.Json;
+import io.github.freid001.localapp.store.Store;
 
 /**
  * Saves whole-tournament odds pulls in the odds tables (odds_fetches, odds_events, odds_prices) so the app
@@ -173,7 +173,7 @@ public class OddsCacheService {
 
     /** Clear Data (Settings): the matches are listed again next time (the list is free). */
     @org.springframework.context.event.EventListener
-    public void onCleared(com.sportsbettingassistant.store.Store.DataCleared e) {
+    public void onCleared(io.github.freid001.localapp.store.Store.DataCleared e) {
         lastListed = null;
     }
 

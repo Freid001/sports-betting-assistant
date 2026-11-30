@@ -11,7 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import com.sportsbettingassistant.json.Json;
+import io.github.freid001.localapp.json.Json;
 
 /**
  * Team badges from GOAL API. One call per competition returns every team with its badge and country; they are
@@ -28,7 +28,7 @@ public class TeamLogoService {
 
     /** Clear Data (Settings): crests can be fetched again. */
     @org.springframework.context.event.EventListener
-    public void onCleared(com.sportsbettingassistant.store.Store.DataCleared e) {
+    public void onCleared(io.github.freid001.localapp.store.Store.DataCleared e) {
         failedToday.clear();
     }
 

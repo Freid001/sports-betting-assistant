@@ -14,7 +14,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import com.sportsbettingassistant.football.live.TeamNames;
-import com.sportsbettingassistant.store.Store;
+import io.github.freid001.localapp.store.Store;
 
 /**
  * One identity per real game. Each API has its own id for a game (GOAL API's fixture id, its numeric apiId, The Odds

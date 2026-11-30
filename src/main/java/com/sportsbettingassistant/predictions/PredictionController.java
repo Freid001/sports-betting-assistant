@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.sportsbettingassistant.json.Json;
+import io.github.freid001.localapp.json.Json;
 
 /**
  * POST /api/predictions   saves a prediction the page worked out (before kick-off, or at a bet window)

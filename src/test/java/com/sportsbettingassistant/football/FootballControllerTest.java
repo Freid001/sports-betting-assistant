@@ -17,7 +17,7 @@ import com.sportsbettingassistant.football.live.GoalApiClient;
 import com.sportsbettingassistant.odds.OddsApiClient;
 import com.sportsbettingassistant.odds.OddsCacheService;
 import com.sportsbettingassistant.support.FakeServer;
-import com.sportsbettingassistant.store.Store;
+import io.github.freid001.localapp.store.Store;
 import com.sportsbettingassistant.support.TempStore;
 
 class FootballControllerTest {
@@ -75,11 +75,11 @@ class FootballControllerTest {
         odds.refresh("soccer_epl", "h2h", "skybet", 30);
         games.alsoKnownAs(arsenal, Games.ODDS, "e1");
 
-        var list = com.sportsbettingassistant.json.Json.maps(com.sportsbettingassistant.json.Json.parse(
+        var list = io.github.freid001.localapp.json.Json.maps(io.github.freid001.localapp.json.Json.parse(
                 controller.games("soccer_epl", 30).getBody()).get("events"));
         assertThat(list).extracting(e -> e.get("id")).containsExactly(String.valueOf(arsenal), String.valueOf(spurs));
         assertThat(list.get(0)).containsEntry("oddsId", "e1").containsEntry("home_team", "Arsenal");   // The Odds API's names (its prices)
-        assertThat(com.sportsbettingassistant.json.Json.maps(list.get(0).get("bookmakers"))).hasSize(1);
+        assertThat(io.github.freid001.localapp.json.Json.maps(list.get(0).get("bookmakers"))).hasSize(1);
         assertThat(list.get(1).get("oddsId")).isIn(null, "null");                                    // no odds yet: still listed
         assertThat(list.get(1)).containsEntry("home_team", "Tottenham Hotspur FC");
         assertThat(controller.tournaments()).filteredOn(t -> "soccer_epl".equals(t.get("key"))).first()

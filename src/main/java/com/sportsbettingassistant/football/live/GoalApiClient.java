@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestClient;
 
-import com.sportsbettingassistant.json.Json;
+import io.github.freid001.localapp.json.Json;
 
 /**
  * GOAL API (https://api.goal-api.com/v1), free plan 1,000 calls a day. Read-only. The key comes from
@@ -90,7 +90,7 @@ public class GoalApiClient {
             String msg = raw.body.length() > 200 ? raw.body.substring(0, 200) : raw.body;
             throw new IllegalStateException("GOAL API " + raw.status + ": " + msg);
         }
-        return new BasicJsonParser().parseMap(com.sportsbettingassistant.json.Json.unescapeUnicode(raw.body));
+        return new BasicJsonParser().parseMap(io.github.freid001.localapp.json.Json.unescapeUnicode(raw.body));
     }
 
     private record Raw(int status, String body, HttpHeaders rate) {

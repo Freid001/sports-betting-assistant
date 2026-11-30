@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments :: pageHead}"></head>
+<head th:replace="~{core/fragments :: pageHead}"></head>
 <body>
-<nav th:replace="~{fragments :: navbar}"></nav>
+<nav th:replace="~{core/fragments :: navbar}"></nav>
 <!--
   Bets page (/bets): every bet worth considering across the upcoming games, one card per day, best first: outcomes
   at a value price (Great / Good / Possible Value; Fair Price has no edge, so isn't listed: Betting Framework §2),

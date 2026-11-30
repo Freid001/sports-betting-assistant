@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.sportsbettingassistant.json.Json;
+import io.github.freid001.localapp.json.Json;
 
 /**
  * Live Stats (GOAL API).

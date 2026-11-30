@@ -11,8 +11,8 @@ import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 
-import com.sportsbettingassistant.json.Json;
-import com.sportsbettingassistant.store.Store;
+import io.github.freid001.localapp.json.Json;
+import io.github.freid001.localapp.store.Store;
 
 /**
  * Football stats in proper tables: competitions, teams (with badges and country), which teams are in which

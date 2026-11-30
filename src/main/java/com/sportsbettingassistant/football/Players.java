@@ -6,8 +6,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-import com.sportsbettingassistant.json.Json;
-import com.sportsbettingassistant.store.Store;
+import io.github.freid001.localapp.json.Json;
+import io.github.freid001.localapp.store.Store;
 
 /**
  * One identity per player. GOAL API numbers a player one way in a team's squad list ('goal': its apiId) and another

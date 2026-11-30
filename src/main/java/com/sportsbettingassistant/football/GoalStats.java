@@ -15,8 +15,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import com.sportsbettingassistant.football.live.GoalApiClient;
-import com.sportsbettingassistant.json.Json;
-import com.sportsbettingassistant.store.Store;
+import io.github.freid001.localapp.json.Json;
+import io.github.freid001.localapp.store.Store;
 
 /**
  * Stats from GOAL API (1,000 calls a day): teams and badges, results, fixtures, league tables, top scorers, squads

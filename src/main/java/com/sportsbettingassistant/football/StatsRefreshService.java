@@ -12,7 +12,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.sportsbettingassistant.odds.OddsCacheService;
-import com.sportsbettingassistant.store.Store;
+import io.github.freid001.localapp.store.Store;
 
 /**
  * "Refresh Matches" on the Football page: fetches teams, season results, fixtures, league tables, top scorers and

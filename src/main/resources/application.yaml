@@ -7,6 +7,26 @@ spring:
   main:
     banner-mode: off
 
+# Who the app is, for the Java Local App Template it's built on (io.github.freid001:java-local-app-template): its
+# name, where its data and log go (Documents\Sports Betting Assistant\sports-betting-assistant.db, the registry's
+# freid001\sportsbettingassistant, ~/.freid001/sports-betting-assistant/app.log), and its Setup and Settings words.
+local-app:
+  name: Sports Betting Assistant
+  publisher: freid001
+  host: sportsbetting               # the browser opens http://sportsbetting.localhost:8517
+  home: /football                   # where the app opens once set up
+  old-registry-node: com/sportsbettingassistant   # where the location was kept before: moved across once
+  about: https://github.com/Freid001/sports-betting-assistant#readme
+  description: >-
+    Sports Betting Assistant uses team stats to make predictions and spot bookmaker odds that look like good value.
+    It runs locally on your computer, so there are a few things to set up before you can get started. These can be
+    changed later in Settings.
+  text:
+    clear: [Clears matches, odds and stats, "Keeps your API keys, settings and favourites"]
+    delete: [Deletes everything, including your API keys]
+    reset: [Puts every setting back to the defaults, "Keeps your API keys, favourites and data"]
+    cleared: "Data cleared. Your keys, settings and favourites are kept. Next: Refresh Matches on the Football page."
+
 # Only this computer can open the app (127.0.0.1: not other devices on your network, which could otherwise see your
 # API keys), on an uncommon port (8080 is often taken). The browser opens http://sportsbetting.localhost:8517
 # (any name ending .localhost is this computer; http://localhost:8517 works too).

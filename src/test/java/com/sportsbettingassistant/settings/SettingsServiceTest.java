@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import com.sportsbettingassistant.football.live.GoalApiClient;
-import com.sportsbettingassistant.store.Store;
+import io.github.freid001.localapp.store.Store;
 import com.sportsbettingassistant.support.FakeServer;
 import com.sportsbettingassistant.support.TempStore;
 
@@ -28,7 +28,7 @@ class SettingsServiceTest {
     @BeforeEach
     void setUp() {
         store = TempStore.in(tmp);
-        settings = new SettingsService(store, tmp.resolve("no-such.env"));
+        settings = SettingsService.on(store);
     }
 
     @AfterEach
@@ -61,15 +61,6 @@ class SettingsServiceTest {
     }
 
     @Test
-    void anOldDotEnvIsNotReadSoANewInstallStartsWithNoKeys() throws Exception {
-        Path env = tmp.resolve(".env");
-        Files.writeString(env, "ODDS_API_KEY=from-env-1234\nGOAL_API_KEY=goal-env-5678\n");
-        SettingsService fresh = new SettingsService(store, env);
-        assertThat(fresh.apiKey("odds-api")).isEmpty();
-        assertThat(fresh.apiKey("goal-api")).isEmpty();
-    }
-
-    @Test
     void oddTextAndUnknownApisAreRefused() {
         assertThatThrownBy(() -> settings.setApiKey("goal-api", "has spaces in it")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> settings.setApiKey("goal-api", "short")).isInstanceOf(IllegalArgumentException.class);
@@ -83,16 +74,16 @@ class SettingsServiceTest {
         assertThat(settings.theme().color()).as("toned down: easier on the eyes").isEqualTo("#c9a227");
         assertThat(settings.theme().text()).isEqualTo("#212529");   // dark text on a light colour
         assertThat(settings.theme().toMap()).containsEntry("ink", "#7a5c00");
-        assertThat(new SettingsService(store, null).theme().key()).isEqualTo("yellow");   // kept
+        assertThat(SettingsService.on(store).theme().key()).isEqualTo("yellow");   // kept
         assertThatThrownBy(() -> settings.setTheme("rainbow")).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void refreshOddsChoicesAreKept() {
-        assertThat(settings.refreshOptions()).containsEntry("saved", false).containsEntry("matchResult", true)
+        assertThat(settings.refreshOptions()).containsEntry("saved", true).containsEntry("matchResult", true)
                 .containsEntry("scope", "off").containsEntry("markets", java.util.List.of());
         settings.setRefreshOptions(false, "favs", java.util.List.of("btts", "alternate_totals"));
-        assertThat(new SettingsService(store, null).refreshOptions()).containsEntry("saved", true)
+        assertThat(SettingsService.on(store).refreshOptions()).containsEntry("saved", true)
                 .as("Home / Draw / Away can't be turned off").containsEntry("matchResult", true).containsEntry("scope", "favs")
                 .containsEntry("markets", java.util.List.of("btts", "alternate_totals"));
         assertThatThrownBy(() -> settings.setRefreshOptions(true, "some", java.util.List.of())).isInstanceOf(IllegalArgumentException.class);
@@ -103,7 +94,7 @@ class SettingsServiceTest {
     void liveRefreshIsTwoMinutesUntilAnotherIsPicked() {
         assertThat(settings.liveRefreshMinutes()).as("the default: Medium usage").isEqualTo(2);
         settings.setLiveRefreshMinutes(5);
-        assertThat(new SettingsService(store, null).liveRefreshMinutes()).isEqualTo(5);
+        assertThat(SettingsService.on(store).liveRefreshMinutes()).isEqualTo(5);
         assertThatThrownBy(() -> settings.setLiveRefreshMinutes(3)).isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -111,14 +102,14 @@ class SettingsServiceTest {
     void oddsAreOnUntilTheBookmakerIsSetToOff() {
         assertThat(settings.oddsOn()).isTrue();
         settings.setOddsOn(false);
-        assertThat(new SettingsService(store, null).oddsOn()).isFalse();
+        assertThat(SettingsService.on(store).oddsOn()).isFalse();
     }
 
     @Test
     void liveCommentaryIsOnUntilSwitchedOff() {
         assertThat(settings.liveCommentary()).isTrue();
         settings.setLiveCommentary(false);
-        assertThat(new SettingsService(store, null).liveCommentary()).isFalse();
+        assertThat(SettingsService.on(store).liveCommentary()).isFalse();
         settings.setLiveCommentary(true);
         assertThat(settings.liveCommentary()).isTrue();
     }
@@ -159,7 +150,7 @@ class SettingsServiceTest {
                 .withProperty("settings.defaults.live-refresh", "5").withProperty("settings.defaults.theme", "blue")
                 .withProperty("settings.defaults.bet-windows[0]", "80").withProperty("settings.defaults.live-odds", "false");
         settings.setApiKey("goal-api", "pasted-key-abcd");
-        settings.setEnvironment(env);
+        settings = new SettingsService(store, env);   // (the next start, with these defaults in application.yaml)
         settings.setLiveRefreshMinutes(10);
         settings.resetToDefaults();
         assertThat(settings.liveRefreshMinutes()).isEqualTo(5);
@@ -174,12 +165,11 @@ class SettingsServiceTest {
 
     @Test
     void aNewDatabaseGetsTheDefaultsSavedIn() {
-        settings.setEnvironment(new org.springframework.mock.env.MockEnvironment());
         assertThat(store.first("SELECT value FROM settings WHERE name = 'live-refresh'", rs -> rs.getString(1))).contains("2");
         assertThat(store.first("SELECT COUNT(*) FROM setting_values WHERE setting = 'bet-windows'", rs -> rs.getInt(1))).contains(3);
         // one with settings already: left as it is
         settings.setLiveRefreshMinutes(10);
-        settings.setEnvironment(new org.springframework.mock.env.MockEnvironment().withProperty("settings.defaults.live-refresh", "1"));
+        settings = new SettingsService(store, new org.springframework.mock.env.MockEnvironment().withProperty("settings.defaults.live-refresh", "1"));
         assertThat(settings.liveRefreshMinutes()).isEqualTo(10);
     }
 
@@ -205,14 +195,14 @@ class SettingsServiceTest {
     void liveOddsAreOnUntilSwitchedOff() {
         assertThat(settings.liveOdds()).isTrue();
         settings.setLiveOdds(false);
-        assertThat(new SettingsService(store, null).liveOdds()).isFalse();
+        assertThat(SettingsService.on(store).liveOdds()).isFalse();
     }
 
     @Test
     void theStakeBarIsOnUntilSwitchedOff() {
         assertThat(settings.stakeBar()).isTrue();
         settings.setStakeBar(false);
-        assertThat(new SettingsService(store, null).stakeBar()).isFalse();
+        assertThat(SettingsService.on(store).stakeBar()).isFalse();
         settings.setStakeBar(true);
         assertThat(settings.stakeBar()).isTrue();
     }
@@ -222,7 +212,7 @@ class SettingsServiceTest {
         assertThat(settings.animations()).isTrue();
         assertThat(settings.sounds()).isTrue();
         settings.setSounds(false);
-        assertThat(new SettingsService(store, null).sounds()).isFalse();
+        assertThat(SettingsService.on(store).sounds()).isFalse();
         assertThat(settings.animations()).isTrue();
         settings.setAnimations(false);
         settings.setSounds(true);

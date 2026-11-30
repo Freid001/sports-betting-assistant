@@ -2,7 +2,7 @@ package com.sportsbettingassistant.support;
 
 import java.nio.file.Path;
 
-import com.sportsbettingassistant.store.Store;
+import io.github.freid001.localapp.store.Store;
 
 /** A fresh database in a test's temporary folder (close it after the test so the folder can be deleted). */
 public final class TempStore {
@@ -11,6 +11,6 @@ public final class TempStore {
     }
 
     public static Store in(Path dir) {
-        return new Store(dir.resolve("test.db").toString());
+        return new Store(dir.resolve("test.db"), new com.sportsbettingassistant.store.BettingSchema());
     }
 }

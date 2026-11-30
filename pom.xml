@@ -15,6 +15,13 @@
     <spring.boot.version>4.0.0</spring.boot.version>
   </properties>
   <dependencies>
+    <!-- The Java Local App Template (Setup, Settings, Storage, API keys, themes, the UI kit, the desktop start):
+         C:\Users\firei\Projects\java-local-app-template; "mvn install" there first puts it in ~/.m2 -->
+    <dependency>
+      <groupId>io.github.freid001</groupId>
+      <artifactId>java-local-app-template</artifactId>
+      <version>0.1.0-SNAPSHOT</version>
+    </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
@@ -111,7 +118,7 @@
             <!-- Only starts the app; nothing to test. -->
             <exclude>com/sportsbettingassistant/SportsBettingAssistantApplication.class</exclude>
             <!-- The desktop start (browser, icon by the clock): needs a screen, tried by hand. -->
-            <exclude>com/sportsbettingassistant/desktop/**</exclude>
+            <!-- (the desktop start is the template's now) -->
           </excludes>
         </configuration>
         <executions>

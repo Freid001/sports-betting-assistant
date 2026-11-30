@@ -10,6 +10,9 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.freid001.localapp.store.AppSchema;
+import io.github.freid001.localapp.store.Store;
+
 /** The one database file: the tables, the SQL helpers, refresh times, calls left, and housekeeping. */
 class StoreTest {
 
@@ -17,7 +20,7 @@ class StoreTest {
     Path tmp;
 
     private Store open() {
-        return new Store(tmp.resolve("data/test.db").toString());
+        return new Store(tmp.resolve("data/test.db"), new BettingSchema());
     }
 
     @Test
@@ -45,10 +48,10 @@ class StoreTest {
                     + "goals INTEGER, assists INTEGER, penalties INTEGER, games INTEGER, PRIMARY KEY (competition, player_id))");
         }
         // (schema 1 only: schema 3 replaces scorers)
-        try (Store s = new Store(tmp.resolve("data/test.db"), java.util.List.of())) {
+        try (Store s = new Store(tmp.resolve("data/test.db"), new BettingSchema(java.util.List.of()))) {
             assertThat(s.query("SELECT name FROM pragma_table_info('scorers')", rs -> rs.getString(1))).contains("position");
         }
-        try (Store s = new Store(tmp.resolve("data/test.db"), java.util.List.of())) {   // again: already there, no error
+        try (Store s = new Store(tmp.resolve("data/test.db"), new BettingSchema(java.util.List.of()))) {   // again: already there, no error
             assertThat(s.query("SELECT name FROM pragma_table_info('scorers')", rs -> rs.getString(1))).contains("position");
         }
     }
@@ -92,14 +95,14 @@ class StoreTest {
     @Test
     void schema7KeepsRefreshTimesAndFavouritesAsTeams() {
         Path db = tmp.resolve("data/test.db");
-        java.util.List<Store.Migration> upTo6 = Store.MIGRATIONS.subList(0, 5);
-        try (Store s = new Store(db, upTo6)) {
+        java.util.List<AppSchema.Migration> upTo6 = BettingSchema.MIGRATIONS.subList(0, 5);
+        try (Store s = new Store(db, new BettingSchema(upTo6))) {
             s.update("INSERT INTO refreshes (name, finished_at) VALUES ('x', 1795823756484)");
             s.update("INSERT INTO teams (id, name, short_name) VALUES (7, 'Tottenham Hotspur', 'Tottenham')");
             s.update("INSERT INTO favourites (position, name, short_name) VALUES (0, 'Tottenham', 'Tottenham'), (1, 'Wales', 'Wales')");
             s.update("INSERT INTO standings (competition, team_id, team_name, position) VALUES ('PL', 8, 'Ipswich Town', 1)");
         }
-        try (Store s = new Store(db)) {
+        try (Store s = new Store(db, new BettingSchema())) {
             assertThat(s.refreshedAt("x")).contains(Instant.ofEpochMilli(1795823756484L));
             assertThat(s.query("SELECT COALESCE(team_id, name) FROM favourites ORDER BY position", rs -> rs.getString(1)))
                     .containsExactly("7", "Wales");
@@ -126,7 +129,7 @@ class StoreTest {
 
     // ---------------------------------------------------------------- schema versions
 
-    private static Store.Migration sql(String script) {
+    private static AppSchema.Migration sql(String script) {
         return () -> script;
     }
 
@@ -137,7 +140,7 @@ class StoreTest {
     @Test
     void aNewFileIsAtTheCurrentSchemaWithNoBackup() {
         try (Store s = open()) {
-            assertThat(version(s)).isEqualTo(Store.currentVersion());
+            assertThat(version(s)).isEqualTo(BettingSchema.currentVersion());
         }
         assertThat(tmp.resolve("data").toFile().list()).noneMatch(n -> n.contains("before-schema"));
     }
@@ -145,22 +148,22 @@ class StoreTest {
     @Test
     void migrationsRunOnceInOrderAfterABackupOfTheOldFile() {
         Path db = tmp.resolve("data/test.db");
-        try (Store s = new Store(db, java.util.List.of())) {   // schema 1, with some data
+        try (Store s = new Store(db, new BettingSchema(java.util.List.of()))) {   // schema 1, with some data
             s.update("INSERT INTO settings (name, value) VALUES ('theme', 'black')");
         }
         var steps = java.util.List.of(
                 sql("CREATE TABLE games (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO games VALUES (1, 'a')"),
                 sql("ALTER TABLE games ADD COLUMN kickoff_at TEXT; UPDATE games SET kickoff_at = 'k'"));
-        try (Store s = new Store(db, steps)) {
+        try (Store s = new Store(db, new BettingSchema(steps))) {
             assertThat(version(s)).isEqualTo(3);
             assertThat(s.first("SELECT name || kickoff_at FROM games", rs -> rs.getString(1))).contains("ak");
         }
-        try (Store s = new Store(db, steps)) {   // again: nothing re-runs (CREATE TABLE games would fail)
+        try (Store s = new Store(db, new BettingSchema(steps))) {   // again: nothing re-runs (CREATE TABLE games would fail)
             assertThat(version(s)).isEqualTo(3);
         }
         Path backup = tmp.resolve("data/test.before-schema-2.db");
         assertThat(backup).exists();
-        try (Store old = new Store(backup, java.util.List.of())) {   // the copy as it was: schema 1, its data, no games
+        try (Store old = new Store(backup, new BettingSchema(java.util.List.of()))) {   // the copy as it was: schema 1, its data, no games
             assertThat(version(old)).isEqualTo(1);
             assertThat(old.first("SELECT value FROM settings WHERE name = 'theme'", rs -> rs.getString(1))).contains("black");
             assertThat(old.query("SELECT name FROM sqlite_master WHERE name = 'games'", rs -> rs.getString(1))).isEmpty();
@@ -170,11 +173,11 @@ class StoreTest {
     @Test
     void aDatabaseFromBeforeSchemaVersionsIsBackedUpToo() throws Exception {
         Path db = tmp.resolve("data/test.db");
-        try (Store s = new Store(db, java.util.List.of())) {
+        try (Store s = new Store(db, new BettingSchema(java.util.List.of()))) {
             s.update("INSERT INTO settings (name, value) VALUES ('theme', 'black')");
             s.update("PRAGMA user_version = 0");   // as every database made before versions were recorded
         }
-        try (Store s = new Store(db, java.util.List.of(sql("CREATE TABLE games (id INTEGER)")))) {
+        try (Store s = new Store(db, new BettingSchema(java.util.List.of(sql("CREATE TABLE games (id INTEGER)"))))) {
             assertThat(version(s)).isEqualTo(2);
         }
         assertThat(tmp.resolve("data/test.before-schema-2.db")).exists();
@@ -183,10 +186,10 @@ class StoreTest {
     @Test
     void aFailedMigrationChangesNothingAndSaysWhy() {
         Path db = tmp.resolve("data/test.db");
-        new Store(db, java.util.List.of()).close();
+        new Store(db, new BettingSchema(java.util.List.of())).close();
         var steps = java.util.List.of(sql("CREATE TABLE games (id INTEGER); INSERT INTO nowhere VALUES (1)"));
-        assertThatThrownBy(() -> new Store(db, steps)).hasMessageContaining("schema 2");
-        try (Store s = new Store(db, java.util.List.of())) {
+        assertThatThrownBy(() -> new Store(db, new BettingSchema(steps))).hasMessageContaining("schema 2");
+        try (Store s = new Store(db, new BettingSchema(java.util.List.of()))) {
             assertThat(version(s)).isEqualTo(1);
             assertThat(s.query("SELECT name FROM sqlite_master WHERE name = 'games'", rs -> rs.getString(1))).isEmpty();
         }
@@ -195,14 +198,14 @@ class StoreTest {
     @Test
     void schema2MovesMatchesIntoGamesKeepingTheirIdsAndRemembersGoalApisNumbers() {
         Path db = tmp.resolve("data/test.db");
-        try (Store s = new Store(db, java.util.List.of())) {   // schema 1
+        try (Store s = new Store(db, new BettingSchema(java.util.List.of()))) {   // schema 1
             s.update("INSERT INTO matches (id, competition, utc_date, status, home_team_id, away_team_id, home_goals, away_goals) "
                     + "VALUES (812812, 'PL', '2026-12-27T19:00:00Z', 'FINISHED', 3429, 141, 2, 1), "
                     + "(7, 'PL', NULL, 'SCHEDULED', 1, 2, NULL, NULL)");   // no kick-off: not a game
             s.update("INSERT INTO live_follow (tournament, kickoff, home, away) VALUES ('epl', 'k', 'A', 'B')");
         }
-        try (Store s = new Store(db)) {
-            assertThat(version(s)).isEqualTo(Store.currentVersion());
+        try (Store s = new Store(db, new BettingSchema())) {
+            assertThat(version(s)).isEqualTo(BettingSchema.currentVersion());
             assertThat(s.query("SELECT id || ' ' || kickoff_at || ' ' || home_goals FROM games", rs -> rs.getString(1)))
                     .containsExactly("812812 2026-12-27T19:00:00Z 2");
             assertThat(s.query("SELECT source || ' ' || source_id || ' ' || game_id FROM game_sources", rs -> rs.getString(1)))
@@ -216,16 +219,16 @@ class StoreTest {
     @Test
     void aDatabaseFromANewerVersionOfTheAppIsLeftAlone() {
         Path db = tmp.resolve("data/test.db");
-        try (Store s = new Store(db)) {
+        try (Store s = new Store(db, new BettingSchema())) {
             s.update("PRAGMA user_version = 99");
         }
-        assertThatThrownBy(() -> new Store(db)).hasMessageContaining("newer version");
+        assertThatThrownBy(() -> new Store(db, new BettingSchema())).hasMessageContaining("newer version");
     }
 
     @Test
     void anOlderDatabaseLosesItsUnusedKeyValueTable() {
         Path db = tmp.resolve("data/test.db");
-        try (Store s = new Store(db, java.util.List.of())) {   // a database from before schema versions
+        try (Store s = new Store(db, new BettingSchema(java.util.List.of()))) {   // a database from before schema versions
             s.update("CREATE TABLE saved (key TEXT PRIMARY KEY, value TEXT, saved_at INTEGER)");
             s.markRefreshed("old-files-imported", Instant.now());
             s.update("PRAGMA user_version = 0");
@@ -263,7 +266,7 @@ class StoreTest {
     @Test
     void clearDataEmptiesEverythingButTheKeysSettingsAndFavouritesAtOnceWithABackupFirst() throws Exception {
         Path db = tmp.resolve("data/clear.db");
-        try (Store s = new Store(db)) {
+        try (Store s = new Store(db, new BettingSchema())) {
             s.update("INSERT INTO settings (name, value) VALUES ('key/goal-api', 'k1')");
             s.update("INSERT INTO teams (id, name) VALUES (57, 'Arsenal FC')");
             s.update("INSERT INTO teams (id, name) VALUES (61, 'Chelsea FC')");

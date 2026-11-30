@@ -13,8 +13,8 @@ import org.springframework.stereotype.Service;
 
 import com.sportsbettingassistant.football.Competitions;
 import com.sportsbettingassistant.football.Games;
-import com.sportsbettingassistant.json.Json;
-import com.sportsbettingassistant.store.Store;
+import io.github.freid001.localapp.json.Json;
+import io.github.freid001.localapp.store.Store;
 
 /**
  * The prediction log: what the model said before a game (and at each bet window during it), kept to score against

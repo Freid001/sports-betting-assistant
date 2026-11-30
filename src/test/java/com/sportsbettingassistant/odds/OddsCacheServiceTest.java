@@ -14,9 +14,9 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.env.MockEnvironment;
 
-import com.sportsbettingassistant.json.Json;
+import io.github.freid001.localapp.json.Json;
 import com.sportsbettingassistant.support.FakeServer;
-import com.sportsbettingassistant.store.Store;
+import io.github.freid001.localapp.store.Store;
 import com.sportsbettingassistant.support.TempStore;
 
 /** Saving odds to files, reading them back, and refreshing only tournaments that have fixtures. */
@@ -139,7 +139,7 @@ class OddsCacheServiceTest {
 
     @Test
     void withTheBookmakerOffNoOddsAreAskedForButTheFreeMatchListStillWorks() {
-        var settings = new com.sportsbettingassistant.settings.SettingsService(store, tmp.resolve("no-such.env"));
+        var settings = com.sportsbettingassistant.settings.SettingsService.on(store);
         cache.setSettings(settings);
         settings.setOddsOn(false);
         api.answer("/sports", 200, SPORTS);
@@ -496,7 +496,7 @@ class OddsCacheServiceTest {
 
     @Test
     void eachPointFetchesExactlyWhatIsTickedInSettings() {
-        var settings = new com.sportsbettingassistant.settings.SettingsService(store, null);
+        var settings = com.sportsbettingassistant.settings.SettingsService.on(store);
         LiveOddsAtPoints atPoints = new LiveOddsAtPoints(cache);
         assertThat(atPoints.marketsFor(null)).isNull();   // no Settings: the usual markets
         atPoints.setSettings(settings);

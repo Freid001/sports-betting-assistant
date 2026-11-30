@@ -3,22 +3,12 @@ package com.sportsbettingassistant.controller;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 
-import com.sportsbettingassistant.settings.SettingsService;
-
+/**
+ * The Bets and Horse Racing pages. "/" is the template's: Football once set up (application.yaml's local-app.home),
+ * else Setup; until then the template's SetupGate sends these pages to Setup too.
+ */
 @Controller
 public class HomeController {
-
-    private final SettingsService settings;
-
-    public HomeController(SettingsService settings) {
-        this.settings = settings;
-    }
-
-    /** The top menu does the navigating, so the home page goes straight to Football (Settings for a new user). */
-    @GetMapping("/")
-    public String index() {
-        return settings.ready() ? "redirect:/football" : "redirect:/setup";
-    }
 
     /** Bets: every recommended bet across the upcoming games. */
     @GetMapping("/bets")
