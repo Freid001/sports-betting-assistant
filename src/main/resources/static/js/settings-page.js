@@ -958,7 +958,8 @@
       var list = $('folderPickerList'); list.replaceChildren();
       if (f.parent) list.appendChild(item('📁 ..', function () { open(f.parent); }));
       f.folders.forEach(function (n) { list.appendChild(item('📁 ' + n, function () { open(f.dir + sep + n); })); });
-      f.files.forEach(function (n) { list.appendChild(item('🗄 ' + n, function () { nameBox.value = n; }, 'text-success')); });
+      // an existing .db: picked straight away (it's used as it is: nothing new is made)
+      f.files.forEach(function (n) { list.appendChild(item('🗄 ' + n + ' (use this file)', function () { useFile(n); }, 'text-success')); });
       if (!f.folders.length && !f.files.length) list.appendChild(el('div', 'text-muted px-2 py-1', 'No folders here.'));
     }
     function item(text, onClick, cls) {
@@ -976,8 +977,13 @@
     // where to start: the folder given (or the nearest one there is), else home
     var parentOfStart = startDir.replace(/[\\/][^\\/]*$/, '');
     open(startDir, parentOfStart && parentOfStart !== startDir ? parentOfStart : '');
+    var useFile = function () {};
     return new Promise(function (resolve) {
       var done = false;
+      useFile = function (n) {
+        done = true; modal.hide();
+        resolve(cur + (cur.slice(-1) === sep ? '' : sep) + n);
+      };
       $('folderPickerOk').onclick = function () {
         var n = nameBox.value.trim() || 'sports-betting-assistant.db';
         if (!/\.(db|sqlite3?)$/i.test(n)) n += '.db';

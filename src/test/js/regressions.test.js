@@ -677,3 +677,9 @@ test('Storage: an existing .db picked on a new install is used straight away (it
   assert.match(js, /r\.opened \? 'Carrying on with the data in '/);
   assert.match(js, /if \(r\.opened\) load\(\);/);
 });
+
+test('Choose a Folder: clicking an existing .db file uses it straight away (nothing new is made)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /item\('🗄 ' \+ n \+ ' \(use this file\)', function \(\) \{ useFile\(n\); \}/);
+  assert.match(js, /useFile = function \(n\) \{\s*done = true; modal\.hide\(\);/);
+});
