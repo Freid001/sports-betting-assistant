@@ -637,8 +637,8 @@ test('Setup: the guidance on each step is in a blue info block', () => {
   // the first step: a welcome (what the app is, the three steps, a link to the README)
   assert.match(html, /<div class="fw-semibold mb-1">Welcome!<\/div>/);
   // one paragraph (what it is, it runs locally, change later in Settings), then Read more on GitHub on its own line
-  assert.match(html, /<div class="mb-2">Sports Betting Assistant finds value bets by comparing bookmakers' odds with its own\s+predictions\. It runs locally on your computer, so there are a few things to set up before you get\s+started\. You can change any of this later in Settings\.<\/div>/);
-  assert.match(html, /class="alert-link">Read more on GitHub<\/a><\/div>/);
+  assert.match(html, /<div class="mb-2">Sports Betting Assistant finds value bets by comparing bookmakers' odds with the\s+chances it works out from team stats\. It runs locally on your computer, so there are a few things to set up before you get\s+started\. You can change any of this later in Settings\.<\/div>/);
+  assert.match(html, /Read more about this project on\s+<a href="https:\/\/github\.com\/Freid001\/sports-betting-assistant#readme"[^>]*>GitHub<\/a>\./);
   assert.doesNotMatch(html, /never places bets/);
   assert.doesNotMatch(html, /<span class="fw-semibold">Storage<\/span>: where your data is kept/);   // no list of the steps
   assert.match(html, /href="https:\/\/github\.com\/Freid001\/sports-betting-assistant#readme"/);
