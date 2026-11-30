@@ -26,7 +26,8 @@ public class SportsBettingAssistantApplication {
             }
         }
         SpringApplication app = new SpringApplication(SportsBettingAssistantApplication.class);
-        app.setHeadless(!desktop);   // the icon by the clock needs the screen
+        // the screen: the icon by the clock (desktop) and Storage's Browse… file window (also when run from an IDE)
+        app.setHeadless(!(desktop || DesktopMode.hasScreen()));
         try {
             ConfigurableApplicationContext context = app.run(args);
             if (desktop) {

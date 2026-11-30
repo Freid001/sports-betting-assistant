@@ -27,6 +27,19 @@ class DesktopModeTest {
     }
 
     @Test
+    void windowsAndMacHaveAScreenSoBrowseWorksFromAnIdeToo() {
+        String was = System.getProperty("os.name");
+        try {
+            System.setProperty("os.name", "Windows 11");
+            assertThat(DesktopMode.hasScreen()).isTrue();
+            System.setProperty("os.name", "Mac OS X");
+            assertThat(DesktopMode.hasScreen()).isTrue();
+        } finally {
+            System.setProperty("os.name", was);
+        }
+    }
+
+    @Test
     void theLogIsUnderFreid001() {
         assertThat(DesktopMode.logFile().toString().replace('\\', '/')).endsWith(".freid001/sports-betting-assistant/app.log");
     }

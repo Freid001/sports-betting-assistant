@@ -80,6 +80,15 @@ public final class DesktopMode {
         }
     }
 
+    /** Whether this computer has a screen to show windows on: Windows and Mac do; Linux when a display is set. */
+    public static boolean hasScreen() {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        if (os.contains("win") || os.contains("mac")) {
+            return true;
+        }
+        return System.getenv("DISPLAY") != null || System.getenv("WAYLAND_DISPLAY") != null;
+    }
+
     /** The app's port (application.yaml's server.port): uncommon, so it's rarely taken by something else. */
     public static final int PORT = 8517;
 
