@@ -634,7 +634,10 @@ test('Setup page script: Next (Storage) once a location is saved, Finish once bo
 
 test('Setup: the guidance on each step is in a blue info block', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'setup.html'), 'utf8');
-  assert.match(html, /<div class="alert alert-info px-3 py-2 mb-2">How the app looks and sounds\./);
+  // the first step: a welcome (what the app is, the three steps, a link to the README)
+  assert.match(html, /<div class="fw-semibold mb-1">Welcome!<\/div>/);
+  assert.match(html, /<span class="fw-semibold">Storage<\/span>: where your data is kept/);
+  assert.match(html, /href="https:\/\/github\.com\/Freid001\/sports-betting-assistant#readme"/);
   assert.match(html, /<div class="alert alert-info px-3 py-2 mb-2">Paste each key and press Save\./);
   assert.doesNotMatch(html, /<p class="text-muted mb-2">/);
 });
