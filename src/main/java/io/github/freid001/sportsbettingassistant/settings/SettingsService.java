@@ -6,11 +6,15 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 
 import io.github.freid001.localapp.settings.ApiKey;
 import io.github.freid001.localapp.settings.ApiKeys;
+import io.github.freid001.localapp.settings.AppSetting;
+import io.github.freid001.localapp.settings.AppSettings;
 import io.github.freid001.localapp.settings.Settings;
 import io.github.freid001.localapp.settings.SettingsDefaults;
 import io.github.freid001.localapp.settings.SetupState;
@@ -19,51 +23,71 @@ import io.github.freid001.localapp.store.Store;
 
 /**
  * The Sports Betting Assistant's settings, on the template's (io.github.freid001.localapp.settings): its two API keys,
- * what Refresh Odds fetches, Data Refresh, the bet windows, Live Odds and Commentary, the competitions switched off,
- * the Stake Bar, Animations and Sounds. Saved in the template's settings tables; their defaults are BettingDefaults
- * (application.yaml's settings.defaults can change them). The theme, Reset Default Settings and whether the app is set
+ * what Refresh Odds fetches and the competitions switched off; and, declared (the template saves, draws and resets
+ * them): the Stake Bar, Animations, Sounds, Data Refresh, the bet windows, Live Odds and Commentary. Their defaults can
+ * be changed in application.yaml's settings.defaults. The theme, Reset Default Settings and whether the app is set
  * up are the template's.
  */
 @Service
 public class SettingsService {
 
-    /** The defaults (Medium usage; the user makes it higher or lower), as the template's SettingsDefaults. */
+    // ---------------------------------------------------------------- declared (the template saves, draws and resets them)
+
+    public static final AppSetting STAKE_BAR = AppSetting.onOff("stake-bar", "Stake Bar", true,
+            "Shows £ stake buttons in the top bar (on wide screens). Pick one to see what each bet would return.").order(10);
+    public static final AppSetting ANIMATIONS = AppSetting.onOff("match-animations", "Animations", true,
+            "The banners on a match page while it's being played: GOAL!, cards, penalties, kick-off, half time, full time "
+            + "and the note when a bet window's odds come in.").order(20);
+    public static final AppSetting SOUNDS = AppSetting.onOff("match-sounds", "Sounds", true,
+            "The crowd, the referee's whistle and the bet window chime on a match page. Your browser plays them once "
+            + "you've clicked on the page.").order(30);
+    /** Data Refresh: how often followed games are refreshed while they're on, in minutes; 0: Off. In Live Data. */
+    public static final AppSetting LIVE_REFRESH = AppSetting.choice("live-refresh", "Data Refresh", "2", null,
+            "1", "1'", "2", "2'", "5", "5'", "10", "10'", "0", "Off").placed();
+    /** Bet Windows: which points of a followed game fetch the in-play odds (Live Odds). In Live Data. */
+    public static final AppSetting BET_WINDOWS = AppSetting.many("bet-windows", "Bet Windows", List.of("HT", "60", "80"), null,
+            "30", "30'", "HT", "HT", "60", "60'", "80", "80'").placed();
+    /** Live Odds: the bookmaker's in-play odds at each bet window of a followed game. In Live Data. */
+    public static final AppSetting LIVE_ODDS = AppSetting.onOff("live-odds", "Live Odds", true, null).placed();
+    /** Live Commentary: read at each Data Refresh (1 GOAL API call each time). In Live Data. */
+    public static final AppSetting LIVE_COMMENTARY = AppSetting.onOff("live-commentary", "Live Commentary", true, null).placed();
+    static final List<AppSetting> DECLARED = List.of(STAKE_BAR, ANIMATIONS, SOUNDS, LIVE_REFRESH, BET_WINDOWS, LIVE_ODDS, LIVE_COMMENTARY);
+
+    /** The declared settings, as beans for the template. */
+    @Configuration
+    public static class Declared {
+        @Bean AppSetting stakeBarSetting() { return STAKE_BAR; }
+        @Bean AppSetting animationsSetting() { return ANIMATIONS; }
+        @Bean AppSetting soundsSetting() { return SOUNDS; }
+        @Bean AppSetting liveRefreshSetting() { return LIVE_REFRESH; }
+        @Bean AppSetting betWindowsSetting() { return BET_WINDOWS; }
+        @Bean AppSetting liveOddsSetting() { return LIVE_ODDS; }
+        @Bean AppSetting liveCommentarySetting() { return LIVE_COMMENTARY; }
+    }
+
+    /** The rest's defaults, as the template's SettingsDefaults: Refresh Odds and the competitions. */
     @org.springframework.stereotype.Component
     public static class BettingDefaults implements SettingsDefaults {
         @Override
         public Map<String, String> values() {
-            Map<String, String> d = new LinkedHashMap<>();
-            d.put("live-refresh", "2");
-            d.put("live-odds", "on");
-            d.put("live-commentary", "on");
-            d.put("odds", "on");
-            d.put("refresh-scope", "off");
-            d.put("refresh-match-result", "on");
-            d.put("stake-bar", "on");
-            d.put("match-animations", "on");
-            d.put("match-sounds", "on");
-            return d;
+            return Map.of("odds", "on", "refresh-scope", "off", "refresh-match-result", "on");
         }
 
         @Override
         public Map<String, List<String>> lists() {
-            return Map.of("bet-windows", DEFAULT_BET_WINDOWS, "refresh-markets", List.of(), "competitions-off", List.of());
-        }
-
-        /** The bet windows count as picked once saved (none picked is a choice too). */
-        @Override
-        public void afterSaved(Settings settings) {
-            settings.save("bet-windows-picked", "on");
+            return Map.of("refresh-markets", List.of(), "competitions-off", List.of());
         }
     }
 
     private final Settings settings;
+    private final AppSettings app;
     private final ApiKeys keys;
     private final SetupState setup;
 
     @Autowired
-    public SettingsService(Settings settings, ApiKeys keys, SetupState setup) {
+    public SettingsService(Settings settings, AppSettings app, ApiKeys keys, SetupState setup) {
         this.settings = settings;
+        this.app = app;
         this.keys = keys;
         this.setup = setup;
     }
@@ -73,7 +97,8 @@ public class SettingsService {
      * settings.defaults, or null), its two API keys (not checked) and no storage step (set up = both keys saved).
      */
     public SettingsService(Store store, Environment env) {
-        this.settings = new Settings(store, List.of(new BettingDefaults()), env);
+        this.settings = new Settings(store, List.of(new BettingDefaults(), new AppSettings.Defaults(DECLARED)), env);
+        this.app = new AppSettings(settings, DECLARED);
         this.keys = new ApiKeys(settings, List.of(BettingApis.described("odds-api"), BettingApis.described("goal-api")));
         this.setup = null;
     }
@@ -81,6 +106,11 @@ public class SettingsService {
     /** For tests: the settings in this database, with the built-in defaults. */
     public static SettingsService on(Store store) {
         return new SettingsService(store, null);
+    }
+
+    /** The declared settings (AppSetting): read or set any by key. */
+    public AppSettings app() {
+        return app;
     }
 
     /** The template's settings (the theme, any setting by name). */
@@ -179,44 +209,52 @@ public class SettingsService {
         });
     }
 
-    // ---------------------------------------------------------------- Data Refresh
+    // ---------------------------------------------------------------- the declared ones, read (and set, for tests)
 
-    /** How often followed games are refreshed while they're on, in minutes; 0: Off (not refreshed at all). */
-    public static final List<Integer> LIVE_REFRESH = List.of(1, 2, 5, 10, 0);
-
-    /** The app's defaults (Medium usage; the user makes it higher or lower): every 2 minutes, bet windows HT, 60, 80. */
-    public static final int DEFAULT_LIVE_REFRESH = 2;
-    public static final List<String> DEFAULT_BET_WINDOWS = List.of("HT", "60", "80");
-
+    /** Data Refresh, in minutes (0: Off). */
     public int liveRefreshMinutes() {
-        try {
-            int m = Integer.parseInt(saved("live-refresh").orElse(defaultOf("live-refresh")));
-            return LIVE_REFRESH.contains(m) ? m : DEFAULT_LIVE_REFRESH;
-        } catch (NumberFormatException e) {
-            return DEFAULT_LIVE_REFRESH;
-        }
+        return Integer.parseInt(app.choice(LIVE_REFRESH.key()));
     }
 
     public void setLiveRefreshMinutes(int minutes) {
-        if (!LIVE_REFRESH.contains(minutes)) {
-            throw new IllegalArgumentException("Data Refresh is 1, 2, 5 or 10 minutes, or 0 for Off");
-        }
-        save("live-refresh", String.valueOf(minutes));
+        app.set(LIVE_REFRESH.key(), String.valueOf(minutes));
     }
 
-    // ---------------------------------------------------------------- Live Commentary
-
-    /**
-     * Live Commentary: a followed live game's commentary is read at each Data Refresh (1 GOAL API call
-     * each time); on unless switched off.
-     */
     public boolean liveCommentary() {
-        String v = saved("live-commentary").orElse(defaultOf("live-commentary"));
-        return !("off".equals(v) || "0".equals(v));
+        return app.isOn(LIVE_COMMENTARY.key());
     }
 
     public void setLiveCommentary(boolean on) {
-        saveOn("live-commentary", on);
+        app.set(LIVE_COMMENTARY.key(), String.valueOf(on));
+    }
+
+    public boolean liveOdds() {
+        return app.isOn(LIVE_ODDS.key());
+    }
+
+    public void setLiveOdds(boolean on) {
+        app.set(LIVE_ODDS.key(), String.valueOf(on));
+    }
+
+    /** The bet windows picked, in match order (30, HT, 60, 80). */
+    public List<String> betWindows() {
+        return app.many(BET_WINDOWS.key());
+    }
+
+    public void setBetWindows(List<String> windows) {
+        app.set(BET_WINDOWS.key(), String.join(",", windows));
+    }
+
+    public boolean stakeBar() {
+        return app.isOn(STAKE_BAR.key());
+    }
+
+    public boolean animations() {
+        return app.isOn(ANIMATIONS.key());
+    }
+
+    public boolean sounds() {
+        return app.isOn(SOUNDS.key());
     }
 
     // ---------------------------------------------------------------- Odds (the Bookmaker's Off)
@@ -230,15 +268,6 @@ public class SettingsService {
         saveOn("odds", on);
     }
 
-    /** Live Odds: the bookmaker's in-play odds at each timeline point of a followed game (on unless off). */
-    public boolean liveOdds() {
-        return isOn("live-odds");
-    }
-
-    public void setLiveOdds(boolean on) {
-        saveOn("live-odds", on);
-    }
-
     /**
      * Competitions: the configured ones (football.tournaments, as API sport keys) switched off in Settings. Saved as
      * the ones off, so a newly configured competition starts on.
@@ -249,62 +278,6 @@ public class SettingsService {
 
     public void setCompetitionsOff(List<String> off) {
         saveValues("competitions-off", off);
-    }
-
-    /** The bet windows there are, in match order. */
-    public static final List<String> BET_WINDOWS = List.of("30", "HT", "60", "80");
-
-    /** Bet Windows: which of them fetch the in-play odds (Live Odds); HT, 60 and 80 until picked. */
-    public List<String> betWindows() {
-        if (saved("bet-windows-picked").isEmpty()) {
-            List<String> d = settings.defaultListOf("bet-windows");
-            return BET_WINDOWS.stream().filter(d::contains).toList();
-        }
-        List<String> picked = values("bet-windows");
-        return BET_WINDOWS.stream().filter(picked::contains).toList();
-    }
-
-    public void setBetWindows(List<String> windows) {
-        for (String w : windows) {
-            if (!BET_WINDOWS.contains(w)) {
-                throw new IllegalArgumentException("Bet windows are 30, HT, 60 and 80: not " + w);
-            }
-        }
-        settings.transaction(() -> {
-            saveValues("bet-windows", BET_WINDOWS.stream().filter(windows::contains).toList());
-            save("bet-windows-picked", "on");
-        });
-    }
-
-    // ---------------------------------------------------------------- top bar
-
-    /** Stake Bar: the £ stake buttons in the top bar (on unless switched off). */
-    public boolean stakeBar() {
-        return isOn("stake-bar");
-    }
-
-    public void setStakeBar(boolean on) {
-        saveOn("stake-bar", on);
-    }
-
-    // ---------------------------------------------------------------- match page alerts
-
-    /** Animations: the GOAL!, card, penalty, kick-off / HT / FT banners and the bet window note (on unless off). */
-    public boolean animations() {
-        return isOn("match-animations");
-    }
-
-    public void setAnimations(boolean on) {
-        saveOn("match-animations", on);
-    }
-
-    /** Sounds: the crowd, whistles and the bet window chime on the match page (on unless off). */
-    public boolean sounds() {
-        return isOn("match-sounds");
-    }
-
-    public void setSounds(boolean on) {
-        saveOn("match-sounds", on);
     }
 
     private void save(String name, String value) {

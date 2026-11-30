@@ -125,9 +125,9 @@ class SettingsServiceTest {
         settings.setRefreshOptions(true, "favs", List.of("btts"));
         settings.setOddsOn(false);
         settings.setTheme("blue");
-        settings.setStakeBar(false);
-        settings.setAnimations(false);
-        settings.setSounds(false);
+        settings.app().set("stake-bar", "false");
+        settings.app().set("match-animations", "false");
+        settings.app().set("match-sounds", "false");
         assertThat(settings.theme().key()).isEqualTo("blue");
         settings.resetToDefaults();
         assertThat(settings.theme().key()).as("Black again, straight away").isEqualTo("black");
@@ -201,9 +201,9 @@ class SettingsServiceTest {
     @Test
     void theStakeBarIsOnUntilSwitchedOff() {
         assertThat(settings.stakeBar()).isTrue();
-        settings.setStakeBar(false);
+        settings.app().set("stake-bar", "false");
         assertThat(SettingsService.on(store).stakeBar()).isFalse();
-        settings.setStakeBar(true);
+        settings.app().set("stake-bar", "true");
         assertThat(settings.stakeBar()).isTrue();
     }
 
@@ -211,11 +211,11 @@ class SettingsServiceTest {
     void matchAnimationsAndSoundsAreOnUntilSwitchedOffEachOnItsOwn() {
         assertThat(settings.animations()).isTrue();
         assertThat(settings.sounds()).isTrue();
-        settings.setSounds(false);
+        settings.app().set("match-sounds", "false");
         assertThat(SettingsService.on(store).sounds()).isFalse();
         assertThat(settings.animations()).isTrue();
-        settings.setAnimations(false);
-        settings.setSounds(true);
+        settings.app().set("match-animations", "false");
+        settings.app().set("match-sounds", "true");
         assertThat(settings.animations()).isFalse();
         assertThat(settings.sounds()).isTrue();
     }

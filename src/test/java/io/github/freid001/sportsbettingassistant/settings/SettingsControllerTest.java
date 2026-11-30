@@ -53,21 +53,30 @@ class SettingsControllerTest {
     @Test
     @SuppressWarnings("unchecked")
     void theAppsSettingsAreSavedAndGoInTheSettingsPagesAnswer() {
-        controller.stakeBar(false);
-        controller.animations(false);
-        controller.sounds(true);
-        controller.liveRefresh(5);
-        controller.liveCommentary(false);
-        controller.liveOdds(false);
+        // the declared ones: through the template's AppSettings (POST /api/settings/app/{key})
+        settings.app().change("stake-bar", "off");
+        settings.app().change("match-animations", "off");
+        settings.app().change("match-sounds", "on");
+        settings.app().change("live-refresh", "5");
+        settings.app().change("live-commentary", "off");
+        settings.app().change("live-odds", "off");
+        settings.app().change("bet-windows", "HT,30");
         controller.odds(false);
-        controller.betWindows("30,HT");
         controller.refresh("{\"matchResult\":true,\"scope\":\"favs\",\"markets\":[\"btts\"]}");
+        assertThat(settings.stakeBar()).isFalse();
+        assertThat(settings.animations()).isFalse();
+        assertThat(settings.sounds()).isTrue();
+        assertThat(settings.liveRefreshMinutes()).isEqualTo(5);
+        assertThat(settings.liveCommentary()).isFalse();
+        assertThat(settings.liveOdds()).isFalse();
+        assertThat(settings.betWindows()).containsExactly("30", "HT");
         Map<String, Object> out = new LinkedHashMap<>();
         new SettingsController.BettingValues(settings).addTo(out);
-        assertThat(out).containsEntry("stakeBar", false).containsEntry("animations", false).containsEntry("sounds", true)
-                .containsEntry("liveRefresh", 5).containsEntry("liveCommentary", false).containsEntry("liveOdds", false)
-                .containsEntry("odds", false).containsEntry("betWindows", List.of("30", "HT"));
+        assertThat(out).containsEntry("odds", false);
         assertThat((Map<String, Object>) out.get("refresh")).containsEntry("scope", "favs").containsEntry("markets", List.of("btts"));
+        settings.app().addTo(out);
+        assertThat((List<Map<String, Object>>) out.get("appSettings")).extracting(m -> m.get("key"))
+                .containsExactly("stake-bar", "match-animations", "match-sounds", "live-refresh", "bet-windows", "live-odds", "live-commentary");
     }
 
     @Test

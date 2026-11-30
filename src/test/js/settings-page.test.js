@@ -5,8 +5,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load, settle } = require('./load-scripts');
 
-const HTML = '<span id="navStake"></span><div id="apisCard"></div>' +
-  '<div id="stakeBar"></div><div id="animations"></div><div id="sounds"></div><div id="alertTests"></div>';
+const HTML = '<span id="navStake"></span><div id="apisCard"></div><div id="alertTests"></div>';
+/** GET /api/settings' declared settings (the template's AppSettings), as values. */
+const APP = v => Object.keys(v).map(key => ({ key, value: v[key] }));
+const LIVE = { 'live-refresh': '5', 'live-commentary': true, 'live-odds': true, 'bet-windows': ['HT', '60'] };
 
 function page(routes) {
   let onLoad = null;
@@ -15,10 +17,11 @@ function page(routes) {
     before: win => {
       win.Settings = { keys: { 'odds-api': { name: 'odds-api', label: 'The Odds API' }, 'goal-api': { name: 'goal-api', label: 'GOAL API' } },
         keyValid: {}, onLoad: fn => { onLoad = fn; }, showInfo: k => shown.push(k.name),
-        onOff: (id, on) => { win.document.getElementById(id).textContent = on ? 'On' : 'Off'; } };
+        lockSetting: (key, locked, shown) => { win.locks[key] = locked ? shown : 'unlocked'; } };
+      win.locks = {};
     },
     routes: Object.assign({
-      '/api/settings': { odds: true, liveRefresh: 5, liveCommentary: true, liveOdds: true, betWindows: ['HT', '60'],
+      '/api/settings': { odds: true, appSettings: APP(LIVE),
         refresh: { saved: true, matchResult: true, scope: 'favs', markets: [] } },
       '/api/odds/cache/quota': { ok: true, remaining: '350', used: '150' },
       '/api/football/live': { usage: { limit: '1000', remaining: '900' }, tracked: [], fixtures: [] },
@@ -43,9 +46,11 @@ test('the APIs card is the kit\'s: API Keys, Odds Data and Live Data tabs; the k
   assert.deepEqual(card.querySelectorAll('.card-header .nav-link').map(t => t.textContent), ['API Keys', 'Odds Data', 'Live Data']);
   assert.equal($(w, 'keys').getAttribute('data-info'), 'app', 'so the template leaves the ⓘ off the key rows');
   assert.ok($(w, 'refreshBox') && $(w, 'liveUsage'));
-  // Live Data: the kit's rows, each with its toggle and note
+  // Live Data: the kit's rows, each with the spot for its declared setting (the template draws it) and a note
   assert.deepEqual($(w, 'liveData').querySelectorAll('.ui-rows tr').map(r => r.children[0].textContent),
     ['Data Refresh', 'Bet Windows', 'Live Odds', 'Live Commentary']);
+  ['live-refresh', 'bet-windows', 'live-odds', 'live-commentary'].forEach(k => assert.ok($(w, 'setting-' + k), k));
+  w.settingsLoaded({ odds: true, appSettings: APP(LIVE) });
   assert.match($(w, 'liveRefreshNote').textContent, /every 5 minutes · 2 calls per refresh/);
 });
 
@@ -69,12 +74,29 @@ test('the usage boxes (UI.usage): name, ⓘ, Low / Medium / High Usage, what eac
   assert.deepEqual(w.shownInfo, ['goal-api'], 'its ⓘ: the template\'s pop-up for that key');
 });
 
-test('Stake Bar, Animations and Sounds use the template\'s On | Off; Try them are the kit\'s buttons', async () => {
+test('the declared settings: a change takes effect straight away; Data Refresh off locks Live Data (shown Off / none)', async () => {
   const w = page();
   await settle();
-  w.settingsLoaded({ stakeBar: false, animations: true, sounds: true });
-  assert.equal($(w, 'stakeBar').textContent, 'Off');
-  assert.equal($(w, 'animations').textContent, 'On');
+  w.settingsLoaded({ odds: true, appSettings: APP(Object.assign({ 'stake-bar': true }, LIVE)) });
+  assert.deepEqual(JSON.parse(JSON.stringify(w.locks)), { 'live-commentary': 'unlocked', 'live-odds': 'unlocked', 'bet-windows': 'unlocked' });
+  const changed = (key, value) => { const e = new w.Event('settings:changed'); e.detail = { key, value }; w.document.dispatchEvent(e); };
+  changed('stake-bar', false);
+  assert.ok($(w, 'navStake').classList.contains('d-none'), 'the Stake Bar hidden');
+  changed('match-sounds', false);
+  assert.equal(w.MATCH_ALERTS.sounds, false);
+  changed('live-refresh', '0');
+  assert.deepEqual(JSON.parse(JSON.stringify(w.locks)), { 'live-commentary': false, 'live-odds': false, 'bet-windows': [] });
+  assert.match($(w, 'liveRefreshNote').textContent, /No live scores/);
+  assert.match($(w, 'betWindowsNote').textContent, /while data refresh is off/);
+  changed('live-refresh', '2');
+  changed('live-odds', false);
+  assert.deepEqual(JSON.parse(JSON.stringify(w.locks)), { 'live-commentary': 'unlocked', 'live-odds': 'unlocked', 'bet-windows': [] }, 'live odds off: no bet windows');
+  assert.match($(w, 'betWindowsNote').textContent, /while live odds are off/);
+});
+
+test('Try them are the kit\'s buttons', async () => {
+  const w = page();
+  await settle();
   const tries = $(w, 'alertTests').querySelectorAll('button');
   assert.ok(tries.length >= 9);
   assert.ok(tries.every(b => b.classList.contains('btn-outline-theme') && b.classList.contains('btn-sm')));
