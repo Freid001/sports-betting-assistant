@@ -638,7 +638,7 @@ test('Setup: the guidance on each step is in a blue info block', () => {
   // the first step: a welcome (what the app is, the three steps, a link to the README)
   assert.match(html, /<div class="fw-semibold mb-1">Welcome!<\/div>/);
   // one paragraph (what it is, it runs locally, change later in Settings), then Read more on GitHub on its own line
-  assert.match(html, /<div class="mb-2">Sports Betting Assistant uses team stats to make predictions and spot bookmaker odds\s+that look like good value\. It runs locally on your computer, so there are a few things to set up\s+before you can get started\. These can be changed later in Settings\.<\/div>/);
+  assert.match(html, /<div class="mb-3">Sports Betting Assistant uses team stats to make predictions and spot bookmaker odds\s+that look like good value\. It runs locally on your computer, so there are a few things to set up\s+before you can get started\. These can be changed later in Settings\.<\/div>/);
   assert.match(html, /class="alert-link">Read more on GitHub<\/a><\/div>/);
   assert.doesNotMatch(html, /never places bets/);
   assert.doesNotMatch(html, /<span class="fw-semibold">Storage<\/span>: where your data is kept/);   // no list of the steps
@@ -709,5 +709,6 @@ test('Setup: the API Keys block puts what to do (Click ⓘ ...) on its own line'
 
 test('Setup: a space above Click ⓘ in the API Keys block', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'setup.html'), 'utf8');
-  assert.match(html, /<div class="mb-2">The app uses/);
+  assert.match(html, /<div class="mb-3">The app uses/);
+  assert.match(html, /<div class="mb-3">Sports Betting Assistant uses team stats/);   // and above Read more on GitHub
 });
