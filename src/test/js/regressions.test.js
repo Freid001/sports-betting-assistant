@@ -645,7 +645,7 @@ test('Setup: the guidance on each step is in a blue info block', () => {
   assert.match(html, /href="https:\/\/github\.com\/Freid001\/sports-betting-assistant#readme"/);
   // step 3: a title and a few words, like the other steps' blocks
   assert.match(html, /<div class="fw-semibold mb-1">Which API keys does the app need\?<\/div>/);
-  assert.match(html, /The app uses The Odds API for bookmaker odds and GOAL API for team stats and live scores\./);
+  assert.match(html, /The app uses The Odds API for bookmaker odds and GOAL API for team stats and live\s+scores\./);
   assert.doesNotMatch(html, /<p class="text-muted mb-2">/);
 });
 
