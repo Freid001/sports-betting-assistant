@@ -636,7 +636,8 @@ test('Setup: the guidance on each step is in a blue info block', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'setup.html'), 'utf8');
   // the first step: a welcome (what the app is, the three steps, a link to the README)
   assert.match(html, /<div class="fw-semibold mb-1">Welcome!<\/div>/);
-  assert.match(html, /It runs locally on your computer, so there are a few things to set up/);
+  assert.match(html, /It runs locally on your computer, so there are a few things to set up before you get\s+started\. You can change any of this later in Settings\./);
+  assert.match(html, /Find out more about this project on\s+<a href="https:\/\/github\.com\/Freid001\/sports-betting-assistant#readme"/);
   assert.match(html, /finds value bets by comparing bookmakers' odds with its own\s+predictions\./);
   assert.doesNotMatch(html, /never places bets/);
   assert.doesNotMatch(html, /<span class="fw-semibold">Storage<\/span>: where your data is kept/);   // no list of the steps
