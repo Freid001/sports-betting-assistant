@@ -102,6 +102,31 @@ class StorageServiceTest {
     }
 
     @Test
+    void theStorageEndpointsAnswerThePlacesTheFoldersAndANewFolder() throws Exception {
+        SettingsController c = new SettingsController(new SettingsService(store, tmp.resolve("no.env")), null, null);
+        c.setStorage(storage);
+        assertThat(c.storagePlaces().getBody()).contains("\"name\":\"Documents\"");
+        java.nio.file.Path dir = tmp.resolve("ep");
+        java.nio.file.Files.createDirectories(dir.resolve("Sub"));
+        assertThat(c.storageFolders(dir.toString()).getBody()).contains("\"folders\":[\"Sub\"]");
+        assertThat(c.newStorageFolder(dir.toString(), "New").getBody()).contains("New");
+        assertThat(java.nio.file.Files.isDirectory(dir.resolve("New"))).isTrue();
+        // a new install: an existing database picked is opened now (no restart)
+        java.nio.file.Path old = tmp.resolve("ep/existing.db");
+        try (Store before = new Store(old)) {
+            new SettingsService(before, tmp.resolve("no.env")).setTheme("purple");
+        }
+        try (Store memory = new Store((java.nio.file.Path) null)) {
+            SettingsService ss = new SettingsService(memory, tmp.resolve("no.env"));
+            SettingsController c2 = new SettingsController(ss, null, null);
+            c2.setStorage(new StorageService(memory, location));
+            assertThat(c2.moveStorage("{\"path\":\"" + old.toString().replace("\\", "\\\\") + "\"}").getBody())
+                    .contains("\"opened\":true");
+            assertThat(ss.theme().key()).as("read from the database opened").isEqualTo("purple");
+        }
+    }
+
+    @Test
     void nothingIsChosenAtFirstSoTheAppIsNotSetUp() {
         Map<String, Object> st = storage.status();
         assertThat(st.get("file")).isEqualTo(tmp.resolve("test.db").toAbsolutePath().normalize().toString());
