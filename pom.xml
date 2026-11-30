@@ -1,113 +1,36 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
   xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
-  <groupId>io.github.freid001</groupId>
+  <!--
+    Built on the Java Local App Template: its parent POM brings the template (Setup, Settings, Storage, API keys,
+    themes, the UI kit, the desktop start), Spring Boot, Thymeleaf and SQLite, and builds the app:
+      mvn package               target/Sports Betting Assistant.jar (double-click it to run)
+      mvn package -Pwindows     target/dist/Sports Betting Assistant/Sports Betting Assistant.exe: a folder to zip and
+                                hand over; it has its own Java, so nothing to install first
+      mvn package -Pinstaller   target/dist/Sports Betting Assistant-1.0.0.msi: installs with a desktop shortcut and a
+                                Start menu entry (needs the WiX Toolset on the PATH: wixtoolset.org)
+    The template's folder (C:\Users\firei\Projects\java-local-app-template): "mvn install" there first puts it (and
+    this parent) in ~/.m2. The icon: packaging/icon.ico.
+  -->
+  <parent>
+    <groupId>io.github.freid001</groupId>
+    <artifactId>java-local-app-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <relativePath />
+  </parent>
   <artifactId>sports-betting-assistant</artifactId>
   <version>0.0.1-SNAPSHOT</version>
   <name>Sports Betting Assistant</name>
+  <description>Betting research: odds, stats and live matches</description>
   <packaging>jar</packaging>
   <properties>
-    <java.version>25</java.version>
     <!-- the Windows program's version (-Pwindows / -Pinstaller): numbers only, e.g. 1.0.0 -->
     <app.version>1.0.0</app.version>
-    <maven.compiler.release>25</maven.compiler.release>
-    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <spring.boot.version>4.0.0</spring.boot.version>
+    <!-- the installer's id: a newer installer replaces the old version (keep it the same) -->
+    <app.upgradeUuid>7c0e6477-f434-41c8-accb-f6734858ddb1</app.upgradeUuid>
   </properties>
-  <dependencies>
-    <!-- The Java Local App Template (Setup, Settings, Storage, API keys, themes, the UI kit, the desktop start):
-         C:\Users\firei\Projects\java-local-app-template; "mvn install" there first puts it in ~/.m2 -->
-    <dependency>
-      <groupId>io.github.freid001</groupId>
-      <artifactId>java-local-app-template</artifactId>
-      <version>0.1.0-SNAPSHOT</version>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-web</artifactId>
-      <version>${spring.boot.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-thymeleaf</artifactId>
-      <version>${spring.boot.version}</version>
-    </dependency>
-    <!-- SQLite: everything the app saves lives in one file (data/sports-betting-assistant.db). -->
-    <dependency>
-      <groupId>org.xerial</groupId>
-      <artifactId>sqlite-jdbc</artifactId>
-      <version>3.50.3.0</version>
-    </dependency>
-    <!-- Dev only: restarts the app when compiled classes change, turns off template caching. -->
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-devtools</artifactId>
-      <version>${spring.boot.version}</version>
-      <scope>runtime</scope>
-      <optional>true</optional>
-    </dependency>
-    <!-- Tests only (mvn test): JUnit 5, AssertJ, Spring test helpers. -->
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-test</artifactId>
-      <version>${spring.boot.version}</version>
-      <scope>test</scope>
-    </dependency>
-  </dependencies>
   <build>
-    <pluginManagement>
-      <plugins>
-        <!-- -Pwindows / -Pinstaller: the program, with its icon and its own Java -->
-        <plugin>
-          <groupId>org.panteleyev</groupId>
-          <artifactId>jpackage-maven-plugin</artifactId>
-          <version>1.6.6</version>
-          <configuration>
-            <type>${jpackage.type}</type>
-            <name>${project.build.finalName}</name>
-            <appVersion>${app.version}</appVersion>
-            <vendor>Sports Betting Assistant</vendor>
-            <description>Betting research: odds, stats and live matches</description>
-            <input>${project.build.directory}/jpackage-input</input>
-            <mainJar>${project.build.finalName}.jar</mainJar>
-            <icon>${project.basedir}/packaging/icon.ico</icon>
-            <destination>${project.build.directory}/dist</destination>
-            <removeDestination>true</removeDestination>
-            <javaOptions>
-              <javaOption>-Dsba.desktop=true</javaOption>
-            </javaOptions>
-          </configuration>
-          <executions>
-            <execution>
-              <id>jpackage</id>
-              <phase>package</phase>
-              <goals>
-                <goal>jpackage</goal>
-              </goals>
-            </execution>
-          </executions>
-        </plugin>
-      </plugins>
-    </pluginManagement>
-    <!-- target/Sports Betting Assistant.jar: double-click it to run the app as a desktop program
-         (mvn package -Pwindows also makes a .exe with the icon from it, see the profiles at the end) -->
-    <finalName>Sports Betting Assistant</finalName>
     <plugins>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-compiler-plugin</artifactId>
-        <version>3.13.0</version>
-        <configuration>
-          <release>${maven.compiler.release}</release>
-          <parameters>true</parameters>
-        </configuration>
-      </plugin>
-      <!-- Runs the unit tests (mvn test). -->
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-surefire-plugin</artifactId>
-        <version>3.5.2</version>
-      </plugin>
       <!-- Test coverage: mvn test writes a report to target/site/jacoco/index.html -->
       <plugin>
         <groupId>org.jacoco</groupId>
@@ -117,8 +40,6 @@
           <excludes>
             <!-- Only starts the app; nothing to test. -->
             <exclude>io/github/freid001/sportsbettingassistant/SportsBettingAssistantApplication.class</exclude>
-            <!-- The desktop start (browser, icon by the clock): needs a screen, tried by hand. -->
-            <!-- (the desktop start is the template's now) -->
           </excludes>
         </configuration>
         <executions>
@@ -136,86 +57,6 @@
           </execution>
         </executions>
       </plugin>
-      <plugin>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-maven-plugin</artifactId>
-        <version>${spring.boot.version}</version>
-        <configuration>
-          <!-- mvn spring-boot:run serves templates/JS/CSS straight from src/main/resources,
-               so edits show on browser refresh without a restart. -->
-          <addResources>true</addResources>
-        </configuration>
-        <executions>
-          <execution>
-            <goals>
-              <goal>repackage</goal>
-            </goals>
-          </execution>
-        </executions>
-      </plugin>
     </plugins>
   </build>
-
-  <!--
-    The Windows program, made from the jar by jpackage (part of the JDK; it bundles its own Java, so no Java is needed
-    to run it). It opens the browser at the app and puts an icon by the clock (see DesktopMode).
-      mvn package -Pwindows     target/dist/Sports Betting Assistant/Sports Betting Assistant.exe (copy the whole folder)
-      mvn package -Pinstaller   target/dist/Sports Betting Assistant-1.0.0.msi: an installer that adds a desktop
-                                shortcut and a Start menu entry, for your user only (no admin). Needs the WiX Toolset
-                                on the PATH (wixtoolset.org).
-    jpackage only makes programs for the system it runs on, so build these on Windows.
-  -->
-  <profiles>
-    <profile>
-      <id>windows</id>
-      <properties>
-        <jpackage.type>APP_IMAGE</jpackage.type>
-      </properties>
-      <build>
-        <plugins>
-          <!-- the app's jar goes in target/jpackage-input, where jpackage takes it from -->
-          <plugin>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-maven-plugin</artifactId>
-            <configuration>
-              <outputDirectory>${project.build.directory}/jpackage-input</outputDirectory>
-            </configuration>
-          </plugin>
-          <plugin>
-            <groupId>org.panteleyev</groupId>
-            <artifactId>jpackage-maven-plugin</artifactId>
-          </plugin>
-        </plugins>
-      </build>
-    </profile>
-    <profile>
-      <id>installer</id>
-      <properties>
-        <jpackage.type>MSI</jpackage.type>
-      </properties>
-      <build>
-        <plugins>
-          <plugin>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-maven-plugin</artifactId>
-            <configuration>
-              <outputDirectory>${project.build.directory}/jpackage-input</outputDirectory>
-            </configuration>
-          </plugin>
-          <plugin>
-            <groupId>org.panteleyev</groupId>
-            <artifactId>jpackage-maven-plugin</artifactId>
-            <!-- a desktop shortcut and a Start menu entry, installed for the user (no admin); a newer installer
-                 replaces the old version (same upgrade id) -->
-            <configuration>
-              <winShortcut>true</winShortcut>
-              <winMenu>true</winMenu>
-              <winPerUserInstall>true</winPerUserInstall>
-              <winUpgradeUuid>7c0e6477-f434-41c8-accb-f6734858ddb1</winUpgradeUuid>
-            </configuration>
-          </plugin>
-        </plugins>
-      </build>
-    </profile>
-  </profiles>
 </project>
