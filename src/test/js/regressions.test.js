@@ -321,7 +321,7 @@ test('Settings: GOAL API has Refresh Matches\' four parts as rows (teams, squads
   });
   assert.doesNotMatch(js, /'Per matches refresh'/);
   const src = js.slice(js.indexOf('function matchesRefreshText'), js.indexOf('/** The Match Result tile'));
-  const text = new Function(src + '; return matchesRefreshText;')();
+  const text = new Function('var window = {};' + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'ui.js'), 'utf8') + 'var UI = window.UI;' + src + '; return matchesRefreshText;')();
   assert.deepStrictEqual(text({ competitions: 6, squads: 10, players: 2, statsCalls: 3 }),
     [['6 calls', ''], ['12 calls', ''], ['6 calls', ''], ['3 calls', '']]);
   // the most it can be: the number first, "(max)" after (not "up to ...")
@@ -439,7 +439,7 @@ test('Settings: the API ⓘ pop-up shows the key\'s state in one line: green val
 
 test('Settings: the API ⓘ pop-up\'s Used for and Plans are boxes side by side, like the refresh pop-ups', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /el\('div', 'border rounded px-2 py-1 h-100 small api-info-box'\)/);
+  assert.match(js, /col\.appendChild\(UI\.box\(title, items, link\)\)/);   // the UI kit's box
   assert.match(js, /box\('Used for', info\.uses\);\s*box\('Plans', info\.plans, more\);/);
 });
 
@@ -456,13 +456,11 @@ test('Settings: Clear Data, Delete Local Storage and Reset Default Settings note
   // Clear Data makes no backup copy now
   assert.doesNotMatch(js, /backup/i);
   assert.match(js, /actionRow\(del, \['Deletes everything, including your API keys', \['This can\\'t be undone!', true\]\], 'alert alert-danger px-3 py-2',\s*'Delete your local storage'\)/);
-  assert.match(js, /Array\.isArray\(t\) \? el\('li', 'fw-semibold', t\[0\]\)/);   // the bold one
-  assert.match(js, /if \(Array\.isArray\(note\)\)/);
+  assert.match(js, /UI\.block\(cls\.indexOf\('danger'\) >= 0 \? 'danger' : 'info', title, note, button\)/);   // the UI kit's block (bold bullets: ui.test.js)
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
   assert.match(html, /<li>Puts every setting back to the defaults<\/li>/);
   // each block has a title
   assert.match(html, /<div class="fw-semibold mb-1">Reset your settings<\/div>/);
-  assert.match(js, /if \(title\) box\.appendChild\(el\('div', 'fw-semibold mb-1', title\)\)/);
 });
 
 test('Settings: Storage\'s second tab is Cloud Backup', () => {
@@ -553,7 +551,7 @@ test('Settings: Storage\'s first row is System Registry: its key in a fixed box 
 
 test('Settings: the Clear Data, Delete Local Storage and Reset Default Settings buttons sit inside their blocks', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /button\.classList\.add\('mt-2'\);\s*box\.appendChild\(button\);/);
+  assert.match(js, /UI\.block\(.*, title, note, button\)/);   // the button goes inside (ui.test.js)
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
   assert.match(html, />Reset Default Settings<\/button><\/div>\s*<\/div>/);
 });
@@ -694,7 +692,7 @@ test('Choose a Folder: clicking an existing .db file uses it straight away (noth
 
 test('Storage choices: a place with a database already there gets a green Existing data found badge', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /if \(hasData\) head\.appendChild\(el\('span', 'badge text-bg-success ms-2 fw-normal', 'Existing data found: it will be used'\)\)/);
+  assert.match(js, /hasData \? 'Existing data found: it will be used' : null/);   // UI.choice's green badge (ui.test.js)
   assert.doesNotMatch(js, /has data: carries on with it/);
 });
 

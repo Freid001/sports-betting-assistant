@@ -27,6 +27,8 @@
     </script>
     <!-- the app's own styles (on top of Bootstrap): static/css/app.css -->
     <link rel="stylesheet" href="/css/app.css">
+    <!-- the UI kit (blocks, boxes, toggles...): static/js/ui.js -->
+    <script src="/js/ui.js"></script>
     <!-- Stake Bar switched off in Settings: no stake is used (odds show as fractions) -->
     <script th:inline="javascript">window.STAKE_BAR = /*[[${stakeBar != false}]]*/ true;</script>
     <!-- Animations and Sounds (Settings): the match page's GOAL!, card and whistle alerts -->

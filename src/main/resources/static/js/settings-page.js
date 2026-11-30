@@ -47,15 +47,9 @@
     body.replaceChildren();
     // a box each (Used for, Plans), side by side like the Refresh Matches / Refresh Odds pop-ups' boxes
     var grid = el('div', 'row g-2');
-    function box(title, items, link) {
+    function box(title, items, link) {   // a box each (the UI kit's), side by side
       var col = el('div', 'col-md-6');
-      var d = el('div', 'border rounded px-2 py-1 h-100 small api-info-box');
-      d.appendChild(el('div', 'fw-semibold text-body', title));
-      var ul = el('ul', 'mb-1 ps-3 text-muted');
-      items.forEach(function (t) { ul.appendChild(el('li', null, t)); });
-      if (link) { var li = el('li'); li.appendChild(link); ul.appendChild(li); }
-      d.appendChild(ul);
-      col.appendChild(d);
+      col.appendChild(UI.box(title, items, link));
       grid.appendChild(col);
     }
     // the key's state, one line: green ✓ valid, red ✗ invalid, blue: none saved yet
@@ -327,20 +321,8 @@
       if (!offered[book]) book = Object.keys(offered)[0] || book;
       var box = $('refreshBox');
 
-      /** A row of theme-coloured toggle buttons. */
-      function toggle(name, options, current, onPick) {
-        var group = el('div', 'btn-group btn-group-sm');
-        group.setAttribute('role', 'group');
-        options.forEach(function (o) {
-          var input = el('input', 'btn-check');
-          input.type = 'radio'; input.name = name; input.id = name + '-' + o[0]; input.checked = o[0] === current;
-          input.addEventListener('change', function () { onPick(o[0]); });
-          var label = el('label', 'btn btn-outline-theme', o[1]);
-          label.htmlFor = input.id;
-          group.append(input, label);
-        });
-        return group;
-      }
+      /** A row of theme-coloured toggle buttons (the UI kit's). */
+      var toggle = UI.toggle;
       /** A tick box as a small bordered tile: name, a line on what it is, and a note (cost, or not offered). */
       function tick(id, text, about, checked) {
         var tile = el('label', 'd-flex gap-2 border rounded px-2 py-1 h-100');
@@ -378,7 +360,7 @@
         // in-play, Alternate Goals also asks for the main goal line (bookmakers often drop the other lines): 1 more
         var mainLine = ticked.some(function (x) { return x.key === 'alternate_totals'; }) ? 1 : 0;
         var perWindow = (result.cb.checked ? 1 : 0) + ticked.length + mainLine;
-        var pl = function (x) { return x + ' credit' + (x === 1 ? '' : 's'); };
+        var pl = function (x) { return UI.plural(x, 'credit'); };
         var windows = (window.BET_WINDOWS || ['HT', '60', '80']).length;   // (the app's default)
         // the in-play cost (per bet window, per match) is in the Live Data card's footer; here only Refresh Odds
         costCell.replaceChildren();
@@ -591,7 +573,7 @@
    */
   function matchesRefreshText(est) {
     if (!est || est.statsCalls === undefined) return null;
-    var pl = function (n) { return n + ' call' + (n === 1 ? '' : 's'); };
+    var pl = function (n) { return UI.plural(n, 'call'); };
     var squads = (est.squads || 0) + (est.players || 0), results = est.statsCalls;
     // [count, " (max)" where it's the most it can be]: the row reads number first, the note after its name
     return [[pl(est.competitions), ''],
@@ -645,7 +627,7 @@
       d.appendChild(used);
       return col;
     }
-    var pl = function (n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); };
+    var pl = UI.plural;
     // ["11 more matches today", "About 20 followed matches a day at these settings"]
     var many = function (perMatchCost, allowance, per, now, perLeft) {
       if (!perMatchCost || !allowance || !now) return null;
@@ -1037,19 +1019,8 @@
         otherShown();
       });
     }
-    function placeChoice(value, title, note, checked, hasData) {
-      var lab = el('label', 'd-flex gap-2 border rounded px-2 py-1 mb-1');
-      lab.style.cursor = 'pointer';
-      var r = el('input', 'form-check-input mt-1 flex-shrink-0');
-      r.type = 'radio'; r.name = 'storagePlace'; r.value = value; r.checked = checked;
-      r.addEventListener('change', otherShown);
-      var words = el('div');
-      var head = el('div', 'fw-semibold', title);
-      // a database already there: said plainly (a green badge), as it's used as it is
-      if (hasData) head.appendChild(el('span', 'badge text-bg-success ms-2 fw-normal', 'Existing data found: it will be used'));
-      words.append(head, el('div', 'text-muted small font-monospace text-break', note));
-      lab.append(r, words);
-      return lab;
+    function placeChoice(value, title, note, checked, hasData) {   // the UI kit's choice; existing data: a green badge
+      return UI.choice('storagePlace', value, title, note, checked, hasData ? 'Existing data found: it will be used' : null, otherShown);
     }
     // the Database box (and Browse…) only with Somewhere else… picked
     function otherShown() {
@@ -1145,21 +1116,8 @@
       var r = el('tr');
       var td = el('td', 'pt-2 px-0');   // the whole width (no empty name column on its left)
       td.setAttribute('colspan', '3');
-      // what it does (a class for it: e.g. a red block), then the button
-      // a block (normal size); a list of points shows as bullets
-      var box = el('div', cls ? cls + ' mb-2' : 'small mb-1 text-muted');
-      if (title) box.appendChild(el('div', 'fw-semibold mb-1', title));   // the block's title, like the pop-ups'
-      if (Array.isArray(note)) {
-        var ul = el('ul', 'mb-0 ps-3');
-        // a point is its text, or [text, true] for a bold one
-        note.forEach(function (t) { ul.appendChild(Array.isArray(t) ? el('li', 'fw-semibold', t[0]) : el('li', null, t)); });
-        box.appendChild(ul);
-      } else {
-        box.appendChild(document.createTextNode(note));
-      }
-      // the button inside the block, under its points
-      button.classList.add('mt-2');
-      box.appendChild(button);
+      // what it does, in its coloured block, with the button inside (the UI kit's block)
+      var box = UI.block(cls.indexOf('danger') >= 0 ? 'danger' : 'info', title, note, button);
       if (footRow) {   // (Settings: the footer)
         box.classList.remove('mb-2');
         box.classList.add('mb-0', 'h-100');
