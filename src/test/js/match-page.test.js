@@ -165,7 +165,8 @@ test('Prediction: a settled call is coloured all through, percentages and player
   assert.deepEqual(names, ['Score', 'Goals', 'Cards'].filter(n => names.includes(n)), 'these, in this order (no card stats here: no Cards)');
   assert.ok(names.length >= 2);
   assert.ok(!$(w, 'predictionTabs').classList.contains('d-none'));
-  const shown = () => $(w, 'prediction').querySelectorAll('tbody').filter(b => !b.classList.contains('d-none')).map(b => b.getAttribute('data-group'));
+  // (each group the kit's table)
+  const shown = () => $(w, 'prediction').querySelectorAll('.ui-table').filter(b => !b.classList.contains('d-none')).map(b => b.getAttribute('data-group'));
   assert.deepEqual(shown(), ['Score'], 'one group at a time, Score first');
   tabs[1].click();
   assert.deepEqual(shown(), ['Goals']);
@@ -175,7 +176,7 @@ test('Prediction: a settled call is coloured all through, percentages and player
   // the 30' window's in-play lines sit in their group, not at the end; each group in its reading order
   const ORDER = ['HT Score', 'FT Score', 'Result', 'Goals', 'Both teams to score', 'Another goal', 'Next goal', 'Likely scorers',
     'Most fouls', 'Most cards', 'Another yellow card', 'Likely booked'];
-  const labels = $(w, 'prediction').querySelectorAll('tr')
+  const labels = $(w, 'prediction').querySelectorAll('tbody tr')   // (not the tables' headings)
     .map(tr => tr.children[0].childNodes[0].textContent).filter(l => ORDER.includes(l));
   assert.ok(labels.includes('Another goal'), 'the 30\' lines are there: ' + labels.join(', '));
   assert.deepEqual(labels, ORDER.filter(l => labels.includes(l)), 'in reading order');
@@ -364,13 +365,13 @@ test('Prediction at full time: every line is settled, green ✓ or red ✗ (resu
     .flatMap(v => v.querySelectorAll('div').length ? v.querySelectorAll('div') : [v])
     .filter(d => !/[✓✗]$/.test(d.textContent.trim()));
   assert.deepEqual(open.map(d => d.textContent), [], 'nothing left open at full time');
-  const marked = $(w, 'prediction').querySelectorAll('div').filter(d => /[✓✗]$/.test(d.textContent));
+  const marked = $(w, 'prediction').querySelectorAll('td div').filter(d => /[✓✗]$/.test(d.textContent));
   assert.ok(marked.length >= 8, 'the lines were there to check: ' + marked.length + ' ' + $(w, 'prediction').textContent);
   const text = $(w, 'prediction').textContent;
   assert.match(text, /Most fouls[^✓✗]*[✓✗]/, 'fouls settled');
   assert.match(text, /Most cards[^✓✗]*[✓✗]/, 'cards settled');
   // a wrong call is red, the players who didn't score or weren't booked too
-  const wrong = $(w, 'prediction').querySelectorAll('div').filter(d => /✗$/.test(d.textContent));
+  const wrong = $(w, 'prediction').querySelectorAll('td div').filter(d => /✗$/.test(d.textContent));
   assert.ok(wrong.length > 0 && wrong.every(d => d.classList.contains('text-danger')), 'red');
 });
 

@@ -169,74 +169,56 @@
   var STAKE_COLS = ['auto', '7.25rem', '5rem', '5.5rem', '6.75rem'];   // Recommended Bets: + Stake (left of Odds)
   function table(rows, title, players, withStake) {
     var typed = rows.some(function (x) { return x.type; });   // a merged table (Goalscorer, Half-Time)
-    var t = el('table', 'table table-sm align-middle mb-0 stats-table market-table');
-    if (!(typed && players)) {   // fixed widths so the columns line up from one market to the next
-      t.style.tableLayout = 'fixed';
-      var cg = el('colgroup');
-      (players ? PLAYER_COLS : typed ? TYPED_COLS : withStake ? STAKE_COLS : COLS).forEach(function (w) { var c = el('col'); if (w !== 'auto') c.style.width = w; cg.appendChild(c); });
-      t.appendChild(cg);
-    }
-    var head = el('tr');
+    var fixed = !(typed && players);   // fixed widths so the columns line up from one market to the next
+    var widths = (players ? PLAYER_COLS : typed ? TYPED_COLS : withStake ? STAKE_COLS : COLS).slice();
+    var w = function () { var x = fixed ? widths.shift() : null; return x === 'auto' ? null : x; };
+    var tip = function (node, text) {   // a dash or a reason, explained on hover
+      node.setAttribute('data-bs-toggle', 'tooltip'); node.setAttribute('data-bs-title', text); node.style.cursor = 'help';
+      return node;
+    };
+    var dash = function () { return el('span', 'text-muted', '–'); };
     // The market's name is the first heading (e.g. "Match Result  Odds  Chance  Verdict")
-    var heads = [title || ''].concat(typed ? ['Type'] : [], players ? ['Team', 'Pos'] : [], withStake ? ['Suggested Stake'] : [],
-                                     ['Odds', 'Chance', 'Verdict']);
-    var badgeFrom = heads.indexOf(withStake ? 'Suggested Stake' : 'Odds');
-    heads.forEach(function (h, i) {
-      var th = el('th', i === 0 ? null : 'text-nowrap' + (i >= badgeFrom ? ' text-center' : ''), h);
-      if (h === 'Suggested Stake') th.title = 'The stake the Betting Framework suggests for it: not a bet placed';
-      head.appendChild(th);
-    });
-    var thead = el('thead'); thead.appendChild(head); t.appendChild(thead);
-    var tb = el('tbody');
-    rows.forEach(function (x) {
-      var tr = el('tr');
-      if (players) {
-        var info = scorerInfo(x.label) || {};
-        tr.appendChild(playerCell(info.name || x.label));
-        if (typed) tr.appendChild(el('td', 'text-nowrap', x.type));   // First or Anytime
-        tr.appendChild(el('td', 'text-muted text-truncate', info.team ? shortTeam(info.team) : '–'));   // e.g. "Ipswich Town"
-        var pos = el('td', 'text-muted', info.position ? POS_SHORT[info.position] || info.position : '–');
-        if (info.position) pos.title = info.position;
-        tr.appendChild(pos);
-      } else {
-        tr.appendChild(el('td', null, x.label));
-        if (typed) tr.appendChild(el('td', 'text-nowrap', x.type));   // e.g. HT, FT or HT & FT
-      }
-      if (withStake) {   // the Betting Framework's stake for it (the same as the Bets page), the reason on hover
-        var st = x.r ? ValueCheck.stakeFor({ verdict: x.r.verdict, confidence: confidenceName, chance: x.r.ours,
-                                              player: String(x.key || '').indexOf('player_') === 0 }) : null;
-        var sc = el('td', 'text-center fw-semibold', st ? '£' + st.amount : '–');
-        if (st) { sc.title = st.why; sc.style.cursor = 'help'; }
-        tr.appendChild(sc);
-      }
-      // Odds: coloured by the bookmaker's own chance (margin removed). On hover the price's raw chance and the same
-      // without the bookmaker's margin, e.g. "10/3 · 23.1% (21.7% without margin)". Our chance is on the Chance label.
-      if (!x.o.price) {
-        // no odds for this point in the match: a dash, and no verdict
-        var ref = el('span', 'text-muted', '–');
-        if (x.hint) { ref.setAttribute('data-bs-toggle', 'tooltip'); ref.setAttribute('data-bs-title', x.hint); ref.style.cursor = 'help'; }
-        var none = el('td', 'text-center'); none.appendChild(ref); tr.appendChild(none);
-        var ch = el('td', 'text-center'); ch.appendChild(x.chance == null ? el('span', 'text-muted', '–') : tagBadge(x.chance)); tr.appendChild(ch);
-        var why = el('span', 'text-muted', '–');
-        why.setAttribute('data-bs-toggle', 'tooltip');
-        why.setAttribute('data-bs-title', 'No verdict without odds for this point in the match.');
-        why.style.cursor = 'help';
-        var vd = el('td', 'text-center'); vd.appendChild(why); tr.appendChild(vd);
-        tb.appendChild(tr);
-        return;
-      }
-      var bookChance = x.r ? x.r.fair : x.chance;
-      var oddsBadge = F.oddsBadge(x.o.price, bookChance);   // hover: "10/3 · 23.1% (21.7% no margin)", as everywhere
-      var odds = el('td'); odds.appendChild(oddsBadge); tr.appendChild(odds);
-      var chance = el('td'); chance.appendChild(tagBadge(x.chance)); tr.appendChild(chance);
-      var verdict = el('td'); verdict.appendChild(verdictBadge(x.r)); tr.appendChild(verdict);
-      tb.appendChild(tr);
-    });
-    t.appendChild(tb);
-    if (!(typed && players)) return t;
-    var wrap = el('div', 'table-responsive');   // the merged table sizes itself; scrolls sideways if too narrow
-    wrap.appendChild(t);
-    return wrap;
+    var columns = [];
+    if (players) {
+      columns.push({ key: 'label', label: title || '', sort: false, width: w(),
+        render: function (v) { var info = scorerInfo(v) || {}; return playerCell(info.name || v).firstChild || v; } });
+      if (typed) columns.push({ key: 'type', label: 'Type', sort: false, cellClass: 'text-nowrap', width: w() });   // First or Anytime
+      columns.push({ key: 'team', label: 'Team', sort: false, cellClass: 'text-muted text-truncate', width: w(),
+        format: function (v, x) { var info = scorerInfo(x.label) || {}; return info.team ? shortTeam(info.team) : '–'; } });
+      columns.push({ key: 'pos', label: 'Pos', sort: false, cellClass: 'text-muted', width: w(),
+        format: function (v, x) { var p = (scorerInfo(x.label) || {}).position; return p ? POS_SHORT[p] || p : '–'; },
+        cellTitle: function (v, x) { return (scorerInfo(x.label) || {}).position || null; } });
+    } else {
+      columns.push({ key: 'label', label: title || '', sort: false, width: w() });
+      if (typed) columns.push({ key: 'type', label: 'Type', sort: false, cellClass: 'text-nowrap', width: w() });   // e.g. HT, FT or HT & FT
+    }
+    if (withStake) {   // the Betting Framework's stake for it (the same as the Bets page), the reason on hover
+      columns.push({ key: 'stake', label: 'Suggested Stake', align: 'center', sort: false, cellClass: 'fw-semibold text-nowrap', width: w(),
+        title: 'The stake the Betting Framework suggests for it: not a bet placed',
+        render: function (v, x) {
+          var st = x.r ? ValueCheck.stakeFor({ verdict: x.r.verdict, confidence: confidenceName, chance: x.r.ours,
+                                                player: String(x.key || '').indexOf('player_') === 0 }) : null;
+          if (!st) return '–';
+          var s = el('span', null, '£' + st.amount);
+          s.title = st.why; s.style.cursor = 'help';
+          return s;
+        } });
+    }
+    // Odds: coloured by the bookmaker's own chance (margin removed), its raw chance and the same without the margin on
+    // hover ("10/3 · 23.1% (21.7% no margin)"). No odds for this point in the match: a dash (why on hover), no verdict.
+    columns.push({ key: 'odds', label: 'Odds', align: 'center', sort: false, cellClass: 'text-nowrap', width: w(), render: function (v, x) {
+      if (!x.o.price) return x.hint ? tip(dash(), x.hint) : dash();
+      return F.oddsBadge(x.o.price, x.r ? x.r.fair : x.chance);
+    } });
+    columns.push({ key: 'chance', label: 'Chance', align: 'center', sort: false, cellClass: 'text-nowrap', width: w(), render: function (v, x) {
+      return x.chance == null && !x.o.price ? dash() : tagBadge(x.chance);
+    } });
+    columns.push({ key: 'verdict', label: 'Verdict', align: 'center', sort: false, cellClass: 'text-nowrap', width: w(), render: function (v, x) {
+      return x.o.price ? verdictBadge(x.r) : tip(dash(), 'No verdict without odds for this point in the match.');
+    } });
+    var t = UI.table({ columns: columns, rows: rows, className: 'stats-table market-table' });
+    if (!fixed) t.classList.add('table-responsive');   // the merged table sizes itself; scrolls sideways if too narrow
+    return t;
   }
 
   var POS_SHORT = { Goalkeeper: 'GK', Defender: 'DEF', Midfielder: 'MID', Forward: 'FWD' };
@@ -1352,7 +1334,6 @@
   var predCapture = null;   // while set (rowsOf): the rows are collected here instead of drawn
   function predictionSummary(card, rows) {
     if (predCapture) { predCapture.push.apply(predCapture, rows); return; }
-    var t = el('table', 'table table-sm align-middle mb-1 stats-table'), tb = el('tbody');
     var mark = function (node, ok) {   // a settled call: green and ✓ if it came true, red and ✗ if not
       if (ok === true || ok === false) {
         node.classList.add(ok ? 'text-success' : 'text-danger');
@@ -1377,42 +1358,34 @@
     rows = rows.map(function (r, n) { return { r: r, k: groupOf(r), n: n }; })
       .sort(function (a, b) { return a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.n - b.n; })
       .map(function (x) { return x.r; });
-    // each group its own part of the table, shown by its tab in the card's header (Score | Goals | Cards, like the
-    // Live Match card's Stats | Timeline)
-    var shownGroup = -1, bodies = [];
-    rows.forEach(function (r) {
-      var g = groupOf(r)[0];
-      if (g !== shownGroup) {
-        shownGroup = g;
-        tb = el('tbody');
-        tb.setAttribute('data-group', g < GROUPS.length ? GROUPS[g][0] : 'Other');
-        bodies.push(tb);
-      }
-      var tr = el('tr');
-      var lab = el('td', 'text-muted text-nowrap align-top', r[0]);
-      // which prediction it is, as a label: [Pre-Match], [30'] (black on white)
+    // a click on the call (or a player's percentage) opens how we worked it out
+    var howLink = function (text, how) {
+      if (!how) return document.createTextNode(text);
+      var a = el('a', 'link-body-emphasis text-decoration-none', text);
+      a.href = '#'; a.title = 'How we worked this out';
+      a.style.borderBottom = '1px dotted currentColor';
+      a.addEventListener('click', function (e) { e.preventDefault(); how(); });
+      return a;
+    };
+    // the prediction: what it is, and which one it is as a label ([Pre-Match], [30']: black on white)
+    var what = function (r) {
+      var out = [r[0]];
       if (r.from && !r.noTag) {
         var tag = el('span', 'badge bg-white text-dark border fw-normal ms-1', periodName(r.from));
         tag.title = periodName(r.from) + ' prediction';
         tag.setAttribute('data-from', r.from);
-        lab.appendChild(tag);
+        out.push(tag);
       }
-      tr.appendChild(lab);
-      var v = el('td', 'text-end fw-semibold');
-      // a click on the call (or a player's percentage) opens how we worked it out
-      var howLink = function (text, how) {
-        if (!how) return document.createTextNode(text);
-        var a = el('a', 'link-body-emphasis text-decoration-none', text);
-        a.href = '#'; a.title = 'How we worked this out';
-        a.style.borderBottom = '1px dotted currentColor';
-        a.addEventListener('click', function (e) { e.preventDefault(); how(); });
-        return a;
-      };
-      [].concat(r[1]).forEach(function (line) {   // a list: one per line; {player, text, how}: his name opens his stats
+      return out;
+    };
+    // our call: one line each (a list: one per line; {player, text, how}: his name opens his stats), ✓ / ✗ once settled
+    var call = function (r) {
+      return [].concat(r[1]).map(function (line) {
         var div = el('div');
         if (line && line.player) {
           var cell = playerCell(line.player);
           while (cell.firstChild) div.appendChild(cell.firstChild);
+          if (!div.firstChild) div.appendChild(document.createTextNode(line.player));
           div.appendChild(document.createTextNode(' '));
           div.appendChild(howLink((line.text || '').trim(), line.how));
           mark(div, line.settled);
@@ -1428,13 +1401,26 @@
           }
           mark(div, r.settled);
         }
-        v.appendChild(div);
+        return div;
       });
-      tr.appendChild(v);
-      tb.appendChild(tr);
+    };
+    // each group its own table (the kit's: Score, Goals or Cards & Fouls first, then Our Call), shown by its tab in
+    // the card's header (Score | Goals | Cards)
+    var groups = [];
+    rows.forEach(function (r) {
+      var g = groupOf(r)[0];
+      if (!groups.length || groups[groups.length - 1].g !== g) groups.push({ g: g, rows: [] });
+      groups[groups.length - 1].rows.push(r);
     });
-    bodies.forEach(function (body) { t.appendChild(body); });
-    card.appendChild(t);
+    var bodies = groups.map(function (x) {
+      var name = x.g < GROUPS.length ? GROUPS[x.g][0] : 'Other';
+      var t = UI.table({ rows: x.rows.map(function (r) { return { r: r }; }), className: 'stats-table', columns: [
+        { key: 'what', label: name, sort: false, cellClass: 'text-muted text-nowrap align-top', render: function (v, x) { return what(x.r); } },
+        { key: 'call', label: 'Our Call', align: 'end', sort: false, cellClass: 'fw-semibold', render: function (v, x) { return call(x.r); } }] });
+      t.setAttribute('data-group', name);
+      card.appendChild(t);
+      return t;
+    });
     predictionTabs(bodies);
   }
 
