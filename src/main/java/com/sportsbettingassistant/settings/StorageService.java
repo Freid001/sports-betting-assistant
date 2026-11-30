@@ -168,9 +168,18 @@ public class StorageService {
         return out;
     }
 
+    /** OneDrive's place: its Documents folder (where you'd look for it), or OneDrive itself if it has none. */
+    static Path oneDriveBase(Path oneDrive) {
+        Path docs = oneDrive.resolve("Documents");
+        return Files.isDirectory(docs) ? docs : oneDrive;
+    }
+
     private static void place(java.util.List<Map<String, Object>> out, String name, Path base, boolean always) {
         if (!always && !Files.isDirectory(base)) {
             return;   // (no OneDrive on this computer)
+        }
+        if ("OneDrive".equals(name)) {
+            base = oneDriveBase(base);   // OneDrive\Documents\Sports Betting Assistant
         }
         Path file = base.resolve(FOLDER).resolve(FILE);
         Map<String, Object> p = new LinkedHashMap<>();

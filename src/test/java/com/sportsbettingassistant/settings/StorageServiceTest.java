@@ -54,6 +54,15 @@ class StorageServiceTest {
     }
 
     @Test
+    void theOneDriveChoiceGoesInOneDrivesDocumentsWhenItHasOne() throws Exception {
+        java.nio.file.Path od = tmp.resolve("OneDrive");
+        java.nio.file.Files.createDirectories(od);
+        assertThat(StorageService.oneDriveBase(od)).isEqualTo(od);                    // no Documents: OneDrive itself
+        java.nio.file.Files.createDirectories(od.resolve("Documents"));
+        assertThat(StorageService.oneDriveBase(od)).isEqualTo(od.resolve("Documents"));
+    }
+
+    @Test
     void thePlacesStartWithDocumentsAndTheFolderBrowserListsFoldersAndDbFiles() throws Exception {
         var places = storage.places();
         assertThat(places.get(0)).containsEntry("name", "Documents");
