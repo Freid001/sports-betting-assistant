@@ -66,6 +66,10 @@ function load(files, options) {
     scrollTo: () => {}
   };
   sandbox.window = sandbox;
+  // the window's own events (resize, scroll): kept, not fired
+  const winListeners = {};
+  sandbox.addEventListener = (type, fn) => { (winListeners[type] = winListeners[type] || []).push(fn); };
+  sandbox.removeEventListener = (type, fn) => { winListeners[type] = (winListeners[type] || []).filter(f => f !== fn); };
   vm.createContext(sandbox);
   if (options.html) document.body.innerHTML = options.html;   // the page's elements, before its scripts run
   if (options.kit !== false) {

@@ -102,8 +102,9 @@ class Element extends Node {
   closest(sel) { let n = this; while (n instanceof Element) { if (n.matches(sel)) return n; n = n.parentNode; } return null; }
   querySelectorAll(sel) {
     const out = [];
-    const parts = sel.trim().split(/\s+/);
-    const walk = n => n.children.forEach(c => { if (matchChain(c, parts, this)) out.push(c); walk(c); });
+    // a list ("a, b"): any of them, in the page's order
+    const groups = sel.split(',').map(g => g.trim().split(/\s+/));
+    const walk = n => n.children.forEach(c => { if (groups.some(parts => matchChain(c, parts, this))) out.push(c); walk(c); });
     walk(this);
     return out;
   }
