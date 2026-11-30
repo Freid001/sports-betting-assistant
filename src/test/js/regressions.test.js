@@ -435,3 +435,10 @@ test('Styles: the app\'s own CSS lives in static/css/app.css, linked from the pa
   assert.match(css, /\.odds-very-good \{/);
   assert.doesNotMatch(css, /\.btn-theme \{/);   // the template's
 });
+
+test('Setup / Settings words (application.yaml local-app.text): each point quoted, so a comma doesn\'t split it in two', () => {
+  const yaml = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'application.yaml'), 'utf8');
+  assert.match(yaml, /clear: \["Clears matches, odds and stats", "Keeps your API keys, settings and favourites"\]/);
+  assert.match(yaml, /delete: \["Deletes everything, including your API keys"\]/);
+  assert.match(yaml, /reset: \["Puts every setting back to the defaults", "Keeps your API keys, favourites and data"\]/);
+});

@@ -22,9 +22,9 @@ local-app:
     It runs locally on your computer, so there are a few things to set up before you can get started. These can be
     changed later in Settings.
   text:
-    clear: [Clears matches, odds and stats, "Keeps your API keys, settings and favourites"]
-    delete: [Deletes everything, including your API keys]
-    reset: [Puts every setting back to the defaults, "Keeps your API keys, favourites and data"]
+    clear: ["Clears matches, odds and stats", "Keeps your API keys, settings and favourites"]   # (quoted: a comma
+    delete: ["Deletes everything, including your API keys"]                                      #  would split them)
+    reset: ["Puts every setting back to the defaults", "Keeps your API keys, favourites and data"]
     cleared: "Data cleared. Your keys, settings and favourites are kept. Next: Refresh Matches on the Football page."
 
 # Only this computer can open the app (127.0.0.1: not other devices on your network, which could otherwise see your
