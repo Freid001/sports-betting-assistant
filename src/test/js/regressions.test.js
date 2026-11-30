@@ -638,7 +638,7 @@ test('Setup: the guidance on each step is in a blue info block', () => {
   assert.match(html, /<div class="fw-semibold mb-1">Welcome!<\/div>/);
   assert.match(html, /It runs locally on your computer, so there are a few things to set up/);
   assert.doesNotMatch(html, /never places bets/);
-  assert.match(html, /<span class="fw-semibold">Storage<\/span>: where your data is kept/);
+  assert.doesNotMatch(html, /<span class="fw-semibold">Storage<\/span>: where your data is kept/);   // no list of the steps
   assert.match(html, /href="https:\/\/github\.com\/Freid001\/sports-betting-assistant#readme"/);
   assert.match(html, /<div class="alert alert-info px-3 py-2 mb-2">Paste each key and press Save\./);
   assert.doesNotMatch(html, /<p class="text-muted mb-2">/);
