@@ -499,7 +499,8 @@ test('Settings: under Theme, the theme\'s three colours as tiles (Main, Dark, Li
   assert.match(p, /style="background:var\(--theme-hover\)"><\/div><div class="px-2 py-1"><div class="fw-semibold text-body">Hover/);
   assert.match(p, /color-mix\(in srgb, var\(--theme\) 55%, #fff\)"><\/div><div class="px-2 py-1"><div class="fw-semibold text-body">Light/);
   assert.doesNotMatch(html, /The colour of the top bar, card headers and buttons\./);
-  const frag = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'fragments.html'), 'utf8');
+  const frag = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'fragments.html'), 'utf8') +
+    fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'css', 'app.css'), 'utf8');   // (the styles)
   assert.match(frag, /\.theme-swatch-bar \{/);
 });
 
@@ -566,7 +567,8 @@ test('Settings: each block\'s button takes its colour (info: Clear Data, Reset D
 });
 
 test('Settings: the block buttons are filled with their block\'s text colour (Bootstrap\'s info / danger text emphasis)', () => {
-  const frag = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'fragments.html'), 'utf8');
+  const frag = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'fragments.html'), 'utf8') +
+    fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'css', 'app.css'), 'utf8');   // (the styles)
   assert.match(frag, /\.btn-info-emphasis \{[^}]*--bs-btn-bg:var\(--bs-info-text-emphasis\)/);
   assert.match(frag, /\.btn-danger-emphasis \{[^}]*--bs-btn-bg:var\(--bs-danger-text-emphasis\)/);
 });
@@ -580,7 +582,8 @@ test('Settings: the Clear / Delete / Reset blocks use the whole width (no empty 
 });
 
 test('Settings: the block buttons turn a little lighter on hover (not near-black)', () => {
-  const frag = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'fragments.html'), 'utf8');
+  const frag = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'fragments.html'), 'utf8') +
+    fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'css', 'app.css'), 'utf8');   // (the styles)
   assert.match(frag, /--bs-btn-hover-bg:color-mix\(in srgb, var\(--bs-info-text-emphasis\) 80%, #fff\)/);
   assert.match(frag, /--bs-btn-hover-bg:color-mix\(in srgb, var\(--bs-danger-text-emphasis\) 80%, #fff\)/);
   assert.doesNotMatch(frag, /#03343e|#3a0e12/);
@@ -723,4 +726,12 @@ test('Settings: the Reset / Clear / Delete blocks sit in their cards\' footers (
   assert.match(js, /var col = el\('div', 'col-md-6'\);/);
   assert.match(js, /classList\.toggle\('d-none', t\.getAttribute\('data-bs-target'\) === '#storageCloud'\)/);
   assert.match(html, /<!-- the card's action in its footer: Reset Default Settings -->\s*<div class="card-footer bg-transparent small">/);
+});
+
+test('Styles: the app\'s CSS lives in static/css/app.css, linked from the page head', () => {
+  const frag = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'fragments.html'), 'utf8');
+  assert.match(frag, /<link rel="stylesheet" href="\/css\/app\.css">/);
+  const css = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'css', 'app.css'), 'utf8');
+  assert.match(css, /\.card-header \{ background:var\(--theme\)/);
+  assert.match(css, /\.btn-theme \{/);
 });
