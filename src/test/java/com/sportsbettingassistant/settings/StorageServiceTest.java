@@ -54,6 +54,17 @@ class StorageServiceTest {
     }
 
     @Test
+    void browseAddsDbToAPickedFileAndSaysToTypeThePathWithoutAScreen() {
+        assertThat(StorageService.withDb("C:/data/bets")).isEqualTo("C:/data/bets.db");
+        assertThat(StorageService.withDb("C:/data/bets.db")).isEqualTo("C:/data/bets.db");
+        assertThat(StorageService.withDb("C:/data/bets.SQLITE")).isEqualTo("C:/data/bets.SQLITE");
+        if (java.awt.GraphicsEnvironment.isHeadless()) {   // (tests: no screen)
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> storage.browse("C:/x.db"))
+                    .hasMessageContaining("type the path");
+        }
+    }
+
+    @Test
     void nothingIsChosenAtFirstSoTheAppIsNotSetUp() {
         Map<String, Object> st = storage.status();
         assertThat(st.get("file")).isEqualTo(tmp.resolve("test.db").toAbsolutePath().normalize().toString());

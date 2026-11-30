@@ -10,14 +10,24 @@
     document.querySelectorAll('.setup-step').forEach(function (c) { c.classList.toggle('d-none', +c.dataset.step !== n); });
     window.scrollTo(0, 0);
   }
-  document.querySelectorAll('[data-next]').forEach(function (b) { b.addEventListener('click', function () { show(step + 1); }); });
+  document.querySelectorAll('[data-next]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      // Storage: Next saves the location first (no separate Save), then goes on
+      if (step === 2 && window.setupSaveStorage) {
+        b.disabled = true;
+        window.setupSaveStorage().then(function () { show(3); }, function () {})
+          .then(function () { b.disabled = false; });
+        return;
+      }
+      show(step + 1);
+    });
+  });
   document.querySelectorAll('[data-back]').forEach(function (b) { b.addEventListener('click', function () { show(step - 1); }); });
 
   /** From settings-page.js: Next (Storage) once a location's saved, Finish once both keys are too. */
   window.setupState = function (s) {
     if (s.chosen !== undefined) state.chosen = s.chosen;
     if (s.ready !== undefined) state.ready = s.ready;
-    $('setupStorageNext').disabled = !state.chosen;
     $('setupFinish').disabled = !state.ready;
   };
   $('setupFinish').addEventListener('click', function () { location.href = '/football'; });   // set up: the app

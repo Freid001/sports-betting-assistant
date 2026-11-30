@@ -932,8 +932,8 @@
     if (!st.chosen) {
       var ask = el('div', 'alert alert-info px-3 py-2 mb-2');
       ask.appendChild(el('div', 'fw-semibold mb-1', 'Where should the app keep your data?'));
-      ask.appendChild(el('div', null, 'Everything the app saves goes in one SQLite database file. Pick a folder for it, ' +
-        'or point it at an existing .db file to carry on with that data, then press Save.'));
+      ask.appendChild(el('div', null, 'Everything the app saves goes in one SQLite database file. Pick a folder for it with Browse…, ' +
+        'or point it at an existing .db file to carry on with that data.'));
       box.appendChild(ask);
     }
     var t = el('table', 'table table-sm align-top mb-0'), tb = el('tbody'), tr = el('tr');
@@ -985,8 +985,28 @@
     del.type = 'button';
     del.title = 'Deletes all your data (asks first)';
     del.disabled = !st.chosen;
-    var tdB = el('td', 'text-nowrap'); save.classList.add('ms-1'); tdB.appendChild(save);
+    // Browse…: the computer's own Save dialog (the app runs here, so it can open one); the path picked goes in the box
+    var browse = el('button', 'btn btn-sm btn-outline-theme', 'Browse…');
+    browse.type = 'button';
+    browse.title = 'Pick a folder and file name with your computer\'s own file window';
+    browse.onclick = function () {
+      browse.disabled = true;
+      F.sendJson('/api/settings/storage/browse?start=' + encodeURIComponent(input.value.trim())).then(function (r) {
+        if (r.path) { input.value = r.path; input.dispatchEvent(new Event('input')); }
+      }).catch(function (e) { notify(e.message, 'warning'); })
+        .then(function () { browse.disabled = false; });
+    };
+    // Setup: no Save (its Next saves); Settings: Browse… and Save
+    var tdB = el('td', 'text-nowrap'); browse.classList.add('ms-1'); tdB.appendChild(browse);
+    if (!window.SETUP) { save.classList.add('ms-1'); tdB.appendChild(save); }
     tr.appendChild(tdB);
+    // Setup's Next: saves the path typed (or picked), then goes on; already saved and unchanged: just goes on
+    window.setupSaveStorage = function () {
+      var v = input.value.trim();
+      if (!v) { notify('Type or browse to where the database file should go first.', 'warning'); return Promise.reject(); }
+      if (st.chosen && v === (st.next || st.file)) return Promise.resolve();
+      return choose(v);
+    };
     tb.appendChild(tr);
     // Clear Data and Delete: a row each, what it does and then the button
     function actionRow(button, note, cls, title) {
@@ -1021,19 +1041,19 @@
 
     function choose(path) {
       save.disabled = true;
-      F.sendJson('/api/settings/storage', { path: path }).then(function (r) {
+      return F.sendJson('/api/settings/storage', { path: path }).then(function (r) {
         notify(r.copied ? 'Your data is now kept in ' + r.file + ' (the old file is still there).'
           : r.existing ? 'Restart the app to load the database at ' + r.file + '.'
           : 'Your data is kept in ' + r.file + '.', 'success');
         if (r.ready && !wasReady && !window.SETUP) { location.reload(); return; }   // the last setup step: the menu appears
         drawStorage(r);
-      }).catch(function (e) { notify(e.message, 'danger'); save.disabled = false; });
+      }).catch(function (e) { notify(e.message, 'danger'); save.disabled = false; throw e; });
     }
     save.onclick = function () {
       var v = input.value.trim();
       if (!v) { notify('Type the full path of the .db file first.', 'warning'); return; }
       if (st.chosen && v === (st.next || st.file)) { notify('That\'s the file in use already.', 'info'); return; }
-      choose(v);
+      choose(v).catch(function () {});
     };
     clear.onclick = function () {
       var modal = bootstrap.Modal.getOrCreateInstance($('clearData'));

@@ -627,7 +627,8 @@ test('Setup: three steps (General, Storage, API Keys) with Next / Back / Finish,
 
 test('Setup page script: Next (Storage) once a location is saved, Finish once both keys are, then Football', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'setup-page.js'), 'utf8');
-  assert.match(js, /\$\('setupStorageNext'\)\.disabled = !state\.chosen;/);
+  // Storage's Next saves the location first (no Save button on Setup)
+  assert.match(js, /if \(step === 2 && window\.setupSaveStorage\)/);
   assert.match(js, /\$\('setupFinish'\)\.disabled = !state\.ready;/);
   assert.match(js, /location\.href = '\/football'/);
 });
@@ -648,7 +649,16 @@ test('Setup: the guidance on each step is in a blue info block', () => {
 
 test('Storage: shorter guidance (one SQLite file); Setup hides the empty Registry row and the not-saved note at first', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /'Everything the app saves goes in one SQLite database file\. Pick a folder for it, ' \+\s*'or point it at an existing \.db file to carry on with that data, then press Save\.'/);
+  assert.match(js, /'Everything the app saves goes in one SQLite database file\. Pick a folder for it with Browse…, ' \+\s*'or point it at an existing \.db file to carry on with that data\.'/);
   assert.match(js, /if \(st\.chosen \|\| !window\.SETUP\) tb\.appendChild\(reg\);/);
   assert.match(js, /if \(!\(window\.SETUP && !st\.file\)\) tdIn\.appendChild/);
+});
+
+test('Storage: Browse… opens the computer\'s file window (server), Setup has no Save (Next saves)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /el\('button', 'btn btn-sm btn-outline-theme', 'Browse…'\)/);
+  assert.match(js, /\/api\/settings\/storage\/browse\?start=/);
+  assert.match(js, /if \(!window\.SETUP\) \{ save\.classList\.add\('ms-1'\); tdB\.appendChild\(save\); \}/);
+  assert.match(js, /window\.setupSaveStorage = function/);
+  assert.match(js, /return F\.sendJson\('\/api\/settings\/storage', \{ path: path \}\)/);
 });

@@ -147,6 +147,51 @@ public class StorageService {
         return status();
     }
 
+    /**
+     * Browse…: the computer's own Save dialog (the app runs on this computer, so it can open one), starting at
+     * {@code suggested}. Returns the .db file picked, or null if cancelled. Not when there's no screen (the app run
+     * from a terminal or IDE: then the path is typed).
+     */
+    public String browse(String suggested) {
+        if (java.awt.GraphicsEnvironment.isHeadless()) {
+            throw new IllegalStateException("Browse only works when the app is started as a program (double-click): type the path instead.");
+        }
+        Path start = suggested == null || suggested.isBlank() ? null : Path.of(suggested.trim().replace("\"", ""));
+        String[] picked = new String[1];
+        Runnable open = () -> {
+            java.awt.Frame owner = new java.awt.Frame();
+            owner.setAlwaysOnTop(true);   // in front of the browser
+            java.awt.FileDialog d = new java.awt.FileDialog(owner, "Where should the app keep your data?", java.awt.FileDialog.SAVE);
+            if (start != null) {
+                if (start.getParent() != null) {
+                    d.setDirectory(start.getParent().toString());
+                }
+                d.setFile(start.getFileName().toString());
+            }
+            d.setVisible(true);   // waits until a file is picked or it's cancelled
+            if (d.getFile() != null) {
+                picked[0] = Path.of(d.getDirectory(), d.getFile()).toString();
+            }
+            d.dispose();
+            owner.dispose();
+        };
+        try {
+            java.awt.EventQueue.invokeAndWait(open);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            throw new IllegalStateException("Couldn't open the file dialog: " + e.getCause().getMessage(), e);
+        }
+        return picked[0] == null ? null : withDb(picked[0]);
+    }
+
+    /** A picked file name without .db (or .sqlite) gets .db added. */
+    static String withDb(String path) {
+        String low = path.toLowerCase(java.util.Locale.ROOT);
+        return low.endsWith(".db") || low.endsWith(".sqlite") || low.endsWith(".sqlite3") ? path : path + ".db";
+    }
+
     /** The location remembered, or null if none has been chosen. */
     String saved() {
         return location.saved();

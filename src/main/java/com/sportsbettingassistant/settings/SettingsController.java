@@ -79,6 +79,15 @@ public class SettingsController {
     }
 
     /** Storage: keep everything in this .db file ({"path": "..."}): a new one gets a copy of the data and is used now. */
+    /** Browse…: the computer's Save dialog; {"path": the .db picked, or null if cancelled}. */
+    @PostMapping("/api/settings/storage/browse")
+    @ResponseBody
+    public ResponseEntity<String> browseStorage(@RequestParam(defaultValue = "") String start) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("path", storage.browse(start));
+        return Json.ok(out);
+    }
+
     @PostMapping("/api/settings/storage")
     @ResponseBody
     public ResponseEntity<String> moveStorage(@RequestBody String body) {
