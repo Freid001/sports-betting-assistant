@@ -183,6 +183,28 @@ read from indexed tables instead of parsing JSON.
 - **Back up or move it**: copy the file while the app is stopped. Don't run the app on a file inside a
   synced folder (e.g. Google Drive); copy a snapshot there instead.
 
+## How the UI is built
+
+Every page is a Thymeleaf template with plain JavaScript; there is no front-end build step. To keep the pages looking the same, new UI is made from the shared pieces below rather than written fresh.
+
+- **Page head and nav:** `templates/fragments.html`. Styles live in `static/css/app.css`, not in the templates.
+- **Shared markup:** `templates/parts.html` holds pieces used on more than one page: the General settings rows and the API key, API info and folder picker pop-ups. Include them with `th:replace="~{parts :: name}"`.
+- **UI kit:** `static/js/ui.js` is loaded on every page and gives:
+  - `UI.block(kind, title, points, button)`: a blue (`info`) or red (`danger`) block with a bold title, short bullets and the button inside.
+  - `UI.box(title, items, link)`: a bordered box with a bold name and muted bullets. Pop-ups put these side by side.
+  - `UI.toggle(name, options, current, onPick)`: a row of theme-coloured buttons.
+  - `UI.choice(...)`: a bordered radio choice, with an optional green badge.
+  - `UI.plural(n, word)`: gives "1 call" or "3 calls".
+- **Folder picker:** `static/js/folder-picker.js` (`FolderPicker.pick(start)`).
+
+Wording conventions:
+- Keep labels short and consistent.
+- Capitalise button labels ("Clear Data").
+- Pop-ups repeat the page's block, without its title.
+- Cost lines read with the number first ("12 credits per refresh", "(max)" rather than "up to").
+
+Each kit piece has a behaviour test in `src/test/js/ui.test.js`.
+
 ## Project layout
 
 ```

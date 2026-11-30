@@ -79,3 +79,18 @@ test('UI kit: loaded on every page (in the page head, before the page scripts) a
   const js = fs.readFileSync(path.join(res, 'static', 'js', 'settings-page.js'), 'utf8');
   ['UI.block(', 'UI.box(', 'UI.choice(', 'UI.toggle', 'UI.plural'].forEach(u => assert.ok(js.indexOf(u) >= 0, u));
 });
+
+test('Folder picker: lists folders and .db files; clicking a .db resolves to its full path at once', async () => {
+  const { settle } = require('./load-scripts');
+  const html = ['folderPicker', 'folderPickerQuick', 'folderPickerPath', 'folderPickerList', 'folderPickerNew', 'folderPickerOk']
+    .map(id => '<div id="' + id + '"></div>').join('') + '<input id="folderPickerName"><input id="folderPickerNewName">';
+  const w = load(['football-data.js', 'ui.js', 'folder-picker.js'], { html, routes: {
+    '/api/settings/storage/folders*': { dir: 'C:\\Users\\me\\Documents', home: 'C:\\Users\\me', roots: ['C:\\'], parent: 'C:\\Users\\me',
+      folders: ['Bets'], files: ['old.db'] } } });
+  const picked = w.FolderPicker.pick('C:\\Users\\me\\Documents');
+  await settle();
+  const items = w.document.getElementById('folderPickerList').querySelectorAll('button');
+  assert.deepStrictEqual(items.map(b => b.textContent), ['📁 ..', '📁 Bets', '🗄 old.db (use this file)']);
+  items[2].onclick();
+  assert.strictEqual(await picked, 'C:\\Users\\me\\Documents\\old.db');
+});

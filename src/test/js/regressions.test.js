@@ -661,7 +661,8 @@ test('Storage: Setup offers Documents (recommended), OneDrive and Somewhere else
   assert.match(js, /var v = picked && picked\.value !== 'other' \? picked\.value : input\.value\.trim\(\);/);
   // Browse…: the in-app browser (no Windows pop-up)
   assert.match(js, /pickLocation\(input\.value\.trim\(\) \|\| st\.suggested\)/);
-  assert.match(js, /\/api\/settings\/storage\/folders\?dir=/);
+  assert.match(js, /var pickLocation = window\.FolderPicker\.pick;/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'folder-picker.js'), 'utf8'), /\/api\/settings\/storage\/folders\?dir=/);
   assert.doesNotMatch(js, /storage\/browse/);
   ['settings.html', 'setup.html'].forEach(function (t) {
     const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', t), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'parts.html'), 'utf8');
@@ -685,7 +686,7 @@ test('Storage: an existing .db picked on a new install is used straight away (it
 });
 
 test('Choose a Folder: clicking an existing .db file uses it straight away (nothing new is made)', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'folder-picker.js'), 'utf8');
   assert.match(js, /item\('🗄 ' \+ n \+ ' \(use this file\)', function \(\) \{ useFile\(n\); \}/);
   assert.match(js, /useFile = function \(n\) \{\s*done = true; modal\.hide\(\);/);
 });
