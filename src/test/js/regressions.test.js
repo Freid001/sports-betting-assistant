@@ -645,7 +645,10 @@ test('Setup: the guidance on each step is in a blue info block', () => {
   assert.match(html, /href="https:\/\/github\.com\/Freid001\/sports-betting-assistant#readme"/);
   // step 3: a title and a few words, like the other steps' blocks
   assert.match(html, /<div class="fw-semibold mb-1">Which API keys does the app need\?<\/div>/);
-  assert.match(html, /The app uses The Odds API for bookmaker odds and GOAL API for team stats and live\s+scores\./);
+  // the two APIs link to their websites; free & paid plans
+  assert.match(html, /<a href="https:\/\/the-odds-api\.com"[^>]*>The Odds API<\/a>/);
+  assert.match(html, /<a href="https:\/\/goal-api\.com"[^>]*>GOAL API<\/a>/);
+  assert.match(html, /Both have free &amp; paid plans\./);
   assert.doesNotMatch(html, /<p class="text-muted mb-2">/);
 });
 
@@ -701,5 +704,5 @@ test('Storage: once saved, a blue block still says where the data is kept and ho
 
 test('Setup: the API Keys block puts what to do (Click ⓘ ...) on its own line', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'setup.html'), 'utf8');
-  assert.match(html, /Both have free plans\.<\/div>\s*<div>Click <span class="fw-semibold">ⓘ<\/span> to see how to get a key, then paste it and press Save\.<\/div>/);
+  assert.match(html, /Both have free &amp; paid plans\.<\/div>\s*<div>Click <span class="fw-semibold">ⓘ<\/span> to see how to get a key\.<\/div>/);
 });
