@@ -55,6 +55,7 @@ test('the usage boxes (UI.usage): name, ⓘ, Low / Medium / High Usage, what eac
   w.settingsLoaded({});   // the template's settings loaded: both APIs' usage is read
   await settle(); await settle();
   const boxes = $(w, 'liveUsage').querySelectorAll('.ui-usage');
+  assert.equal($(w, 'liveUsage').children[0].getAttribute('data-ui'), 'Footer: Usage', 'the Usage footer template');
   assert.equal(boxes.length, 2);
   assert.match(boxes[0].textContent, /^The Odds API Usage/);
   assert.match(boxes[1].textContent, /^GOAL API Usage/);

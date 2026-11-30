@@ -414,7 +414,7 @@
     };
     var part = function (i) { return matchesCalls ? matchesCalls[i][0] : '–'; };
     var note = function (i) { return matchesCalls ? matchesCalls[i][1] : ''; };
-    box.replaceChildren(UI.usages([
+    box.replaceChildren(Footers.usage([   // the Usage footer template
       // each row: the cost first, then what it's for ("12 credits per match result refresh"); the last one has the
       // per match total in brackets (the box's Low / Medium / High Usage badge goes by it)
       api('The Odds API Usage', usageLevel(oddsTotal, (limits || {}).odds, 60, 25, 'a month', 'credits'), !oddsOn()
