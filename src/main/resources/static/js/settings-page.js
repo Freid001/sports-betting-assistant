@@ -35,7 +35,7 @@
   var keyValid = {};
   /** The ⓘ pop-up's key state: [alert class, text] (a saved key is valid until it's known not to work). */
   function keyState(set, valid) {
-    return !set ? ['alert-info', 'No API Key Saved: request one below']
+    return !set ? ['alert-info', 'No API Key Saved']
       : valid === false ? ['alert-danger', '✗ Your API Key Is Invalid'] : ['alert-success', '✓ Your API Key Is Valid'];
   }
   function showInfo(k) {
