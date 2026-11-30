@@ -1373,7 +1373,7 @@
     var what = function (r) {
       var out = [r[0]];
       if (r.from && !r.noTag) {
-        var tag = el('span', 'badge bg-white text-dark border fw-normal ms-1', periodName(r.from));
+        var tag = el('span', 'badge bg-body text-body border fw-normal ms-1', periodName(r.from));
         tag.title = periodName(r.from) + ' prediction';
         tag.setAttribute('data-from', r.from);
         out.push(tag);

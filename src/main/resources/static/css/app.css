@@ -13,7 +13,7 @@
 .status-live { background-color:#e0533d; color:#fff; }
 .status-ht   { background-color:#f2c12e; color:#212529; }
 .status-ft   { background-color:#0b5d33; color:#fff; }
-.status-pre  { background-color:#fff; color:#212529; border:1px solid #adb5bd; }
+.status-pre  { background-color:var(--bs-body-bg); color:var(--bs-body-color); border:1px solid #adb5bd; }   /* (white on light pages, dark on dark) */
 /* Green text in the app's green: the side that leads a Checklist item (tick and number) */
 .text-good { color:#2fa05a !important; }
 /* The LIVE timeline button: red outline in the app's red, filled when picked */

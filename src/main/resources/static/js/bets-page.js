@@ -47,7 +47,7 @@
   var COLUMNS = [
     // ★ when a favourite team is playing, as on the Football list
     { key: 'fav', label: '', width: '1.5rem', sort: false, render: function (fav) {
-      var star = el('span', fav ? 'text-dark' : 'text-muted', fav ? '★' : '☆');
+      var star = el('span', fav ? 'text-body' : 'text-muted', fav ? '★' : '☆');
       star.title = fav ? 'Favourite team playing' : 'No favourite team playing (set them in Favourites on the Football page)';
       return star;
     } },
