@@ -606,9 +606,10 @@ test('Setup: three steps (General, Storage, API Keys) with Next / Back / Finish,
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'setup.html'), 'utf8');
   assert.match(html, /<h1 class="h3 mb-3">Setup<\/h1>/);
   assert.match(html, /<div class="container pb-5">/);   // as wide as Settings (no narrower max-width)
-  const steps = ['1 · General', '2 · Storage', '3 · API Keys'];
-  steps.forEach(function (t) { assert.ok(html.indexOf('>' + t + '</div>') >= 0, t); });
-  assert.ok(html.indexOf('>1 · General</div>') < html.indexOf('>2 · Storage</div>') && html.indexOf('>2 · Storage</div>') < html.indexOf('>3 · API Keys</div>'));
+  // each card's header: its name, and "Step n of 3" on the right (no numbered pills)
+  const at = function (t, n) { return html.indexOf('<span class="fw-semibold me-auto">' + t + '</span><span class="small text-muted">Step ' + n + ' of 3</span>'); };
+  assert.ok(at('General', 1) > 0 && at('General', 1) < at('Storage', 2) && at('Storage', 2) < at('API Keys', 3));
+  assert.doesNotMatch(html, /setup-pill/);
   ['id="themes"', 'id="stakeBar"', 'id="animations"', 'id="sounds"', 'id="storage"', 'id="keys"', 'id="setupStorageNext"', 'id="setupFinish"', 'id="apiInfo"']
     .forEach(function (id) { assert.ok(html.indexOf(id) >= 0, id); });
   assert.match(html, /window\.SETUP = true/);
