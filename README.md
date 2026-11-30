@@ -6,6 +6,10 @@ A personal web app for betting research. It compares **Sky Bet's odds** with cha
 It is **read-only**: it never logs into a bookmaker and never places bets. Bets are placed by hand.
 It follows the "Betting Framework Spec" (kept in the Claude project *Gambling*).
 
+Built on the **[Java Local App Template](https://github.com/Freid001/java-local-app-template)**, which gives it its
+Setup and Settings pages, storage (one SQLite file you choose), API keys, themes, UI kit and desktop start. This repo
+holds only the betting parts.
+
 > Gamble responsibly. Value verdicts are estimates, not guarantees: a good price still loses often,
 > especially on long shots. Not financial advice. UK help: [GamCare](https://www.gamcare.org.uk) · 0808 8020 133.
 
@@ -43,10 +47,15 @@ It follows the "Betting Framework Spec" (kept in the Claude project *Gambling*).
 
 Requires **Java 25+** and **Maven 3.8+**. Node.js 22+ is only needed to run the JavaScript tests.
 
+0. **Install the template** it's built on, once (and again after changing it):
+   ```bash
+   git clone https://github.com/Freid001/java-local-app-template
+   cd java-local-app-template && mvn install
+   ```
 1. **Get free API keys** (see [Data sources](#data-sources-and-limits)):
    [The Odds API](https://the-odds-api.com) and [GOAL API](https://goal-api.com).
-2. **Paste them on the Settings page** once the app is running (step 3). They're saved in the app's local database
-   (`data/`, git-ignored), so keys never go to GitHub. They are only used by the server and never sent back to the browser.
+2. **Paste them in Setup** once the app is running (step 3): it asks where to keep your data (a `.db` file, e.g. in
+   Documents), then for the two keys. They're saved in that local database, never in a file that could go to GitHub.
 3. **Run it**:
    ```bash
    mvn spring-boot:run
@@ -150,7 +159,9 @@ Settings live in `src/main/resources/application.yaml`; API keys only on the app
 | `stats.league-scorers` | `false` saves a call per league (Key players then shows tournament goals only) |
 | `goal-api.refresh-minutes` / `max-games` / `reserve-calls` | Live Stats refresh rate, games you can tick, calls kept spare |
 | `goal-api.leagues` | GOAL API league id for each tournament |
-| `store.file` | The SQLite database. Normally left blank: the location is chosen on the Settings page (Storage) and remembered in your user's Java preferences (the registry on Windows); until then `data/sports-betting-assistant.db` |
+| `local-app.*` | Who the app is, for the template: its name, port (`server.port`), `sportsbetting.localhost`, where its data and log go, and the words of Setup and Clear Data |
+| `settings.defaults.*` | Each setting's default (Reset Default Settings puts these back) |
+| `store.file` | The SQLite database. Normally left blank: the location is chosen in Setup (Storage) and remembered in your user's Java preferences (the registry on Windows: `freid001\sportsbettingassistant`) |
 
 To add a tournament (e.g. the Championship): add its key to `football.tournaments`, its code and GOAL API league
 id to `Competitions.java` (and the code to `COMP_CODES` in `match-stats.js`), its display name in `football-data.js`,
@@ -158,11 +169,11 @@ and its GOAL API league id to `goal-api.leagues`.
 
 ## Local data
 
-Everything fetched is saved so pages load without spending calls, all in **one SQLite file**:
-`data/sports-betting-assistant.db` (git-ignored). Open it with IntelliJ's database tool or
+Everything fetched is saved so pages load without spending calls, all in **one SQLite file**: the one picked in
+Setup (e.g. `Documents\Sports Betting Assistant\sports-betting-assistant.db`). Open it with IntelliJ's database tool or
 [DB Browser for SQLite](https://sqlitebrowser.org) if you want to look inside.
 
-Tables (created automatically; see `Store.java`):
+Tables (created automatically; the app's are in `BettingSchema.java`, the settings tables are the template's):
 
 | Table | Contents |
 |---|---|
@@ -185,17 +196,16 @@ read from indexed tables instead of parsing JSON.
 
 ## How the UI is built
 
-Every page is a Thymeleaf template with plain JavaScript; there is no front-end build step. To keep the pages looking the same, new UI is made from the shared pieces below rather than written fresh.
+Every page is a Thymeleaf template with plain JavaScript; there is no front-end build step. The page head, top bar,
+styles, UI kit (`UI.block`, `UI.box`, `UI.toggle`...), Setup and Settings are the template's: see
+[its README](https://github.com/Freid001/java-local-app-template#how-the-ui-is-built). This app adds its pieces to them:
 
-- **Page head and nav:** `templates/fragments.html`. Styles live in `static/css/app.css`, not in the templates.
-- **Shared markup:** `templates/parts.html` holds pieces used on more than one page: the General settings rows and the API key, API info and folder picker pop-ups. Include them with `th:replace="~{parts :: name}"`.
-- **UI kit:** `static/js/ui.js` is loaded on every page and gives:
-  - `UI.block(kind, title, points, button)`: a blue (`info`) or red (`danger`) block with a bold title, short bullets and the button inside.
-  - `UI.box(title, items, link)`: a bordered box with a bold name and muted bullets. Pop-ups put these side by side.
-  - `UI.toggle(name, options, current, onPick)`: a row of theme-coloured buttons.
-  - `UI.choice(...)`: a bordered radio choice, with an optional green badge.
-  - `UI.plural(n, word)`: gives "1 call" or "3 calls".
-- **Folder picker:** `static/js/folder-picker.js` (`FolderPicker.pick(start)`).
+- **Its pages** in the top bar, and **its pieces** of the template's pages: `BettingUi.java` (`NavItem`s and `UiSlot`s).
+- **Its additions to every page's head and top bar** (its styles, the Stake bar): `templates/betting/page.html`.
+- **Its parts of Setup and Settings** (General's Stake Bar / Animations / Sounds rows, the APIs card, Setup's API
+  Keys words, the Clear / Reset / Delete pop-ups' boxes): `templates/betting/settings.html`, with
+  `static/js/settings-page.js` (it uses the template's `window.Settings`).
+- **Its own styles** (odds badges, match pages): `static/css/app.css`, on top of the template's.
 
 Wording conventions:
 - Keep labels short and consistent.
@@ -203,22 +213,22 @@ Wording conventions:
 - Pop-ups repeat the page's block, without its title.
 - Cost lines read with the number first ("12 credits per refresh", "(max)" rather than "up to").
 
-Each kit piece has a behaviour test in `src/test/js/ui.test.js`.
-
 ## Project layout
 
 ```
 src/main/java/com/sportsbettingassistant/
-  SportsBettingAssistantApplication.java   starts the app
-  controller/   Home (redirects to Football), AppStatus (Restart needed check)
+  SportsBettingAssistantApplication.java   starts the app (LocalApp.run: the template's)
+  BettingUi.java   its pages in the top bar, and its pieces of the template's pages
+  controller/   the Bets and Horse Racing pages
   odds/         The Odds API client, saved odds and Refresh Odds
   football/     GOAL API stats (GoalStats), Refresh Matches, tables, badges, Favourites, Competitions
   football/live GOAL API client and Live Stats (refresh, xG estimate)
-  json/         Shared JSON helpers and the bad-request handler
-  store/        The SQLite database (Store.java)
+  settings/     its settings (SettingsService), its two API keys (BettingApis), its Settings endpoints
+  store/        its tables in the template's database (BettingSchema.java)
 src/main/resources/
   application.yaml
-  templates/    football.html, football-match.html, horse-racing.html, fragments.html (layout, Guide, pop-ups)
+  templates/    football.html, football-match.html, bets.html, horse-racing.html, fragments.html (the Guide),
+                betting/ (its pieces of the template's pages)
   static/js/    football-data.js (shared helpers), value-check.js, match-stats.js, live.js, favourites.js
 src/test/java/  JUnit tests (support/FakeServer.java stands in for the APIs)
 src/test/js/    Node tests (fake-dom.js is a small fake browser)
