@@ -95,30 +95,6 @@ window.Football = (function () {
   }
 
   /**
-   * The frame shared by the Live Stats and Favourites pop-ups: title, ×, a scrolling body, and a footer with
-   * a note on the left, then any extra buttons, Cancel and Save. Shows it, and returns { modal, q } where
-   * q('data-save') finds an element by its data- attribute.
-   *   opts: { title, body (HTML), note (data- attribute for the footer note), buttons: [[label, data-attr]] }
-   */
-  function modalFrame(modalEl, opts) {
-    var extra = (opts.buttons || []).map(function (b) {
-      return '<button type="button" class="btn btn-outline-secondary" ' + b[1] + '>' + b[0] + '</button>';
-    }).join('');
-    modalEl.innerHTML =
-      '<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable"><div class="modal-content">' +
-      '<div class="modal-header"><h2 class="modal-title h5">' + opts.title + '</h2>' +
-      '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>' +
-      '<div class="modal-body small">' + opts.body + '</div>' +
-      '<div class="modal-footer justify-content-between"><span class="small text-muted" ' + opts.note + '></span>' +
-      '<span class="d-flex gap-2">' + extra +
-      '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>' +
-      '<button type="button" class="btn btn-theme" data-save>Save</button></span></div></div></div>';
-    var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-    modal.show();
-    return { modal: modal, q: function (attr) { return modalEl.querySelector('[' + attr + ']'); } };
-  }
-
-  /**
    * Loads every cached tournament. Resolves to { tournaments, matches, notes }. First reads the bookmaker picked in
    * Refresh Odds from the server, so every page and the live odds at each point use the same one.
    */
@@ -604,7 +580,7 @@ window.Football = (function () {
            loadTeams: loadTeams, findTeam: findTeam, logo: logo, el: el, title: title, ago: ago, day: day, time: time, loadAll: loadAll, fairChances: fairChances, fraction: fraction, nearestFraction: nearestFraction, fractionAtLeast: fractionAtLeast, clockStatus: clockStatus, statusBadge: statusBadge,
            oddsBadge: oddsBadge, chanceClass: chanceClass, legend: legend,
            stake: stake, stakeInput: stakeInput, STAKE_BANDS: STAKE_BANDS, money: money, norm: norm, usage: usage, tickTile: tickTile, tileOff: tileOff,
-           getJson: getJson, sendJson: sendJson, modalFrame: modalFrame,
+           getJson: getJson, sendJson: sendJson,
            bookmaker: bookmaker, setBookmaker: setBookmaker, bookmakerName: bookmakerName, pickBook: pickBook,
            MARKET_NAMES: MARKET_NAMES, samePlayer: samePlayer, positionName: positionName,
            EXTRA_MARKET_NAMES: EXTRA_MARKET_NAMES, EXTRA_MARKET_INFO: EXTRA_MARKET_INFO, sortMarkets: sortMarkets, refreshOptions: refreshOptions,

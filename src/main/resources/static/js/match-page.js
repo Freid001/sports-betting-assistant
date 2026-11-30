@@ -498,33 +498,29 @@
   }
 
   /**
-   * The player pop-up: his season so far from GOAL API's squad list, in sections (only what it filled in):
-   * Appearances, Attacking, Passing, Defending, Discipline and, for keepers, Goalkeeping.
+   * The player pop-up (the kit's Detailed pop-up, UI.details): his picture (or his initials), his name, his team, his
+   * position, shirt, age, games and rating; then, once the game's under way, This Match and Season tabs, else just his
+   * season so far from GOAL API's squad list, in boxes (only what it filled in): Appearances, Attacking, Passing,
+   * Defending, Discipline and, for keepers, Goalkeeping. Opened from another pop-up (Show all), that one comes back
+   * when this one closes.
    */
   function showPlayer(p, team) {
     var st = p.stats || {};
     var n = function (k) { var v = parseFloat(st[k]); return isNaN(v) ? null : v; };
     var per = function (a, b) { return a !== null && b ? (a / b).toFixed(2) : null; };
     var pct = function (a, b) { return a !== null && b ? Math.round(100 * a / b) + '%' : null; };
-    $('playerModalTitle').textContent = p.name;
-    // his photo (GOAL API's image server only): bottom right of the stats, hidden if there's none or it doesn't load
+    // his photo (GOAL API's image server only); his initials (first and last name) if there's none or it doesn't load
     var url = /^https:\/\/media\.goal-api\.com\//.test(st.image || '') ? st.image : null;
-    // the header: his team (and captain, injured); position, shirt, age, games and rating go under his picture
-    var sub = [shortTeam(team), /^(true|1|yes)$/i.test(st.isCaptain || '') ? 'Captain' : null,
-               st.injured && !/^no$/i.test(st.injured) ? 'Injured' : null].filter(Boolean);
-    $('playerModalSub').textContent = sub.join(' · ');
-    var body = $('playerModalBody');
-    body.replaceChildren();
+    var words = String(p.name || '').split(/\s+/).filter(Boolean);
+    var initials = (words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] || '?')[0]).toUpperCase();
     var thisMatch = matchSection(p, team);   // the game on this page, once it's under way
-    var season = el('div');   // his season so far (a tab beside This match once the game's under way)
-    // per game / percentages, for the labels (3+ games needed)
     // what each label is judged on: [count, games] or [made, attempts], so small samples can be weighed
     var g = n('matchPlayed'), pg = function (k) { var v = n(k); return v !== null && g >= 3 ? [v, g] : null; };
     var ratio = function (a, b) { return a !== null && b ? [a, b] : null; };
     var pos = p.position;
     // [label, value shown, metric for the label, the number it's judged on]
     var sections = [
-      // (games and rating are under his picture)
+      // (games and rating are at the top)
       ['Appearances', [['Minutes', n('minutes')],
         ['Subbed off', n('substituteOut')], ['On the bench', n('substitutesOnBench')]]],
       ['Attacking', [['Goals', n('goals')], ['Goals per game', per(n('goals'), n('matchPlayed')), 'goals', pg('goals')],
@@ -556,139 +552,34 @@
         faced >= 10 ? ratio(n('saves') || 0, faced) : null], ['Saves inside the box', n('insideBoxSaves')],
         ['Goals conceded', n('goalsConceded'), 'conceded', pg('goalsConceded')]]]);
     }
-    var any = false;
-    // the sections packed in columns (a short one under a long one, not a row each), so it fits without scrolling
-    var grid = el('div');
-    grid.style.columnWidth = '15rem';
-    grid.style.columnGap = '.75rem';
-    season.appendChild(grid);
-    sections.forEach(function (sec) {
+    // each section a box of figures (the kit's), with its label for his position (Exceptional ... Very Poor, why on hover)
+    var boxes = sections.map(function (sec) {
       var rows = sec[1].filter(function (r) { return r[1] !== null && r[1] !== undefined && r[1] !== ''; });
-      if (!rows.length) return;
-      any = true;
-      var col = el('div', 'mb-2');
-      col.style.breakInside = 'avoid';   // a section isn't split over two columns
-      grid.appendChild(col);
-      var card = el('div', 'border rounded px-2 pt-1');   // each section a box, like the other pop-ups
-      col.appendChild(card);
-      card.appendChild(el('div', 'small fw-semibold mb-1', sec[0]));
-      card.setAttribute('data-section', sec[0]);
-      var t = el('table', 'table table-sm mb-1 stats-table'), tb = el('tbody');
-      rows.forEach(function (r) {
-        var tr = el('tr');
-        tr.appendChild(el('td', 'text-muted text-nowrap', r[0]));   // one line a stat
-        tr.appendChild(el('td', 'text-end fw-semibold text-nowrap', String(r[1])));
-        var grade = r[2] ? statGrade(r[2], r[3], pos) : null;   // Exceptional ... Very Poor, for his position
-        var gc = el('td', 'text-end');
-        if (grade) {
-          var b = el('span', 'badge ' + grade.cls, grade.text);
-          b.title = grade.why;
-          gc.appendChild(b);
-        }
-        tr.appendChild(gc);
-        tb.appendChild(tr);
-      });
-      t.appendChild(tb);
-      card.appendChild(t);
-    });
-    // his picture (or a circle with his initials), with his position, number and age under it
-    var spot = el('div', 'd-flex flex-column justify-content-center align-items-center py-2');
-    spot.style.breakInside = 'avoid';
-    spot.setAttribute('data-photo', '');
-    var initials = function () {
-      var c = el('div', 'rounded-circle d-flex align-items-center justify-content-center fw-semibold fs-2 border');
-      c.setAttribute('data-initials', '');
-      c.style.width = c.style.height = '120px';
-      c.style.background = 'color-mix(in srgb, var(--theme) 12%, transparent)';
-      c.style.color = 'var(--theme)';
-      var words = String(p.name || '').split(/\s+/).filter(Boolean);   // first and last name: "Jack Diamond" JD
-      c.textContent = (words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] || '?')[0]).toUpperCase();
-      return c;
-    };
-    if (url) {
-      var img = el('img', 'img-thumbnail shadow-sm');   // in Bootstrap's thumbnail frame
-      img.src = url; img.alt = p.name; img.width = 150; img.height = 150;
-      img.style.objectFit = 'cover';
-      img.referrerPolicy = 'no-referrer';
-      img.onerror = function () { img.replaceWith(initials()); };
-      spot.appendChild(img);
-    } else {
-      spot.appendChild(initials());
+      return { title: sec[0], rows: rows.map(function (r) {
+        var grade = r[2] ? statGrade(r[2], r[3], pos) : null;
+        return [r[0], r[1], grade ? [grade.text, grade.cls, grade.why] : null];
+      }) };
+    }).filter(function (b) { return b.rows.length; });
+    var season = el('div');
+    var filed = String(st.filedUnder || '').toLowerCase(), club = String(team || '').toLowerCase();
+    var elsewhere = filed && club && filed.indexOf(club) < 0 && club.indexOf(filed) < 0;   // e.g. Cole Palmer under England
+    if (boxes.length) season.appendChild(UI.columns(boxes.map(function (b) { return UI.figures(b.title, b.rows); })));
+    else season.appendChild(el('div', 'text-muted', elsewhere
+      ? 'GOAL API lists him under ' + st.filedUnder + ', not ' + team + ', so it has no club season stats for him. His goals and assists are in Top Players.'
+      : 'No stats for him yet this season.'));
+    if (elsewhere && boxes.length) {
+      season.appendChild(el('div', 'text-muted mt-2', 'GOAL API lists him under ' + st.filedUnder + ': these are the stats it has for him there.'));
     }
-    // under it, a small card about him: position, shirt, age, games and his average rating (with its label)
+    // at the top: his team (and captain, injured), then position, shirt, age, games and his rating (with its label)
+    var rating = st.rating ? statGrade('rating', parseFloat(st.rating), p.position) : null;
+    var badges = [/^(true|1|yes)$/i.test(st.isCaptain || '') ? ['Captain', 'theme'] : null,
+      st.injured && !/^no$/i.test(st.injured) ? ['Injured', 'danger'] : null,
+      rating ? [rating.text + ' Rating', rating.cls] : null].filter(Boolean);
     var facts = [['Position', p.position], ['Shirt', st.number ? '#' + st.number : null], ['Age', st.age || null],
                  ['Games', n('matchPlayed')], ['Rating', st.rating || null]]
       .filter(function (f) { return f[1] !== null && f[1] !== undefined && f[1] !== ''; });
-    if (facts.length) {
-      var ft = el('table', 'table table-sm small mb-0 mt-2 stats-table'), fb = el('tbody');
-      ft.setAttribute('data-facts', '');
-      ft.style.width = '150px';
-      facts.forEach(function (f) {
-        var tr = el('tr');
-        tr.appendChild(el('td', 'text-muted', f[0]));
-        var v = el('td', 'text-end fw-semibold text-nowrap', String(f[1]));
-        if (f[0] === 'Rating') {
-          var grade = statGrade('rating', parseFloat(st.rating), p.position);
-          if (grade) { var gb = el('span', 'badge ms-1 ' + grade.cls, grade.text); gb.title = grade.why; v.appendChild(gb); }
-        }
-        tr.appendChild(v);
-        fb.appendChild(tr);
-      });
-      ft.appendChild(fb);
-      spot.appendChild(ft);
-    }
-    if (!thisMatch && any) grid.appendChild(spot);   // with tabs it sits beside them, on both (below)
-    var filed = String(st.filedUnder || '').toLowerCase(), club = String(team || '').toLowerCase();
-    var elsewhere = filed && club && filed.indexOf(club) < 0 && club.indexOf(filed) < 0;   // e.g. Cole Palmer under England
-    if (!any) season.appendChild(el('div', 'text-muted', elsewhere
-      ? 'GOAL API lists him under ' + st.filedUnder + ', not ' + team + ', so it has no club season stats for him. His goals and assists are in Top Players.'
-      : 'No stats for him yet this season.'));
-    if (elsewhere && any) {
-      season.appendChild(el('div', 'text-muted mt-2', 'GOAL API lists him under ' + st.filedUnder + ': these are the stats it has for him there.'));
-    }
-    if (thisMatch) {
-      // two tabs: This match (first) and This season
-      var tabs = $('playerModalTabs') || el('ul', 'nav nav-pills small');   // in the red header, like Live Match's
-      tabs.replaceChildren();
-      tabs.classList.remove('d-none');
-      var panes = { match: thisMatch, season: season };
-      var pick = function (which) {
-        Object.keys(panes).forEach(function (k) {
-          panes[k].classList.toggle('d-none', k !== which);
-          tabs.querySelector('[data-tab="' + k + '"]').classList.toggle('active', k === which);
-        });
-      };
-      [['match', 'Match'], ['season', 'Season']].forEach(function (t) {
-        var li = el('li', 'nav-item'), b = el('button', 'nav-link py-0 px-2', t[1]);
-        b.type = 'button';
-        b.setAttribute('data-tab', t[0]);
-        b.addEventListener('click', function () { pick(t[0]); });
-        li.appendChild(b);
-        tabs.appendChild(li);
-      });
-      if (!$('playerModalTabs')) body.appendChild(tabs);
-      // his picture on the right, whichever tab is shown
-      var layout = el('div', 'row g-3'), main = el('div', 'col-lg');
-      spot.className = 'col-lg-auto d-flex flex-column align-items-center pt-1';
-      main.append(thisMatch, season);
-      layout.append(main, spot);
-      body.appendChild(layout);
-      pick('match');
-    } else {
-      if ($('playerModalTabs')) $('playerModalTabs').classList.add('d-none');   // no game yet: just the season
-      body.appendChild(season);
-    }
-    // From another pop-up (e.g. Show all): close it first, then come back to it when the player pop-up closes
-    var open = document.querySelector('.modal.show:not(#playerModal)');
-    var player = bootstrap.Modal.getOrCreateInstance($('playerModal'));
-    if (!open) { player.show(); return; }
-    open.addEventListener('hidden.bs.modal', function () {
-      $('playerModal').addEventListener('hidden.bs.modal', function () {
-        bootstrap.Modal.getOrCreateInstance(open).show();
-      }, { once: true });
-      player.show();
-    }, { once: true });
-    bootstrap.Modal.getOrCreateInstance(open).hide();
+    return UI.details({ title: p.name, image: url, initials: initials, subtitle: shortTeam(team), badges: badges, facts: facts,
+      tabs: thisMatch ? [['This Match', thisMatch], ['Season', season]] : null, body: thisMatch ? null : season });
   }
 
   /**
@@ -895,9 +786,7 @@
         more.href = '#';
         more.addEventListener('click', function (e) {
           e.preventDefault();
-          $('marketModalTitle').textContent = title + ' · ' + name;
-          $('marketModalBody').replaceChildren(table(m.sortAll ? m.sortAll(m.rows) : m.rows, title, players));
-          bootstrap.Modal.getOrCreateInstance($('marketModal')).show();
+          UI.modal({ title: title + ' · ' + name, size: 'lg', body: table(m.sortAll ? m.sortAll(m.rows) : m.rows, title, players) });
         });
         box.appendChild(more);
       }
@@ -1013,9 +902,7 @@
         more.href = '#';
         more.addEventListener('click', function (e) {
           e.preventDefault();
-          $('marketModalTitle').textContent = title + ' · ' + name + ' · ' + periodName(point);
-          $('marketModalBody').replaceChildren(table(rows, title));
-          bootstrap.Modal.getOrCreateInstance($('marketModal')).show();
+          UI.modal({ title: title + ' · ' + name + ' · ' + periodName(point), size: 'lg', body: table(rows, title) });
         });
         box.appendChild(more);
       }
@@ -1382,13 +1269,11 @@
   // ---- "How we worked this out": the Prediction card's percentages open the working behind them ----
 
   var pcx = function (p) { return (Math.round(p * 1000) / 10) + '%'; };
-  /** Opens the pop-up: title, then build(box) fills it. */
+  /** Opens the pop-up (the kit's): title, then build(box) fills it. */
   function explain(title, build) {
-    $('marketModalTitle').textContent = 'How we worked this out · ' + title;
     var box = el('div');
     build(box);
-    $('marketModalBody').replaceChildren(box);
-    bootstrap.Modal.getOrCreateInstance($('marketModal')).show();
+    return UI.modal({ title: 'How we worked this out · ' + title, size: 'lg', body: box });
   }
   /**
    * TEMPORARY: the Test: Fetch Live Odds button. Asks the bookmaker for exactly what's ticked in Settings (as a bet
@@ -1920,10 +1805,10 @@
   var bars = {}, barTick = null, waitingSince = 0;
   function cardBar(id) {   // the bar under the heading of the card holding #id (one per tab: data-for)
     var card = $(id).closest('.card'), b = card.querySelector('.card-refresh-bar[data-for="' + id + '"]');
-    if (!b) {
-      b = el('div', 'card-refresh-bar');
+    if (!b) {   // the kit's refresh bar (as a card's nextRefresh), one per tab
+      b = el('div', 'ui-card-bar ui-card-bar-next card-refresh-bar');
       b.setAttribute('data-for', id);
-      b.appendChild(el('div'));
+      b.appendChild(el('div', 'ui-card-bar-fill'));
       card.querySelector('.card-header').after(b);
     }
     return b;

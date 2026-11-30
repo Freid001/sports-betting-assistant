@@ -135,18 +135,6 @@ test('sendJson posts JSON, or nothing, with the method asked for', async () => {
   assert.deepEqual(plain(await w.Football.sendJson('/b', { teams: [1] }, 'PUT')), { teams: [1] });
 });
 
-test('the shared pop-up frame has a title, body, note, extra buttons, Cancel and Save, and shows itself', () => {
-  const w = page();
-  const modalEl = w.document.createElement('div');
-  const frame = w.Football.modalFrame(modalEl, { title: 'Live Stats', body: '<div data-games>x</div>', note: 'data-estimate',
-    buttons: [['Stop all', 'data-stop']] });
-  assert.equal(modalEl.querySelector('.modal-title').textContent, 'Live Stats');
-  assert.equal(frame.q('data-games').textContent, 'x');
-  assert.ok(frame.q('data-estimate'));
-  assert.deepEqual(modalEl.querySelectorAll('.modal-footer button').map(b => b.textContent), ['Stop all', 'Cancel', 'Save']);
-  assert.ok(frame.modal.shown);
-});
-
 test('usage box (the kit\'s UI.usage): name and plan, a bar of what\'s used with this refresh as a lighter piece, then used · left · resets', () => {
   const w = page(), F = w.Football;
   const box = F.usage({ api: 'GOAL API', plan: 'Free', used: 417, limit: 1000, unit: 'calls', period: 'today', reset: '00:00',

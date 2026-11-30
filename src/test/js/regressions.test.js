@@ -13,17 +13,16 @@ const OPTS = { team: s => (s === 'home' ? 'Arsenal' : 'Man City'), photo: () => 
 
 // ---------------------------------------------------------------- the match page's layout (football-match.html)
 
+// (the cards are built by match-cards.js from the template's kit)
+const matchCards = () => load(['match-cards.js'], { html: '<div id="leftCards"></div><div id="rightCards"></div>' }).document;
+
 test('match page: the Live card\'s tabs are Stats, Timeline and TV & Radio (not Commentary)', () => {
-  const html = template('football-match.html');
-  const card = html.slice(html.indexOf('id="liveCard"'), html.indexOf('</ul>', html.indexOf('id="liveCard"')));
-  const tabs = [...card.matchAll(/data-bs-toggle="tab"[^>]*>([^<]+)</g)].map(m => m[1].trim());
-  assert.deepEqual(tabs, ['Stats', 'Timeline', 'TV &amp; Radio']);
+  const live = matchCards().getElementById('liveCard');
+  assert.deepEqual(live.querySelectorAll('.card-header .nav-link').map(t => t.textContent), ['Stats', 'Timeline', 'TV & Radio']);
 });
 
 test('match page: the live card is called just "Live"', () => {
-  const html = template('football-match.html');
-  const card = html.slice(html.indexOf('id="liveCard"'), html.indexOf('</span>', html.indexOf('id="liveCard"')));
-  assert.match(card, />Live$/);
+  assert.equal(matchCards().getElementById('liveCard').querySelector('.card-header .ui-title').textContent, 'Live');
 });
 
 test('match page: the Prediction card has no Rest of game tab', () => {
@@ -31,18 +30,14 @@ test('match page: the Prediction card has no Rest of game tab', () => {
 });
 
 test('match page: the Prediction and Bets card footers have the "Updated" note and the source', () => {
-  const html = template('football-match.html');
-  assert.match(html, /id="predictionNote"/);
-  assert.match(html, /id="marketsNote"/);
-  assert.match(html, /the-odds-api\.com/);
+  const doc = matchCards();
+  assert.ok(doc.getElementById('predictionNote') && doc.getElementById('marketsNote'));
+  assert.match(doc.getElementById('marketsNote').closest('.card-footer').textContent, /Source: the-odds-api\.com/);
 });
 
-test('match page: the player pop-up header is one line (name, then team) with the Match | Season tabs in it', () => {
+test('match page: no pop-ups in the page itself: the player and Show all pop-ups are the kit\'s, made when opened', () => {
   const html = template('football-match.html');
-  const head = html.slice(html.indexOf('id="playerModal"'), html.indexOf('modal-body', html.indexOf('id="playerModal"')));
-  assert.match(head, /d-flex align-items-baseline[^"]*">\s*<h2[^>]*id="playerModalTitle"[^>]*><\/h2>\s*<span[^>]*id="playerModalSub"/,
-    'name and team side by side');
-  assert.match(head, /id="playerModalTabs"/, 'the tabs sit in the red header');
+  assert.doesNotMatch(html, /id="playerModal"|id="marketModal"|class="modal/);
 });
 
 // ---------------------------------------------------------------- the Football page's layout (football.html)

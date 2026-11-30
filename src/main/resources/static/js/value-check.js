@@ -646,18 +646,14 @@ window.ValueCheck = (function () {
     function section(title, rows, show, lines) {
       box.appendChild(el('div', 'section-label', title));
       box.appendChild(table(rows.slice(0, show)));
-      var modal = document.getElementById('marketModal');
-      if (rows.length > show && modal) {
+      if (rows.length > show) {
         var more = el('a', 'small d-inline-block mt-1 link-secondary', 'Show all ' + (lines ? rows.length / 2 + ' lines' : rows.length));
         more.href = '#';
         more.addEventListener('click', function (e) {
           e.preventDefault();
-          document.getElementById('marketModalTitle').textContent = title + ' · Value Check';
-          var body = document.getElementById('marketModalBody');
           // lines in order (0.5, 1.5...) in the pop-up; other markets most likely first
           var all = lines ? rows.slice().sort(function (x, y) { return parseFloat(x.name.split(' ').pop()) - parseFloat(y.name.split(' ').pop()); }) : rows;
-          body.replaceChildren(table(all));
-          bootstrap.Modal.getOrCreateInstance(modal).show();
+          UI.modal({ title: title + ' · Value Check', size: 'lg', body: table(all) });
         });
         box.appendChild(more);
       }
@@ -702,15 +698,12 @@ window.ValueCheck = (function () {
       }
       box.appendChild(el('div', 'section-label', 'Goalscorer'));
       box.appendChild(scorerTable(names.slice(0, 5)));
-      var modal = document.getElementById('marketModal');
-      if (names.length > 5 && modal) {
+      if (names.length > 5) {
         var more = el('a', 'small d-inline-block mt-1 link-secondary', 'Show all ' + names.length + ' players');
         more.href = '#';
         more.addEventListener('click', function (e) {
           e.preventDefault();
-          document.getElementById('marketModalTitle').textContent = 'Goalscorer · Value Check';
-          document.getElementById('marketModalBody').replaceChildren(scorerTable(names));
-          bootstrap.Modal.getOrCreateInstance(modal).show();
+          UI.modal({ title: 'Goalscorer · Value Check', size: 'lg', body: scorerTable(names) });
         });
         box.appendChild(more);
       }

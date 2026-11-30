@@ -5,9 +5,6 @@
 /* the top bar's stake buttons only fit on wide screens: under 1200px they'd wrap onto a second line, so
    they're hidden there even when Stake Bar is On */
 @media (max-width:1199.98px) { #navStake { display:none !important; } }
-/* Match pages, while a followed game is live: under a live card's heading, fills up until its next refresh */
-.card-refresh-bar { height:3px; background:rgba(var(--theme-rgb),.12); cursor:help; }
-.card-refresh-bar > div { height:100%; width:0; background:color-mix(in srgb, var(--theme) 55%, #fff); transition:width .5s linear; }   /* a lighter shade of the theme's colour, so it stands out */
 /* The Football list: one table per day (the kit's UI.table, set widths), not squashed on a narrow screen: it scrolls */
 .match-list { min-width:740px; }
 .momentum-bar { height:.6rem; }
