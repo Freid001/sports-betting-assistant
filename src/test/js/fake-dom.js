@@ -35,7 +35,7 @@ class Element extends Node {
     this.parentNode = null;
     this.attributes = {};
     this.className = '';
-    this.style = {};
+    this.style = { setProperty(k, v) { this[k] = v; } };
     this.classList = new ClassList(this);
     this.listeners = {};
     this.value = '';
@@ -43,6 +43,9 @@ class Element extends Node {
     this.disabled = false;
   }
   get children() { return this.childNodes.filter(n => n instanceof Element); }
+  get firstElementChild() { return this.children[0] || null; }
+  replaceWith(...nodes) { const p = this.parentNode; if (!p) return; const i = p.childNodes.indexOf(this); p.childNodes.splice(i, 1, ...nodes); nodes.forEach(n => { n.parentNode = p; }); this.parentNode = null; }
+  get lastElementChild() { const c = this.children; return c[c.length - 1] || null; }
   get id() { return this.attributes.id || ''; }
   set id(v) { this.attributes.id = String(v); }
   get textContent() { return this.childNodes.map(n => n.textContent).join(''); }
@@ -105,6 +108,7 @@ class Element extends Node {
     return out;
   }
   querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+  focus() { this.ownerDocument.activeElement = this; }
   contains(n) { while (n) { if (n === this) return true; n = n.parentNode; } return false; }
 }
 
@@ -116,6 +120,8 @@ class Event {
 
 // ---- selectors: tag, #id, .class, [attr], [attr=value], descendant (space), comma lists ----
 function matchCompound(el, s) {
+  const checked = /:checked$/.test(s);
+  if (checked) { s = s.replace(/:checked$/, ''); if (!el.checked) return false; }
   const re = /^([a-zA-Z0-9*]+)?((?:#[\w-]+|\.[\w-]+|\[[^\]]+\])*)$/;
   const m = re.exec(s);
   if (!m) throw new Error('fake-dom: unsupported selector ' + s);
@@ -125,8 +131,9 @@ function matchCompound(el, s) {
     if (b[0] === '#') return el.id === b.slice(1);
     if (b[0] === '.') return el.classList.contains(b.slice(1));
     const a = /^\[([\w-]+)(?:=["']?([^"'\]]*)["']?)?\]$/.exec(b);
-    const val = a[1] === 'type' ? el.type : el.getAttribute(a[1]);
-    return a[2] === undefined ? (a[1] === 'type' ? el.type !== undefined : el.hasAttribute(a[1])) : String(val) === a[2];
+    const prop = a[1] === 'type' || (a[1] === 'name' && el.name !== undefined && !el.hasAttribute('name'));   // set as properties
+    const val = prop ? el[a[1]] : el.getAttribute(a[1]);
+    return a[2] === undefined ? (prop ? el[a[1]] !== undefined : el.hasAttribute(a[1])) : String(val) === a[2];
   });
 }
 function matchChain(el, parts, root) {
@@ -172,6 +179,7 @@ function createDocument() {
   doc.querySelector = s => doc.documentElement.querySelector(s);
   doc.querySelectorAll = s => doc.documentElement.querySelectorAll(s);
   doc.addEventListener = (t, f) => { (doc.listeners[t] = doc.listeners[t] || []).push(f); };
+  doc.dispatchEvent = e => { (doc.listeners[e.type] || []).forEach(f => f(e)); return true; };
   return doc;
 }
 

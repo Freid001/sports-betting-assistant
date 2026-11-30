@@ -47,10 +47,12 @@ test('match page: the player pop-up header is one line (name, then team) with th
 
 // ---------------------------------------------------------------- the Football page's layout (football.html)
 
-test('Football page: Refresh Matches comes before Refresh Odds, and there is no Watch Live button', () => {
-  const html = template('football.html');
-  assert.ok(html.indexOf('Refresh Matches') >= 0 && html.indexOf('Refresh Matches') < html.indexOf('Refresh Odds'));
-  assert.doesNotMatch(html, /Watch Live/);
+test('Football page: Refresh Matches comes before Refresh Odds, and there is no Watch Live button', async () => {
+  const w = load(['football-data.js', 'live.js', 'favourites.js', 'guide.js', 'football-page.js'], {
+    html: '<div id="head"></div><div id="filters"></div><div id="list"></div><span id="navStake"></span>' });
+  const labels = w.document.querySelector('.page-head').querySelectorAll('button').map(b => b.textContent);
+  assert.deepEqual(labels, ['Guide', 'Favourites', 'Refresh Matches', 'Refresh Odds']);
+  assert.doesNotMatch(template('football.html'), /Watch Live/);
 });
 
 // ---------------------------------------------------------------- the Timeline (commentary.js)
@@ -254,8 +256,8 @@ test('Settings: a Favourite Teams row under Extra Markets, dimmed while it is Of
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8');
   assert.ok(js.indexOf("row(tb, 'Favourite Teams')") >= 0 && js.indexOf("row(tb, 'Favourite Teams')") > js.indexOf("row(tb, 'Extra Markets')"));
   assert.match(js, /opts\.scope === 'off' \? '\.5' : ''/);
-  assert.match(js, /Favourites\.openModal\(\$\('favModal'\)/);
-  assert.match(html, /id="favModal"/);
+  assert.match(js, /Favourites\.openModal\(function/);   // the kit's pop-up, made when it's opened
+  assert.doesNotMatch(html, /id="favModal"/);
 });
 
 test('Settings: Edit favourites sits on the note line under the chips, not at the end of the chips', () => {

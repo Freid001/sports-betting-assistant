@@ -227,9 +227,10 @@ src/main/java/com/sportsbettingassistant/
   store/        its tables in the template's database (BettingSchema.java)
 src/main/resources/
   application.yaml
-  templates/    football.html, football-match.html, bets.html, horse-racing.html, fragments.html (the Guide),
+  templates/    football.html, football-match.html, bets.html, horse-racing.html,
                 betting/ (its pieces of the template's pages)
-  static/js/    football-data.js (shared helpers), value-check.js, match-stats.js, live.js, favourites.js
+  static/js/    football-data.js (shared helpers), value-check.js, match-stats.js, live.js, favourites.js, guide.js
+                (pages are built from the template's kit: UI, Cards and Footers, and its notify / progress pop-ups)
 src/test/java/  JUnit tests (support/FakeServer.java stands in for the APIs)
 src/test/js/    Node tests (fake-dom.js is a small fake browser)
 ```
@@ -247,4 +248,5 @@ node --test --experimental-test-coverage "src/test/js/*.test.js"   # page script
 - Java coverage report: `target/site/jacoco/index.html` (open it after `mvn test`).
 - API clients are tested against a small fake web server, so tests never call the real APIs or use credits.
 - The JavaScript tests run the real page scripts in a small fake browser with Node's built-in test runner,
-  so there is nothing to install.
+  so there is nothing to install. They load the template's kit (ui.js, cards.js) from the template's folder beside
+  this one (`../java-local-app-template`), or from `KIT_JS` if it's somewhere else.

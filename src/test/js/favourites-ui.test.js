@@ -11,18 +11,19 @@ const OPTIONS = { groups: [
 
 function open(routes) {
   const w = load(['football-data.js', 'favourites.js'], { routes });
-  const modal = w.document.createElement('div');
-  w.document.body.appendChild(modal);
   let saved = null;
-  w.Favourites.openModal(modal, t => { saved = t; });
-  return { w, modal, saved: () => saved, q: s => modal.querySelector('[' + s + ']') };
+  const modal = w.Favourites.openModal(t => { saved = t; }).el;   // the kit's pop-up, made on the spot
+  const q = s => s === 'data-save' ? modal.querySelectorAll('.modal-footer button').find(b => b.textContent === 'Save')
+    : modal.querySelector('[' + s + ']');
+  return { w, modal, saved: () => saved, q };
 }
 
 test('pop-up lists teams by group, with your favourites as chips', async () => {
   const { modal, q } = open({ '/api/football/favourites': { teams: [{ name: 'Wales', shortName: 'Wales' }] },
                               '/api/football/favourites/options': OPTIONS });
   await settle();
-  assert.deepEqual(modal.querySelectorAll('.section-label').map(l => l.textContent), ['Premier League', 'International']);
+  assert.deepEqual(modal.querySelectorAll('.ui-heading').map(l => l.textContent), ['Premier League', 'International']);
+  assert.equal(modal.querySelector('.modal-title').textContent, 'Favourites');
   assert.equal(modal.querySelectorAll('input[type=checkbox]').length, 3);
   assert.equal(q('data-chips').textContent, 'Wales');
   assert.equal(q('data-count').textContent, '1 favourite');
@@ -56,7 +57,7 @@ test('ticking adds a chip, × removes it, and Save stores the list', async () =>
   boxes[0].click();
   boxes[1].click();
   assert.equal(q('data-count').textContent, '2 favourites');
-  q('data-chips').querySelector('.btn-close').click();          // remove Ipswich again
+  q('data-chips').querySelector('button').click();          // remove Ipswich again (the chip's ×)
   assert.equal(q('data-count').textContent, '1 favourite');
   assert.ok(!modal.querySelectorAll('input[type=checkbox]')[0].checked);
 
@@ -66,6 +67,7 @@ test('ticking adds a chip, × removes it, and Save stores the list', async () =>
   assert.deepEqual(JSON.parse(put.body).teams.map(t => t.name), ['Tottenham Hotspur FC']);
   assert.deepEqual(plain(w.notes), [{ message: 'Favourites saved: Tottenham.', type: 'success' }]);
   assert.equal(saved().length, 1);
+  assert.equal(w.popUp(), null, 'saved: the pop-up closes');
 });
 
 test('saving nothing says so, and failures are shown in red', async () => {
@@ -82,17 +84,18 @@ test('saving nothing says so, and failures are shown in red', async () => {
   fails.q('data-save').click();
   await settle();
   assert.deepEqual(plain(fails.w.notes), [{ message: 'Couldn\'t save favourites: HTTP 500', type: 'danger' }]);
+  assert.ok(fails.w.popUp(), 'not saved: it stays open');
 
   const down = open({ '/api/football/favourites/options': { status: 500, body: {} } });
   await settle();
-  assert.equal(down.q('data-groups').textContent, 'Couldn\'t load teams.');
+  assert.match(down.q('data-groups').textContent, /^Couldn't Load Teams/);
   assert.equal(down.w.notes[0].type, 'danger');
 });
 
 test('no saved teams yet points to Refresh Matches', async () => {
   const { q } = open({ '/api/football/favourites': { teams: [] }, '/api/football/favourites/options': { groups: [] } });
   await settle();
-  assert.match(q('data-groups').textContent, /click Refresh Matches first/);
+  assert.match(q('data-groups').textContent, /Click Refresh Matches first/);
 });
 
 test('find matches a favourite under any spelling, and nothing when there are none', async () => {

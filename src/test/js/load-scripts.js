@@ -6,6 +6,11 @@ const vm = require('vm');
 const { createDocument, Node, Event } = require('./fake-dom');
 
 const JS = path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js');
+// The template's kit (ui.js: UI, cards.js: Cards and Footers), loaded on every page before the app's scripts: from
+// KIT_JS, else the template's folder beside this project (Projects/java-local-app-template).
+const KIT = process.env.KIT_JS || path.join(__dirname, '..', '..', '..', '..', 'java-local-app-template', 'src', 'main',
+  'resources', 'static', 'core', 'js');
+const KIT_FILES = ['ui.js', 'cards.js'];
 
 /** A fake fetch: routes['POST /api/x'] or routes['/api/x'] = body | (url, opts) => body | { status, body }. */
 function fakeFetch(routes, calls) {
@@ -38,6 +43,7 @@ function load(files, options) {
   const calls = [];
   const modals = [];
   const intervals = [];
+  const progressedDone = {};   // progress(key, text, done): how far it's got (the Steps pop-up's bar), per key
   const progressed = {};   // progress(key, text): the latest text per key (null once done)   // setInterval callbacks, run by hand with tick(): nothing repeats on its own
   const sandbox = {
     console, Math, Date, JSON, Promise, Number, String, Array, Object, isNaN, parseInt, parseFloat, Node, Event,
@@ -45,26 +51,36 @@ function load(files, options) {
     document,
     localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
     notify: (message, type) => notes.push({ message, type }),
-    // (fragments.html's page-wide helpers: the blue progress pop-up and the error pop-up)
-    progress: (key, text) => { progressed[key] = text; },
+    // (the template's app.js page-wide helpers: notify and the blue progress pop-up)
+    progress: (key, text, done) => { progressed[key] = text; progressedDone[key] = done; },
     showError: (message) => notes.push({ message, type: 'danger' }),
     bootstrap: {
-      Modal: { getOrCreateInstance: el => { const m = { el, shown: false, show() { this.shown = true; }, hide() { this.shown = false; } }; modals.push(m); return m; } },
+      // (hide: as Bootstrap does once it's gone, 'hidden.bs.modal', so the kit's pop-ups remove themselves)
+      Modal: { getOrCreateInstance: el => { let m = modals.find(x => x.el === el); if (m) return m;
+        m = { el, shown: false, show() { this.shown = true; }, hide() { if (!this.shown) return; this.shown = false; el.dispatchEvent(new Event('hidden.bs.modal')); } };
+        modals.push(m); return m; } },
       Tooltip: { getInstance: () => null, getOrCreateInstance: () => ({ show() {} }) }
     },
     fetch: fakeFetch(options.routes || {}, calls),
-    location: { href: '' }
+    location: { href: '', pathname: '/' },
+    scrollTo: () => {}
   };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   if (options.html) document.body.innerHTML = options.html;   // the page's elements, before its scripts run
+  if (options.kit !== false) {
+    for (const f of KIT_FILES) vm.runInContext(fs.readFileSync(path.join(KIT, f), 'utf8'), sandbox, { filename: path.join(KIT, f) });
+  }
   for (const f of [].concat(files)) {
     vm.runInContext(fs.readFileSync(path.join(JS, f), 'utf8'), sandbox, { filename: path.join(JS, f) });
   }
+  /** The pop-up showing now (the kit's, made on the spot), or null. */
+  sandbox.popUp = () => { const open = modals.filter(m => m.shown); return open.length ? open[open.length - 1].el : null; };
   sandbox.notes = notes;
   sandbox.calls = calls;
   sandbox.modals = modals;
   sandbox.progressed = progressed;
+  sandbox.progressedDone = progressedDone;
   sandbox.tick = () => intervals.forEach(fn => fn && fn());   // one round of every interval still set
   sandbox.store = store;
   sandbox.routes = options.routes || {};

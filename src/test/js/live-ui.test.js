@@ -284,7 +284,7 @@ test('match card: with the timeline in the page header, the Load button goes the
   assert.ok(pop, 'the Post-Match pop-up');
   const usage = () => pop.querySelector('[data-pm-usage]').textContent;
   // (no saved result here: stats are 2 calls, 1 to find the game)
-  assert.match(usage(), /^GOAL APIFree plan.*27 of 1,000 calls used today.*Estimated cost: 6 calls/, 'everything ticked: 2 + 3 + 1');
+  assert.match(usage(), /^GOAL APIFree Plan.*27 of 1,000 calls used today.*Estimated cost: 6 calls/, 'everything ticked: 2 + 3 + 1');
   // tick tiles like Settings' Extra Markets: name and cost, Stats always ticked
   assert.deepEqual(pop.querySelectorAll('[data-pm-parts] .fw-semibold').map(x => x.textContent),
     ['Stats2 calls', 'Goals, cards and subs3 calls', 'Commentary1 call']);

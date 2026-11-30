@@ -213,7 +213,7 @@ window.Football = (function () {
     return f ? f.text : LADDER[LADDER.length - 1].text;
   }
 
-  /** Five colour bands by chance (darkest = most extreme). Colours are defined in the page CSS (fragments.html). */
+  /** Five colour bands by chance (darkest = most extreme). Colours are defined in the page CSS (static/css/app.css). */
   var BANDS = [
     { min: 0.70, cls: 'odds-very-good', label: '70%+' },
     { min: 0.50, cls: 'odds-good',      label: '50–69%' },
@@ -336,64 +336,24 @@ window.Football = (function () {
     canada: 'ca', japan: 'jp', 'south korea': 'kr', australia: 'au', morocco: 'ma', senegal: 'sn', nigeria: 'ng' };
 
   /**
-   * The older blue box (a pop-up whose status has no usage numbers), always the same rows:
-   * API, Plan, Calls left, Limit, Resets, Last refreshed (plus an optional warning in red).
-   * No API says which plan you're on, so the plan is worked out from the limit it reports.
+   * An API's allowance as the kit's usage box (UI.usage, as Settings shows it): its name, its plan, a bar of what's
+   * used with what this refresh will cost as a lighter piece on the end, "used · left · resets" under it and on the
+   * right what this refresh will cost, then when it was last refreshed.
+   * u: { api, plan, used, limit, unit ('calls'/'credits'), period ('today'/'this month'), reset, cost, costText, last, warning }.
    */
-  function infoBox(box, info) {
-    box.replaceChildren();
-    [['API', info.api], ['Plan', info.plan], ['Calls left', info.left], ['Limit', info.limit], ['Resets', info.reset], ['Last refreshed', info.last]].forEach(function (l) {
-      var row = el('div', 'd-flex justify-content-between gap-3');
-      row.appendChild(el('span', 'text-muted', l[0]));
-      row.appendChild(el('span', 'fw-semibold text-end', l[1] || 'unknown'));
-      box.appendChild(row);
-    });
-    if (info.warning) box.appendChild(el('div', 'text-danger mt-1', info.warning));
-  }
-
-  /**
-   * An API's allowance the way Settings shows it: name and plan, a thin bar of what's used, with this refresh's cost
-   * as a lighter piece on the end, then "used · left · resets" and on the right what this refresh will cost.
-   * u: { api, plan, used, limit, unit ('calls'/'credits'), period ('today'/'this month'), reset, cost, costText, last }.
-   */
-  function usageBox(box, u) {
-    box.replaceChildren();
-    var head = el('div', 'd-flex justify-content-between align-items-baseline gap-3 mb-1');
-    head.appendChild(el('span', 'fw-semibold', u.api));
-    // the plan from the allowance the API reported (no API names it); not checked yet until the first call
-    head.appendChild(el('span', 'small text-muted', u.plan ? u.plan + ' plan' : 'Plan not checked yet'));
-    box.appendChild(head);
+  function usage(u) {
     var known = u.limit > 0 && u.used !== null && u.used !== undefined && !isNaN(u.used);
-    if (known) {
-      var pct = Math.max(0, Math.min(100, 100 * u.used / u.limit));
-      var extra = u.cost > 0 ? Math.max(0, Math.min(100 - pct, 100 * u.cost / u.limit)) : 0;
-      var outer = el('div', 'progress');
-      outer.style.height = '.4rem';
-      outer.setAttribute('role', 'progressbar');
-      outer.setAttribute('aria-valuenow', String(Math.round(pct)));
-      var now = el('div', 'progress-bar' + (pct > 90 ? ' bg-danger' : pct > 75 ? ' bg-warning' : ''));
-      now.style.width = pct + '%';
-      if (pct <= 75) now.style.background = 'var(--theme)';
-      outer.appendChild(now);
-      if (extra) {
-        var next = el('div', 'progress-bar');
-        next.style.width = extra + '%';
-        next.style.background = 'color-mix(in srgb, var(--theme) 35%, #fff)';
-        next.title = 'This refresh';
-        outer.appendChild(next);
-      }
-      box.appendChild(outer);
-    }
-    var under = el('div', 'small text-muted mt-1 d-flex justify-content-between gap-3');
     var fmt = function (n) { return Math.round(n).toLocaleString('en-GB'); };
-    under.appendChild(el('span', '', known
-      ? fmt(u.used) + ' of ' + fmt(u.limit) + ' ' + u.unit + ' used ' + u.period + ' · ' + fmt(u.limit - u.used) + ' left' +
-        (u.reset ? ' · resets ' + u.reset : '')
-      : 'Usage shows after the first call.'));
-    if (u.costText) under.appendChild(el('span', 'fw-semibold text-body text-nowrap', u.costText));
-    box.appendChild(under);
-    if (u.last) box.appendChild(el('div', 'small text-muted', 'Last refreshed ' + u.last));
-    if (u.warning) box.appendChild(el('div', 'small text-danger mt-1', u.warning));
+    return UI.usage({
+      api: u.api,
+      // the plan from the allowance the API reported (no API names it); not checked yet until the first call
+      level: u.plan ? [u.plan + ' Plan', 'muted'] : ['Plan Not Checked Yet', 'muted'],
+      used: known ? u.used : null, limit: u.limit, next: u.cost,
+      text: known ? fmt(u.used) + ' of ' + fmt(u.limit) + ' ' + u.unit + ' used ' + u.period + ' · ' + fmt(u.limit - u.used) +
+        ' left' + (u.reset ? ' · resets ' + u.reset : '') : 'Usage shows after the first call.',
+      right: u.costText ? [u.costText] : null,
+      notes: [u.last ? 'Last refreshed ' + u.last : null, u.warning || null]
+    });
   }
 
   /**
@@ -643,7 +603,7 @@ window.Football = (function () {
   return { pois: pois, pmf: pmf, grid: grid, chanceTag: chanceTag, tagBadge: tagBadge, chanceBadge: chanceBadge,
            loadTeams: loadTeams, findTeam: findTeam, logo: logo, el: el, title: title, ago: ago, day: day, time: time, loadAll: loadAll, fairChances: fairChances, fraction: fraction, nearestFraction: nearestFraction, fractionAtLeast: fractionAtLeast, clockStatus: clockStatus, statusBadge: statusBadge,
            oddsBadge: oddsBadge, chanceClass: chanceClass, legend: legend,
-           stake: stake, stakeInput: stakeInput, STAKE_BANDS: STAKE_BANDS, money: money, norm: norm, infoBox: infoBox, usageBox: usageBox, tickTile: tickTile, tileOff: tileOff,
+           stake: stake, stakeInput: stakeInput, STAKE_BANDS: STAKE_BANDS, money: money, norm: norm, usage: usage, tickTile: tickTile, tileOff: tileOff,
            getJson: getJson, sendJson: sendJson, modalFrame: modalFrame,
            bookmaker: bookmaker, setBookmaker: setBookmaker, bookmakerName: bookmakerName, pickBook: pickBook,
            MARKET_NAMES: MARKET_NAMES, samePlayer: samePlayer, positionName: positionName,

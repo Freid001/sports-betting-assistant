@@ -359,7 +359,7 @@ window.Live = (function () {
       document.body.appendChild(modalEl);
     }
     var frame = F.modalFrame(modalEl, { title: 'Post-Match Analysis', note: 'data-pm-note',
-      body: '<div class="border rounded px-3 py-2 mb-3" style="font-size:1rem" data-pm-usage>Checking…</div><div class="row g-2" data-pm-parts></div>' });
+      body: '<div class="mb-3" data-pm-usage>Checking…</div><div class="row g-2" data-pm-parts></div>' });
     var choice = postMatchChoice(), usage = null, tiles = {}, off = {};   // off: turned off in Settings
     var parts = frame.q('data-pm-parts');
     // each part as a tick tile, like Settings' Extra Markets: the whole tile ticks, its cost beside its name; Stats is
@@ -385,9 +385,9 @@ window.Live = (function () {
       if (!usage) return;
       var u = usage, limit = parseFloat(u.limit), left = parseFloat(u.remaining);
       var reset = u.reset && !isNaN(u.reset) ? new Date(Number(u.reset) * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : null;
-      F.usageBox(frame.q('data-pm-usage'), { api: 'GOAL API', plan: isNaN(limit) ? null : limit > 1000 ? 'Paid' : 'Free',
+      frame.q('data-pm-usage').replaceChildren(F.usage({ api: 'GOAL API', plan: isNaN(limit) ? null : limit > 1000 ? 'Paid' : 'Free',
         used: isNaN(limit) || isNaN(left) ? null : limit - left, limit: isNaN(limit) ? 1000 : limit, unit: 'calls', period: 'today',
-        reset: reset, cost: cost, costText: 'Estimated cost: ' + cost + (cost === 1 ? ' call' : ' calls') });
+        reset: reset, cost: cost, costText: 'Estimated cost: ' + cost + (cost === 1 ? ' call' : ' calls') }));
     }
     // Live Commentary off in Settings: its tile is greyed out and not fetched (the choice kept for when it's back on)
     F.getJson('/api/settings').then(function (s) {
