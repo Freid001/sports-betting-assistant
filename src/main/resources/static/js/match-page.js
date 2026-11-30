@@ -664,7 +664,9 @@
       return { key: 'c' + c, label: h, align: 'center', desc: true, title: (FULL[h] || h) + ' · click to rank by this',
         sortValue: function (x) { return val(x, c); }, format: function (v, x) { return String(x.cols[c]); } };
     }));
-    box.replaceChildren(UI.table({ columns: columns, rows: rows, limit: 10, className: 'stats-table' }));
+    var t = UI.table({ columns: columns, rows: rows, limit: 10, className: 'stats-table' });
+    t.classList.add('table-responsive');   // 8 columns in the narrow card: scrolls sideways rather than spilling out
+    box.replaceChildren(t);
   }
 
   /**
