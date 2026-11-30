@@ -706,3 +706,8 @@ test('Setup: the API Keys block puts what to do (Click ⓘ ...) on its own line'
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'setup.html'), 'utf8');
   assert.match(html, /Both have free &amp; paid plans\.<\/div>\s*<div>Click <span class="fw-semibold">ⓘ<\/span> to see how to get a key\.<\/div>/);
 });
+
+test('Setup: a space above Click ⓘ in the API Keys block', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'setup.html'), 'utf8');
+  assert.match(html, /<div class="mb-2">The app uses/);
+});
