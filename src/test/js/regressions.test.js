@@ -691,3 +691,10 @@ test('Storage choices: a place with a database already there gets a green Existi
   assert.match(js, /if \(hasData\) head\.appendChild\(el\('span', 'badge text-bg-success ms-2 fw-normal', 'Existing data found: it will be used'\)\)/);
   assert.doesNotMatch(js, /has data: carries on with it/);
 });
+
+test('Storage: once saved, a blue block still says where the data is kept and how to move it', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /el\('div', 'fw-semibold mb-1', 'Where your data is kept'\)/);
+  assert.match(js, /'Everything the app saves goes into the \.db file below\. You can move it later in Settings\.'/);
+  assert.match(js, /To move it, Browse… to a new location and press ' \+\s*'Save: your data is copied there and the old file is kept\.'/);
+});

@@ -1017,6 +1017,15 @@
       ask.appendChild(el('div', null, 'This app saves everything into a .db file on your computer. Choose a location below for a new ' +
         '.db file, or select an existing .db file.'));
       box.appendChild(ask);
+    } else {
+      // saved: still a word on where it is and how to change it (Setup: later, in Settings)
+      var kept = el('div', 'alert alert-info px-3 py-2 mb-2');
+      kept.appendChild(el('div', 'fw-semibold mb-1', 'Where your data is kept'));
+      kept.appendChild(el('div', null, window.SETUP
+        ? 'Everything the app saves goes into the .db file below. You can move it later in Settings.'
+        : 'Everything the app saves goes into the .db file below. To move it, Browse… to a new location and press ' +
+          'Save: your data is copied there and the old file is kept.'));
+      box.appendChild(kept);
     }
     var choices = null;   // Setup, nothing saved yet: the quick places, then Somewhere else… (the Database box)
     if (window.SETUP && !st.chosen) {
