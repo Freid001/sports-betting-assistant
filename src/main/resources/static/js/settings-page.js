@@ -956,7 +956,9 @@
     var input = el('input', 'form-control form-control-sm font-monospace');
     input.type = 'text'; input.spellcheck = false; input.autocomplete = 'off';
     input.placeholder = 'Full path of the .db file';
-    input.value = st.chosen ? (st.next || st.file) : st.suggested;
+    // nothing saved yet: empty (pick one with Browse…, which starts at the suggested Documents folder)
+    input.value = st.chosen ? (st.next || st.file) : '';
+    if (!st.chosen) input.placeholder = 'Press Browse… to pick where to keep your data';
     var tdIn = el('td', 'w-100');
     // Browse…: the computer's own Save dialog (the app runs here, so it can open one); the path picked goes in the box
     var browse = el('button', 'btn btn-sm btn-outline-theme', 'Browse…');
@@ -964,7 +966,8 @@
     browse.title = 'Pick a folder and file name with your computer\'s own file window';
     browse.onclick = function () {
       browse.disabled = true;
-      F.sendJson('/api/settings/storage/browse?start=' + encodeURIComponent(input.value.trim())).then(function (r) {
+      var from = input.value.trim() || st.suggested;   // the box, else the suggested Documents folder
+      F.sendJson('/api/settings/storage/browse?start=' + encodeURIComponent(from)).then(function (r) {
         if (r.path) { input.value = r.path; input.dispatchEvent(new Event('input')); }
       }).catch(function (e) { notify(e.message, 'warning'); })
         .then(function () { browse.disabled = false; });

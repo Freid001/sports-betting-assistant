@@ -663,3 +663,9 @@ test('Storage: Browse… opens the computer\'s file window (server), Setup has n
   assert.match(js, /window\.setupSaveStorage = function/);
   assert.match(js, /return F\.sendJson\('\/api\/settings\/storage', \{ path: path \}\)/);
 });
+
+test('Storage: nothing saved yet, the path box is empty (Browse… picks it, starting at the suggested Documents folder)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /input\.value = st\.chosen \? \(st\.next \|\| st\.file\) : '';/);
+  assert.match(js, /var from = input\.value\.trim\(\) \|\| st\.suggested;/);
+});
