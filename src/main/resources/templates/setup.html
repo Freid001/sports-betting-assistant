@@ -13,7 +13,8 @@
     <div class="card shadow-sm mb-3 setup-step" data-step="1">
         <div class="card-header py-2 d-flex align-items-center"><span class="fw-semibold me-auto">General</span><span class="small text-muted">Step 1 of 3</span></div>
         <div class="card-body small">
-            <p class="text-muted mb-2">How the app looks and sounds. You can change any of these later in Settings.</p>
+            <!-- guidance: in a blue info block, like Storage's "Where should the app keep your data?" -->
+            <div class="alert alert-info px-3 py-2 mb-2">How the app looks and sounds. You can change any of these later in Settings.</div>
             <table class="table table-sm align-top mb-0"><tbody>
                 <tr>
                     <td class="text-nowrap fw-semibold pt-2">Theme</td>
@@ -68,8 +69,8 @@
     <div class="card shadow-sm mb-3 setup-step d-none" data-step="3">
         <div class="card-header py-2 d-flex align-items-center"><span class="fw-semibold me-auto">API Keys</span><span class="small text-muted">Step 3 of 3</span></div>
         <div class="card-body small">
-            <p class="text-muted mb-2">Paste each key and press Save. Click <span class="fw-semibold">ⓘ</span> next to
-                each one to see what it's for and to request a key.</p>
+            <div class="alert alert-info px-3 py-2 mb-2">Paste each key and press Save. Click <span class="fw-semibold">ⓘ</span> next to
+                each one to see what it's for and to request a key.</div>
             <div id="keys"><span class="text-muted">Loading…</span></div>
         </div>
         <div class="card-footer bg-transparent d-flex justify-content-between gap-2">

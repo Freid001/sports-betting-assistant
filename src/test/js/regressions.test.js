@@ -631,3 +631,10 @@ test('Setup page script: Next (Storage) once a location is saved, Finish once bo
   assert.match(js, /\$\('setupFinish'\)\.disabled = !state\.ready;/);
   assert.match(js, /location\.href = '\/football'/);
 });
+
+test('Setup: the guidance on each step is in a blue info block', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'setup.html'), 'utf8');
+  assert.match(html, /<div class="alert alert-info px-3 py-2 mb-2">How the app looks and sounds\./);
+  assert.match(html, /<div class="alert alert-info px-3 py-2 mb-2">Paste each key and press Save\./);
+  assert.doesNotMatch(html, /<p class="text-muted mb-2">/);
+});
