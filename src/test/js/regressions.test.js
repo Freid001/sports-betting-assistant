@@ -643,7 +643,9 @@ test('Setup: the guidance on each step is in a blue info block', () => {
   assert.doesNotMatch(html, /never places bets/);
   assert.doesNotMatch(html, /<span class="fw-semibold">Storage<\/span>: where your data is kept/);   // no list of the steps
   assert.match(html, /href="https:\/\/github\.com\/Freid001\/sports-betting-assistant#readme"/);
-  assert.match(html, /<div class="alert alert-info px-3 py-2 mb-2">Paste each key and press Save\./);
+  // step 3: a title and a few words, like the other steps' blocks
+  assert.match(html, /<div class="fw-semibold mb-1">Which API keys does the app need\?<\/div>/);
+  assert.match(html, /The app uses The Odds API for bookmaker odds and GOAL API for team stats and live scores\./);
   assert.doesNotMatch(html, /<p class="text-muted mb-2">/);
 });
 

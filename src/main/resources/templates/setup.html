@@ -78,8 +78,13 @@
     <div class="card shadow-sm mb-3 setup-step d-none" data-step="3">
         <div class="card-header py-2 d-flex align-items-center"><span class="fw-semibold me-auto">API Keys</span><span class="small text-muted">Step 3 of 3</span></div>
         <div class="card-body small">
-            <div class="alert alert-info px-3 py-2 mb-2">Paste each key and press Save. Click <span class="fw-semibold">ⓘ</span> next to
-                each one to see what it's for and to request a key.</div>
+            <!-- like the other steps' blocks: a title, then a few words -->
+            <div class="alert alert-info px-3 py-2 mb-2">
+                <div class="fw-semibold mb-1">Which API keys does the app need?</div>
+                <div>The app uses The Odds API for bookmaker odds and GOAL API for team stats and live scores. Both have
+                    free plans. Click <span class="fw-semibold">ⓘ</span> to see how to get a key, then paste it and press
+                    Save.</div>
+            </div>
             <div id="keys"><span class="text-muted">Loading…</span></div>
         </div>
         <div class="card-footer bg-transparent d-flex justify-content-between gap-2">
