@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{core/fragments :: pageHead}"></head>
+<body>
+<style>
+  /* Markets: every badge fills its column, so each column is a block of equal-width badges with even gaps */
+  .market-table td .badge { display:block; width:100%; min-width:0 !important; text-align:center; }
+</style>
+<nav th:replace="~{core/fragments :: navbar}"></nav>
+<!--
+  Match page (/football/match/{id}).
+  Each outcome appears once, in the Markets card, with its odds, chance and price verdict on one row; related markets
+  share a table with a Type column (Result: FT / HT / HT & FT; Goalscorer: First / Anytime). Recommended Bets on top pulls
+  the best-value outcomes from every market. The stats sit in the narrower right column.
+-->
+<div class="container pb-5" th:attr="data-match-id=${matchId}" id="page">
+    <div id="notFound" class="alert alert-warning mt-3 d-none">
+        This match isn't in the saved odds. Go back to <a href="/football">Football matches</a> and refresh.
+    </div>
+
+    <div id="header" class="text-center mb-4">
+        <div class="d-flex align-items-center justify-content-center gap-3 mb-2">
+            <span id="homeLogo"></span>
+            <h1 class="h3 mb-0" id="teams"></h1>
+            <span id="awayLogo"></span>
+        </div>
+        <div class="small text-muted" id="meta">Loading…</div>
+        <div class="h3 fw-bold mb-0 d-none" id="score"></div>
+        <div class="small" id="kickoff"></div>
+        <div class="mt-2" id="timeline"></div>
+    </div>
+
+    <div class="row g-3">
+        <!-- Left (wide): what to bet on, then every market -->
+        <div class="col-lg-7 d-flex flex-column gap-3">
+            <!-- The live checklist is still worked out (who's the better side, for the in-play bets) but not shown -->
+            <div class="d-none"><div id="checklist"></div></div>
+            <!-- Pre-Match: what our model expects (incl. markets the app has no odds for); at a point in the match: the rest of the game -->
+            <div class="card shadow-sm">
+                <div class="card-header py-2 d-flex align-items-center flex-wrap gap-2">
+                    <span class="fw-semibold me-auto" id="predictionTitle">Prediction</span>
+                    <ul class="nav nav-pills small d-none" id="predictionTabs"></ul>
+                </div>
+                <div class="card-body small" id="prediction"><span class="text-muted">Loading…</span></div>
+                <div class="card-footer bg-transparent py-1 small text-muted d-flex justify-content-between gap-2">
+                    <span id="predictionNote"></span>
+                    <span class="text-nowrap ms-auto">Source: our model · <a class="text-muted" href="https://goal-api.com" target="_blank" rel="noopener noreferrer">goal-api.com</a></span>
+                </div>
+            </div>
+            <!-- Bets: Recommended Bets and every market, one per tab (Bootstrap tabs); the title names the bookmaker
+                 and the point in the match (Pre-Match, HT...) -->
+            <div class="card shadow-sm">
+                <div class="card-header py-2 d-flex align-items-center flex-wrap gap-2">
+                    <span class="fw-semibold me-auto" id="marketsTitle">Bets</span>
+                    <ul class="nav nav-pills small" role="tablist">
+                        <li class="nav-item" role="presentation"><button class="nav-link active py-0 px-2" data-bs-toggle="tab" data-bs-target="#bestBets" type="button" role="tab" aria-controls="bestBets" aria-selected="true">Recommended</button></li>
+                        <li class="nav-item" role="presentation"><button class="nav-link py-0 px-2" data-bs-toggle="tab" data-bs-target="#markets" type="button" role="tab" aria-controls="markets" aria-selected="false">Markets</button></li>
+                    </ul>
+                </div>
+                <div class="tab-content">
+                    <div class="card-body small tab-pane fade show active" id="bestBets" role="tabpanel"><span class="text-muted">Loading…</span></div>
+                    <div class="card-body small tab-pane fade" id="markets" role="tabpanel"><span class="text-muted">Loading…</span></div>
+                </div>
+                <div class="card-footer bg-transparent py-1 small d-flex justify-content-between gap-2">
+                    <span class="text-muted" id="marketsNote"></span>
+                    <!-- TEMPORARY test button: fetch the in-play odds for the ticked markets now (not saved) -->
+                    <button type="button" class="btn btn-sm btn-outline-theme py-0" id="testLiveOdds">Test: Fetch Live Odds</button>
+                    <span class="text-muted ms-auto">Source: <a class="text-muted" href="https://the-odds-api.com" target="_blank" rel="noopener noreferrer">the-odds-api.com</a></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: the stats behind it -->
+        <div class="col-lg-5 d-flex flex-column gap-3">
+            <!-- a finished game's highlights (YouTube, from GOAL API): only shown when there's a video -->
+            <div class="card shadow-sm d-none" id="highlightsCard">
+                <div class="card-header py-2 fw-semibold">Highlights</div>
+                <div class="card-body p-0"><div class="ratio ratio-16x9" id="highlights"></div></div>
+                <div class="card-footer bg-transparent py-1 small text-muted text-end">Source: <a class="text-muted" href="https://goal-api.com" target="_blank" rel="noopener noreferrer">goal-api.com</a> · YouTube</div>
+            </div>
+            <!-- Live Match: the live stats and GOAL API's running commentary (commentary.js), one per tab (Bootstrap tabs);
+                 the footer's note and the refresh bar under the heading follow the tab shown (match-page.js) -->
+            <div class="card shadow-sm" id="liveCard">
+                <div class="card-header py-2 d-flex align-items-center flex-wrap gap-2">
+                    <span class="fw-semibold me-auto">Live</span>
+                    <ul class="nav nav-pills small" role="tablist">
+                        <li class="nav-item" role="presentation"><button class="nav-link active py-0 px-2" data-bs-toggle="tab" data-bs-target="#liveStats" type="button" role="tab" aria-controls="liveStats" aria-selected="true">Stats</button></li>
+                        <li class="nav-item" role="presentation"><button class="nav-link py-0 px-2" data-bs-toggle="tab" data-bs-target="#commentary" type="button" role="tab" aria-controls="commentary" aria-selected="false">Timeline</button></li>
+                        <li class="nav-item" role="presentation"><button class="nav-link py-0 px-2" data-bs-toggle="tab" data-bs-target="#bbc" type="button" role="tab" aria-controls="bbc" aria-selected="false">TV &amp; Radio</button></li>
+                    </ul>
+                </div>
+                <div class="tab-content">
+                    <div class="card-body small text-muted tab-pane fade show active" id="liveStats" role="tabpanel">Loading…</div>
+                    <!-- BBC: whether BBC has the game on the radio or TV, and the link to its live page (match-page.js) -->
+                    <div class="card-body small tab-pane fade" id="bbc" role="tabpanel"><span class="text-muted">Radio and TV coverage shows here once the game is live.</span></div>
+                    <div class="card-body small p-0 tab-pane fade" id="commentary" role="tabpanel"><div class="text-muted p-3">Follow the game live (▶) to see GOAL API's commentary.</div></div>
+                </div>
+                <div class="card-footer bg-transparent py-1 small text-muted d-flex justify-content-between gap-2">
+                    <span id="liveNote"></span>
+                    <span id="commentaryNote" class="d-none"></span>
+                    <span class="ms-auto">Source: <a class="text-muted" href="https://goal-api.com" target="_blank" rel="noopener noreferrer">goal-api.com</a></span>
+                </div>
+            </div>
+            <!-- The old Timeline card: still filled by live.js, not shown (the Commentary tab has its events) -->
+            <div class="d-none"><span id="timelineFilter"></span><div id="players"></div></div>
+            <!-- Team Profile: form & league position, goals, discipline and head to head, one per tab (Bootstrap tabs) -->
+            <div class="card shadow-sm">
+                <div class="card-header py-2 d-flex align-items-center flex-wrap gap-2">
+                    <span class="fw-semibold me-auto">Team Profile</span>
+                    <ul class="nav nav-pills small" role="tablist">
+                        <li class="nav-item" role="presentation"><button class="nav-link active py-0 px-2" data-bs-toggle="tab" data-bs-target="#form" type="button" role="tab" aria-controls="form" aria-selected="true">Form</button></li>
+                        <li class="nav-item" role="presentation"><button class="nav-link py-0 px-2" data-bs-toggle="tab" data-bs-target="#h2h" type="button" role="tab" aria-controls="h2h" aria-selected="false" title="Head to Head">H2H</button></li>
+                        <li class="nav-item" role="presentation"><button class="nav-link py-0 px-2" data-bs-toggle="tab" data-bs-target="#stats" type="button" role="tab" aria-controls="stats" aria-selected="false">Goals</button></li>
+                        <li class="nav-item" role="presentation"><button class="nav-link py-0 px-2" data-bs-toggle="tab" data-bs-target="#discipline" type="button" role="tab" aria-controls="discipline" aria-selected="false">Discipline</button></li>
+                    </ul>
+                </div>
+                <div class="tab-content">
+                    <div class="card-body small tab-pane fade show active" id="form" role="tabpanel"><span class="text-muted">Loading…</span></div>
+                    <div class="card-body small tab-pane fade" id="h2h" role="tabpanel"><span class="text-muted">Loading…</span></div>
+                    <div class="card-body small tab-pane fade" id="stats" role="tabpanel"><span class="text-muted">Loading…</span></div>
+                    <div class="card-body small tab-pane fade" id="discipline" role="tabpanel"><span class="text-muted">Loading…</span></div>
+                </div>
+                <div class="card-footer bg-transparent text-end py-1 small text-muted">Source: <a class="text-muted" href="https://goal-api.com" target="_blank" rel="noopener noreferrer">goal-api.com</a></div>
+            </div>
+            <!-- Top Players: the top 10 of both teams, one table per tab (Bootstrap tabs, no script needed) -->
+            <div class="card shadow-sm">
+                <div class="card-header py-2 d-flex align-items-center flex-wrap gap-2">
+                    <span class="fw-semibold me-auto">Top Players</span>
+                    <ul class="nav nav-pills small" role="tablist">
+                        <li class="nav-item" role="presentation"><button class="nav-link active py-0 px-2" data-bs-toggle="tab" data-bs-target="#topScorers" type="button" role="tab" aria-controls="topScorers" aria-selected="true">Scorers</button></li>
+                        <li class="nav-item" role="presentation"><button class="nav-link py-0 px-2" data-bs-toggle="tab" data-bs-target="#topFoulers" type="button" role="tab" aria-controls="topFoulers" aria-selected="false">Foulers</button></li>
+                        <li class="nav-item" role="presentation"><button class="nav-link py-0 px-2" data-bs-toggle="tab" data-bs-target="#topDefenders" type="button" role="tab" aria-controls="topDefenders" aria-selected="false">Defenders</button></li>
+                    </ul>
+                </div>
+                <div class="tab-content">
+                    <div class="card-body small tab-pane fade show active" id="topScorers" role="tabpanel"><span class="text-muted">Loading…</span></div>
+                    <div class="card-body small tab-pane fade" id="topFoulers" role="tabpanel"><span class="text-muted">Loading…</span></div>
+                    <div class="card-body small tab-pane fade" id="topDefenders" role="tabpanel"><span class="text-muted">Loading…</span></div>
+                </div>
+                <!-- The stats script draws its own two-column version here; this layout shows the table above instead -->
+                <div id="keyPlayers" class="d-none"></div>
+                <div class="card-footer bg-transparent text-end py-1 small text-muted">Source: <a class="text-muted" href="https://goal-api.com" target="_blank" rel="noopener noreferrer">goal-api.com</a></div>
+            </div>
+            <!-- The stats script draws its value check here; this layout shows it in Markets instead -->
+            <div id="valueCheck" class="d-none"></div>
+        </div>
+    </div>
+</div>
+
+<!-- A player's season stats (click his name in Goalscorer or Top Scorers) -->
+<div class="modal fade" id="playerModal" tabindex="-1" aria-labelledby="playerModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <!-- his name, then his team, position, number and age on the same line (a thin header, like the cards') -->
+                <div class="d-flex align-items-baseline flex-wrap column-gap-2 text-truncate">
+                    <h2 class="modal-title h5 mb-0" id="playerModalTitle"></h2>
+                    <span class="small text-muted" id="playerModalSub"></span>
+                </div>
+                <!-- This match | This season, like the Live Match card's tabs (filled in once the game's under way) -->
+                <ul class="nav nav-pills small ms-auto me-3 d-none" id="playerModalTabs" role="tablist"></ul>
+                <button type="button" class="btn-close ms-0" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body small" id="playerModalBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- "Show all": a whole market in a pop-up -->
+<div class="modal fade" id="marketModal" tabindex="-1" aria-labelledby="marketModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="marketModalTitle"></h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body small" id="marketModalBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/js/football-data.js"></script>
+<script src="/js/value-check.js"></script>
+<script src="/js/match-stats.js"></script>
+<script src="/js/live.js"></script>
+<script src="/js/commentary.js"></script>
+<script src="/js/in-play.js"></script>
+<script src="/js/goal-alert.js"></script>
+<script src="/js/match-page.js"></script>
+</body>
+</html>

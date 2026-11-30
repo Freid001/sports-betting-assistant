@@ -1,0 +1,131 @@
+# Sports Betting Assistant configuration.
+# API keys are NOT stored here: paste them on the app's Settings page (saved in the local database, git-ignored).
+
+spring:
+  application:
+    name: sports-betting-assistant
+  main:
+    banner-mode: off
+
+# Who the app is, for the Java Local App Template it's built on (io.github.freid001:java-local-app-template): its
+# name, where its data and log go (Documents\Sports Betting Assistant\sports-betting-assistant.db, the registry's
+# freid001\sportsbettingassistant, ~/.freid001/sports-betting-assistant/app.log), and its Setup and Settings words.
+local-app:
+  name: Sports Betting Assistant
+  publisher: freid001
+  host: sportsbetting               # the browser opens http://sportsbetting.localhost:8517
+  home: /football                   # where the app opens once set up
+  old-registry-node: com/sportsbettingassistant   # where the location was kept before: moved across once
+  about: https://github.com/Freid001/sports-betting-assistant#readme
+  description: >-
+    Sports Betting Assistant uses team stats to make predictions and spot bookmaker odds that look like good value.
+    It runs locally on your computer, so there are a few things to set up before you can get started. These can be
+    changed later in Settings.
+  text:
+    clear: ["Clears matches, odds and stats", "Keeps your API keys, settings and favourites"]   # (quoted: a comma
+    delete: ["Deletes everything, including your API keys"]                                      #  would split them)
+    reset: ["Puts every setting back to the defaults", "Keeps your API keys, favourites and data"]
+    cleared: "Data cleared. Your keys, settings and favourites are kept. Next: Refresh Matches on the Football page."
+
+# Only this computer can open the app (127.0.0.1: not other devices on your network, which could otherwise see your
+# API keys), on an uncommon port (8080 is often taken). The browser opens http://sportsbetting.localhost:8517
+# (any name ending .localhost is this computer; http://localhost:8517 works too).
+server:
+  address: 127.0.0.1
+  port: 8517
+
+# The Odds API: bookmaker odds. Free plan = 500 credits/month, reset on the 1st.
+#   Refresh Odds:  one request per competition gets every match's match result from the bookmaker picked in
+#                  the pop-up (about 2 credits per competition with fixtures; others are skipped for free).
+#   Extra markets: one request per match for the ticked markets; you pay 1 credit for each market the
+#                  bookmaker returns for that match (markets it doesn't offer cost nothing).
+odds-api:
+  base-url: https://api.the-odds-api.com/v4
+  # The bookmakers you can pick in Refresh Odds, and the extra markets each one offers through The Odds API
+  # (checked on 19 Nov 2026 with the event markets endpoint). Only these are asked for: asking a bookmaker
+  # for a market it doesn't have can make the whole answer come back empty.
+  bookmakers:
+    skybet: >-
+      alternate_totals,btts,h2h_3_way_h1,halftime_fulltime,
+      player_goal_scorer_anytime,player_first_goal_scorer
+    betway: >-
+      alternate_totals,btts,double_chance,draw_no_bet,alternate_team_totals,correct_score,
+      h2h_3_way_h1,halftime_fulltime,alternate_totals_corners,alternate_totals_cards,
+      player_shots_on_target_alternate,player_goal_scorer_anytime,player_first_goal_scorer
+    paddypower: >-
+      alternate_totals,btts,double_chance,correct_score,h2h_3_way_h1,halftime_fulltime,
+      alternate_totals_corners,player_shots_on_target_alternate,player_first_goal_scorer
+    williamhill: >-
+      alternate_totals,btts,double_chance,draw_no_bet,correct_score,player_shots_on_target,
+      player_goal_scorer_anytime,player_first_goal_scorer,player_to_score_or_assist
+
+# "Refresh Matches" (Football page): teams, results, fixtures, league tables, top scorers and squads from GOAL API,
+# saved so match pages read the saved copies. Per competition with fixtures: about 6 calls (results are 100 a call);
+# per domestic league its clubs play in (e.g. Bundesliga for Bayern in the Champions League): about 3; then 1 per
+# squad of teams playing in the next 2 weeks (kept for a month). Head to head is 1 call the first time you open a
+# match (kept for a week).
+stats:
+  league-scorers: true      # false = 1 call fewer per league; Key players then shows tournament goals only
+  other-leagues: false      # true = also the clubs' domestic leagues (e.g. Bundesliga for Bayern in the Champions
+                            # League): more history for their form, ~19 more calls a refresh. Off: their games in my
+                            # competitions only
+  leagues:                  # domestic leagues that may be fetched with other-leagues on (only those needed are)
+    - PL                    # Premier League
+    - ELC                   # Championship
+    - BL1                   # Bundesliga
+    - SA                    # Serie A
+    - PD                    # La Liga
+    - FL1                   # Ligue 1
+    - DED                   # Eredivisie
+    - PPL                   # Primeira Liga
+
+# GOAL API: stats (Refresh Matches), badges, live scores and match stats. Free plan = 1,000 calls/day. Key: Settings page.
+# While ticked games are being played, every refresh costs 1 call per competition playing + 1 call per live game.
+goal-api:
+  base-url: https://api.goal-api.com/v1
+  refresh-minutes: 5        # how often ticked live games are refreshed
+  max-games: 20             # most games you can tick at once
+  reserve-calls: 50         # stop refreshing when fewer calls than this are left today
+  leagues:                  # GOAL API league id for each of our tournaments
+    epl: cmr77dvkr005nrx06lp7rvp49
+    uefa_champs_league: cmr77dw3900f5rx06j05wgzv4
+    england_league1: cmr77dvkr005lrx061tywzotk
+    uefa_nations_league: cmr77dw4800fgrx06rwmig2h8
+    uefa_european_championship: cmr77dw4800ferx06u57oohrh
+    fifa_world_cup: cmr77dw4s00fmrx069yvhf8ce
+
+# Everything the app saves (odds, crests, results, live stats, favourites) is in ONE SQLite file,
+# so pages load without spending calls. Delete it to start fresh (you'll need to refresh again).
+# Where it is: chosen on the Settings page (Storage) and remembered in your user's Java preferences (on Windows,
+# the registry). Until one is chosen: data/sports-betting-assistant.db. Setting store.file here overrides both.
+store:
+  file:
+
+football:
+  # Tournaments shown on the Football page and refreshed together
+  # (The Odds API sport keys without the "soccer_" prefix).
+  tournaments:
+    - epl                         # Premier League
+    - england_league1             # League One (added 26 Nov for testing only: remove afterwards)
+    - uefa_champs_league          # Champions League
+    - uefa_nations_league         # Nations League
+    - uefa_european_championship  # Euros
+    - fifa_world_cup              # World Cup
+
+# Settings' defaults: Reset Default Settings (and a new database) saves these into the settings table; Medium
+# usage, the user makes it higher or lower. "on" / "off" in quotes (YAML reads them as true / false otherwise).
+settings:
+  defaults:
+    theme: black
+    live-refresh: 2            # Data Refresh, minutes (1, 2, 5 or 10; 0: off)
+    bet-windows: [HT, "60", "80"]
+    live-odds: "on"
+    live-commentary: "on"
+    odds: "on"                 # the Bookmaker (off: no odds fetched)
+    refresh-scope: "off"       # Extra Markets ("favs": on, for favourite teams)
+    refresh-markets: []        # the extra markets ticked
+    refresh-match-result: "on"
+    competitions-off: []       # all competitions on
+    stake-bar: "on"
+    match-animations: "on"
+    match-sounds: "on"

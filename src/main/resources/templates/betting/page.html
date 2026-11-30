@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<!-- The app's additions to every page's head and top bar (the template's core/fragments.html): see BettingUi -->
+<body>
+
+<th:block th:fragment="head">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%E2%9A%BD%3C/text%3E%3C/svg%3E">
+    <!-- the app's own styles (odds badges, match pages...), on top of the template's -->
+    <link rel="stylesheet" href="/css/app.css">
+    <!-- Stake Bar switched off in Settings: no stake is used (odds show as fractions) -->
+    <script th:inline="javascript">window.STAKE_BAR = /*[[${stakeBar != false}]]*/ true;</script>
+    <!-- Animations and Sounds (Settings): the match page's GOAL!, card and whistle alerts -->
+    <script th:inline="javascript">
+      var matchAnimations = /*[[${matchAlerts == null || matchAlerts.animations != false}]]*/ true;
+      var matchSounds = /*[[${matchAlerts == null || matchAlerts.sounds != false}]]*/ true;
+      window.MATCH_ALERTS = { animations: matchAnimations, sounds: matchSounds };
+    </script>
+</th:block>
+
+<!-- Stake £ (right of the top bar): pages that use it (Football list, match pages) put the input here -->
+<div th:fragment="navStake" id="navStake" class="ms-auto" th:classappend="${stakeBar == false} ? 'd-none'"></div>
+
+</body>
+</html>

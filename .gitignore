@@ -1,0 +1,16 @@
+.idea/
+*.iml
+target/
+*.class
+*.log
+.DS_Store
+.env
+
+# Local databases
+*.sqlite
+*.db
+
+
+# The database (everything the app saves, incl. favourites): local only
+data/
+

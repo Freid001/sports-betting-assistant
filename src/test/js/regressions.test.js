@@ -1,0 +1,444 @@
+// Regression guards: things that were fixed, broke again, or were changed on purpose and must stay that way.
+// Each test names what it protects. Page layout comes from the templates themselves (read as text), behaviour from
+// the scripts in the fake DOM.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { load } = require('./load-scripts');
+
+const TEMPLATES = path.join(__dirname, '..', '..', 'main', 'resources', 'templates');
+const template = name => fs.readFileSync(path.join(TEMPLATES, name), 'utf8');
+const OPTS = { team: s => (s === 'home' ? 'Arsenal' : 'Man City'), photo: () => null };
+
+// ---------------------------------------------------------------- the match page's layout (football-match.html)
+
+test('match page: the Live card\'s tabs are Stats, Timeline and TV & Radio (not Commentary)', () => {
+  const html = template('football-match.html');
+  const card = html.slice(html.indexOf('id="liveCard"'), html.indexOf('</ul>', html.indexOf('id="liveCard"')));
+  const tabs = [...card.matchAll(/data-bs-toggle="tab"[^>]*>([^<]+)</g)].map(m => m[1].trim());
+  assert.deepEqual(tabs, ['Stats', 'Timeline', 'TV &amp; Radio']);
+});
+
+test('match page: the live card is called just "Live"', () => {
+  const html = template('football-match.html');
+  const card = html.slice(html.indexOf('id="liveCard"'), html.indexOf('</span>', html.indexOf('id="liveCard"')));
+  assert.match(card, />Live$/);
+});
+
+test('match page: the Prediction card has no Rest of game tab', () => {
+  assert.doesNotMatch(template('football-match.html'), /Rest of game/);
+});
+
+test('match page: the Prediction and Bets card footers have the "Updated" note and the source', () => {
+  const html = template('football-match.html');
+  assert.match(html, /id="predictionNote"/);
+  assert.match(html, /id="marketsNote"/);
+  assert.match(html, /the-odds-api\.com/);
+});
+
+test('match page: the player pop-up header is one line (name, then team) with the Match | Season tabs in it', () => {
+  const html = template('football-match.html');
+  const head = html.slice(html.indexOf('id="playerModal"'), html.indexOf('modal-body', html.indexOf('id="playerModal"')));
+  assert.match(head, /d-flex align-items-baseline[^"]*">\s*<h2[^>]*id="playerModalTitle"[^>]*><\/h2>\s*<span[^>]*id="playerModalSub"/,
+    'name and team side by side');
+  assert.match(head, /id="playerModalTabs"/, 'the tabs sit in the red header');
+});
+
+// ---------------------------------------------------------------- the Football page's layout (football.html)
+
+test('Football page: Refresh Matches comes before Refresh Odds, and there is no Watch Live button', () => {
+  const html = template('football.html');
+  assert.ok(html.indexOf('Refresh Matches') >= 0 && html.indexOf('Refresh Matches') < html.indexOf('Refresh Odds'));
+  assert.doesNotMatch(html, /Watch Live/);
+});
+
+// ---------------------------------------------------------------- the Timeline (commentary.js)
+
+const at = (min, o) => Object.assign({ minute: min + "'", sec: 100000 + min * 60, player: null, text: '' }, o);
+function rows(lines, opts) {
+  const w = load(['football-data.js', 'commentary.js']);
+  const box = w.document.createElement('div');
+  w.Commentary.render(box, lines, Object.assign({}, OPTS, opts || {}));
+  return box.querySelectorAll('.cm-line').map(r => r.textContent);
+}
+
+test('Timeline: newest first, with Half time above every first-half line and below every second-half line', () => {
+  const r = rows([
+    at(44, { side: 'home', kind: 'attack', text: 'attack' }),
+    { minute: "45+2'", sec: 102700, half: 1, side: 'away', kind: 'attack', text: 'attack' },
+    { minute: "45+2'", sec: 199999, half: 1, side: null, kind: 'other', text: 'Half time' },
+    { minute: "47'", sec: 202800, half: 2, side: 'home', kind: 'attack', text: 'attack' }]);
+  assert.match(r[0], /^47'/);
+  assert.match(r[1], /^45\+2'.*Half time/);
+  assert.match(r[2], /^45\+2'.*Man City attack/);
+});
+
+test('Timeline: Full time is at the last stoppage minute, the feeds\' goals included (90+6\' after a 90+5\' line)', () => {
+  const r = rows([
+    { minute: "90+5'", sec: 205700, half: 2, side: 'home', kind: 'attack', text: 'attack' },
+    { minute: "90+5'", sec: 299999, half: 2, side: null, kind: 'other', text: 'Full time' }],
+  { events: () => [{ kind: 'goal', side: 'away', player: 'E. Haaland', minute: "90+6'", order: 209012, half: 2, source: 'api', score: '1 - 2' }] });
+  assert.match(r[0], /^90\+6'.*Full time/, 'Full time last, at 90+6\'');
+  assert.match(r[1], /^90\+6'.*Man City goal · E\. Haaland/);
+});
+
+test('Timeline: a disallowed goal is only the commentary\'s, never a goal the goals feed named', () => {
+  const r = rows([at(10, { side: 'home', kind: 'goal', text: 'goal' }), at(40, { side: 'away', kind: 'attack', text: 'attack' })],
+    { score: () => ({ home: 1, away: 0 }),
+      events: () => [{ kind: 'goal', side: 'home', player: 'K. Havertz', minute: "20'", order: 102000, half: 1, source: 'api', score: '1 - 0' }] });
+  assert.ok(r.some(x => /10'.*Arsenal goal disallowed/.test(x)), 'the 10\' one didn\'t count: the score is the named 20\' goal');
+  assert.ok(r.some(x => /20'.*Arsenal goal · K\. Havertz/.test(x)), 'the named goal stays a goal');
+});
+
+test('Timeline: shots read "shot on goal" / "shot off goal", GOAL API\'s misspellings included', () => {
+  const r = rows([at(5, { side: 'home', kind: 'shot', text: 'shot on goal' }), at(6, { side: 'away', kind: 'miss', text: 'shot off goal' }),
+    at(7, { side: 'away', kind: 'other', text: 'shot off gsoal' })]);
+  assert.match(r[2], /Arsenal shot on goal/);
+  assert.match(r[1], /Man City shot off goal/);
+  assert.match(r[0], /Man City shot off goal/);
+  assert.ok(r.every(x => !/target/.test(x)), 'not "on target" / "off target"');
+});
+
+test('Timeline: new lines stay lit as long as the "+N new" badge (4s, then a fade), redraws or not', () => {
+  const w = load(['football-data.js', 'commentary.js']);
+  w.Commentary.render(w.document.createElement('div'), [at(1, { side: 'home', kind: 'attack', text: 'attack' })], OPTS);
+  const css = w.document.getElementById('commentaryCss').textContent;
+  assert.match(css, /\.cm-new\{animation:cm-in \.5s ease-out both,cm-glow 5s/);
+  assert.match(css, /@keyframes cm-glow\{0%,80%\{/, 'lit for 80% of 5s: 4 seconds');
+});
+
+test('Timeline: a line drawn without the team (a player\'s own moments) starts with a capital: "Shot on goal"', () => {
+  const w = load(['football-data.js', 'commentary.js']);
+  const row = w.Commentary.row(at(73, { side: 'home', kind: 'shot', player: 'J Diamond', text: 'shot on goal' }),
+    { team: () => '', photo: () => null });
+  assert.match(row.textContent, /^73'.*Shot on goal · J Diamond$/);
+});
+
+test('Timeline: goals, cards and subs with no name just say what happened: never "(unknown)"', () => {
+  const r = rows([at(5, { side: 'home', kind: 'sub', text: 'substitution' }), at(6, { side: 'away', kind: 'red', text: 'red card' }),
+    at(7, { side: 'home', kind: 'corner', text: 'corner' })]);
+  assert.match(r[2], /Arsenal substitution$/);
+  assert.match(r[1], /Man City red card$/);
+  assert.ok(r.every(x => !/unknown/.test(x)));
+});
+
+// ---------------------------------------------------------------- Settings page (settings-page.js)
+
+test('Settings: API usage updates on its own (every 15s while shown, and on coming back to the tab), no reload needed', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /setInterval\(function \(\) \{ if \(!document\.hidden\) usage\(\); \}, 15000\)/);
+  assert.match(js, /addEventListener\('visibilitychange'/);
+  assert.match(js, /Date\.now\(\) - oddsCheckedAt >= 60000/, 'The Odds API checked at most once a minute');
+});
+
+test('Timeline: a new line keeps its colour when the list is drawn again (more lines, a refresh), until 4s are up', async () => {
+  const w = load(['football-data.js', 'commentary.js']);
+  const box = w.document.createElement('div');
+  const a = at(1, { side: 'home', kind: 'attack', text: 'attack' }), b = at(2, { side: 'away', kind: 'attack', text: 'attack' }),
+    c = at(3, { side: 'home', kind: 'corner', text: 'corner' });
+  w.Commentary.render(box, [a], OPTS);
+  w.Commentary.render(box, [a, b], OPTS);   // b comes in: lit
+  const lit = () => box.querySelectorAll('.cm-line').filter(r => r.classList.contains('cm-new')).map(r => r.textContent.slice(0, 2));
+  assert.deepEqual(lit(), ["2'"]);
+  await new Promise(r => setTimeout(r, 50));
+  w.Commentary.render(box, [a, b, c], OPTS);   // c comes in too: b is still lit, carrying on (a negative delay)
+  assert.deepEqual(lit(), ["3'", "2'"]);
+  const bRow = box.querySelectorAll('.cm-line').find(r => r.textContent.startsWith("2'"));
+  assert.ok(parseInt(bRow.style.animationDelay, 10) <= -40, 'carries on from where it was: ' + bRow.style.animationDelay);
+  w.Commentary.redraw();   // a redraw (e.g. the live stats refresh): still lit
+  assert.deepEqual(lit(), ["3'", "2'"]);
+});
+
+test('Timeline: "+N new" on the tab adds up while it isn\'t open and stays until it\'s opened; those lines light up then', () => {
+  const w = load(['football-data.js', 'commentary.js'], { html: '<div class="card"><div class="card-header">' +
+    '<button class="nav-link active" data-bs-target="#liveStats">Stats</button><button class="nav-link" data-bs-target="#commentary">Timeline</button>' +
+    '</div><div id="liveStats"></div><div id="commentary"></div></div>' });
+  const box = w.document.getElementById('commentary'), tab = w.document.querySelector('[data-bs-target="#commentary"]');
+  const a = at(1, { side: 'home', kind: 'attack', text: 'attack' }), b = at(2, { side: 'away', kind: 'attack', text: 'attack' }),
+    c = at(3, { side: 'home', kind: 'corner', text: 'corner' }), d = at(4, { side: 'home', kind: 'corner', text: 'corner' });
+  const badge = () => (tab.querySelector('.cm-count') || {}).textContent;
+  w.Commentary.render(box, [a], OPTS);
+  w.Commentary.render(box, [a, b], OPTS);
+  assert.equal(badge(), '+1');
+  w.Commentary.render(box, [a, b, c, d], OPTS);
+  assert.equal(badge(), '+3', 'adds up while the Timeline tab isn\'t open');
+  w.tick();   // time passing (timers): still there, not seen yet
+  assert.equal(badge(), '+3');
+  // opened: the 3 light up now
+  w.document.querySelector('[data-bs-target="#liveStats"]').classList.remove('active');
+  tab.classList.add('active');
+  tab.dispatchEvent(new w.Event('shown.bs.tab'));
+  const lit = box.querySelectorAll('.cm-line').filter(r => r.classList.contains('cm-new')).map(r => r.textContent.slice(0, 2));
+  assert.deepEqual(lit, ["4'", "3'", "2'"]);
+  // while it's open, new lines show the usual "+N new" (not added to the old count)
+  w.Commentary.render(box, [a, b, c, d, at(5, { side: 'away', kind: 'attack', text: 'attack' })], OPTS);
+  assert.equal(badge(), '+1');
+});
+
+test('Timeline: going back to the tab doesn\'t replay a line\'s colour once it\'s done', async () => {
+  const w = load(['football-data.js', 'commentary.js'], { html: '<div class="card"><div class="card-header">' +
+    '<button class="nav-link" data-bs-target="#liveStats">Stats</button><button class="nav-link active" data-bs-target="#commentary">Timeline</button>' +
+    '</div><div id="liveStats"></div><div id="commentary"></div></div>' });
+  const box = w.document.getElementById('commentary'), tab = w.document.querySelector('[data-bs-target="#commentary"]');
+  const a = at(1, { side: 'home', kind: 'attack', text: 'attack' }), b = at(2, { side: 'away', kind: 'attack', text: 'attack' });
+  w.Commentary.render(box, [a], OPTS);
+  w.Commentary.render(box, [a, b], OPTS);   // b: new, lit (the tab is open)
+  const lit = () => box.querySelectorAll('.cm-line').filter(r => r.classList.contains('cm-new')).length;
+  assert.equal(lit(), 1);
+  await new Promise(r => setTimeout(r, 5200));   // its 4 seconds and the fade are over
+  assert.equal(lit(), 0, 'no longer "new"');
+  tab.dispatchEvent(new w.Event('shown.bs.tab'));   // Stats, then back to Timeline
+  assert.equal(lit(), 0, 'not replayed');
+});
+
+test('Timeline: the "+N" badge never fades to invisible while it\'s still there (it took up space)', () => {
+  const w = load(['football-data.js', 'commentary.js']);
+  w.Commentary.render(w.document.createElement('div'), [at(1, { side: 'home', kind: 'attack', text: 'attack' })], OPTS);
+  const css = w.document.getElementById('commentaryCss').textContent;
+  const rule = /\.cm-count\{[^}]*\}/.exec(css)[0];
+  assert.doesNotMatch(rule, /cm-pill|forwards/, rule);
+});
+
+test('Timeline: a named goal VAR took back (the score dropped below the named goals) shows as disallowed, the latest one', () => {
+  const r = rows([at(70, { side: 'away', kind: 'attack', text: 'attack' }), at(86, { side: 'away', kind: 'attack', text: 'attack' })],
+    { score: () => ({ home: 1, away: 2 }),
+      events: () => [
+        { kind: 'goal', side: 'home', player: 'K. Havertz', minute: "40'", order: 104000, half: 1, source: 'api', score: '1 - 1' },
+        { kind: 'goal', side: 'home', player: 'J. Timber', minute: "84'", order: 208400, half: 2, source: 'api', score: '2 - 2' }] });
+  assert.ok(r.some(x => /84'.*Arsenal goal disallowed · J\. Timber/.test(x)), r.join(' | '));
+  assert.ok(r.some(x => /40'.*Arsenal goal · K\. Havertz/.test(x)), 'the earlier one stands');
+});
+
+test('Timeline: while the tab is open, "+N" (just the number) goes after the same 4 seconds as the colour', async () => {
+  const w = load(['football-data.js', 'commentary.js'], { html: '<div class="card"><div class="card-header">' +
+    '<button class="nav-link active" data-bs-target="#commentary">Timeline</button></div><div id="commentary"></div></div>' });
+  const box = w.document.getElementById('commentary'), tab = w.document.querySelector('[data-bs-target="#commentary"]');
+  const a = at(1, { side: 'home', kind: 'attack', text: 'attack' }), b = at(2, { side: 'away', kind: 'attack', text: 'attack' });
+  w.Commentary.render(box, [a], OPTS);
+  w.Commentary.render(box, [a, b], OPTS);
+  assert.equal(tab.querySelector('.cm-count').textContent, '+1', 'not "+1 new"');
+  await new Promise(r => setTimeout(r, 4300));
+  assert.equal(tab.querySelector('.cm-count'), null, 'gone, leaving no gap');
+  assert.equal(box.querySelectorAll('.cm-pill').length, 0, 'the NEW pills too');
+});
+
+test('Timeline: a commentary goal isn\'t called disallowed in its first 3 minutes (the score may not have caught up)', () => {
+  const lines = [at(80, { side: 'home', kind: 'goal', text: 'goal' }), at(82, { side: 'away', kind: 'attack', text: 'attack' })];
+  assert.ok(rows(lines, { score: () => ({ home: 0, away: 0 }) }).some(x => /80'.*Arsenal goal$/.test(x)), '2 minutes on: not yet');
+  lines.push(at(83, { side: 'away', kind: 'attack', text: 'attack' }));
+  assert.ok(rows(lines, { score: () => ({ home: 0, away: 0 }) }).some(x => /80'.*goal disallowed/.test(x)), '3 minutes on: disallowed');
+});
+
+test('Settings: Extra Markets is On / Off (On: favourite teams\' matches and games watched live), not "All Matches"', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /toggle\('extraScope', \[\['favs', 'On'\], \['off', 'Off'\]\]/);
+  assert.doesNotMatch(js, /All Matches/);
+});
+
+test('Settings: the bet windows\' cost counts the extra markets only with Extra Markets On (Off: the match result only)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /var ticked = opts\.scope === 'off' \? \[\] : rows\.filter/);
+});
+
+test('Settings: Home / Draw / Away is always ticked and greyed (no "0 credits" for it in Before kick-off)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.doesNotMatch(js, /Match result off: no odds for the game/);
+  assert.doesNotMatch(js, /!preMatchBasic \? '0 credits'/);
+  assert.match(js, /'Who wins, and the main over\/under 2\.5 goals line, for every match', true\);\s*result\.note\.textContent = matchMarketsNote\(\);\s*result\.cb\.disabled = true;/);
+  assert.doesNotMatch(js, /result\.cb\.disabled = !oddsOn\(\)/);
+});
+
+test('Settings: a Favourite Teams row under Extra Markets, dimmed while it is Off (chips with ×, Edit opens the Favourites pop-up)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8');
+  assert.ok(js.indexOf("row(tb, 'Favourite Teams')") >= 0 && js.indexOf("row(tb, 'Favourite Teams')") > js.indexOf("row(tb, 'Extra Markets')"));
+  assert.match(js, /opts\.scope === 'off' \? '\.5' : ''/);
+  assert.match(js, /Favourites\.openModal\(\$\('favModal'\)/);
+  assert.match(html, /id="favModal"/);
+});
+
+test('Settings: Edit favourites sits on the note line under the chips, not at the end of the chips', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /favNote\.appendChild\(addFav\)/);
+  assert.match(js, /btn btn-link btn-sm p-0 align-baseline link-secondary/);   // grey, like the note, not blue
+  assert.doesNotMatch(js, /chips\.appendChild\(addFav\)/);
+});
+
+test('Settings: a Competitions row (pick any) first, above Bookmaker, saved as the ones off', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  const at = function (n) { return js.indexOf("row(tb, '" + n + "')"); };
+  assert.ok(at('Competitions') < at('Bookmaker') && at('Bookmaker') < at('Extra Markets') && at('Extra Markets') < at('Favourite Teams'));
+  assert.match(js, /\/api\/settings\/competitions\?off=/);
+  assert.match(js, /\/api\/odds\/cache\/tournaments\/all/);
+});
+
+test('Settings: Competitions copes with no list from the server (not "comps.forEach is not a function")', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  // (its own name: "comps" is already the count of competitions with games coming up, further down)
+  assert.match(js, /compList = Array\.isArray\(r\[6\]\) \? r\[6\] : \[\]/);
+  assert.doesNotMatch(js, /comps\.forEach/);
+});
+
+test('Settings: each extra market tile just says "· 1 credit"', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /x\.note\.textContent = ok \? '· 1 credit' : '· not at ' \+ name;/);
+});
+
+test('Settings: the Home / Draw / Away tile is called Match Result (and the bet windows say "1 match result")', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /tick\('matchResult', 'Match Result',/);
+});
+
+test('Settings: the Match Result tile says the total for the competitions on ("· 10 credits" for 5)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  const src = js.slice(js.indexOf('function matchMarketsNote'), js.indexOf('function liveUsage'));
+  const note = function (competitions) { return new Function('competitions', src + '; return matchMarketsNote();')(competitions); };
+  assert.strictEqual(note(5), '· 10 credits');
+  assert.strictEqual(note(null), '· 2 credits per competition');
+});
+
+test('Settings: the Data Refresh and Commentary notes keep a short call count, like the Markets tiles ("· 0 calls")', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.doesNotMatch(js, /GOAL API calls? per refresh/);
+  assert.match(js, /'No running commentary · 0 calls'/);
+  assert.match(js, /'Reads the running commentary at each data refresh · 1 call per refresh'/);
+  assert.match(js, /' · 2 calls per refresh'/);
+  assert.match(js, /'No live scores, stats, commentary or bet windows · 0 calls'/);
+});
+
+test('Settings: no "Pick any." in the notes', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.doesNotMatch(js, /Pick any\./);
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'page.html'), 'utf8');
+  assert.doesNotMatch(html, /Pick any\./);
+});
+
+test('Settings: GOAL API has Refresh Matches\' four parts as rows (teams, squads, fixtures, results), like its pop-up', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  ['per teams refresh', 'per squads refresh', 'per fixtures refresh', 'per results refresh'].forEach(function (r) {
+    assert.ok(js.indexOf("' " + r + "'") >= 0, r);
+  });
+  assert.doesNotMatch(js, /'Per matches refresh'/);
+  const src = js.slice(js.indexOf('function matchesRefreshText'), js.indexOf('/** The Match Result tile'));
+  const text = new Function('var UI = { plural: function (n, w) { return n + " " + w + (n === 1 ? "" : "s"); } };' + src + '; return matchesRefreshText;')();
+  assert.deepStrictEqual(text({ competitions: 6, squads: 10, players: 2, statsCalls: 3 }),
+    [['6 calls', ''], ['12 calls', ''], ['6 calls', ''], ['3 calls', '']]);
+  // the most it can be: the number first, "(max)" after (not "up to ...")
+  assert.deepStrictEqual(text({ competitions: 6, squads: 206, players: 120, statsCalls: 42, squadsMax: true, resultsMax: true }),
+    [['6 calls', ''], ['326 calls', ' (max)'], ['6 calls', ''], ['42 calls', ' (max)']]);
+  assert.deepStrictEqual(text({ competitions: 6, squads: 0, players: 0, statsCalls: 3 })[1], ['1 call per team', '']);
+  assert.doesNotMatch(js.slice(js.indexOf('function matchesRefreshText'), js.indexOf('/** The Match Result tile')), /'up to '/);
+  assert.strictEqual(text(null), null);
+});
+
+test('Settings: each API box\'s title has the Low / Medium / High Usage badge on its right (no "About 21 matches a month")', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.doesNotMatch(js, /api-matches/);
+  assert.doesNotMatch(js, /if \(r\[1\] && level\)/);
+  assert.match(js, /var b = el\('span', 'badge flex-shrink-0 ' \+ level\[1\], level\[0\]\);\s*b\.title = level\[2\];\s*head\.appendChild\(b\);/);
+});
+
+test('Settings: the API boxes\' badge says Low / Medium / High Usage (not just "High")', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /\['Low Usage', 'text-bg-success'/);
+  assert.match(js, /\['Medium Usage', 'text-bg-warning'/);
+  assert.match(js, /\['High Usage', 'text-bg-danger'/);
+  // nothing used following games (e.g. Data Refresh off): just Low Usage (the refreshes still use some)
+  assert.match(js, /if \(!perMatch\) return \['Low Usage', 'text-bg-success'/);
+  assert.doesNotMatch(js, /No Live Usage/);
+  assert.doesNotMatch(js, /'No Usage'/);
+});
+
+test('Settings: no separate Per match rows: the match total is in brackets on Per bet window / Per data refresh', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.doesNotMatch(js, /\['Per match', 'about '/);
+  assert.doesNotMatch(js, /\['Per match', pl\(oddsTotal/);
+  assert.match(js, /' \(' \+ oddsTotal \+ ' per match\)'/);
+});
+
+test('Settings: each competition button says how many teams it has ("Premier League 20 teams")', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /if \(c\.teams\) label\.appendChild\(el\('span', 'small opacity-75 ms-1', c\.teams \+ ' teams'\)\)/);
+});
+
+test('Settings: the API usage rows read cost first ("12 credits per match result refresh"); boxes titled "... Usage"', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /\+ ' per match result refresh'\]/);
+  assert.match(js, /\[pl\(preMatchScope === 'off' \? 0 : pre \* preMatchFavGames, 'credit'\) \+ ' per extra markets refresh'\]/);
+  assert.match(js, /\[pl\(odds, 'credit'\) \+ ' per bet window' \+ \(oddsTotal \? ' \(' \+ oddsTotal \+ ' per match\)' : ''\), true\]/);
+  assert.match(js, /\[pl\(perRefresh, 'call'\) \+ ' per data refresh' \+ \(m \? ' \+ 1 per event \(about ' \+ perMatch \+ ' per match\)' : ''\), true\]/);
+  assert.doesNotMatch(js, /\['Per /);
+  assert.match(js, /api\('The Odds API Usage'/);
+  assert.match(js, /api\('GOAL API Usage'/);
+});
+
+test('Settings: the Live Odds note is short like the others ("· 5 credits per bet window"; off: "· 0 credits")', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.doesNotMatch(js, /Odds API credits? per refresh/);
+  assert.match(js, /' credit' \+\s*\(perWindow === 1 \? '' : 's'\) \+ ' per bet window'/);
+});
+
+test('Settings: each API\'s usage bar is at the bottom of its usage box (not under its key)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /var used = el\('div', 'mt-auto pt-2 api-bar'\); used\.id = 'usage-' \+ barId;/);
+  assert.doesNotMatch(js, /used\.id = 'usage-' \+ k\.name/);
+  // the boxes are on the page before their bars are drawn
+  assert.ok(js.indexOf('box.replaceChildren(grid);') < js.indexOf("drawBar('odds-api', actual.odds, many("));
+});
+
+test('Settings: each API\'s ⓘ (what it\'s for, plans, getting a key) is on its usage box\'s title, not the key row', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /if \(S\.keys\[barId\]\) title\.appendChild\(infoButton\(S\.keys\[barId\]\)\)/);   // the template's ⓘ
+  assert.doesNotMatch(js, /function keyRow/);   // the key rows are the template's
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8');
+  assert.match(html, /id="keys" data-info="app"/);   // so the template leaves the ⓘ off the key rows
+});
+
+test('Settings: the cards go General, then Storage, then APIs (the template\'s, with the app\'s APIs card for its keys)', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'java', 'com', 'sportsbettingassistant', 'BettingUi.java'), 'utf8');
+  assert.match(ui, /new UiSlot\("keysCard", "betting\/settings", "apisCard", 10\)/);
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8');
+  assert.match(html, /<span class="fw-semibold me-auto">APIs<\/span>/);
+});
+
+test('Settings: no API usage row is bold (the per match rows look like the rest)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  assert.match(js, /tr\.appendChild\(el\('td', 'ps-0 py-0 w-100', r\[0\]\)\);/);
+  assert.doesNotMatch(js, /r\[1\] \? ' fw-semibold text-body'/);
+});
+
+test('Refresh options: only the server\'s; the old browser copy is never sent back (Reset Default Settings stays Extra Markets Off)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'football-data.js'), 'utf8');
+  const src = js.slice(js.indexOf('function refreshOptions'), js.indexOf('function saveRefreshOptions'));
+  assert.doesNotMatch(src, /sendJson/);
+  assert.match(src, /localStorage\.removeItem\(k\)/);
+});
+
+test('Setup: the API Keys block puts what to do (Click ⓘ ...) on its own line', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8');
+  assert.match(html, /Both have free &amp; paid plans\.<\/div>\s*<div>Click <span class="fw-semibold">ⓘ<\/span> to see how to get a key\.<\/div>/);
+});
+
+test('Setup: a space above Click ⓘ in the API Keys block, and the welcome is the app\'s', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8');
+  assert.match(html, /<div class="mb-3">The app uses/);
+  const yaml = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'application.yaml'), 'utf8');
+  assert.match(yaml, /Sports Betting Assistant uses team stats to make predictions/);   // Setup's welcome (local-app.description)
+  assert.match(yaml, /about: https:\/\/github\.com\/Freid001\/sports-betting-assistant#readme/);   // its Read more
+});
+
+test('Styles: the app\'s own CSS lives in static/css/app.css, linked from the page head (on top of the template\'s)', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'page.html'), 'utf8');
+  assert.match(page, /<link rel="stylesheet" href="\/css\/app\.css">/);
+  const css = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'css', 'app.css'), 'utf8');
+  assert.match(css, /\.odds-very-good \{/);
+  assert.doesNotMatch(css, /\.btn-theme \{/);   // the template's
+});
+
+test('Setup / Settings words (application.yaml local-app.text): each point quoted, so a comma doesn\'t split it in two', () => {
+  const yaml = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'application.yaml'), 'utf8');
+  assert.match(yaml, /clear: \["Clears matches, odds and stats", "Keeps your API keys, settings and favourites"\]/);
+  assert.match(yaml, /delete: \["Deletes everything, including your API keys"\]/);
+  assert.match(yaml, /reset: \["Puts every setting back to the defaults", "Keeps your API keys, favourites and data"\]/);
+});
