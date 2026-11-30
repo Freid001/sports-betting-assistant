@@ -30,7 +30,7 @@
   var predictionTabs = el('ul', 'nav nav-pills small d-none');
   predictionTabs.id = 'predictionTabs';
   predictionCard.querySelector('.card-header').appendChild(predictionTabs);
-  // its body (#prediction) is its tables (a group per tab), edge to edge like Table Card's
+  // its body (#prediction) is its tables (a group per tab), edge to edge like Card With Table's
   predictionCard.querySelector('.card-body').id = 'prediction';
 
   var betsCard = card({ title: 'Bets', updated: ' ', source: ODDS,
@@ -71,8 +71,8 @@
   var playersCard = card({ title: 'Top Players', source: GOAL, tabs: [['topScorers', 'Scorers', loading()],
     ['topFoulers', 'Foulers', loading()], ['topDefenders', 'Defenders', loading()]] }, {});
 
-  // table cards (ui-flush): Prediction, Bets, Team Profile and Top Players' tables go edge to edge, like a Table
-  // Card's; anything else in them (a note, Show all) keeps the card's spacing
+  // table cards (ui-flush): Prediction, Bets, Team Profile and Top Players' tables go edge to edge, like a Card
+  // With Table's; anything else in them (a note, Show all) keeps the card's spacing
   [predictionCard, betsCard, profileCard, playersCard].forEach(function (c) {
     c.querySelectorAll('.card-body').forEach(function (b) { b.classList.add('ui-flush'); });
   });
