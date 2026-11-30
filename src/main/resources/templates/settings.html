@@ -56,16 +56,15 @@
                     <td class="w-100 pt-2"><div class="d-flex flex-wrap gap-2" id="alertTests"></div>
                         <div class="text-muted small mt-1">Each button plays that alert here, with the settings above.</div></td>
                 </tr>
-                <tr>
-                    <td class="w-100 pt-2 px-0" colspan="2">   <!-- the whole width, like Storage's blocks -->
-                        <!-- the button inside the block, under its points (like Storage's) -->
-                        <div class="alert alert-info px-3 py-2 mb-2"><div class="fw-semibold mb-1">Reset your settings</div><ul class="mb-0 ps-3">
+            </tbody></table>
+        </div>
+        <!-- the card's action in its footer: Reset Default Settings -->
+        <div class="card-footer bg-transparent small">
+            <div class="alert alert-info px-3 py-2 mb-0"><div class="fw-semibold mb-1">Reset your settings</div><ul class="mb-0 ps-3">
                             <li>Puts every setting back to the defaults</li>
                             <li>Keeps your API keys, favourites and data</li></ul>
                         <button type="button" class="btn btn-sm btn-info-emphasis mt-2" id="resetSettings"
-                                title="Puts every setting back to the defaults (asks first)">Reset Default Settings</button></div></td>
-                </tr>
-            </tbody></table>
+                                title="Puts every setting back to the defaults (asks first)">Reset Default Settings</button></div>
         </div>
     </div>
 
@@ -84,6 +83,8 @@
             <div class="card-body small tab-pane fade" id="storageCloud" role="tabpanel"><span class="text-muted">Coming later</span>
             </div>
         </div>
+        <!-- Local's actions in the card's footer: Clear Data and Delete Local Storage, side by side (settings-page.js) -->
+        <div class="card-footer bg-transparent small" id="storageActions"></div>
     </div>
 
     <!-- The APIs: the keys, what's fetched before kick-off (Odds) and during games (Live Data), one tab each; the

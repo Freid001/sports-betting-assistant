@@ -1135,6 +1135,12 @@
     };
     tb.appendChild(tr);
     // Clear Data and Delete: a row each, what it does and then the button
+    // Clear Data and Delete Local Storage: in the card's footer, side by side (a block each, its button inside)
+    var footer = $('storageActions'), footRow = null;
+    if (footer) {
+      footRow = el('div', 'row g-2');
+      footer.replaceChildren(footRow);
+    }
     function actionRow(button, note, cls, title) {
       var r = el('tr');
       var td = el('td', 'pt-2 px-0');   // the whole width (no empty name column on its left)
@@ -1154,6 +1160,14 @@
       // the button inside the block, under its points
       button.classList.add('mt-2');
       box.appendChild(button);
+      if (footRow) {   // (Settings: the footer)
+        box.classList.remove('mb-2');
+        box.classList.add('mb-0', 'h-100');
+        var col = el('div', 'col-md-6');
+        col.appendChild(box);
+        footRow.appendChild(col);
+        return;
+      }
       td.appendChild(box);
       r.appendChild(td);
       tb.appendChild(r);
@@ -1219,6 +1233,12 @@
   }
   storage();
   load();
+  // Storage's footer (Clear Data, Delete Local Storage) is for Local: hidden on the Cloud tab
+  document.querySelectorAll('[data-bs-target="#storage"], [data-bs-target="#storageCloud"]').forEach(function (t) {
+    t.addEventListener('shown.bs.tab', function () {
+      if ($('storageActions')) $('storageActions').classList.toggle('d-none', t.getAttribute('data-bs-target') === '#storageCloud');
+    });
+  });
 
   // General's Reset Settings: asks first, then every setting back to the defaults (keys, favourites and data kept);
   // the page loads again with them

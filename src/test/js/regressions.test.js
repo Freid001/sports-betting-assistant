@@ -554,7 +554,7 @@ test('Settings: the Clear Data, Delete Local Storage and Reset Default Settings 
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.match(js, /button\.classList\.add\('mt-2'\);\s*box\.appendChild\(button\);/);
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
-  assert.match(html, />Reset Default Settings<\/button><\/div><\/td>/);
+  assert.match(html, />Reset Default Settings<\/button><\/div>\s*<\/div>/);
 });
 
 test('Settings: each block\'s button takes its colour (info: Clear Data, Reset Default Settings; danger: Delete Local Storage)', () => {
@@ -576,7 +576,7 @@ test('Settings: the Clear / Delete / Reset blocks use the whole width (no empty 
   assert.match(js, /var td = el\('td', 'pt-2 px-0'\);[^\n]*\n\s*td\.setAttribute\('colspan', '3'\);/);
   assert.doesNotMatch(js, /r\.appendChild\(el\('td'\)\);   \/\/ \(no name/);
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
-  assert.match(html, /<td class="w-100 pt-2 px-0" colspan="2">/);
+  assert.match(html, /<div class="card-footer bg-transparent small">\s*<div class="alert alert-info px-3 py-2 mb-0">/);   // now in General's footer
 });
 
 test('Settings: the block buttons turn a little lighter on hover (not near-black)', () => {
@@ -713,4 +713,14 @@ test('Setup: a space above Click ⓘ in the API Keys block', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'setup.html'), 'utf8');
   assert.match(html, /<div class="mb-3">The app uses/);
   assert.match(html, /<div class="mb-3">Sports Betting Assistant uses team stats/);   // and above Read more on GitHub
+});
+
+test('Settings: the Reset / Clear / Delete blocks sit in their cards\' footers (Storage\'s side by side, hidden on Cloud Backup)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'settings.html'), 'utf8');
+  assert.match(html, /<div class="card-footer bg-transparent small" id="storageActions"><\/div>/);
+  assert.match(js, /var footer = \$\('storageActions'\), footRow = null;/);
+  assert.match(js, /var col = el\('div', 'col-md-6'\);/);
+  assert.match(js, /classList\.toggle\('d-none', t\.getAttribute\('data-bs-target'\) === '#storageCloud'\)/);
+  assert.match(html, /<!-- the card's action in its footer: Reset Default Settings -->\s*<div class="card-footer bg-transparent small">/);
 });
