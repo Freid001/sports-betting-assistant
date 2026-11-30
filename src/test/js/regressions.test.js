@@ -659,6 +659,7 @@ test('Storage: Browse… opens the computer\'s file window (server), Setup has n
   assert.match(js, /el\('button', 'btn btn-sm btn-outline-theme', 'Browse…'\)/);
   assert.match(js, /\/api\/settings\/storage\/browse\?start=/);
   assert.match(js, /if \(!window\.SETUP\) \{ save\.classList\.add\('ms-1'\); tdB\.appendChild\(save\); \}/);
+  assert.match(js, /pathGroup\.append\(input, browse\);/);   // Browse… part of the box
   assert.match(js, /window\.setupSaveStorage = function/);
   assert.match(js, /return F\.sendJson\('\/api\/settings\/storage', \{ path: path \}\)/);
 });

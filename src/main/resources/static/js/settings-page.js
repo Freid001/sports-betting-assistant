@@ -958,7 +958,21 @@
     input.placeholder = 'Full path of the .db file';
     input.value = st.chosen ? (st.next || st.file) : st.suggested;
     var tdIn = el('td', 'w-100');
-    tdIn.appendChild(input);
+    // Browse…: the computer's own Save dialog (the app runs here, so it can open one); the path picked goes in the box
+    var browse = el('button', 'btn btn-sm btn-outline-theme', 'Browse…');
+    browse.type = 'button';
+    browse.title = 'Pick a folder and file name with your computer\'s own file window';
+    browse.onclick = function () {
+      browse.disabled = true;
+      F.sendJson('/api/settings/storage/browse?start=' + encodeURIComponent(input.value.trim())).then(function (r) {
+        if (r.path) { input.value = r.path; input.dispatchEvent(new Event('input')); }
+      }).catch(function (e) { notify(e.message, 'warning'); })
+        .then(function () { browse.disabled = false; });
+    };
+    // Browse… is part of the box (like a key's Show button)
+    var pathGroup = el('div', 'input-group input-group-sm');
+    pathGroup.append(input, browse);
+    tdIn.appendChild(pathGroup);
     var mb = st.size >= 0 ? (st.size / 1048576).toFixed(1) + ' MB' : '';
     var when = st.modified ? new Date(st.modified).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
     // (Setup, nothing saved yet: no note, its blue block says what to do)
@@ -985,19 +999,8 @@
     del.type = 'button';
     del.title = 'Deletes all your data (asks first)';
     del.disabled = !st.chosen;
-    // Browse…: the computer's own Save dialog (the app runs here, so it can open one); the path picked goes in the box
-    var browse = el('button', 'btn btn-sm btn-outline-theme', 'Browse…');
-    browse.type = 'button';
-    browse.title = 'Pick a folder and file name with your computer\'s own file window';
-    browse.onclick = function () {
-      browse.disabled = true;
-      F.sendJson('/api/settings/storage/browse?start=' + encodeURIComponent(input.value.trim())).then(function (r) {
-        if (r.path) { input.value = r.path; input.dispatchEvent(new Event('input')); }
-      }).catch(function (e) { notify(e.message, 'warning'); })
-        .then(function () { browse.disabled = false; });
-    };
-    // Setup: no Save (its Next saves); Settings: Browse… and Save
-    var tdB = el('td', 'text-nowrap'); browse.classList.add('ms-1'); tdB.appendChild(browse);
+    // Setup: no Save (its Next saves); Settings: Save
+    var tdB = el('td', 'text-nowrap');
     if (!window.SETUP) { save.classList.add('ms-1'); tdB.appendChild(save); }
     tr.appendChild(tdB);
     // Setup's Next: saves the path typed (or picked), then goes on; already saved and unchanged: just goes on
