@@ -106,6 +106,23 @@ test('the list marks the games being followed live: Watching (ticked, or waiting
   assert.equal(rows(w2)[0].querySelector('.following-live').textContent, 'Watched');
 });
 
+test('the Watching toggle lists only the games followed live (remembered like ★ Favourites)', async () => {
+  const fx = { id: 'g1', gameId: '1', home: 'Coventry', away: 'Ipswich', kickoff: at(-0.3), status: 'LIVE', live: true,
+    elapsed: '18', minute: '18', homeScore: '0', awayScore: '0', updatedAt: new Date().toISOString() };
+  const w = page([game(1, -0.3, 'Coventry City', 'Ipswich Town'), game(2, 2, 'Arsenal', 'Leeds'), game(3, 48, 'Spurs', 'Fulham')],
+    { '/api/football/live': { usage: {}, tracked: ['g1'], fixtures: [fx], following: [{ gameId: '3' }] } },
+    { 'ui.footballFavs': '["watch"]' });
+  await settle();
+  const names = rows(w).map(tr => tr.textContent);
+  assert.equal(names.length, 2, 'only the two followed');
+  assert.ok(names.some(t => t.includes('Coventry')) && names.some(t => t.includes('Spurs')));
+  assert.ok(w.document.getElementById('filters').querySelectorAll('label').some(l => l.textContent === 'Watching'));
+  // none followed: says how to follow one
+  const none = page([game(2, 2, 'Arsenal', 'Leeds')], {}, { 'ui.footballFavs': '["watch"]' });
+  await settle();
+  assert.match($(none, 'list').querySelector('.ui-empty').textContent, /^Not Watching Any GamesOpen a match and press ▶ on its Live card/);
+});
+
 test('a finished game without a saved score yet shows FT from the clock, with no score', async () => {
   const w = page([game(1, -5, 'Arsenal', 'Chelsea')]);
   await settle();
@@ -288,7 +305,7 @@ test('the page: its title, then the filters with Guide, Favourites, Refresh Matc
   assert.ok(right.classList.contains('ms-auto'), 'on the right');
   assert.deepEqual(right.querySelectorAll('button').map(b => b.textContent), ['Guide', 'Favourites', 'Refresh Matches', 'Refresh Odds']);
   assert.deepEqual($(w, 'filterComp').querySelectorAll('option').map(o => o.textContent), ['All competitions', 'Premier League']);
-  assert.deepEqual(filters.querySelectorAll('label').map(l => l.textContent), ['★ Favourites', 'Pre-Match', 'Live', 'Post-Match']);
+  assert.deepEqual(filters.querySelectorAll('label').map(l => l.textContent), ['★ Favourites', 'Watching', 'Pre-Match', 'Live', 'Post-Match']);
 });
 
 test('a card per day: the day as its title, its matches in a table with the same column widths, a row opens the match', async () => {

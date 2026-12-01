@@ -31,7 +31,8 @@
   var compSelect = UI.select([['', 'All competitions']], '', function () { render(); });
   compSelect.id = 'filterComp';
   // ★ Favourites only, and which matches to list (Pre-Match / Live / Post-Match): remembered in this browser
-  var favToggle = UI.multiToggle('footballFavs', [['fav', '★ Favourites']], [], function () { render(); });
+  // ★ Favourites and Watching (games followed live): only those, either kind when both are on
+  var favToggle = UI.multiToggle('footballFavs', [['fav', '★ Favourites'], ['watch', 'Watching']], [], function () { render(); });
   var phaseToggle = UI.multiToggle('footballPhases', [['pre', 'Pre-Match'], ['live', 'Live'], ['post', 'Post-Match']],
     oldPhases() || ['pre', 'live'], function () { render(); });
   var pageButtons = UI.inline([guideBtn, favBtn, refreshStatsBtn, refreshOddsBtn]);
@@ -96,15 +97,21 @@
   function render() {
     var list = $('list');
     list.replaceChildren();
-    var comp = compSelect.value, onlyFavs = favToggle.picked().length > 0, phases = phaseToggle.picked();
+    var comp = compSelect.value, only = favToggle.picked(), phases = phaseToggle.picked();
+    var picked = function (m) {
+      return !only.length || only.indexOf('fav') >= 0 && isFav(m) || only.indexOf('watch') >= 0 && !!watchState(m);
+    };
     var shown = matches.filter(function (m) {
-      return (!comp || m.comp === comp) && (!onlyFavs || isFav(m)) && phases.indexOf(phaseOf(m)) >= 0;
+      return (!comp || m.comp === comp) && picked(m) && phases.indexOf(phaseOf(m)) >= 0;
     });
     if (!shown.length) {
       if (!matches.length) {
         list.appendChild(UI.card({ title: 'Matches', body: UI.empty('No Upcoming Matches', 'Refresh Matches fetches the upcoming matches.',
           UI.button('Refresh Matches', { size: 'sm', onClick: function () { openRefreshMatches(); } })) }));
-      } else if (onlyFavs && !favs.length) {
+      } else if (only.length === 1 && only[0] === 'watch') {
+        list.appendChild(UI.card({ title: 'Matches', body: UI.empty('Not Watching Any Games',
+          'Open a match and press ▶ on its Live card to follow it live: it shows here as Watching, then Watched once it\'s over (with Post-Match on).') }));
+      } else if (only.indexOf('fav') >= 0 && !favs.length) {
         list.appendChild(UI.card({ title: 'Matches', body: UI.empty('No Favourites Yet', 'Pick your teams in Favourites.',
           UI.button('Favourites', { kind: 'outline', size: 'sm', onClick: function () { favBtn.click(); } })) }));
       } else {
@@ -125,6 +132,15 @@
       card.table.classList.add('table-responsive');
       list.appendChild(card);
     });
+  }
+
+  /** 'watching' (followed live: ticked, or waiting for match day), 'watched' (followed, now finished) or null. */
+  function watchState(m) {
+    var fx = Live.findFor(liveState, m);
+    var over = !!(m.result || F.clockStatus(m.commence_time) === 'FT' || (fx && Live.finished(fx)));
+    if (!over && (Live.isTracked(liveState, fx) || Live.followingFor(liveState, m))) return 'watching';
+    if (over && fx && (Live.isTracked(liveState, fx) || fx.saved === true || fx.saved === 'true')) return 'watched';
+    return null;
   }
 
   /** A match as its table row: star, time, competition, the teams, Home / Draw / Away odds, its status. */
@@ -152,11 +168,9 @@
     }
     else status.appendChild(F.statusBadge(clock || 'Pre-Match'));   // same colours as live ones; not started yet: Pre-Match
     // Watching (followed live: ticked, or waiting for match day) or Watched (followed, now finished): after the teams
-    var watchTag = null;
-    var finishedNow = !!(m.result || clock === 'FT' || (listedFx && Live.finished(listedFx)));
-    var watching = !finishedNow && (Live.isTracked(liveState, listedFx) || Live.followingFor(liveState, m));
-    var watched = finishedNow && listedFx && (Live.isTracked(liveState, listedFx) || listedFx.saved === true || listedFx.saved === 'true');
-    if (watching || watched) {
+    var watchTag = null, watch = watchState(m);
+    if (watch) {
+      var watching = watch === 'watching';
       var tag = el('span', 'badge rounded-pill fw-normal ms-2 watch-badge following-live', watching ? 'Watching' : 'Watched');
       tag.title = watching ? 'Following live: refreshed during the game (■ on its match page to stop)'
                            : 'Followed live: its saved points (30\', HT, 60\'...) are on its match page';
