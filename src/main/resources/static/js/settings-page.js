@@ -12,7 +12,7 @@
   var S = window.Settings;   // the template's (settings.js)
 
   /**
-   * The APIs card (Settings only), the kit's: API Keys (the template's key rows go in #keys; their ⓘ is on the usage
+   * The APIs card (Settings only), the template's Card Inputs: API Keys (the template's key rows go in #keys; their ⓘ is on the usage
    * boxes: data-info="app"), Odds Data (#refreshBox) and Live Data (its rows: Data Refresh, Bet Windows, Live Odds, Live
    * Commentary), one tab each; its footer (#liveUsage) is the usage of both APIs.
    */
@@ -22,15 +22,17 @@
     // each a declared setting (the template draws its control in setting-{key}); the notes are this script's
     var spotFor = function (key) { var d = el('div'); d.id = 'setting-' + key; return d; };
     var note = function (id, text) { var n = el('div', 'text-muted small mt-1', text || ''); n.id = id; return n; };
-    var liveData = UI.rows([
+    var liveData = [
       ['Data Refresh', [spotFor('live-refresh'), note('liveRefreshNote')]],
       ['Bet Windows', [spotFor('bet-windows'), note('betWindowsNote', 'The points in a followed game where the in-play odds are fetched.')]],
       ['Live Odds', [spotFor('live-odds'), note('liveOddsNote', 'Refreshes the bookmaker\'s in-play odds during each bet window.')]],
-      ['Live Commentary', [spotFor('live-commentary'), note('liveCommentaryNote')]]]);
+      ['Live Commentary', [spotFor('live-commentary'), note('liveCommentaryNote')]]];
     var usageFoot = el('div');
     usageFoot.id = 'liveUsage';
-    var card = UI.card({ title: 'APIs', footer: usageFoot, tabs: [
-      ['keys', 'API Keys', UI.loading()], ['refreshBox', 'Odds Data', UI.loading()], ['liveData', 'Live Data', liveData]] });
+    // the template's Card Inputs: the keys (the template's rows), Odds Data (its tables), Live Data (rows)
+    var card = Cards.inputs({ title: 'APIs', footer: usageFoot, tabs: [
+      ['API Keys', { id: 'keys', body: UI.loading() }], ['Odds Data', { id: 'refreshBox', body: UI.loading() }],
+      ['Live Data', { id: 'liveData', rows: liveData }]] });
     card.querySelector('#keys').setAttribute('data-info', 'app');
     spot.replaceWith(card);
   })();

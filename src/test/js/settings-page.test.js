@@ -43,6 +43,7 @@ test('the APIs card is the kit\'s: API Keys, Odds Data and Live Data tabs; the k
   await settle();
   const card = $(w, 'keys').closest('.card');
   assert.equal(card.querySelector('.card-header .ui-title').textContent, 'APIs');
+  assert.equal(card.getAttribute('data-ui'), 'Card Inputs', 'the template\'s card, its tabs kept by id (keys, refreshBox, liveData)');
   assert.deepEqual(card.querySelectorAll('.card-header .nav-link').map(t => t.textContent), ['API Keys', 'Odds Data', 'Live Data']);
   assert.equal($(w, 'keys').getAttribute('data-info'), 'app', 'so the template leaves the ⓘ off the key rows');
   assert.ok($(w, 'refreshBox') && $(w, 'liveUsage'));
