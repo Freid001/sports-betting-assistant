@@ -138,7 +138,7 @@ test('match card: a played game not followed offers to load its stats once (afte
   assert.equal(btn.textContent, 'Post-Match Analysis');
   btn.click();
   await settle();
-  w.document.getElementById('postMatchModal').querySelector('[data-save]').click();   // Load, in the pop-up
+  w.popUp().querySelectorAll('.modal-footer button')[1].click();   // Load, in the pop-up (the kit's confirm)
   await settle();
   const call = w.calls.find(c => c.url.startsWith('/api/football/live/replay'));
   assert.equal(call.method, 'POST');
@@ -280,11 +280,11 @@ test('match card: with the timeline in the page header, the Load button goes the
   host.querySelectorAll('button')[1].click();
   await settle();
   // first a pop-up: GOAL API's usage, what it fetches and costs; nothing is fetched until Load
-  const pop = w.document.getElementById('postMatchModal');
+  const pop = w.popUp();
   assert.ok(pop, 'the Post-Match pop-up');
   const usage = () => pop.querySelector('[data-pm-usage]').textContent;
   // (no saved result here: stats are 2 calls, 1 to find the game)
-  assert.match(usage(), /^GOAL APIFree plan.*27 of 1,000 calls used today.*Estimated cost: 6 calls/, 'everything ticked: 2 + 3 + 1');
+  assert.match(usage(), /^GOAL APIFree Plan.*27 of 1,000 calls used today.*Estimated cost: 6 calls/, 'everything ticked: 2 + 3 + 1');
   // tick tiles like Settings' Extra Markets: name and cost, Stats always ticked
   assert.deepEqual(pop.querySelectorAll('[data-pm-parts] .fw-semibold').map(x => x.textContent),
     ['Stats2 calls', 'Goals, cards and subs3 calls', 'Commentary1 call']);
@@ -299,7 +299,7 @@ test('match card: with the timeline in the page header, the Load button goes the
   assert.ok(!w.calls.some(c => c.url.startsWith('/api/football/live/replay')), 'not loaded yet');
   const told = [];
   w.Live.onReplayed(m => told.push(m.fixture.id));   // the match page: shows the commentary etc. without a reload
-  pop.querySelector('[data-save]').click();
+  pop.querySelectorAll('.modal-footer button')[1].click();
   await settle();
   assert.deepEqual(told, ['g1'], 'the page is told once it has loaded');
   const call = w.calls.find(c => c.url.startsWith('/api/football/live/replay') && c.method === 'POST');
@@ -530,7 +530,7 @@ test('Post-Match Analysis: a game whose result Refresh Matches hasn\'t saved cos
   await w.Live.renderCard(box, foot, state(), ev);   // no saved result (ev.result)
   host.querySelectorAll('button')[1].click();
   await settle();
-  const pop = w.document.getElementById('postMatchModal');
+  const pop = w.popUp();
   assert.match(pop.querySelector('[data-pm-parts]').textContent, /^Stats2 calls.*Its result isn't saved yet/);
   assert.match(pop.querySelector('[data-pm-usage]').textContent, /Estimated cost: 6 calls/, '2 + 3 + 1');
 
@@ -540,7 +540,7 @@ test('Post-Match Analysis: a game whose result Refresh Matches hasn\'t saved cos
   await saved.Live.renderCard(saved.document.createElement('div'), saved.document.createElement('span'), state(), Object.assign({ result: '2–0' }, ev));
   h2.querySelectorAll('button')[1].click();
   await settle();
-  assert.match(saved.document.getElementById('postMatchModal').querySelector('[data-pm-usage]').textContent, /Estimated cost: 5 calls/);
+  assert.match(saved.popUp().querySelector('[data-pm-usage]').textContent, /Estimated cost: 5 calls/);
 });
 
 test('Post-Match Analysis follows Settings: Live Commentary off greys out Commentary and it isn\'t asked for', async () => {
@@ -553,13 +553,13 @@ test('Post-Match Analysis follows Settings: Live Commentary off greys out Commen
     { id: 'e9', result: '2–0', sport_key: 'soccer_epl', home_team: 'Tottenham Hotspur', away_team: 'Ipswich Town', commence_time: past });
   host.querySelectorAll('button')[1].click();
   await settle();
-  const pop = w.document.getElementById('postMatchModal'), talk = pop.querySelector('[data-pm-commentary]');
+  const pop = w.popUp(), talk = pop.querySelector('[data-pm-commentary]');
   assert.equal(talk.checked, false);
   assert.equal(talk.disabled, true);
   assert.ok(talk.closest('label').classList.contains('opacity-50'), 'greyed out');
   assert.match(talk.closest('label').textContent, /CommentaryOff in Settings/);
   assert.match(pop.querySelector('[data-pm-usage]').textContent, /Estimated cost: 4 calls/, '1 + 3, no commentary');
-  pop.querySelector('[data-save]').click();
+  pop.querySelectorAll('.modal-footer button')[1].click();
   await settle();
   assert.ok(w.calls.find(c => c.url.startsWith('/api/football/live/replay')).url.endsWith('&commentary=false'));
 });

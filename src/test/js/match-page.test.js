@@ -4,20 +4,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load, settle } = require('./load-scripts');
 
-// football-match.html's elements that the scripts use (each in a card, as on the page)
-const IDS = ['header', 'homeLogo', 'awayLogo', 'meta', 'teams', 'score', 'kickoff', 'timeline', 'notFound', 'highlights',
-  'highlightsCard', 'prediction', 'predictionNote', 'predictionTabs', 'predictionTitle', 'markets', 'marketsNote', 'marketsTitle', 'bestBets',
-  'liveStats', 'liveNote', 'checklist', 'players', 'commentary', 'commentaryNote', 'form', 'stats', 'discipline', 'h2h',
-  'topScorers', 'topFoulers', 'topDefenders', 'testLiveOdds', 'marketModal', 'marketModalBody', 'marketModalTitle',
-  'playerModal', 'playerModalBody', 'playerModalTabs', 'playerModalSub', 'playerModalTitle', 'navStake', 'keyPlayers', 'valueCheck', 'timelineFilter'];
-const LIVE_CARD = '<div class="card" id="liveCard"><div class="card-header">Live' +
-  '<button class="nav-link active" data-bs-toggle="tab" data-bs-target="#liveStats">Stats</button>' +
-  '<button class="nav-link" data-bs-toggle="tab" data-bs-target="#commentary">Timeline</button><button class="nav-link" data-bs-toggle="tab" data-bs-target="#bbc">TV &amp; Radio</button></div>' +
-  '<div id="liveStats"></div><div id="commentary"></div><div id="bbc"></div>' +
-  '<div class="card-footer"><span id="liveNote"></span><span id="commentaryNote" class="d-none"></span></div></div>';
-const html = (id) => '<div id="page" data-match-id="' + id + '">' + LIVE_CARD +
-  IDS.filter(x => !['liveStats', 'commentary', 'liveNote', 'commentaryNote', 'bbc'].includes(x))
-    .map(x => '<div class="card"><div id="' + x + '"></div></div>').join('') + '</div>';
+// football-match.html's page (its cards are built by match-cards.js, from the template's kit)
+const html = (id) => '<div id="page" data-match-id="' + id + '"><div id="notFound"></div>' +
+  '<div id="header"><span id="homeLogo"></span><h1 id="teams"></h1><span id="awayLogo"></span><div id="meta"></div>' +
+  '<div id="score"></div><div id="kickoff"></div><div id="timeline"></div></div>' +
+  '<div id="leftCards"><div><div id="checklist"></div></div></div>' +
+  '<div id="rightCards"><div><span id="timelineFilter"></span><div id="players"></div></div><div id="keyPlayers"></div>' +
+  '<div id="valueCheck"></div></div></div><span id="navStake"></span>';
 
 const HOUR = 3600000;
 function game(extra) {
@@ -26,7 +19,7 @@ function game(extra) {
     home_team_id: 1, away_team_id: 2 }, extra || {});
 }
 function page(ev, fetchedAt) {
-  return load(['football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
+  return load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
     'goal-alert.js', 'match-page.js'], { html: html(ev.id), routes: {
       '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: fetchedAt || null },
@@ -66,7 +59,7 @@ test('a game not played yet shows no score', async () => {
 });
 
 test('an unknown match id says not found', async () => {
-  const w = load(['football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
+  const w = load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
     'goal-alert.js', 'match-page.js'], { html: html('999'), routes: {
       '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
       '/api/football/games/soccer_england_league1': { events: [game()], fetchedAt: null } } });
@@ -88,7 +81,7 @@ function results(id, n, lose) {
 function withHistory(n, noOdds, extra) {
   const ev = noOdds ? game({ commence_time: new Date(Date.now() + 20 * HOUR).toISOString() }) : game({ commence_time: new Date(Date.now() + 20 * HOUR).toISOString(), bookmakers: [{ key: 'skybet', title: 'Sky Bet',
     markets: [{ key: 'h2h', outcomes: [{ name: 'Milton Keynes Dons', price: 2.5 }, { name: 'Draw', price: 3.2 }, { name: 'Notts County', price: 2.9 }] }] }] });
-  return load(['football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
+  return load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
     'goal-alert.js', 'match-page.js'], { html: html(ev.id), routes: {
       '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
@@ -172,8 +165,10 @@ test('Prediction: a settled call is coloured all through, percentages and player
   assert.deepEqual(names, ['Score', 'Goals', 'Cards'].filter(n => names.includes(n)), 'these, in this order (no card stats here: no Cards)');
   assert.ok(names.length >= 2);
   assert.ok(!$(w, 'predictionTabs').classList.contains('d-none'));
-  const shown = () => $(w, 'prediction').querySelectorAll('tbody').filter(b => !b.classList.contains('d-none')).map(b => b.getAttribute('data-group'));
+  // (each group the kit's table)
+  const shown = () => $(w, 'prediction').querySelectorAll('.ui-table').filter(b => !b.classList.contains('d-none')).map(b => b.getAttribute('data-group'));
   assert.deepEqual(shown(), ['Score'], 'one group at a time, Score first');
+  assert.ok($(w, 'prediction').querySelector('thead').classList.contains('d-none'), 'no heading row: each line says what it is');
   tabs[1].click();
   assert.deepEqual(shown(), ['Goals']);
   assert.ok(tabs[1].classList.contains('active') && !tabs[0].classList.contains('active'));
@@ -182,7 +177,7 @@ test('Prediction: a settled call is coloured all through, percentages and player
   // the 30' window's in-play lines sit in their group, not at the end; each group in its reading order
   const ORDER = ['HT Score', 'FT Score', 'Result', 'Goals', 'Both teams to score', 'Another goal', 'Next goal', 'Likely scorers',
     'Most fouls', 'Most cards', 'Another yellow card', 'Likely booked'];
-  const labels = $(w, 'prediction').querySelectorAll('tr')
+  const labels = $(w, 'prediction').querySelectorAll('tbody tr')   // (not the tables' headings)
     .map(tr => tr.children[0].childNodes[0].textContent).filter(l => ORDER.includes(l));
   assert.ok(labels.includes('Another goal'), 'the 30\' lines are there: ' + labels.join(', '));
   assert.deepEqual(labels, ORDER.filter(l => labels.includes(l)), 'in reading order');
@@ -226,7 +221,7 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
     at(70, { kind: 'sub', side: 'home', player: 'C Brown', info: 'for Alex Smith' }),
     at(60, { kind: 'attack', side: 'away', player: 'A Smith', info: 'commentary' })   // their A Smith: not him
   ];
-  const w = load(['football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
+  const w = load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
     'goal-alert.js', 'match-page.js'], { html: html(ev.id), routes: {
       '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
@@ -241,32 +236,25 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   const jones = { name: 'Ben Jones', position: 'Midfielder', stats: { matchPlayed: '5' } };   // set up the goal, didn't score
   w.TopScorers = { home: { team: 'MK Dons', squad: [him, jones] }, away: { team: 'Notts County', squad: [] } };
   await settle(); await settle();
-  const body = $(w, 'playerModalBody');
-  const q = w.document.querySelector.bind(w.document);   // (the fake DOM has no :not(): no other pop-up is open)
-  w.document.querySelector = sel => (sel.startsWith('.modal.show') ? null : q(sel));
-  // his name in the commentary opens his pop-up
+  // his name in the commentary opens his pop-up (the kit's Detailed pop-up)
   $(w, 'commentary').querySelectorAll('a[data-player]').find(x => x.textContent === 'A Smith').click();
-  // two tabs: This match shown first, This season a click away
-  const tabs = $(w, 'playerModalTabs').querySelectorAll('[data-tab]');   // in the header, like Live Match's
-  assert.ok(!$(w, 'playerModalTabs').classList.contains('d-none'));
-  assert.deepEqual(tabs.map(t => t.textContent), ['Match', 'Season']);
+  let body = w.popUp();
+  assert.equal(body.querySelector('.modal-title').textContent, 'Alex Smith');
+  // at the top: his photo, his team (short name), what GOAL API has of position, shirt, age, games and rating
+  assert.equal(body.querySelector('.ui-avatar img').src, 'https://media.goal-api.com/p/1.png');
+  const head = body.querySelector('.ui-details-head');
+  assert.match(head.textContent, /MK/);
+  assert.match(head.textContent, /Position Attacker/);
+  assert.match(head.textContent, /Games 10/);
+  // two tabs: This Match shown first, Season a click away
+  const tabs = body.querySelectorAll('.ui-body-tabs button');
+  assert.deepEqual(tabs.map(t => t.textContent), ['This Match', 'Season']);
   assert.ok(tabs[0].classList.contains('active'));
-  const seasonPane = body.querySelector('[data-section]').parentNode.parentNode.parentNode;
-  assert.ok(seasonPane.classList.contains('d-none'), 'This season hidden at first');
-  tabs[1].click();
-  assert.ok(!seasonPane.classList.contains('d-none') && tabs[1].classList.contains('active') && !tabs[0].classList.contains('active'));
-  assert.ok(body.querySelector('[data-stat]').parentNode.parentNode.classList.contains('d-none'), 'This match hidden');
-  // his photo beside the tabs' content, so it stays on both
-  const photo = body.querySelector('[data-photo]');
-  assert.ok(photo && !photo.classList.contains('d-none'));
-  assert.equal(photo.parentNode, seasonPane.parentNode.parentNode, 'beside both tabs\' content, not inside This season');
-  // under it: position, shirt, age, games and rating (what GOAL API has)
-  assert.deepEqual(photo.querySelectorAll('[data-facts] tr').map(r => r.textContent), ['PositionAttacker', 'Games10']);
-  assert.equal($(w, 'playerModalSub').textContent, 'MK', 'the header: his team (short name), no position');
-  tabs[0].click();
-  assert.ok(!body.querySelector('[data-photo]').classList.contains('d-none'), 'still there on This match');
+  const panes = body.querySelectorAll('.tab-pane');
+  assert.ok(panes[0].querySelector('[data-stat]'), 'This Match: the game\'s stats');
+  assert.ok(panes[1].querySelector('.ui-figures'), 'Season: his boxes of figures');
   // the season's sections each in a box
-  assert.deepEqual(body.querySelectorAll('[data-section]').map(x => x.getAttribute('data-section')), ['Attacking', 'Discipline'], '(games and rating are under his picture)');
+  assert.deepEqual(body.querySelectorAll('.ui-figures').map(x => x.children[0].textContent), ['Attacking', 'Discipline'], '(games and rating are at the top)');
   // the match stats as boxes: the number, what it is, a note
   const tiles = body.querySelectorAll('[data-stat]').map(r => r.textContent);
   assert.deepEqual(tiles, ['1Goals', '0Assists', '4Shots', '2On target', '2Off target', '1Yellow cards', '0Red cards',
@@ -291,12 +279,13 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   assert.doesNotMatch(body.textContent, /60'Attack/, 'their A Smith');
   // a player who didn't score still has his Goals box, at 0 (and his assist)
   $(w, 'commentary').querySelectorAll('a[data-player]').find(x => x.textContent === 'B Jones').click();
+  body = w.popUp();
   // Match Performance and Moments are always there; without enough to go on, they say why
   assert.match(body.querySelector('[data-review]').textContent, /^Match PerformanceGOAL API has no season stats for him to compare with\.$/);
   assert.match(body.querySelector('[data-moments]').textContent, /^Commentary Moments8'/);
   // no picture: a circle with his initials
-  assert.equal(body.querySelector('[data-initials]').textContent, 'BJ');
-  assert.deepEqual(body.querySelectorAll('[data-facts] tr').map(r => r.textContent), ['PositionMidfielder', 'Games5']);
+  assert.equal(body.querySelector('.ui-avatar').textContent, 'BJ');
+  assert.match(body.querySelector('.ui-details-head').textContent, /Position Midfielder.*Games 5/);
   assert.deepEqual(body.querySelectorAll('[data-stat]').map(r => r.textContent),
     ['0Goals', '1Assists', '–Shots', '–On target', '–Off target', '0Yellow cards', '0Red cards'],
     'not listed, but his side\'s listed shots don\'t add up to its total: not known, not 0');
@@ -377,13 +366,13 @@ test('Prediction at full time: every line is settled, green ✓ or red ✗ (resu
     .flatMap(v => v.querySelectorAll('div').length ? v.querySelectorAll('div') : [v])
     .filter(d => !/[✓✗]$/.test(d.textContent.trim()));
   assert.deepEqual(open.map(d => d.textContent), [], 'nothing left open at full time');
-  const marked = $(w, 'prediction').querySelectorAll('div').filter(d => /[✓✗]$/.test(d.textContent));
+  const marked = $(w, 'prediction').querySelectorAll('td div').filter(d => /[✓✗]$/.test(d.textContent));
   assert.ok(marked.length >= 8, 'the lines were there to check: ' + marked.length + ' ' + $(w, 'prediction').textContent);
   const text = $(w, 'prediction').textContent;
   assert.match(text, /Most fouls[^✓✗]*[✓✗]/, 'fouls settled');
   assert.match(text, /Most cards[^✓✗]*[✓✗]/, 'cards settled');
   // a wrong call is red, the players who didn't score or weren't booked too
-  const wrong = $(w, 'prediction').querySelectorAll('div').filter(d => /✗$/.test(d.textContent));
+  const wrong = $(w, 'prediction').querySelectorAll('td div').filter(d => /✗$/.test(d.textContent));
   assert.ok(wrong.length > 0 && wrong.every(d => d.classList.contains('text-danger')), 'red');
 });
 
@@ -392,7 +381,7 @@ test('header score: a game not followed shows the same score as the Football lis
   const ev = game({ commence_time: kickoff });   // no saved result
   const fixture = { id: 'g1', gameId: '191', eventId: null, home: 'Milton Keynes Dons', away: 'Notts County', tournament: 'england_league1',
     kickoff, status: 'FINISHED', live: false, homeScore: '0', awayScore: '1' };
-  const open = fx => load(['football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
+  const open = fx => load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
     'goal-alert.js', 'match-page.js'], { html: html(ev.id), routes: {
       '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
@@ -419,4 +408,62 @@ test('header score: a game not followed shows the same score as the Football lis
   assert.equal($(w3, 'score').textContent, '2–3');
   assert.match($(w3, 'kickoff').textContent, /· FT$/);
   assert.match($(w3, 'score').title, /hasn't marked this game finished/);
+});
+
+test('the cards are the kit\'s: left Prediction and Bets, right Highlights (hidden), Live, Team Profile, Top Players', () => {
+  const w = load(['match-cards.js'], { html: html('1') });
+  const titles = id => Array.from(w.document.getElementById(id).children).filter(c => c.classList.contains('card'))
+    .map(c => c.querySelector('.card-header .ui-title').textContent);
+  assert.deepEqual(titles('leftCards'), ['Prediction', 'Bets']);
+  assert.deepEqual(titles('rightCards'), ['Highlights', 'Live', 'Team Profile', 'Top Players']);
+  assert.ok(w.document.getElementById('highlightsCard').classList.contains('d-none'), 'only shown with a video');
+  // table cards: their tables edge to edge, like Card Table
+  for (const id of ['prediction', 'bestBets', 'markets', 'form', 'stats', 'discipline', 'topScorers']) {
+    assert.ok(w.document.getElementById(id).classList.contains('ui-flush'), id + ': edge to edge');
+  }
+  assert.ok(!w.document.getElementById('liveStats').classList.contains('ui-flush'), 'Live: not a table card');
+  const tabs = id => w.document.getElementById(id).closest('.card').querySelectorAll('.card-header .nav-link').map(t => t.textContent);
+  assert.deepEqual(tabs('bestBets'), ['Recommended', 'Markets']);
+  assert.deepEqual(tabs('liveStats'), ['Stats', 'Timeline', 'TV & Radio']);
+  assert.deepEqual(tabs('form'), ['Form', 'H2H', 'Goals', 'Discipline']);
+  assert.deepEqual(tabs('topScorers'), ['Scorers', 'Foulers', 'Defenders']);
+  // each footer: the page's note on the left, the source on the right
+  const foot = id => w.document.getElementById(id).closest('.card').querySelector('.card-footer').textContent;
+  assert.equal(foot('bestBets'), 'Test: Fetch Live OddsSource: the-odds-api.com');
+  assert.equal(foot('liveStats'), 'Source: goal-api.com');
+  assert.equal(foot('prediction'), 'Source: our model · goal-api.com');
+  for (const id of ['predictionTitle', 'predictionTabs', 'predictionNote', 'marketsTitle', 'marketsNote', 'testLiveOdds',
+    'liveCard', 'liveNote', 'commentaryNote', 'highlights', 'h2h', 'stats', 'discipline', 'topFoulers', 'topDefenders']) {
+    assert.ok(w.document.getElementById(id), id + ': the page fills it in');
+  }
+});
+
+test('Top Players is the kit\'s table (a top 10, click a number to rank by it); Discipline is the kit\'s comparison', async () => {
+  const w = page(game());
+  await settle();
+  const pl = (id, name, st) => ({ id, name, position: 'Attacker', stats: Object.assign({ matchPlayed: '10' }, st) });
+  w.TopScorers = {
+    home: { team: 'Milton Keynes Dons', scorers: [{ id: 1, name: 'Alex Smith', goals: 6, assists: 1 }],
+      squad: [pl(1, 'Alex Smith', { shotsTotal: '30', goals: '6', foulsCommitted: '12', yellowCards: '2' }),
+              pl(2, 'Ben Jones', { shotsTotal: '8', goals: '2', foulsCommitted: '20', yellowCards: '4' })] },
+    away: { team: 'Notts County', scorers: [{ id: 3, name: 'Carl Brown', goals: 4, assists: 3 }],
+      squad: [pl(3, 'Carl Brown', { shotsTotal: '10', goals: '4', foulsCommitted: '5', yellowCards: '1' })] } };
+  w.onTopScorers();
+  const scorers = $(w, 'topScorers');
+  assert.ok(scorers.querySelector('.ui-table'), 'the kit\'s table');
+  assert.deepEqual(scorers.querySelectorAll('th').map(th => th.textContent), ['Player', 'Team', 'Pos', 'Goals', 'Assists', 'Shots', 'Per game', 'Conv.']);
+  const names = () => scorers.querySelectorAll('tbody tr').map(tr => tr.children[0].textContent);
+  assert.deepEqual(names(), ['Alex Smith', 'Carl Brown', 'Ben Jones'], 'most goals first');
+  scorers.querySelectorAll('th')[4].click();   // Assists: highest first
+  assert.deepEqual(names(), ['Carl Brown', 'Alex Smith', 'Ben Jones']);
+  assert.match(scorers.querySelectorAll('th')[7].title, /^Conversion/);
+  // Discipline: home | a game | away, the higher in bold, Predicted Cards in bold
+  const d = $(w, 'discipline').querySelector('.ui-compare');
+  assert.ok(d, 'the kit\'s comparison');
+  const fouls = d.querySelectorAll('tbody tr')[0].children;
+  assert.deepEqual(fouls.map(td => td.textContent), ['3.2', 'Fouls', '0.5']);
+  assert.ok(fouls[0].classList.contains('fw-bold'));
+  const last = d.querySelectorAll('tbody tr').pop();
+  assert.equal(last.children[1].textContent, 'Predicted Cards');
+  assert.ok(last.classList.contains('fw-bold'));
 });

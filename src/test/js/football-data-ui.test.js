@@ -105,17 +105,6 @@ test('loadAll merges every tournament\'s games (GOAL API, our ids) with their od
   assert.ok(all.notes.some(n => n === 'FIFA World Cup: no data yet'));
 });
 
-test('the blue info box always shows the same rows, plus a warning if there is one', () => {
-  const w = page();
-  const box = w.document.createElement('div');
-  w.Football.infoBox(box, { api: 'https://x', plan: 'Free', left: '973 of 1,000 today', limit: '1,000 calls a day', reset: 'Daily at 00:00', last: 'not yet', warning: 'Paused' });
-  const rows = box.children.map(r => r.textContent);
-  assert.deepEqual(rows.slice(0, 6), ['APIhttps://x', 'PlanFree', 'Calls left973 of 1,000 today', 'Limit1,000 calls a day', 'ResetsDaily at 00:00', 'Last refreshednot yet']);
-  assert.equal(rows[6], 'Paused');
-  w.Football.infoBox(box, {});
-  assert.ok(box.children.every(r => r.textContent.endsWith('unknown')));
-});
-
 test('hovering a badge creates its tooltip', () => {
   const w = page();
   let created = 0;
@@ -146,43 +135,32 @@ test('sendJson posts JSON, or nothing, with the method asked for', async () => {
   assert.deepEqual(plain(await w.Football.sendJson('/b', { teams: [1] }, 'PUT')), { teams: [1] });
 });
 
-test('the shared pop-up frame has a title, body, note, extra buttons, Cancel and Save, and shows itself', () => {
-  const w = page();
-  const modalEl = w.document.createElement('div');
-  const frame = w.Football.modalFrame(modalEl, { title: 'Live Stats', body: '<div data-games>x</div>', note: 'data-estimate',
-    buttons: [['Stop all', 'data-stop']] });
-  assert.equal(modalEl.querySelector('.modal-title').textContent, 'Live Stats');
-  assert.equal(frame.q('data-games').textContent, 'x');
-  assert.ok(frame.q('data-estimate'));
-  assert.deepEqual(modalEl.querySelectorAll('.modal-footer button').map(b => b.textContent), ['Stop all', 'Cancel', 'Save']);
-  assert.ok(frame.modal.shown);
-});
-
-test('usage box: name and plan, a bar of what\'s used with this refresh as a lighter piece, then used · left · resets', () => {
-  const w = page(), F = w.Football, box = w.document.createElement('div');
-  F.usageBox(box, { api: 'GOAL API', plan: 'Free', used: 417, limit: 1000, unit: 'calls', period: 'today', reset: '00:00',
+test('usage box (the kit\'s UI.usage): name and plan, a bar of what\'s used with this refresh as a lighter piece, then used · left · resets', () => {
+  const w = page(), F = w.Football;
+  const box = F.usage({ api: 'GOAL API', plan: 'Free', used: 417, limit: 1000, unit: 'calls', period: 'today', reset: '00:00',
     cost: 21, costText: 'Estimated cost: 21 calls', last: '2 minutes ago' });
-  assert.match(box.textContent, /^GOAL APIFree plan/);
+  assert.ok(box.classList.contains('ui-usage'));
+  assert.match(box.textContent, /^GOAL APIFree Plan/);
   const bars = box.querySelectorAll('.progress-bar');
   assert.equal(bars.length, 2);
   assert.equal(bars[0].style.width, '41.7%');
   assert.equal(bars[1].style.width, '2.1%');
-  assert.equal(bars[1].title, 'This refresh');
+  assert.ok(bars[1].classList.contains('ui-progress-next'), 'this refresh: the lighter piece');
   assert.match(box.textContent, /417 of 1,000 calls used today · 583 left · resets 00:00Estimated cost: 21 calls/);
   assert.match(box.textContent, /Last refreshed 2 minutes ago$/);
 });
 
 test('usage box: the plan isn\'t guessed before the first call, and no bar until the usage is known', () => {
-  const w = page(), F = w.Football, box = w.document.createElement('div');
-  F.usageBox(box, { api: 'The Odds API', plan: null, used: null, limit: 500, unit: 'credits', period: 'this month' });
-  assert.match(box.textContent, /^The Odds APIPlan not checked yet/);
+  const w = page(), F = w.Football;
+  const box = F.usage({ api: 'The Odds API', plan: null, used: null, limit: 500, unit: 'credits', period: 'this month' });
+  assert.match(box.textContent, /^The Odds APIPlan Not Checked Yet/);
   assert.equal(box.querySelectorAll('.progress').length, 0);
   assert.match(box.textContent, /Usage shows after the first call\./);
 });
 
 test('usage box: this refresh can\'t run the bar past the end; nearly used up turns it red; a warning shows', () => {
-  const w = page(), F = w.Football, box = w.document.createElement('div');
-  F.usageBox(box, { api: 'The Odds API', plan: 'Free', used: 460, limit: 500, unit: 'credits', period: 'this month',
+  const w = page(), F = w.Football;
+  const box = F.usage({ api: 'The Odds API', plan: 'Free', used: 460, limit: 500, unit: 'credits', period: 'this month',
     cost: 378, costText: 'Estimated cost: up to 378 credits', warning: 'No key' });
   const bars = box.querySelectorAll('.progress-bar');
   assert.ok(bars[0].classList.contains('bg-danger'), 'over 90% used');

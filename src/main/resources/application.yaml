@@ -9,13 +9,13 @@ spring:
 
 # Who the app is, for the Java Local App Template it's built on (io.github.freid001:java-local-app-template): its
 # name, where its data and log go (Documents\Sports Betting Assistant\sports-betting-assistant.db, the registry's
-# freid001\sportsbettingassistant, ~/.freid001/sports-betting-assistant/app.log), and its Setup and Settings words.
+# io.github.freid001\sportsbettingassistant, ~/.io.github.freid001/sports-betting-assistant/app.log), and its Setup and Settings words.
 local-app:
   name: Sports Betting Assistant
-  publisher: freid001
+  publisher: io.github.freid001     # the GitHub user, as in the package
   host: sportsbetting               # the browser opens http://sportsbetting.localhost:8517
   home: /football                   # where the app opens once set up
-  old-registry-node: com/sportsbettingassistant   # where the location was kept before: moved across once
+  old-registry-node: freid001/sportsbettingassistant   # where the location was kept before: moved across once
   about: https://github.com/Freid001/sports-betting-assistant#readme
   description: >-
     Sports Betting Assistant uses team stats to make predictions and spot bookmaker odds that look like good value.

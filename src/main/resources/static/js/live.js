@@ -348,20 +348,17 @@ window.Live = (function () {
     }, 0);
   }
 
-  /** The Post-Match pop-up: GOAL API's usage today, what it fetches (tick what's wanted) and costs; Load runs onYes(choice). */
+  /**
+   * The Post-Match pop-up (the kit's UI.confirm): GOAL API's usage today on top, what it fetches (tick what's wanted)
+   * and costs, Cancel and Load; Load runs onYes(choice).
+   */
   function confirmPostMatch(ev, onYes) {
-    var modalEl = document.getElementById('postMatchModal');
-    if (!modalEl) {
-      modalEl = el('div', 'modal fade');
-      modalEl.id = 'postMatchModal';
-      modalEl.setAttribute('tabindex', '-1');
-      modalEl.setAttribute('aria-label', 'Post-Match Analysis');
-      document.body.appendChild(modalEl);
-    }
-    var frame = F.modalFrame(modalEl, { title: 'Post-Match Analysis', note: 'data-pm-note',
-      body: '<div class="border rounded px-3 py-2 mb-3" style="font-size:1rem" data-pm-usage>Checking…</div><div class="row g-2" data-pm-parts></div>' });
+    var top = el('div', 'mb-2');
+    top.setAttribute('data-pm-usage', '');
+    top.appendChild(UI.loading('Checking…'));
+    var parts = el('div', 'row g-2');
+    parts.setAttribute('data-pm-parts', '');
     var choice = postMatchChoice(), usage = null, tiles = {}, off = {};   // off: turned off in Settings
-    var parts = frame.q('data-pm-parts');
     // each part as a tick tile, like Settings' Extra Markets: the whole tile ticks, its cost beside its name; Stats is
     // always fetched (ticked, can't be unticked)
     POST_MATCH_PARTS.forEach(function (p) {
@@ -385,9 +382,9 @@ window.Live = (function () {
       if (!usage) return;
       var u = usage, limit = parseFloat(u.limit), left = parseFloat(u.remaining);
       var reset = u.reset && !isNaN(u.reset) ? new Date(Number(u.reset) * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : null;
-      F.usageBox(frame.q('data-pm-usage'), { api: 'GOAL API', plan: isNaN(limit) ? null : limit > 1000 ? 'Paid' : 'Free',
+      top.replaceChildren(F.usage({ api: 'GOAL API', plan: isNaN(limit) ? null : limit > 1000 ? 'Paid' : 'Free',
         used: isNaN(limit) || isNaN(left) ? null : limit - left, limit: isNaN(limit) ? 1000 : limit, unit: 'calls', period: 'today',
-        reset: reset, cost: cost, costText: 'Estimated cost: ' + cost + (cost === 1 ? ' call' : ' calls') });
+        reset: reset, cost: cost, costText: 'Estimated cost: ' + cost + (cost === 1 ? ' call' : ' calls') }));
     }
     // Live Commentary off in Settings: its tile is greyed out and not fetched (the choice kept for when it's back on)
     F.getJson('/api/settings').then(function (s) {
@@ -397,14 +394,12 @@ window.Live = (function () {
       drawUsage();
     }).catch(function () { /* as ticked */ });
     getState().then(function (state) { usage = state.usage || {}; drawUsage(); })
-      .catch(function () { frame.q('data-pm-usage').textContent = 'Couldn\'t check the GOAL API usage.'; });
-    var load = frame.q('data-save');
-    load.textContent = 'Load';
-    load.onclick = function () {
+      .catch(function () { top.replaceChildren(el('div', 'text-muted', 'Couldn\'t check the GOAL API usage.')); });
+    return UI.confirm({ title: 'Post-Match Analysis', size: 'lg', top: top, extra: parts, ok: 'Load' }).then(function (yes) {
+      if (!yes) return;
       try { localStorage.setItem('postMatchParts', JSON.stringify(choice)); } catch (e) { /* not remembered */ }
-      frame.modal.hide();
       onYes(asked());
-    };
+    });
   }
 
   function replay(ev, choice) {

@@ -3,12 +3,7 @@ window.Football = (function () {
   var NAMES = { epl: 'Premier League', uefa_champs_league: 'UEFA Champions League', england_league1: 'English League One',
                 uefa_nations_league: 'UEFA Nations League', uefa_european_championship: 'UEFA Euro', fifa_world_cup: 'FIFA World Cup' };
 
-  function el(tag, cls, text) {
-    var e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text !== undefined && text !== null) e.textContent = text;
-    return e;
-  }
+  var el = App.el;   // a new element (the template's)
   // ---- Poisson goals maths (the value check, in-play and the match page all use these) ----
   /** P(exactly k goals) when l are expected. */
   function pois(k, l) { var p = Math.exp(-l); for (var i = 1; i <= k; i++) p *= l / i; return p; }
@@ -67,56 +62,8 @@ window.Football = (function () {
   function day(iso) { return new Date(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); }
   function time(iso) { return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
 
-  /**
-   * GET (or send) JSON from our own server. Rejects with an Error whose message is the server's
-   * {"message"} if it gave one, "the app needs a restart…" for a route the running app doesn't have yet
-   * (new code not loaded), else "HTTP <status>". The status is on error.status.
-   */
-  function getJson(url, opts) {
-    return fetch(url, opts).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (body) {
-        if (!r.ok) {
-          var e = new Error(body.message || (r.status === 404 ? 'the app needs a restart to load this' : 'HTTP ' + r.status));
-          e.status = r.status;
-          throw e;
-        }
-        return body;
-      });
-    });
-  }
-  /** POST (or method) a JSON body, or nothing, and read the JSON answer. */
-  function sendJson(url, body, method) {
-    var opts = { method: method || 'POST' };
-    if (body !== undefined) {
-      opts.headers = { 'Content-Type': 'application/json' };
-      opts.body = JSON.stringify(body);
-    }
-    return getJson(url, opts);
-  }
-
-  /**
-   * The frame shared by the Live Stats and Favourites pop-ups: title, ×, a scrolling body, and a footer with
-   * a note on the left, then any extra buttons, Cancel and Save. Shows it, and returns { modal, q } where
-   * q('data-save') finds an element by its data- attribute.
-   *   opts: { title, body (HTML), note (data- attribute for the footer note), buttons: [[label, data-attr]] }
-   */
-  function modalFrame(modalEl, opts) {
-    var extra = (opts.buttons || []).map(function (b) {
-      return '<button type="button" class="btn btn-outline-secondary" ' + b[1] + '>' + b[0] + '</button>';
-    }).join('');
-    modalEl.innerHTML =
-      '<div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable"><div class="modal-content">' +
-      '<div class="modal-header"><h2 class="modal-title h5">' + opts.title + '</h2>' +
-      '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>' +
-      '<div class="modal-body small">' + opts.body + '</div>' +
-      '<div class="modal-footer justify-content-between"><span class="small text-muted" ' + opts.note + '></span>' +
-      '<span class="d-flex gap-2">' + extra +
-      '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>' +
-      '<button type="button" class="btn btn-theme" data-save>Save</button></span></div></div></div>';
-    var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-    modal.show();
-    return { modal: modal, q: function (attr) { return modalEl.querySelector('[' + attr + ']'); } };
-  }
+  // our own server's JSON: the template's (app.js), as F.getJson / F.sendJson too
+  var getJson = App.getJson, sendJson = App.sendJson;
 
   /**
    * Loads every cached tournament. Resolves to { tournaments, matches, notes }. First reads the bookmaker picked in
@@ -213,7 +160,7 @@ window.Football = (function () {
     return f ? f.text : LADDER[LADDER.length - 1].text;
   }
 
-  /** Five colour bands by chance (darkest = most extreme). Colours are defined in the page CSS (fragments.html). */
+  /** Five colour bands by chance (darkest = most extreme). Colours are defined in the page CSS (static/css/app.css). */
   var BANDS = [
     { min: 0.70, cls: 'odds-very-good', label: '70%+' },
     { min: 0.50, cls: 'odds-good',      label: '50–69%' },
@@ -336,64 +283,24 @@ window.Football = (function () {
     canada: 'ca', japan: 'jp', 'south korea': 'kr', australia: 'au', morocco: 'ma', senegal: 'sn', nigeria: 'ng' };
 
   /**
-   * The older blue box (a pop-up whose status has no usage numbers), always the same rows:
-   * API, Plan, Calls left, Limit, Resets, Last refreshed (plus an optional warning in red).
-   * No API says which plan you're on, so the plan is worked out from the limit it reports.
+   * An API's allowance as the kit's usage box (UI.usage, as Settings shows it): its name, its plan, a bar of what's
+   * used with what this refresh will cost as a lighter piece on the end, "used · left · resets" under it and on the
+   * right what this refresh will cost, then when it was last refreshed.
+   * u: { api, plan, used, limit, unit ('calls'/'credits'), period ('today'/'this month'), reset, cost, costText, last, warning }.
    */
-  function infoBox(box, info) {
-    box.replaceChildren();
-    [['API', info.api], ['Plan', info.plan], ['Calls left', info.left], ['Limit', info.limit], ['Resets', info.reset], ['Last refreshed', info.last]].forEach(function (l) {
-      var row = el('div', 'd-flex justify-content-between gap-3');
-      row.appendChild(el('span', 'text-muted', l[0]));
-      row.appendChild(el('span', 'fw-semibold text-end', l[1] || 'unknown'));
-      box.appendChild(row);
-    });
-    if (info.warning) box.appendChild(el('div', 'text-danger mt-1', info.warning));
-  }
-
-  /**
-   * An API's allowance the way Settings shows it: name and plan, a thin bar of what's used, with this refresh's cost
-   * as a lighter piece on the end, then "used · left · resets" and on the right what this refresh will cost.
-   * u: { api, plan, used, limit, unit ('calls'/'credits'), period ('today'/'this month'), reset, cost, costText, last }.
-   */
-  function usageBox(box, u) {
-    box.replaceChildren();
-    var head = el('div', 'd-flex justify-content-between align-items-baseline gap-3 mb-1');
-    head.appendChild(el('span', 'fw-semibold', u.api));
-    // the plan from the allowance the API reported (no API names it); not checked yet until the first call
-    head.appendChild(el('span', 'small text-muted', u.plan ? u.plan + ' plan' : 'Plan not checked yet'));
-    box.appendChild(head);
+  function usage(u) {
     var known = u.limit > 0 && u.used !== null && u.used !== undefined && !isNaN(u.used);
-    if (known) {
-      var pct = Math.max(0, Math.min(100, 100 * u.used / u.limit));
-      var extra = u.cost > 0 ? Math.max(0, Math.min(100 - pct, 100 * u.cost / u.limit)) : 0;
-      var outer = el('div', 'progress');
-      outer.style.height = '.4rem';
-      outer.setAttribute('role', 'progressbar');
-      outer.setAttribute('aria-valuenow', String(Math.round(pct)));
-      var now = el('div', 'progress-bar' + (pct > 90 ? ' bg-danger' : pct > 75 ? ' bg-warning' : ''));
-      now.style.width = pct + '%';
-      if (pct <= 75) now.style.background = 'var(--theme)';
-      outer.appendChild(now);
-      if (extra) {
-        var next = el('div', 'progress-bar');
-        next.style.width = extra + '%';
-        next.style.background = 'color-mix(in srgb, var(--theme) 35%, #fff)';
-        next.title = 'This refresh';
-        outer.appendChild(next);
-      }
-      box.appendChild(outer);
-    }
-    var under = el('div', 'small text-muted mt-1 d-flex justify-content-between gap-3');
     var fmt = function (n) { return Math.round(n).toLocaleString('en-GB'); };
-    under.appendChild(el('span', '', known
-      ? fmt(u.used) + ' of ' + fmt(u.limit) + ' ' + u.unit + ' used ' + u.period + ' · ' + fmt(u.limit - u.used) + ' left' +
-        (u.reset ? ' · resets ' + u.reset : '')
-      : 'Usage shows after the first call.'));
-    if (u.costText) under.appendChild(el('span', 'fw-semibold text-body text-nowrap', u.costText));
-    box.appendChild(under);
-    if (u.last) box.appendChild(el('div', 'small text-muted', 'Last refreshed ' + u.last));
-    if (u.warning) box.appendChild(el('div', 'small text-danger mt-1', u.warning));
+    return UI.usage({
+      api: u.api,
+      // the plan from the allowance the API reported (no API names it); not checked yet until the first call
+      level: u.plan ? [u.plan + ' Plan', 'muted'] : ['Plan Not Checked Yet', 'muted'],
+      used: known ? u.used : null, limit: u.limit, next: u.cost,
+      text: known ? fmt(u.used) + ' of ' + fmt(u.limit) + ' ' + u.unit + ' used ' + u.period + ' · ' + fmt(u.limit - u.used) +
+        ' left' + (u.reset ? ' · resets ' + u.reset : '') : 'Usage shows after the first call.',
+      right: u.costText ? [u.costText] : null,
+      notes: [u.last ? 'Last refreshed ' + u.last : null, u.warning || null]
+    });
   }
 
   /**
@@ -643,8 +550,8 @@ window.Football = (function () {
   return { pois: pois, pmf: pmf, grid: grid, chanceTag: chanceTag, tagBadge: tagBadge, chanceBadge: chanceBadge,
            loadTeams: loadTeams, findTeam: findTeam, logo: logo, el: el, title: title, ago: ago, day: day, time: time, loadAll: loadAll, fairChances: fairChances, fraction: fraction, nearestFraction: nearestFraction, fractionAtLeast: fractionAtLeast, clockStatus: clockStatus, statusBadge: statusBadge,
            oddsBadge: oddsBadge, chanceClass: chanceClass, legend: legend,
-           stake: stake, stakeInput: stakeInput, STAKE_BANDS: STAKE_BANDS, money: money, norm: norm, infoBox: infoBox, usageBox: usageBox, tickTile: tickTile, tileOff: tileOff,
-           getJson: getJson, sendJson: sendJson, modalFrame: modalFrame,
+           stake: stake, stakeInput: stakeInput, STAKE_BANDS: STAKE_BANDS, money: money, norm: norm, usage: usage, tickTile: tickTile, tileOff: tileOff,
+           getJson: getJson, sendJson: sendJson,
            bookmaker: bookmaker, setBookmaker: setBookmaker, bookmakerName: bookmakerName, pickBook: pickBook,
            MARKET_NAMES: MARKET_NAMES, samePlayer: samePlayer, positionName: positionName,
            EXTRA_MARKET_NAMES: EXTRA_MARKET_NAMES, EXTRA_MARKET_INFO: EXTRA_MARKET_INFO, sortMarkets: sortMarkets, refreshOptions: refreshOptions,

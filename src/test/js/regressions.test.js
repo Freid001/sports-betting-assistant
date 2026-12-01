@@ -13,17 +13,16 @@ const OPTS = { team: s => (s === 'home' ? 'Arsenal' : 'Man City'), photo: () => 
 
 // ---------------------------------------------------------------- the match page's layout (football-match.html)
 
+// (the cards are built by match-cards.js from the template's kit)
+const matchCards = () => load(['match-cards.js'], { html: '<div id="leftCards"></div><div id="rightCards"></div>' }).document;
+
 test('match page: the Live card\'s tabs are Stats, Timeline and TV & Radio (not Commentary)', () => {
-  const html = template('football-match.html');
-  const card = html.slice(html.indexOf('id="liveCard"'), html.indexOf('</ul>', html.indexOf('id="liveCard"')));
-  const tabs = [...card.matchAll(/data-bs-toggle="tab"[^>]*>([^<]+)</g)].map(m => m[1].trim());
-  assert.deepEqual(tabs, ['Stats', 'Timeline', 'TV &amp; Radio']);
+  const live = matchCards().getElementById('liveCard');
+  assert.deepEqual(live.querySelectorAll('.card-header .nav-link').map(t => t.textContent), ['Stats', 'Timeline', 'TV & Radio']);
 });
 
 test('match page: the live card is called just "Live"', () => {
-  const html = template('football-match.html');
-  const card = html.slice(html.indexOf('id="liveCard"'), html.indexOf('</span>', html.indexOf('id="liveCard"')));
-  assert.match(card, />Live$/);
+  assert.equal(matchCards().getElementById('liveCard').querySelector('.card-header .ui-title').textContent, 'Live');
 });
 
 test('match page: the Prediction card has no Rest of game tab', () => {
@@ -31,26 +30,24 @@ test('match page: the Prediction card has no Rest of game tab', () => {
 });
 
 test('match page: the Prediction and Bets card footers have the "Updated" note and the source', () => {
-  const html = template('football-match.html');
-  assert.match(html, /id="predictionNote"/);
-  assert.match(html, /id="marketsNote"/);
-  assert.match(html, /the-odds-api\.com/);
+  const doc = matchCards();
+  assert.ok(doc.getElementById('predictionNote') && doc.getElementById('marketsNote'));
+  assert.match(doc.getElementById('marketsNote').closest('.card-footer').textContent, /Source: the-odds-api\.com/);
 });
 
-test('match page: the player pop-up header is one line (name, then team) with the Match | Season tabs in it', () => {
+test('match page: no pop-ups in the page itself: the player and Show all pop-ups are the kit\'s, made when opened', () => {
   const html = template('football-match.html');
-  const head = html.slice(html.indexOf('id="playerModal"'), html.indexOf('modal-body', html.indexOf('id="playerModal"')));
-  assert.match(head, /d-flex align-items-baseline[^"]*">\s*<h2[^>]*id="playerModalTitle"[^>]*><\/h2>\s*<span[^>]*id="playerModalSub"/,
-    'name and team side by side');
-  assert.match(head, /id="playerModalTabs"/, 'the tabs sit in the red header');
+  assert.doesNotMatch(html, /id="playerModal"|id="marketModal"|class="modal/);
 });
 
 // ---------------------------------------------------------------- the Football page's layout (football.html)
 
-test('Football page: Refresh Matches comes before Refresh Odds, and there is no Watch Live button', () => {
-  const html = template('football.html');
-  assert.ok(html.indexOf('Refresh Matches') >= 0 && html.indexOf('Refresh Matches') < html.indexOf('Refresh Odds'));
-  assert.doesNotMatch(html, /Watch Live/);
+test('Football page: Refresh Matches comes before Refresh Odds, and there is no Watch Live button', async () => {
+  const w = load(['football-data.js', 'live.js', 'favourites.js', 'guide.js', 'football-page.js'], {
+    html: '<div id="head"></div><div id="filters"></div><div id="list"></div><span id="navStake"></span>' });
+  const labels = w.document.querySelector('.page-head').querySelectorAll('button').map(b => b.textContent);
+  assert.deepEqual(labels, ['Guide', 'Favourites', 'Refresh Matches', 'Refresh Odds']);
+  assert.doesNotMatch(template('football.html'), /Watch Live/);
 });
 
 // ---------------------------------------------------------------- the Timeline (commentary.js)
@@ -254,8 +251,8 @@ test('Settings: a Favourite Teams row under Extra Markets, dimmed while it is Of
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8');
   assert.ok(js.indexOf("row(tb, 'Favourite Teams')") >= 0 && js.indexOf("row(tb, 'Favourite Teams')") > js.indexOf("row(tb, 'Extra Markets')"));
   assert.match(js, /opts\.scope === 'off' \? '\.5' : ''/);
-  assert.match(js, /Favourites\.openModal\(\$\('favModal'\)/);
-  assert.match(html, /id="favModal"/);
+  assert.match(js, /Favourites\.openModal\(function/);   // the kit's pop-up, made when it's opened
+  assert.doesNotMatch(html, /id="favModal"/);
 });
 
 test('Settings: Edit favourites sits on the note line under the chips, not at the end of the chips', () => {
@@ -335,21 +332,18 @@ test('Settings: GOAL API has Refresh Matches\' four parts as rows (teams, squads
 test('Settings: each API box\'s title has the Low / Medium / High Usage badge on its right (no "About 21 matches a month")', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.doesNotMatch(js, /api-matches/);
-  assert.doesNotMatch(js, /if \(r\[1\] && level\)/);
-  assert.match(js, /var b = el\('span', 'badge flex-shrink-0 ' \+ level\[1\], level\[0\]\);\s*b\.title = level\[2\];\s*head\.appendChild\(b\);/);
+  assert.match(js, /level: level,/, 'the kit\'s usage box puts the level badge on the title\'s right');   // (settings-page.test.js)
 });
-
 test('Settings: the API boxes\' badge says Low / Medium / High Usage (not just "High")', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /\['Low Usage', 'text-bg-success'/);
-  assert.match(js, /\['Medium Usage', 'text-bg-warning'/);
-  assert.match(js, /\['High Usage', 'text-bg-danger'/);
+  assert.match(js, /\['Low Usage', 'success'/);
+  assert.match(js, /\['Medium Usage', 'warning'/);
+  assert.match(js, /\['High Usage', 'danger'/);
   // nothing used following games (e.g. Data Refresh off): just Low Usage (the refreshes still use some)
-  assert.match(js, /if \(!perMatch\) return \['Low Usage', 'text-bg-success'/);
+  assert.match(js, /if \(!perMatch\) return \['Low Usage', 'success'/);
   assert.doesNotMatch(js, /No Live Usage/);
   assert.doesNotMatch(js, /'No Usage'/);
 });
-
 test('Settings: no separate Per match rows: the match total is in brackets on Per bet window / Per data refresh', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.doesNotMatch(js, /\['Per match', 'about '/);
@@ -379,35 +373,12 @@ test('Settings: the Live Odds note is short like the others ("· 5 credits per b
   assert.match(js, /' credit' \+\s*\(perWindow === 1 \? '' : 's'\) \+ ' per bet window'/);
 });
 
-test('Settings: each API\'s usage bar is at the bottom of its usage box (not under its key)', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /var used = el\('div', 'mt-auto pt-2 api-bar'\); used\.id = 'usage-' \+ barId;/);
-  assert.doesNotMatch(js, /used\.id = 'usage-' \+ k\.name/);
-  // the boxes are on the page before their bars are drawn
-  assert.ok(js.indexOf('box.replaceChildren(grid);') < js.indexOf("drawBar('odds-api', actual.odds, many("));
-});
-
-test('Settings: each API\'s ⓘ (what it\'s for, plans, getting a key) is on its usage box\'s title, not the key row', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /if \(S\.keys\[barId\]\) title\.appendChild\(infoButton\(S\.keys\[barId\]\)\)/);   // the template's ⓘ
-  assert.doesNotMatch(js, /function keyRow/);   // the key rows are the template's
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8');
-  assert.match(html, /id="keys" data-info="app"/);   // so the template leaves the ⓘ off the key rows
-});
-
 test('Settings: the cards go General, then Storage, then APIs (the template\'s, with the app\'s APIs card for its keys)', () => {
-  const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'java', 'com', 'sportsbettingassistant', 'BettingUi.java'), 'utf8');
+  const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'java', 'io', 'github', 'freid001', 'sportsbettingassistant', 'BettingUi.java'), 'utf8');
   assert.match(ui, /new UiSlot\("keysCard", "betting\/settings", "apisCard", 10\)/);
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8');
-  assert.match(html, /<span class="fw-semibold me-auto">APIs<\/span>/);
+  assert.match(html, /<div id="apisCard"><\/div>/, 'the kit\'s card, built by settings-page.js (settings-page.test.js)');
 });
-
-test('Settings: no API usage row is bold (the per match rows look like the rest)', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /tr\.appendChild\(el\('td', 'ps-0 py-0 w-100', r\[0\]\)\);/);
-  assert.doesNotMatch(js, /r\[1\] \? ' fw-semibold text-body'/);
-});
-
 test('Refresh options: only the server\'s; the old browser copy is never sent back (Reset Default Settings stays Extra Markets Off)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'football-data.js'), 'utf8');
   const src = js.slice(js.indexOf('function refreshOptions'), js.indexOf('function saveRefreshOptions'));

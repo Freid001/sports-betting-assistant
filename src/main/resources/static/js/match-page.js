@@ -169,74 +169,56 @@
   var STAKE_COLS = ['auto', '7.25rem', '5rem', '5.5rem', '6.75rem'];   // Recommended Bets: + Stake (left of Odds)
   function table(rows, title, players, withStake) {
     var typed = rows.some(function (x) { return x.type; });   // a merged table (Goalscorer, Half-Time)
-    var t = el('table', 'table table-sm align-middle mb-0 stats-table market-table');
-    if (!(typed && players)) {   // fixed widths so the columns line up from one market to the next
-      t.style.tableLayout = 'fixed';
-      var cg = el('colgroup');
-      (players ? PLAYER_COLS : typed ? TYPED_COLS : withStake ? STAKE_COLS : COLS).forEach(function (w) { var c = el('col'); if (w !== 'auto') c.style.width = w; cg.appendChild(c); });
-      t.appendChild(cg);
-    }
-    var head = el('tr');
+    var fixed = !(typed && players);   // fixed widths so the columns line up from one market to the next
+    var widths = (players ? PLAYER_COLS : typed ? TYPED_COLS : withStake ? STAKE_COLS : COLS).slice();
+    var w = function () { var x = fixed ? widths.shift() : null; return x === 'auto' ? null : x; };
+    var tip = function (node, text) {   // a dash or a reason, explained on hover
+      node.setAttribute('data-bs-toggle', 'tooltip'); node.setAttribute('data-bs-title', text); node.style.cursor = 'help';
+      return node;
+    };
+    var dash = function () { return el('span', 'text-muted', '–'); };
     // The market's name is the first heading (e.g. "Match Result  Odds  Chance  Verdict")
-    var heads = [title || ''].concat(typed ? ['Type'] : [], players ? ['Team', 'Pos'] : [], withStake ? ['Suggested Stake'] : [],
-                                     ['Odds', 'Chance', 'Verdict']);
-    var badgeFrom = heads.indexOf(withStake ? 'Suggested Stake' : 'Odds');
-    heads.forEach(function (h, i) {
-      var th = el('th', i === 0 ? null : 'text-nowrap' + (i >= badgeFrom ? ' text-center' : ''), h);
-      if (h === 'Suggested Stake') th.title = 'The stake the Betting Framework suggests for it: not a bet placed';
-      head.appendChild(th);
-    });
-    var thead = el('thead'); thead.appendChild(head); t.appendChild(thead);
-    var tb = el('tbody');
-    rows.forEach(function (x) {
-      var tr = el('tr');
-      if (players) {
-        var info = scorerInfo(x.label) || {};
-        tr.appendChild(playerCell(info.name || x.label));
-        if (typed) tr.appendChild(el('td', 'text-nowrap', x.type));   // First or Anytime
-        tr.appendChild(el('td', 'text-muted text-truncate', info.team ? shortTeam(info.team) : '–'));   // e.g. "Ipswich Town"
-        var pos = el('td', 'text-muted', info.position ? POS_SHORT[info.position] || info.position : '–');
-        if (info.position) pos.title = info.position;
-        tr.appendChild(pos);
-      } else {
-        tr.appendChild(el('td', null, x.label));
-        if (typed) tr.appendChild(el('td', 'text-nowrap', x.type));   // e.g. HT, FT or HT & FT
-      }
-      if (withStake) {   // the Betting Framework's stake for it (the same as the Bets page), the reason on hover
-        var st = x.r ? ValueCheck.stakeFor({ verdict: x.r.verdict, confidence: confidenceName, chance: x.r.ours,
-                                              player: String(x.key || '').indexOf('player_') === 0 }) : null;
-        var sc = el('td', 'text-center fw-semibold', st ? '£' + st.amount : '–');
-        if (st) { sc.title = st.why; sc.style.cursor = 'help'; }
-        tr.appendChild(sc);
-      }
-      // Odds: coloured by the bookmaker's own chance (margin removed). On hover the price's raw chance and the same
-      // without the bookmaker's margin, e.g. "10/3 · 23.1% (21.7% without margin)". Our chance is on the Chance label.
-      if (!x.o.price) {
-        // no odds for this point in the match: a dash, and no verdict
-        var ref = el('span', 'text-muted', '–');
-        if (x.hint) { ref.setAttribute('data-bs-toggle', 'tooltip'); ref.setAttribute('data-bs-title', x.hint); ref.style.cursor = 'help'; }
-        var none = el('td', 'text-center'); none.appendChild(ref); tr.appendChild(none);
-        var ch = el('td', 'text-center'); ch.appendChild(x.chance == null ? el('span', 'text-muted', '–') : tagBadge(x.chance)); tr.appendChild(ch);
-        var why = el('span', 'text-muted', '–');
-        why.setAttribute('data-bs-toggle', 'tooltip');
-        why.setAttribute('data-bs-title', 'No verdict without odds for this point in the match.');
-        why.style.cursor = 'help';
-        var vd = el('td', 'text-center'); vd.appendChild(why); tr.appendChild(vd);
-        tb.appendChild(tr);
-        return;
-      }
-      var bookChance = x.r ? x.r.fair : x.chance;
-      var oddsBadge = F.oddsBadge(x.o.price, bookChance);   // hover: "10/3 · 23.1% (21.7% no margin)", as everywhere
-      var odds = el('td'); odds.appendChild(oddsBadge); tr.appendChild(odds);
-      var chance = el('td'); chance.appendChild(tagBadge(x.chance)); tr.appendChild(chance);
-      var verdict = el('td'); verdict.appendChild(verdictBadge(x.r)); tr.appendChild(verdict);
-      tb.appendChild(tr);
-    });
-    t.appendChild(tb);
-    if (!(typed && players)) return t;
-    var wrap = el('div', 'table-responsive');   // the merged table sizes itself; scrolls sideways if too narrow
-    wrap.appendChild(t);
-    return wrap;
+    var columns = [];
+    if (players) {
+      columns.push({ key: 'label', label: title || '', sort: false, width: w(),
+        render: function (v) { var info = scorerInfo(v) || {}; return playerCell(info.name || v).firstChild || v; } });
+      if (typed) columns.push({ key: 'type', label: 'Type', sort: false, cellClass: 'text-nowrap', width: w() });   // First or Anytime
+      columns.push({ key: 'team', label: 'Team', sort: false, cellClass: 'text-muted text-truncate', width: w(),
+        format: function (v, x) { var info = scorerInfo(x.label) || {}; return info.team ? shortTeam(info.team) : '–'; } });
+      columns.push({ key: 'pos', label: 'Pos', sort: false, cellClass: 'text-muted', width: w(),
+        format: function (v, x) { var p = (scorerInfo(x.label) || {}).position; return p ? POS_SHORT[p] || p : '–'; },
+        cellTitle: function (v, x) { return (scorerInfo(x.label) || {}).position || null; } });
+    } else {
+      columns.push({ key: 'label', label: title || '', sort: false, width: w() });
+      if (typed) columns.push({ key: 'type', label: 'Type', sort: false, cellClass: 'text-nowrap', width: w() });   // e.g. HT, FT or HT & FT
+    }
+    if (withStake) {   // the Betting Framework's stake for it (the same as the Bets page), the reason on hover
+      columns.push({ key: 'stake', label: 'Suggested Stake', align: 'center', sort: false, cellClass: 'fw-semibold text-nowrap', width: w(),
+        title: 'The stake the Betting Framework suggests for it: not a bet placed',
+        render: function (v, x) {
+          var st = x.r ? ValueCheck.stakeFor({ verdict: x.r.verdict, confidence: confidenceName, chance: x.r.ours,
+                                                player: String(x.key || '').indexOf('player_') === 0 }) : null;
+          if (!st) return '–';
+          var s = el('span', null, '£' + st.amount);
+          s.title = st.why; s.style.cursor = 'help';
+          return s;
+        } });
+    }
+    // Odds: coloured by the bookmaker's own chance (margin removed), its raw chance and the same without the margin on
+    // hover ("10/3 · 23.1% (21.7% no margin)"). No odds for this point in the match: a dash (why on hover), no verdict.
+    columns.push({ key: 'odds', label: 'Odds', align: 'center', sort: false, cellClass: 'text-nowrap', width: w(), render: function (v, x) {
+      if (!x.o.price) return x.hint ? tip(dash(), x.hint) : dash();
+      return F.oddsBadge(x.o.price, x.r ? x.r.fair : x.chance);
+    } });
+    columns.push({ key: 'chance', label: 'Chance', align: 'center', sort: false, cellClass: 'text-nowrap', width: w(), render: function (v, x) {
+      return x.chance == null && !x.o.price ? dash() : tagBadge(x.chance);
+    } });
+    columns.push({ key: 'verdict', label: 'Verdict', align: 'center', sort: false, cellClass: 'text-nowrap', width: w(), render: function (v, x) {
+      return x.o.price ? verdictBadge(x.r) : tip(dash(), 'No verdict without odds for this point in the match.');
+    } });
+    var t = UI.table({ columns: columns, rows: rows, className: 'stats-table market-table' });
+    if (!fixed) t.classList.add('table-responsive');   // the merged table sizes itself; scrolls sideways if too narrow
+    return t;
   }
 
   var POS_SHORT = { Goalkeeper: 'GK', Defender: 'DEF', Midfielder: 'MID', Forward: 'FWD' };
@@ -498,33 +480,29 @@
   }
 
   /**
-   * The player pop-up: his season so far from GOAL API's squad list, in sections (only what it filled in):
-   * Appearances, Attacking, Passing, Defending, Discipline and, for keepers, Goalkeeping.
+   * The player pop-up (the kit's Detailed pop-up, UI.details): his picture (or his initials), his name, his team, his
+   * position, shirt, age, games and rating; then, once the game's under way, This Match and Season tabs, else just his
+   * season so far from GOAL API's squad list, in boxes (only what it filled in): Appearances, Attacking, Passing,
+   * Defending, Discipline and, for keepers, Goalkeeping. Opened from another pop-up (Show all), that one comes back
+   * when this one closes.
    */
   function showPlayer(p, team) {
     var st = p.stats || {};
     var n = function (k) { var v = parseFloat(st[k]); return isNaN(v) ? null : v; };
     var per = function (a, b) { return a !== null && b ? (a / b).toFixed(2) : null; };
     var pct = function (a, b) { return a !== null && b ? Math.round(100 * a / b) + '%' : null; };
-    $('playerModalTitle').textContent = p.name;
-    // his photo (GOAL API's image server only): bottom right of the stats, hidden if there's none or it doesn't load
+    // his photo (GOAL API's image server only); his initials (first and last name) if there's none or it doesn't load
     var url = /^https:\/\/media\.goal-api\.com\//.test(st.image || '') ? st.image : null;
-    // the header: his team (and captain, injured); position, shirt, age, games and rating go under his picture
-    var sub = [shortTeam(team), /^(true|1|yes)$/i.test(st.isCaptain || '') ? 'Captain' : null,
-               st.injured && !/^no$/i.test(st.injured) ? 'Injured' : null].filter(Boolean);
-    $('playerModalSub').textContent = sub.join(' · ');
-    var body = $('playerModalBody');
-    body.replaceChildren();
+    var words = String(p.name || '').split(/\s+/).filter(Boolean);
+    var initials = (words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] || '?')[0]).toUpperCase();
     var thisMatch = matchSection(p, team);   // the game on this page, once it's under way
-    var season = el('div');   // his season so far (a tab beside This match once the game's under way)
-    // per game / percentages, for the labels (3+ games needed)
     // what each label is judged on: [count, games] or [made, attempts], so small samples can be weighed
     var g = n('matchPlayed'), pg = function (k) { var v = n(k); return v !== null && g >= 3 ? [v, g] : null; };
     var ratio = function (a, b) { return a !== null && b ? [a, b] : null; };
     var pos = p.position;
     // [label, value shown, metric for the label, the number it's judged on]
     var sections = [
-      // (games and rating are under his picture)
+      // (games and rating are at the top)
       ['Appearances', [['Minutes', n('minutes')],
         ['Subbed off', n('substituteOut')], ['On the bench', n('substitutesOnBench')]]],
       ['Attacking', [['Goals', n('goals')], ['Goals per game', per(n('goals'), n('matchPlayed')), 'goals', pg('goals')],
@@ -556,139 +534,34 @@
         faced >= 10 ? ratio(n('saves') || 0, faced) : null], ['Saves inside the box', n('insideBoxSaves')],
         ['Goals conceded', n('goalsConceded'), 'conceded', pg('goalsConceded')]]]);
     }
-    var any = false;
-    // the sections packed in columns (a short one under a long one, not a row each), so it fits without scrolling
-    var grid = el('div');
-    grid.style.columnWidth = '15rem';
-    grid.style.columnGap = '.75rem';
-    season.appendChild(grid);
-    sections.forEach(function (sec) {
+    // each section a box of figures (the kit's), with its label for his position (Exceptional ... Very Poor, why on hover)
+    var boxes = sections.map(function (sec) {
       var rows = sec[1].filter(function (r) { return r[1] !== null && r[1] !== undefined && r[1] !== ''; });
-      if (!rows.length) return;
-      any = true;
-      var col = el('div', 'mb-2');
-      col.style.breakInside = 'avoid';   // a section isn't split over two columns
-      grid.appendChild(col);
-      var card = el('div', 'border rounded px-2 pt-1');   // each section a box, like the other pop-ups
-      col.appendChild(card);
-      card.appendChild(el('div', 'small fw-semibold mb-1', sec[0]));
-      card.setAttribute('data-section', sec[0]);
-      var t = el('table', 'table table-sm mb-1 stats-table'), tb = el('tbody');
-      rows.forEach(function (r) {
-        var tr = el('tr');
-        tr.appendChild(el('td', 'text-muted text-nowrap', r[0]));   // one line a stat
-        tr.appendChild(el('td', 'text-end fw-semibold text-nowrap', String(r[1])));
-        var grade = r[2] ? statGrade(r[2], r[3], pos) : null;   // Exceptional ... Very Poor, for his position
-        var gc = el('td', 'text-end');
-        if (grade) {
-          var b = el('span', 'badge ' + grade.cls, grade.text);
-          b.title = grade.why;
-          gc.appendChild(b);
-        }
-        tr.appendChild(gc);
-        tb.appendChild(tr);
-      });
-      t.appendChild(tb);
-      card.appendChild(t);
-    });
-    // his picture (or a circle with his initials), with his position, number and age under it
-    var spot = el('div', 'd-flex flex-column justify-content-center align-items-center py-2');
-    spot.style.breakInside = 'avoid';
-    spot.setAttribute('data-photo', '');
-    var initials = function () {
-      var c = el('div', 'rounded-circle d-flex align-items-center justify-content-center fw-semibold fs-2 border');
-      c.setAttribute('data-initials', '');
-      c.style.width = c.style.height = '120px';
-      c.style.background = 'color-mix(in srgb, var(--theme) 12%, transparent)';
-      c.style.color = 'var(--theme)';
-      var words = String(p.name || '').split(/\s+/).filter(Boolean);   // first and last name: "Jack Diamond" JD
-      c.textContent = (words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] || '?')[0]).toUpperCase();
-      return c;
-    };
-    if (url) {
-      var img = el('img', 'img-thumbnail shadow-sm');   // in Bootstrap's thumbnail frame
-      img.src = url; img.alt = p.name; img.width = 150; img.height = 150;
-      img.style.objectFit = 'cover';
-      img.referrerPolicy = 'no-referrer';
-      img.onerror = function () { img.replaceWith(initials()); };
-      spot.appendChild(img);
-    } else {
-      spot.appendChild(initials());
+      return { title: sec[0], rows: rows.map(function (r) {
+        var grade = r[2] ? statGrade(r[2], r[3], pos) : null;
+        return [r[0], r[1], grade ? [grade.text, grade.cls, grade.why] : null];
+      }) };
+    }).filter(function (b) { return b.rows.length; });
+    var season = el('div');
+    var filed = String(st.filedUnder || '').toLowerCase(), club = String(team || '').toLowerCase();
+    var elsewhere = filed && club && filed.indexOf(club) < 0 && club.indexOf(filed) < 0;   // e.g. Cole Palmer under England
+    if (boxes.length) season.appendChild(UI.columns(boxes.map(function (b) { return UI.figures(b.title, b.rows); })));
+    else season.appendChild(el('div', 'text-muted', elsewhere
+      ? 'GOAL API lists him under ' + st.filedUnder + ', not ' + team + ', so it has no club season stats for him. His goals and assists are in Top Players.'
+      : 'No stats for him yet this season.'));
+    if (elsewhere && boxes.length) {
+      season.appendChild(el('div', 'text-muted mt-2', 'GOAL API lists him under ' + st.filedUnder + ': these are the stats it has for him there.'));
     }
-    // under it, a small card about him: position, shirt, age, games and his average rating (with its label)
+    // at the top: his team (and captain, injured), then position, shirt, age, games and his rating (with its label)
+    var rating = st.rating ? statGrade('rating', parseFloat(st.rating), p.position) : null;
+    var badges = [/^(true|1|yes)$/i.test(st.isCaptain || '') ? ['Captain', 'theme'] : null,
+      st.injured && !/^no$/i.test(st.injured) ? ['Injured', 'danger'] : null,
+      rating ? [rating.text + ' Rating', rating.cls] : null].filter(Boolean);
     var facts = [['Position', p.position], ['Shirt', st.number ? '#' + st.number : null], ['Age', st.age || null],
                  ['Games', n('matchPlayed')], ['Rating', st.rating || null]]
       .filter(function (f) { return f[1] !== null && f[1] !== undefined && f[1] !== ''; });
-    if (facts.length) {
-      var ft = el('table', 'table table-sm small mb-0 mt-2 stats-table'), fb = el('tbody');
-      ft.setAttribute('data-facts', '');
-      ft.style.width = '150px';
-      facts.forEach(function (f) {
-        var tr = el('tr');
-        tr.appendChild(el('td', 'text-muted', f[0]));
-        var v = el('td', 'text-end fw-semibold text-nowrap', String(f[1]));
-        if (f[0] === 'Rating') {
-          var grade = statGrade('rating', parseFloat(st.rating), p.position);
-          if (grade) { var gb = el('span', 'badge ms-1 ' + grade.cls, grade.text); gb.title = grade.why; v.appendChild(gb); }
-        }
-        tr.appendChild(v);
-        fb.appendChild(tr);
-      });
-      ft.appendChild(fb);
-      spot.appendChild(ft);
-    }
-    if (!thisMatch && any) grid.appendChild(spot);   // with tabs it sits beside them, on both (below)
-    var filed = String(st.filedUnder || '').toLowerCase(), club = String(team || '').toLowerCase();
-    var elsewhere = filed && club && filed.indexOf(club) < 0 && club.indexOf(filed) < 0;   // e.g. Cole Palmer under England
-    if (!any) season.appendChild(el('div', 'text-muted', elsewhere
-      ? 'GOAL API lists him under ' + st.filedUnder + ', not ' + team + ', so it has no club season stats for him. His goals and assists are in Top Players.'
-      : 'No stats for him yet this season.'));
-    if (elsewhere && any) {
-      season.appendChild(el('div', 'text-muted mt-2', 'GOAL API lists him under ' + st.filedUnder + ': these are the stats it has for him there.'));
-    }
-    if (thisMatch) {
-      // two tabs: This match (first) and This season
-      var tabs = $('playerModalTabs') || el('ul', 'nav nav-pills small');   // in the red header, like Live Match's
-      tabs.replaceChildren();
-      tabs.classList.remove('d-none');
-      var panes = { match: thisMatch, season: season };
-      var pick = function (which) {
-        Object.keys(panes).forEach(function (k) {
-          panes[k].classList.toggle('d-none', k !== which);
-          tabs.querySelector('[data-tab="' + k + '"]').classList.toggle('active', k === which);
-        });
-      };
-      [['match', 'Match'], ['season', 'Season']].forEach(function (t) {
-        var li = el('li', 'nav-item'), b = el('button', 'nav-link py-0 px-2', t[1]);
-        b.type = 'button';
-        b.setAttribute('data-tab', t[0]);
-        b.addEventListener('click', function () { pick(t[0]); });
-        li.appendChild(b);
-        tabs.appendChild(li);
-      });
-      if (!$('playerModalTabs')) body.appendChild(tabs);
-      // his picture on the right, whichever tab is shown
-      var layout = el('div', 'row g-3'), main = el('div', 'col-lg');
-      spot.className = 'col-lg-auto d-flex flex-column align-items-center pt-1';
-      main.append(thisMatch, season);
-      layout.append(main, spot);
-      body.appendChild(layout);
-      pick('match');
-    } else {
-      if ($('playerModalTabs')) $('playerModalTabs').classList.add('d-none');   // no game yet: just the season
-      body.appendChild(season);
-    }
-    // From another pop-up (e.g. Show all): close it first, then come back to it when the player pop-up closes
-    var open = document.querySelector('.modal.show:not(#playerModal)');
-    var player = bootstrap.Modal.getOrCreateInstance($('playerModal'));
-    if (!open) { player.show(); return; }
-    open.addEventListener('hidden.bs.modal', function () {
-      $('playerModal').addEventListener('hidden.bs.modal', function () {
-        bootstrap.Modal.getOrCreateInstance(open).show();
-      }, { once: true });
-      player.show();
-    }, { once: true });
-    bootstrap.Modal.getOrCreateInstance(open).hide();
+    return UI.details({ title: p.name, image: url, initials: initials, subtitle: shortTeam(team), badges: badges, facts: facts,
+      tabs: thisMatch ? [['This Match', thisMatch], ['Season', season]] : null, body: thisMatch ? null : season });
   }
 
   /**
@@ -770,54 +643,30 @@
   }
 
   /**
-   * One top-10 table: rows [{name, position, team, cols, sort?}], by score (default: the first column, then the next).
-   * Click a number column's heading to rank by that column instead (highest first); click it again to go back.
+   * One top-10 table, the kit's (UI.table as a leaderboard): rows [{name, position, team, cols, sort?}], by score
+   * (default: the first column, then the next). Click a number column's heading to rank by that column (highest
+   * first); click it again for the other way. Names open the player pop-up.
    */
-  function leaderboard(id, rows, heads, empty, score, sortCol) {
+  var FULL = { Int: 'Interceptions', Clr: 'Clearances', Yellow: 'Yellow cards', Red: 'Red cards',
+               'Per game': 'Shots per game', 'Conv.': 'Conversion: goals per shot (5+ shots to rank)', Shots: 'Total shots' };
+  function leaderboard(id, rows, heads, empty, score) {
     var box = $(id);
-    box.replaceChildren();
-    var all = rows.slice();
-    var val = function (x, c) { var v = x.sort ? x.sort[c] : parseFloat(x.cols[c]); return isNaN(v) || v === null ? -1 : v; };
     var by = score || function (c) { return c[0] * 1000 + (c[1] || 0); };
-    rows = rows.slice().sort(sortCol != null
-      ? function (a, b) { return val(b, sortCol) - val(a, sortCol) || by(b.cols, b) - by(a.cols, a); }
-      : function (a, b) { return by(b.cols, b) - by(a.cols, a); }).slice(0, 10);
-    if (!rows.length) { box.appendChild(el('span', 'text-muted', empty)); return; }
-    var t = el('table', 'table table-sm align-middle mb-0 stats-table');
-    var head = el('tr');
-    var FULL = { Int: 'Interceptions', Clr: 'Clearances', Yellow: 'Yellow cards', Red: 'Red cards',
-                 'Per game': 'Shots per game', 'Conv.': 'Conversion: goals per shot (5+ shots to rank)', Shots: 'Total shots' };
-    ['Player', 'Team', 'Pos'].concat(heads).forEach(function (h, i) {
-      var c = i - 3;
-      var th = el('th', 'text-nowrap' + (c >= 0 ? ' text-center' : ''));
-      if (c >= 0) {
-        var a = el('a', 'link-body-emphasis text-decoration-none', h + (sortCol === c ? ' ▼' : ''));
-        a.href = '#';
-        a.title = (FULL[h] || h) + (sortCol === c ? ' · click to go back to the usual order' : ' · click to rank by this');
-        a.addEventListener('click', function (e) {
-          e.preventDefault();
-          leaderboard(id, all, heads, empty, score, sortCol === c ? null : c);
-        });
-        th.appendChild(a);
-      } else {
-        th.textContent = h;
-      }
-      head.appendChild(th);
-    });
-    var thead = el('thead'); thead.appendChild(head); t.appendChild(thead);
-    var tb = el('tbody');
-    rows.forEach(function (x) {
-      var tr = el('tr');
-      tr.appendChild(playerCell(x.name));
-      tr.appendChild(el('td', 'text-muted text-nowrap', shortTeam(x.team)));
-      var pos = el('td', 'text-muted', x.position ? POS_SHORT[x.position] || x.position : '–');
-      if (x.position) pos.title = x.position;
-      tr.appendChild(pos);
-      x.cols.forEach(function (v, c) { tr.appendChild(el('td', 'text-center' + (sortCol === c ? ' fw-semibold' : ''), String(v))); });
-      tb.appendChild(tr);
-    });
-    t.appendChild(tb);
-    box.appendChild(t);
+    rows = rows.slice().sort(function (a, b) { return by(b.cols, b) - by(a.cols, a); });
+    if (!rows.length) { box.replaceChildren(el('span', 'text-muted', empty)); return; }
+    var val = function (x, c) { var v = x.sort ? x.sort[c] : parseFloat(x.cols[c]); return isNaN(v) || v === null ? -1 : v; };
+    var columns = [
+      { key: 'name', label: 'Player', sort: false, cellClass: 'text-nowrap', render: function (v) { return playerCell(v).firstChild || v; } },   // (his name: a link to his pop-up)
+      { key: 'team', label: 'Team', sort: false, cellClass: 'text-muted text-nowrap', format: function (v) { return shortTeam(v); } },
+      { key: 'position', label: 'Pos', sort: false, cellClass: 'text-muted',
+        format: function (v) { return v ? POS_SHORT[v] || v : '–'; }, cellTitle: function (v) { return v || null; } }
+    ].concat(heads.map(function (h, c) {
+      return { key: 'c' + c, label: h, align: 'center', desc: true, title: (FULL[h] || h) + ' · click to rank by this',
+        sortValue: function (x) { return val(x, c); }, format: function (v, x) { return String(x.cols[c]); } };
+    }));
+    var t = UI.table({ columns: columns, rows: rows, limit: 10, className: 'stats-table' });
+    t.classList.add('table-responsive');   // 8 columns in the narrow card: scrolls sideways rather than spilling out
+    box.replaceChildren(t);
   }
 
   /**
@@ -895,9 +744,7 @@
         more.href = '#';
         more.addEventListener('click', function (e) {
           e.preventDefault();
-          $('marketModalTitle').textContent = title + ' · ' + name;
-          $('marketModalBody').replaceChildren(table(m.sortAll ? m.sortAll(m.rows) : m.rows, title, players));
-          bootstrap.Modal.getOrCreateInstance($('marketModal')).show();
+          UI.modal({ title: title + ' · ' + name, size: 'lg', body: table(m.sortAll ? m.sortAll(m.rows) : m.rows, title, players) });
         });
         box.appendChild(more);
       }
@@ -926,7 +773,7 @@
     if (live) return inPlayBets(a, live);
     // little history (e.g. Champions League clubs: their games in it only, or internationals): say so, and how it's handled
     if (a.level && (a.level.name === 'Low' || a.level.name === 'Very Low')) {
-      var thin = el('div', 'alert alert-light border small px-2 py-1 mb-2');
+      var thin = el('div', 'alert alert-light border small px-2 py-1 mx-3 my-2');   // (in the edge-to-edge card: a gap round it)
       thin.appendChild(el('span', 'fw-semibold', 'Little history: '));
       thin.appendChild(document.createTextNode(a.games + ' game' + (a.games === 1 ? '' : 's') + ' each (confidence ' +
         a.level.name + '), so our stats move the bookmaker\'s chances by at most ' +
@@ -1013,9 +860,7 @@
         more.href = '#';
         more.addEventListener('click', function (e) {
           e.preventDefault();
-          $('marketModalTitle').textContent = title + ' · ' + name + ' · ' + periodName(point);
-          $('marketModalBody').replaceChildren(table(rows, title));
-          bootstrap.Modal.getOrCreateInstance($('marketModal')).show();
+          UI.modal({ title: title + ' · ' + name + ' · ' + periodName(point), size: 'lg', body: table(rows, title) });
         });
         box.appendChild(more);
       }
@@ -1382,13 +1227,11 @@
   // ---- "How we worked this out": the Prediction card's percentages open the working behind them ----
 
   var pcx = function (p) { return (Math.round(p * 1000) / 10) + '%'; };
-  /** Opens the pop-up: title, then build(box) fills it. */
+  /** Opens the pop-up (the kit's): title, then build(box) fills it. */
   function explain(title, build) {
-    $('marketModalTitle').textContent = 'How we worked this out · ' + title;
     var box = el('div');
     build(box);
-    $('marketModalBody').replaceChildren(box);
-    bootstrap.Modal.getOrCreateInstance($('marketModal')).show();
+    return UI.modal({ title: 'How we worked this out · ' + title, size: 'lg', body: box });
   }
   /**
    * TEMPORARY: the Test: Fetch Live Odds button. Asks the bookmaker for exactly what's ticked in Settings (as a bet
@@ -1493,7 +1336,6 @@
   var predCapture = null;   // while set (rowsOf): the rows are collected here instead of drawn
   function predictionSummary(card, rows) {
     if (predCapture) { predCapture.push.apply(predCapture, rows); return; }
-    var t = el('table', 'table table-sm align-middle mb-1 stats-table'), tb = el('tbody');
     var mark = function (node, ok) {   // a settled call: green and ✓ if it came true, red and ✗ if not
       if (ok === true || ok === false) {
         node.classList.add(ok ? 'text-success' : 'text-danger');
@@ -1518,42 +1360,34 @@
     rows = rows.map(function (r, n) { return { r: r, k: groupOf(r), n: n }; })
       .sort(function (a, b) { return a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.n - b.n; })
       .map(function (x) { return x.r; });
-    // each group its own part of the table, shown by its tab in the card's header (Score | Goals | Cards, like the
-    // Live Match card's Stats | Timeline)
-    var shownGroup = -1, bodies = [];
-    rows.forEach(function (r) {
-      var g = groupOf(r)[0];
-      if (g !== shownGroup) {
-        shownGroup = g;
-        tb = el('tbody');
-        tb.setAttribute('data-group', g < GROUPS.length ? GROUPS[g][0] : 'Other');
-        bodies.push(tb);
-      }
-      var tr = el('tr');
-      var lab = el('td', 'text-muted text-nowrap align-top', r[0]);
-      // which prediction it is, as a label: [Pre-Match], [30'] (black on white)
+    // a click on the call (or a player's percentage) opens how we worked it out
+    var howLink = function (text, how) {
+      if (!how) return document.createTextNode(text);
+      var a = el('a', 'link-body-emphasis text-decoration-none', text);
+      a.href = '#'; a.title = 'How we worked this out';
+      a.style.borderBottom = '1px dotted currentColor';
+      a.addEventListener('click', function (e) { e.preventDefault(); how(); });
+      return a;
+    };
+    // the prediction: what it is, and which one it is as a label ([Pre-Match], [30']: black on white)
+    var what = function (r) {
+      var out = [r[0]];
       if (r.from && !r.noTag) {
-        var tag = el('span', 'badge bg-white text-dark border fw-normal ms-1', periodName(r.from));
+        var tag = el('span', 'badge bg-body text-body border fw-normal ms-1', periodName(r.from));
         tag.title = periodName(r.from) + ' prediction';
         tag.setAttribute('data-from', r.from);
-        lab.appendChild(tag);
+        out.push(tag);
       }
-      tr.appendChild(lab);
-      var v = el('td', 'text-end fw-semibold');
-      // a click on the call (or a player's percentage) opens how we worked it out
-      var howLink = function (text, how) {
-        if (!how) return document.createTextNode(text);
-        var a = el('a', 'link-body-emphasis text-decoration-none', text);
-        a.href = '#'; a.title = 'How we worked this out';
-        a.style.borderBottom = '1px dotted currentColor';
-        a.addEventListener('click', function (e) { e.preventDefault(); how(); });
-        return a;
-      };
-      [].concat(r[1]).forEach(function (line) {   // a list: one per line; {player, text, how}: his name opens his stats
+      return out;
+    };
+    // our call: one line each (a list: one per line; {player, text, how}: his name opens his stats), ✓ / ✗ once settled
+    var call = function (r) {
+      return [].concat(r[1]).map(function (line) {
         var div = el('div');
         if (line && line.player) {
           var cell = playerCell(line.player);
           while (cell.firstChild) div.appendChild(cell.firstChild);
+          if (!div.firstChild) div.appendChild(document.createTextNode(line.player));
           div.appendChild(document.createTextNode(' '));
           div.appendChild(howLink((line.text || '').trim(), line.how));
           mark(div, line.settled);
@@ -1569,13 +1403,27 @@
           }
           mark(div, r.settled);
         }
-        v.appendChild(div);
+        return div;
       });
-      tr.appendChild(v);
-      tb.appendChild(tr);
+    };
+    // each group its own table (the kit's: Score, Goals or Cards & Fouls first, then Our Call), shown by its tab in
+    // the card's header (Score | Goals | Cards)
+    var groups = [];
+    rows.forEach(function (r) {
+      var g = groupOf(r)[0];
+      if (!groups.length || groups[groups.length - 1].g !== g) groups.push({ g: g, rows: [] });
+      groups[groups.length - 1].rows.push(r);
     });
-    bodies.forEach(function (body) { t.appendChild(body); });
-    card.appendChild(t);
+    var bodies = groups.map(function (x) {
+      var name = x.g < GROUPS.length ? GROUPS[x.g][0] : 'Other';
+      // (no heading row: each line says what it is; the group is the tab)
+      var t = UI.table({ headers: false, rows: x.rows.map(function (r) { return { r: r }; }), className: 'stats-table', columns: [
+        { key: 'what', label: name, sort: false, cellClass: 'text-muted text-nowrap align-top', render: function (v, x) { return what(x.r); } },
+        { key: 'call', label: 'Our Call', align: 'end', sort: false, cellClass: 'fw-semibold', render: function (v, x) { return call(x.r); } }] });
+      t.setAttribute('data-group', name);
+      card.appendChild(t);
+      return t;
+    });
     predictionTabs(bodies);
   }
 
@@ -1797,24 +1645,12 @@
       return { label: d[0], home: rate('home', d[1]), away: rate('away', d[1]), dp: d[2] };
     }).filter(function (r) { return r.home !== null || r.away !== null; });
     if (!rows.length) { box.appendChild(el('span', 'text-muted', 'No player stats yet: run Refresh Matches on the Football page.')); return; }
-    var t = el('table', 'table table-sm align-middle mb-0 stats-table profile-table');
-    var hr = el('tr');
-    hr.appendChild(el('th', 'text-start text-nowrap', shortTeam(ev.home_team)));
-    hr.appendChild(el('th', 'text-center text-muted fw-normal', 'A game'));
-    hr.appendChild(el('th', 'text-end text-nowrap', shortTeam(ev.away_team)));
-    var th = el('thead'); th.appendChild(hr); t.appendChild(th);
-    var tb = el('tbody');
-    rows.forEach(function (r) {
-      var tr = el('tr');
-      var cell = function (v, other, cls) {   // the higher number in bold, like Goals Profile
-        var td = el('td', cls + (v !== null && other !== null && v > other ? ' fw-bold' : ''), v === null ? '–' : v.toFixed(r.dp));
-        return td;
-      };
-      tr.appendChild(cell(r.home, r.away, 'text-start'));
-      tr.appendChild(el('td', 'text-center text-muted', r.label));   // like Goals Profile's labels
-      tr.appendChild(cell(r.away, r.home, 'text-end'));
-      tb.appendChild(tr);
-    });
+    // home | what | away (the kit's UI.compare), the higher number in bold, like Goals
+    var t = UI.compare({ left: shortTeam(ev.home_team), middle: 'A game', right: shortTeam(ev.away_team),
+      rows: rows.map(function (r) {
+        var f = function (v) { return v === null ? null : v.toFixed(r.dp); };
+        return { label: r.label, left: f(r.home), right: f(r.away), higher: true };
+      }) });
     // Predicted Cards: each team's yellow + red cards a game (like Predicted Goals), the match total on hover
     var cards = function (side) {
       var y = rate(side, 'yellowCards'), red = rate(side, 'redCards');
@@ -1822,42 +1658,23 @@
     };
     var ch = cards('home'), ca = cards('away');
     if (ch !== null && ca !== null) {
-      var tr = el('tr', 'fw-bold');
-      var label = el('td', 'text-center', 'Predicted Cards');
-      label.setAttribute('data-bs-toggle', 'tooltip');
-      label.setAttribute('data-bs-title', 'Cards each team is expected to get in this match (yellow and red cards a game ' +
-        'this season): about ' + (ch + ca).toFixed(1) + ' in all.');
-      label.style.cursor = 'help';
-      tr.appendChild(el('td', 'text-start', ch.toFixed(1)));
-      tr.appendChild(label);
-      tr.appendChild(el('td', 'text-end', ca.toFixed(1)));
-      tb.appendChild(tr);
+      t.add({ label: 'Predicted Cards', left: ch.toFixed(1), right: ca.toFixed(1), bold: true,
+        tip: 'Cards each team is expected to get in this match (yellow and red cards a game this season): about ' +
+          (ch + ca).toFixed(1) + ' in all.' });
     }
-    t.appendChild(tb);
     box.appendChild(t);
-    if (window.bootstrap) box.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (n) { bootstrap.Tooltip.getOrCreateInstance(n); });
   }
 
   function showPrediction(a) {
     var tables = $('stats').querySelectorAll('table'), table = tables[tables.length - 1];
     var body = table && table.querySelector('tbody');
     if (!body) return;
-    table.classList.add('profile-table');   // centred labels, like Discipline Profile
     ['predictedRow', 'shotsRow', 'injuredRow'].forEach(function (id) { var old = $(id); if (old) old.remove(); });
     var short = function (n) { return n.split(' ')[0]; };
     var inp = a.model.inputs || {}, hp = (inp.home || {}).profile, ap = (inp.away || {}).profile;
     // The season data the model also uses (squad stats from Refresh Matches): shots per game and who's injured
-    function extraRow(id, text, tip, home, away) {
-      var tr = el('tr');
-      tr.id = id;
-      var label = el('td', 'text-center', text);
-      label.setAttribute('data-bs-toggle', 'tooltip');
-      label.setAttribute('data-bs-title', tip);
-      label.style.cursor = 'help';
-      tr.appendChild(el('td', 'text-start', home));
-      tr.appendChild(label);
-      tr.appendChild(el('td', 'text-end', away));
-      body.appendChild(tr);
+    function extraRow(id, text, tip, home, away) {   // a row of the Goals comparison (the kit's)
+      body.add({ id: id, label: text, tip: tip, left: home, right: away });
     }
     if ((hp && hp.shotsPerGame) || (ap && ap.shotsPerGame)) {
       extraRow('shotsRow', 'Shots per game', 'Season so far, from the squad\'s player stats. Steadier than goals: the ' +
@@ -1874,24 +1691,17 @@
           return p && p.injured.length ? short(i ? ev.away_team : ev.home_team) + ': ' + p.injured.join(', ') : null;
         }).filter(Boolean).join('. '), inj(hp), inj(ap));
     }
-    var tr = el('tr', 'fw-bold');
-    tr.id = 'predictedRow';
-    var label = el('td', 'text-center', 'Predicted Goals');
-    label.setAttribute('data-bs-toggle', 'tooltip');
     var used = ['goals scored and conceded in recent home games (' + short(ev.home_team) + ') and away games (' + short(ev.away_team) + ')'];
     if ((hp && hp.shotGoals) || (ap && ap.shotGoals)) used.push('season shots per game');
     if ((hp && hp.keeperGoals) || (ap && ap.keeperGoals)) used.push('the keepers\' shots faced');
     if ((hp && hp.injured.length) || (ap && ap.injured.length)) used.push('injured players');
-    label.setAttribute('data-bs-title', 'Goals each team is expected to score in this match: our view, the bookmaker\'s ' +
-      'odds nudged towards our stats (' + used.join(', ').replace(/, ([^,]*)$/, ' and $1') + '), the same as the ' +
-      'Prediction, Markets and Recommended Bets. Stats alone say ' + a.model.lh.toFixed(1) + ' – ' + a.model.la.toFixed(1) +
-      '. Confidence: ' + a.level.name + ' (' + a.games + ' games each).');
-    label.style.cursor = 'help';
-    // home | label | away, like the other rows
-    tr.appendChild(el('td', 'text-start', (a.view || a.model).lh.toFixed(1)));
-    tr.appendChild(label);
-    tr.appendChild(el('td', 'text-end', (a.view || a.model).la.toFixed(1)));
-    body.appendChild(tr);
+    // home | label | away, like the other rows, all in bold
+    body.add({ id: 'predictedRow', label: 'Predicted Goals', bold: true,
+      left: (a.view || a.model).lh.toFixed(1), right: (a.view || a.model).la.toFixed(1),
+      tip: 'Goals each team is expected to score in this match: our view, the bookmaker\'s ' +
+        'odds nudged towards our stats (' + used.join(', ').replace(/, ([^,]*)$/, ' and $1') + '), the same as the ' +
+        'Prediction, Markets and Recommended Bets. Stats alone say ' + a.model.lh.toFixed(1) + ' – ' + a.model.la.toFixed(1) +
+        '. Confidence: ' + a.level.name + ' (' + a.games + ' games each).' });
     // the better side of each row in bold (like Discipline Profile): more is better, except conceding / failing to score
     var BETTER = { 'Avg scored': 1, 'Avg conceded': -1, 'Over 2.5 goals': 1, 'Both teams scored': 1, 'Clean sheets': 1,
                    'Failed to score': -1, 'Leading at half-time': 1, 'Shots per game': 1 };
@@ -1920,10 +1730,10 @@
   var bars = {}, barTick = null, waitingSince = 0;
   function cardBar(id) {   // the bar under the heading of the card holding #id (one per tab: data-for)
     var card = $(id).closest('.card'), b = card.querySelector('.card-refresh-bar[data-for="' + id + '"]');
-    if (!b) {
-      b = el('div', 'card-refresh-bar');
+    if (!b) {   // the kit's refresh bar (as a card's nextRefresh), one per tab
+      b = el('div', 'ui-card-bar ui-card-bar-next card-refresh-bar');
       b.setAttribute('data-for', id);
-      b.appendChild(el('div'));
+      b.appendChild(el('div', 'ui-card-bar-fill'));
       card.querySelector('.card-header').after(b);
     }
     return b;

@@ -92,6 +92,10 @@ mvn package -Pinstaller
 
 makes `target\dist\Sports Betting Assistant-1.0.0.msi` (the version is `app.version` in `pom.xml`).
 
+All three are built by the template's parent POM (`java-local-app-parent`, installed by `mvn install` in the
+template's folder) with the JDK's own `jpackage`: this app's `pom.xml` only sets its name, version, installer id and
+icon.
+
 Started any of these ways, it opens your browser at http://sportsbetting.localhost:8517 and puts an icon by the clock: **Open** to
 open the browser again, **Quit** to stop it. Starting it again while it's running just opens the browser. There's
 no console window, so its log goes to `%USERPROFILE%\.freid001\sports-betting-assistant\app.log`. Your data stays in the
@@ -216,7 +220,7 @@ Wording conventions:
 ## Project layout
 
 ```
-src/main/java/com/sportsbettingassistant/
+src/main/java/io/github/freid001/sportsbettingassistant/
   SportsBettingAssistantApplication.java   starts the app (LocalApp.run: the template's)
   BettingUi.java   its pages in the top bar, and its pieces of the template's pages
   controller/   the Bets and Horse Racing pages
@@ -227,11 +231,12 @@ src/main/java/com/sportsbettingassistant/
   store/        its tables in the template's database (BettingSchema.java)
 src/main/resources/
   application.yaml
-  templates/    football.html, football-match.html, bets.html, horse-racing.html, fragments.html (the Guide),
+  templates/    football.html, football-match.html, bets.html, horse-racing.html,
                 betting/ (its pieces of the template's pages)
-  static/js/    football-data.js (shared helpers), value-check.js, match-stats.js, live.js, favourites.js
+  static/js/    football-data.js (shared helpers), value-check.js, match-stats.js, live.js, favourites.js, guide.js
+                (pages are built from the template's kit: UI, Cards and Footers, and its notify / progress pop-ups)
 src/test/java/  JUnit tests (support/FakeServer.java stands in for the APIs)
-src/test/js/    Node tests (fake-dom.js is a small fake browser)
+src/test/js/    Node tests (on the template's loader and small fake browser)
 ```
 
 Built with Spring Boot 4, SQLite, Thymeleaf, Bootstrap 5 and plain JavaScript.
@@ -247,4 +252,5 @@ node --test --experimental-test-coverage "src/test/js/*.test.js"   # page script
 - Java coverage report: `target/site/jacoco/index.html` (open it after `mvn test`).
 - API clients are tested against a small fake web server, so tests never call the real APIs or use credits.
 - The JavaScript tests run the real page scripts in a small fake browser with Node's built-in test runner,
-  so there is nothing to install.
+  so there is nothing to install. They use the template's test loader and load its kit (app.js, ui.js, cards.js) from
+  the template's folder beside this one (`../java-local-app-template`), or from `TEMPLATE_DIR` if it's somewhere else.

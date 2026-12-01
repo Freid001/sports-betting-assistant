@@ -6,25 +6,8 @@
 -->
 <body>
 
-<!-- General (after the template's Theme): Stake Bar, Animations, Sounds, Try them -->
+<!-- General (after the template's Theme and the declared Stake Bar, Animations and Sounds): Try them -->
 <table><tbody th:fragment="generalRows" th:remove="tag">
-                <tr>
-                    <td class="text-nowrap fw-semibold pt-2">Stake Bar</td>
-                    <td class="w-100 pt-2"><div class="btn-group btn-group-sm" role="group" id="stakeBar"></div>
-                        <div class="text-muted small mt-1">Shows £ stake buttons in the top bar (on wide screens). Pick one to see what each bet would return.</div></td>
-                </tr>
-                <tr>
-                    <td class="text-nowrap fw-semibold pt-2">Animations</td>
-                    <td class="w-100 pt-2"><div class="btn-group btn-group-sm" role="group" id="animations"></div>
-                        <div class="text-muted small mt-1">The banners on a match page while it's being played: GOAL!, cards, penalties,
-                            kick-off, half time, full time and the note when a bet window's odds come in.</div></td>
-                </tr>
-                <tr>
-                    <td class="text-nowrap fw-semibold pt-2">Sounds</td>
-                    <td class="w-100 pt-2"><div class="btn-group btn-group-sm" role="group" id="sounds"></div>
-                        <div class="text-muted small mt-1">The crowd, the referee's whistle and the bet window chime on a match page.
-                            Your browser plays them once you've clicked on the page.</div></td>
-                </tr>
                 <tr>
                     <td class="text-nowrap fw-semibold pt-2">Try them</td>
                     <td class="w-100 pt-2"><div class="d-flex flex-wrap gap-2" id="alertTests"></div>
@@ -32,56 +15,11 @@
                 </tr>
 </tbody></table>
 
-<!-- Settings: the APIs card, in place of the template's API Keys card. The keys (id="keys", the template's rows; their
-     ⓘ on the usage boxes: data-info="app"), what's fetched before kick-off (Odds Data) and during games (Live Data),
-     one tab each; the footer is the usage of both APIs -->
+<!-- Settings: the APIs card, in place of the template's API Keys card: built by settings-page.js from the template's
+     kit (UI.card, its tabs): the keys (id="keys", the template's rows; their ⓘ on the usage boxes: data-info="app"),
+     what's fetched before kick-off (Odds Data) and during games (Live Data); the footer is the usage of both APIs -->
 <th:block th:fragment="apisCard">
-    <!-- The APIs: the keys, what's fetched before kick-off (Odds) and during games (Live Data), one tab each; the
-         footer is the usage of both APIs: what's left, and what a followed match costs with these settings -->
-    <div class="card shadow-sm mb-3">
-        <div class="card-header py-2 d-flex align-items-center flex-wrap gap-2">
-            <span class="fw-semibold me-auto">APIs</span>
-            <ul class="nav nav-pills small" role="tablist">
-                <li class="nav-item" role="presentation"><button class="nav-link active py-0 px-2" data-bs-toggle="tab" data-bs-target="#keys" type="button" role="tab" aria-controls="keys" aria-selected="true">API Keys</button></li>
-                <li class="nav-item" role="presentation"><button class="nav-link py-0 px-2" data-bs-toggle="tab" data-bs-target="#refreshBox" type="button" role="tab" aria-controls="refreshBox" aria-selected="false">Odds Data</button></li>
-                <li class="nav-item" role="presentation"><button class="nav-link py-0 px-2" data-bs-toggle="tab" data-bs-target="#liveData" type="button" role="tab" aria-controls="liveData" aria-selected="false">Live Data</button></li>
-            </ul>
-        </div>
-        <div class="tab-content">
-            <div class="card-body small tab-pane fade show active" id="keys" data-info="app" role="tabpanel"><span class="text-muted">Loading…</span></div>
-            <div class="card-body small tab-pane fade" id="refreshBox" role="tabpanel"><span class="text-muted">Loading…</span></div>
-            <div class="card-body small tab-pane fade" id="liveData" role="tabpanel">
-            <table class="table table-sm align-top mb-0"><tbody>
-                <tr>
-                    <td class="text-nowrap fw-semibold pt-2">Data Refresh</td>
-                    <td class="w-100 pt-2">
-                        <div class="btn-group btn-group-sm" role="group" id="liveRefresh"></div>
-                        <div class="text-muted small mt-1" id="liveRefreshNote"></div>
-                    </td>
-                </tr>
-                <tr>
-                    <td class="text-nowrap fw-semibold pt-2">Bet Windows</td>
-                    <td class="w-100 pt-2"><div class="btn-group btn-group-sm" role="group" id="betWindows"></div>
-                        <div class="text-muted small mt-1" id="betWindowsNote">The points in a followed game where the in-play odds are fetched.</div></td>
-                </tr>
-                <tr>
-                    <td class="text-nowrap fw-semibold pt-2">Live Odds</td>
-                    <td class="w-100 pt-2"><div class="btn-group btn-group-sm" role="group" id="liveOdds"></div>
-                        <div class="text-muted small mt-1" id="liveOddsNote">Refreshes the bookmaker's in-play odds during each bet window.</div></td>
-                </tr>
-                <tr>
-                    <td class="text-nowrap fw-semibold pt-2">Live Commentary</td>
-                    <td class="w-100 pt-2">
-                        <div class="btn-group btn-group-sm" role="group" id="liveCommentary"></div>
-                        <div class="text-muted small mt-1" id="liveCommentaryNote"></div>
-                    </td>
-                </tr>
-            </tbody></table>
-            </div>
-        </div>
-        <!-- API usage: what's left of each API's allowance, and what a followed match costs (settings-page.js: liveUsage) -->
-        <div class="card-footer bg-transparent py-2 small text-muted" id="liveUsage"></div>
-    </div>
+    <div id="apisCard"></div>
 </th:block>
 
 <!-- Setup's API Keys step: which keys and what for -->
@@ -119,7 +57,6 @@
 
 <!-- Setup and Settings: the app's scripts (after the template's settings.js) and its Favourites pop-up -->
 <th:block th:fragment="pageEnd">
-<div class="modal fade" id="favModal" tabindex="-1" aria-label="Favourites" aria-hidden="true"></div>
 <script src="/js/football-data.js"></script>
 <script src="/js/favourites.js"></script>
 <script src="/js/goal-alert.js"></script>
