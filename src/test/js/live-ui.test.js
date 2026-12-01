@@ -575,6 +575,16 @@ test('match card: stopped following before full time, now finished: FT is offere
   assert.match(ft.title, /stopped following before full time/);
 });
 
+test('match card: the LIVE timeline button is the theme colour like the other points', async () => {
+  const live = fx('g1', { live: true, status: 'LIVE', elapsed: '55', homeScore: '0', awayScore: '0' });
+  const c = card({ '/api/football/live/match/g1': { fixture: live, tracked: true, refreshMinutes: 2, stats: null, snapshots: [] } },
+    state({ tracked: ['g1'], fixtures: [live] }));
+  await c.run();
+  const b = c.box.querySelector('button[data-period="LIVE"]');
+  assert.ok(b.classList.contains('btn-outline-theme'));
+  assert.ok(!b.classList.contains('btn-outline-live'));
+});
+
 test('Timeline: in-possession lines are left out (older games saved them)', () => {
   const w = load(['football-data.js', 'live.js']);
   const ev = { home_team: 'Ipswich', away_team: 'Aston Villa' };

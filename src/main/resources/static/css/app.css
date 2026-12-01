@@ -16,10 +16,6 @@
 .status-pre  { background-color:var(--bs-body-bg); color:var(--bs-body-color); border:1px solid #adb5bd; }   /* (white on light pages, dark on dark) */
 /* Green text in the app's green: the side that leads a Checklist item (tick and number) */
 .text-good { color:#2fa05a !important; }
-/* The LIVE timeline button: red outline in the app's red, filled when picked */
-.btn-outline-live { --bs-btn-color:#e0533d; --bs-btn-bg:transparent; --bs-btn-border-color:#e0533d;
-             --bs-btn-hover-color:#fff; --bs-btn-hover-bg:#e0533d; --bs-btn-hover-border-color:#e0533d;
-             --bs-btn-active-color:#fff; --bs-btn-active-bg:#e0533d; --bs-btn-active-border-color:#e0533d; }
 .momentum-home { background-color:var(--theme); }
 .momentum-away { background-color:#adb5bd; }
 /* Live Stats: red dot on the button while ticked games are monitored */

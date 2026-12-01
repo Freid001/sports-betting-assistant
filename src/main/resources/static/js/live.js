@@ -559,7 +559,7 @@ window.Live = (function () {
     });
     if (live) addLive();
     function addLive() {
-      var b = el('button', 'btn btn-sm btn-outline-live', live.label);
+      var b = el('button', 'btn btn-sm btn-outline-theme', live.label);   // the theme colour, like the other points
       b.setAttribute('data-period', 'LIVE');
       b.title = 'The latest stats (refreshed every few minutes)';
       add(b, live);
