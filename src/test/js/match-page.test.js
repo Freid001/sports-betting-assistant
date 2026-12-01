@@ -437,7 +437,7 @@ test('the cards are the kit\'s: left Prediction and Bets, right Highlights (hidd
   }
 });
 
-test('Top Players is the kit\'s table (a top 10, click a number to rank by it); Discipline is the kit\'s comparison', async () => {
+test('Top Players is the kit\'s table (a top 5, click a number to rank by it); Discipline is the kit\'s comparison', async () => {
   const w = page(game());
   await settle();
   const pl = (id, name, st) => ({ id, name, position: 'Attacker', stats: Object.assign({ matchPlayed: '10' }, st) });

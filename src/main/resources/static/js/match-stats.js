@@ -150,6 +150,16 @@ window.MatchStats = (function () {
         if (have) {
           if (!players[have].games) players[have].games = sp.games;   // his own games, rather than the team's
           players[have].stats = sp.stats;
+          // his own club season (the squad's: not filed under another team) wins over the scorer tables', which GOAL
+          // API sometimes gives under the wrong name (e.g. another player's 8 goals): so the table, his pop-up and the
+          // goalscorer odds agree. What the scorer tables said is kept (scorerGoals) to show it differed.
+          var club = !(sp.stats && sp.stats.filedUnder) && sp.goals != null;
+          if (club && (sp.goals !== players[have].goals || (sp.assists || 0) !== players[have].assists)) {
+            players[have].scorerGoals = players[have].goals;
+            players[have].goals = sp.goals;
+            players[have].assists = sp.assists || 0;
+            players[have].games = sp.games;
+          }
         } else {
           players[sp.id] = { id: sp.id, name: sp.name, position: sp.position, goals: sp.goals || 0, assists: sp.assists || 0,
                                           games: sp.games, stats: sp.stats };

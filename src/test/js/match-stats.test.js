@@ -199,3 +199,25 @@ test('loadViews gives home games at home and away games away, or any venue when 
   const few = await w.MatchStats.loadViews(SPURS, IPSWICH);
   assert.equal(few.anyVenue, true);
 });
+
+test('a scorer whose own club season (the squad) says otherwise: the squad\'s goals win (GOAL API\'s scorer table can name the wrong player); filed under another team: the scorer table stays', async () => {
+  const { w } = page({
+    '/api/football/data/teams/1/matches': { matches: homeGames(6) },
+    '/api/football/data/teams/2/matches': { matches: awayGames(6) },
+    '/api/football/data/competitions/PL/standings': table([
+      { position: 1, points: 28, playedGames: 12, goalDifference: 15, team: { id: 1 } },
+      { position: 18, points: 9, playedGames: 12, goalDifference: -10, team: { id: 2 } }]),
+    '/api/football/data/competitions/PL/scorers': { competition: { name: 'Premier League' }, scorers: [
+      { player: { id: 28, name: 'Aaron Connolly' }, team: { id: 1 }, goals: 8 },
+      { player: { id: 34, name: 'D. Ballard' }, team: { id: 1 }, goals: 15, assists: 4 }] },
+    '/api/football/data/teams/1/squad': { squad: [
+      { id: 28, name: 'Aaron Connolly', position: 'Forward', games: 6, goals: 1, assists: 0, stats: { matchPlayed: '6', goals: '1', shotsTotal: '8' } },
+      { id: 34, name: 'D. Ballard', position: 'Defender', games: 15, goals: 15, stats: { filedUnder: 'Northern Ireland' } }] },
+    '/api/football/data/matches/77/head2head': { aggregates: { numberOfMatches: 0, totalGoals: 0 }, matches: [] }
+  }, event('epl', 'Premier League', 77), SPURS, IPSWICH);
+  await settle(); await settle();
+  const home = w.TopScorers.home.scorers;
+  const connolly = home.find(p => p.name === 'Aaron Connolly'), ballard = home.find(p => p.name === 'D. Ballard');
+  assert.equal(connolly.goals, 1, 'his own season: as his pop-up says');
+  assert.equal(ballard.goals, 15, 'no club season of his own: the scorer table\'s');
+});

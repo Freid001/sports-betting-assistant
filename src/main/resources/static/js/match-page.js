@@ -1,5 +1,5 @@
 // The match page (templates/football-match.html): the header, Prediction, Bets (Recommended / Markets), the
-// live timeline and bet windows, Team Profile, Players (line-ups and top 10s) and the player pop-up. Needs football-data.js,
+// live timeline and bet windows, Team Profile, Players (line-ups and top 5s) and the player pop-up. Needs football-data.js,
 // value-check.js, match-stats.js, live.js, in-play.js and goal-alert.js loaded first.
 (function () {
   var F = window.Football, el = F.el;
@@ -585,7 +585,7 @@
   }
 
   /**
-   * Top Scorers, Top Foulers and Top Defenders: the top 10 players of both teams together, one table each like
+   * Top Scorers, Top Foulers and Top Defenders: the top 5 players of both teams together, one table each like
    * Goalscorer (Player | Team | Pos | the numbers), names open the player pop-up. Scorers come from the scorer tables
    * (and squads); fouls and defending from the squads' season stats (Refresh Matches). Waits for both teams.
    */
@@ -643,7 +643,7 @@
   }
 
   /**
-   * One top-10 table, the kit's (UI.table as a leaderboard): rows [{name, position, team, cols, sort?}], by score
+   * One top-5 table, the kit's (UI.table as a leaderboard): rows [{name, position, team, cols, sort?}], by score
    * (default: the first column, then the next). Click a number column's heading to rank by that column (highest
    * first); click it again for the other way. Names open the player pop-up.
    */
@@ -668,7 +668,7 @@
       return { key: 'c' + c, label: h, align: 'center', desc: true, title: (FULL[h] || h) + ' · click to rank by this',
         sortValue: function (x) { return val(x, c); }, format: function (v, x) { return String(x.cols[c]); } };
     }));
-    var t = UI.table({ columns: columns, rows: rows, limit: 10, className: 'stats-table' });
+    var t = UI.table({ columns: columns, rows: rows, limit: 5, className: 'stats-table' });   // (the top 5: the card stays short)
     t.classList.add('table-responsive');   // 8 columns in the narrow card: scrolls sideways rather than spilling out
     box.replaceChildren(t);
   }
