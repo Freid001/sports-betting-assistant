@@ -1734,7 +1734,7 @@
       b = el('div', 'ui-card-bar ui-card-bar-next card-refresh-bar');
       b.setAttribute('data-for', id);
       b.appendChild(el('div', 'ui-card-bar-fill'));
-      card.querySelector('.card-header').after(b);
+      card.querySelector('.card-header').appendChild(b);   // (over the header's bottom edge, as the template's)
     }
     return b;
   }
