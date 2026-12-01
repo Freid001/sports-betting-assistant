@@ -966,18 +966,17 @@
   }).catch(function () { /* no note */ });
 
   function showPredictionCard(a) {
-    var card = $('prediction'), tabs = $('predictionTabs');
+    var card = $('prediction');
     var pre = rowsOf(function () { prediction(a); });
     if (frozenPred.PRE && new Date(ev.commence_time) <= new Date()) pre = withLinks(frozenPred.PRE, pre);
-    if (!a || !a.model) { prediction(a); tabs.classList.add('d-none'); return; }
+    if (!a || !a.model) { prediction(a); return; }
     var point = liveView ? (liveView.live ? 'LIVE' : liveView.period) : 'PRE';
     predictionNote(point);
     var draw = function (title, rows, note) {
       rows.forEach(function (r) { settle(r, r.from || 'PRE'); });
       $('predictionTitle').textContent = title;
-      card.replaceChildren();   // (working out the windows' lines touches the card)
+      predictionPanes(null);   // (working out the windows' lines touches the card)
       predictionSummary(card, rows);
-      if (note) card.appendChild(el('div', 'small text-muted', note));
     };
     if (point === 'PRE') {
       draw('Prediction · Pre-Match', pre.map(function (r) { return r.slice(); }), null);
@@ -1402,55 +1401,38 @@
         return div;
       });
     };
-    // each group its own table (the kit's: Score, Goals or Cards & Fouls first, then Our Call), shown by its tab in
-    // the card's header (Score | Goals | Cards)
+    // each group its own table (the kit's: Score, Goals or Cards & Fouls first, then Our Call), in its tab of the card
+    // (Score | Goals | Cards; anything else goes with Cards)
     var groups = [];
     rows.forEach(function (r) {
       var g = groupOf(r)[0];
       if (!groups.length || groups[groups.length - 1].g !== g) groups.push({ g: g, rows: [] });
       groups[groups.length - 1].rows.push(r);
     });
-    var bodies = groups.map(function (x) {
+    var panes = predictionPanes(null);
+    groups.forEach(function (x) {
       var name = x.g < GROUPS.length ? GROUPS[x.g][0] : 'Other';
       // (no heading row: each line says what it is; the group is the tab)
       var t = UI.table({ headers: false, rows: x.rows.map(function (r) { return { r: r }; }), className: 'stats-table', columns: [
         { key: 'what', label: name, sort: false, cellClass: 'text-muted text-nowrap align-top', render: function (v, x) { return what(x.r); } },
         { key: 'call', label: 'Our Call', align: 'end', sort: false, cellClass: 'fw-semibold', render: function (v, x) { return call(x.r); } }] });
       t.setAttribute('data-group', name);
-      card.appendChild(t);
-      return t;
+      var pane = panes[Math.min(x.g, 2)];
+      if (pane.querySelector('.ui-empty')) pane.replaceChildren();
+      pane.appendChild(t);
     });
-    predictionTabs(bodies);
   }
 
-  /** The tab picked last (remembered in this browser): Score, Goals or Cards. */
-  var TAB_NAMES = { 'Cards & fouls': 'Cards' };
-  function predictionTabs(bodies) {
-    var tabs = $('predictionTabs');
-    if (!tabs) return;
-    var names = bodies.map(function (b) { return b.getAttribute('data-group'); });
-    var picked = null;
-    try { picked = localStorage.getItem('predictionTab'); } catch (e) { /* not remembered */ }
-    if (names.indexOf(picked) < 0) picked = names[0];
-    var show = function (name) {
-      picked = name;
-      bodies.forEach(function (b) { b.classList.toggle('d-none', b.getAttribute('data-group') !== name); });
-      tabs.querySelectorAll('[data-tab]').forEach(function (x) { x.classList.toggle('active', x.getAttribute('data-tab') === name); });
-    };
-    tabs.replaceChildren();
-    names.forEach(function (name) {
-      var li = el('li', 'nav-item'), b = el('button', 'nav-link py-0 px-2', TAB_NAMES[name] || name);
-      b.type = 'button';
-      b.setAttribute('data-tab', name);
-      b.addEventListener('click', function () {
-        show(name);
-        try { localStorage.setItem('predictionTab', name); } catch (e) { /* not remembered */ }
-      });
-      li.appendChild(b);
-      tabs.appendChild(li);
+  /**
+   * The Prediction card's three tabs (Score, Goals, Cards), each emptied and given what make() makes (e.g. an Empty;
+   * none: "Nothing yet", until its table comes). Returns them.
+   */
+  function predictionPanes(make) {
+    return ['predScore', 'predGoals', 'predCards'].map(function (id) {
+      var pane = $(id);
+      pane.replaceChildren(make ? make() : UI.empty('Nothing Yet'));
+      return pane;
     });
-    tabs.classList.toggle('d-none', names.length < 2);
-    show(picked);
   }
 
   /**
@@ -1506,9 +1488,8 @@
    */
   function prediction(a) {
     var card = $('prediction');
-    card.replaceChildren();
     $('predictionTitle').textContent = 'Prediction · Pre-Match';
-    if (!a || !a.model) { card.appendChild(el('span', 'text-muted', noStats ? 'No data available for this game.' : 'Waiting for the stats…')); return; }
+    if (!a || !a.model) { predictionPanes(function () { return noStats ? UI.empty('No Data', 'No data available for this game.') : UI.loading('Waiting for the stats…'); }); return; }
     // our view (fitted to the chances the verdicts use), so the card agrees with Markets and Recommended Bets
     var m = a.view || a.model, pois = ValueCheck.pois, names = [ev.home_team, ev.away_team];
     var pc = function (p) { return Math.round(p * 100) + '%'; };

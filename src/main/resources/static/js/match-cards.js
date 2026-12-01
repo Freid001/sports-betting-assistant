@@ -25,16 +25,14 @@
   }
 
   // ---- left (wide): what our model expects, then what to bet on ----
-  var predictionCard = card({ title: 'Prediction', body: loading(), updated: ' ',
-    source: 'our model · ' }, { title: 'predictionTitle', note: 'predictionNote' });
+  // Prediction: a Card Table, a tab each group of calls (Score, Goals, Cards: match-page.js puts each one's table in);
+  // the tab picked last opens again next time
+  var predictionCard = card({ title: 'Prediction', updated: ' ', source: 'our model · ', search: false, remember: 'predictionTab', tabs: [
+    ['Score', { id: 'predScore', body: UI.loading() }], ['Goals', { id: 'predGoals', body: UI.loading() }],
+    ['Cards', { id: 'predCards', body: UI.loading() }]] }, { title: 'predictionTitle', note: 'predictionNote' }, Cards.table);
   // its source: our model, from goal-api.com's numbers
   predictionCard.querySelector('.card-footer').lastElementChild.appendChild(UI.link(GOAL[0], GOAL[1], { external: true }));
-  // the point in the match (Pre-Match, HT...): tabs the page adds when there's more than one
-  var predictionTabs = el('ul', 'nav nav-pills small d-none');
-  predictionTabs.id = 'predictionTabs';
-  predictionCard.querySelector('.card-header').appendChild(predictionTabs);
-  // its body (#prediction) is its tables (a group per tab), edge to edge like Card Table's
-  predictionCard.querySelector('.card-body').id = 'prediction';
+  predictionCard.querySelector('.tab-content').id = 'prediction';   // (its tabs' tables, all together)
 
   // Bets: a Card Table, a tab each: Recommended, and every market's table (match-page.js puts them in)
   var betsCard = card({ title: 'Bets', updated: ' ', source: ODDS, search: false,

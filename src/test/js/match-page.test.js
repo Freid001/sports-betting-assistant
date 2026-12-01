@@ -159,21 +159,17 @@ test('Prediction: a settled call is coloured all through, percentages and player
       assert.equal(a.style.color, 'inherit', d.textContent + ': its links take the line\'s colour');
     });
   });
-  // grouped in a reading order, each group a tab in the card's header: Score | Goals | Cards (in-play lines with their kind)
-  const tabs = $(w, 'predictionTabs').querySelectorAll('[data-tab]');
-  const names = tabs.map(t => t.textContent);
-  assert.deepEqual(names, ['Score', 'Goals', 'Cards'].filter(n => names.includes(n)), 'these, in this order (no card stats here: no Cards)');
-  assert.ok(names.length >= 2);
-  assert.ok(!$(w, 'predictionTabs').classList.contains('d-none'));
-  // (each group the kit's table)
-  const shown = () => $(w, 'prediction').querySelectorAll('.ui-table').filter(b => !b.classList.contains('d-none')).map(b => b.getAttribute('data-group'));
-  assert.deepEqual(shown(), ['Score'], 'one group at a time, Score first');
+  // grouped in a reading order, each group a tab of the Card Table (the template's tabs): Score | Goals | Cards
+  const card = $(w, 'prediction').closest('.card');
+  assert.equal(card.getAttribute('data-ui'), 'Card Table', 'the template, not a Card with tables put in it');
+  const tabs = card.querySelectorAll('.card-header .nav-link');
+  assert.deepEqual(tabs.map(t => t.textContent), ['Score', 'Goals', 'Cards']);
+  const groups = id => $(w, id).querySelectorAll('.ui-table').map(b => b.getAttribute('data-group'));
+  assert.deepEqual(groups('predScore'), ['Score']);
+  assert.deepEqual(groups('predGoals'), ['Goals']);
   assert.ok($(w, 'prediction').querySelector('thead').classList.contains('d-none'), 'no heading row: each line says what it is');
   tabs[1].click();
-  assert.deepEqual(shown(), ['Goals']);
-  assert.ok(tabs[1].classList.contains('active') && !tabs[0].classList.contains('active'));
   assert.equal(w.store.predictionTab, 'Goals', 'remembered for next time');
-  tabs[0].click();
   // the 30' window's in-play lines sit in their group, not at the end; each group in its reading order
   const ORDER = ['HT Score', 'FT Score', 'Result', 'Goals', 'Both teams to score', 'Another goal', 'Next goal', 'Likely scorers',
     'Most fouls', 'Most cards', 'Another yellow card', 'Likely booked'];
@@ -434,7 +430,7 @@ test('the cards are the kit\'s: left Prediction and Bets, right Highlights (hidd
   assert.equal(foot('bestBets'), 'Test: Fetch Live OddsSource: the-odds-api.com');
   assert.equal(foot('liveStats'), 'Source: goal-api.com');
   assert.equal(foot('prediction'), 'Source: our model · goal-api.com');
-  for (const id of ['predictionTitle', 'predictionTabs', 'predictionNote', 'marketsTitle', 'marketsNote', 'testLiveOdds',
+  for (const id of ['predictionTitle', 'predScore', 'predGoals', 'predCards', 'predictionNote', 'marketsTitle', 'marketsNote', 'testLiveOdds',
     'liveCard', 'liveNote', 'commentaryNote', 'highlights', 'h2h', 'stats', 'discipline', 'topFoulers', 'topDefenders']) {
     assert.ok(w.document.getElementById(id), id + ': the page fills it in');
   }
