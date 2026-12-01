@@ -625,6 +625,18 @@ class LiveServiceTest {
     }
 
     @Test
+    void statsGoalApiListsWithNoNumbersAreLeftOutAndGiveNoXg() {
+        // Mansfield v Stockport, 22': GOAL API sent the shot rows with empty values; the card showed blank rows and xG 0.00
+        Map<String, Object> s = GoalData.statsFromRows(List.of(
+                row("Shots Total", "", ""), row("Shots Inside Box", "", ""), row("Shots Outside Box", " ", ""),
+                row("Corners", "2", "0"), row("Fouls", "1", "")));
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) s.get("rows");
+        assertThat(rows).extracting(r -> r.get("label")).containsExactly("Corners", "Fouls");
+        assertThat(s).doesNotContainKey("xg");
+    }
+
+    @Test
     void liveCommentaryOffMakesNoCommentaryCallsAndOnItFollowsRefreshDataLive() {
         FakeApi api = new FakeApi();
         LiveService live = service(api, 20);

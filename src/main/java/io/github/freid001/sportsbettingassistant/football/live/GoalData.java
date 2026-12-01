@@ -150,8 +150,11 @@ final class GoalData {
     static Map<String, Object> statsFromRows(List<Map<String, Object>> apiRows) {
         Map<String, String[]> byType = new LinkedHashMap<>();
         for (Map<String, Object> row : apiRows) {
-            byType.putIfAbsent(String.valueOf(row.get("type")),
-                    new String[] {Json.text(row.get("home")), Json.text(row.get("away"))});
+            String home = Json.text(row.get("home")), away = Json.text(row.get("away"));
+            if (blank(home) && blank(away)) {
+                continue;   // GOAL API lists some stats with no numbers yet (shots early on): not shown, and no xG of 0.00 from them
+            }
+            byType.putIfAbsent(String.valueOf(row.get("type")), new String[] {home, away});
         }
         List<Map<String, Object>> rows = new ArrayList<>();
         Map<String, Object> out = new LinkedHashMap<>();
@@ -178,6 +181,10 @@ final class GoalData {
         }
         out.put("rows", rows);
         return out;
+    }
+
+    private static boolean blank(String v) {
+        return v == null || v.isBlank() || "null".equals(v);
     }
 
     /** xG estimate per side from shot counts, or null if GOAL API has no shot split yet. */
