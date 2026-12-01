@@ -238,6 +238,14 @@ class GoalStatsTest {
                 + "\"updatedAt\":\"2026-11-02 10:00:00\"}]}");
         goal.saveScorers("PL");
         assertThat(tables.scorersJson("PL").orElseThrow()).contains("\"updatedAt\":\"2026-11-30T09:12:00Z\"");
+        assertThat(tables.scorersNeedReread("PL")).as("read with its update time kept: not again").isFalse();
+    }
+
+    @Test
+    void aScorerTableSavedBeforeItsUpdateTimeWasKeptIsReadOnceMore() {
+        store.markRefreshed("scorers/PL", java.time.Instant.parse("2026-11-30T17:34:15Z"));   // as an older version saved it
+        assertThat(tables.scorersNeedReread("PL")).isTrue();
+        assertThat(tables.scorersNeedReread("EL1")).as("never saved: read as usual, not 'again'").isFalse();
     }
 
     @Test

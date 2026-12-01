@@ -80,6 +80,7 @@ public class FootballTables {
             if (updated != null) {
                 store.markRefreshed("scorers-updated/" + code, updated);   // when GOAL API last updated the table
             }
+            store.markRefreshed("scorers-read-v2/" + code, Instant.now());   // read since its update time is kept
             saveCompetition(code, Json.map(body.get("competition")));
             store.update("DELETE FROM scorers WHERE competition = ?", code);
             for (Map<String, Object> s : Json.maps(body.get("scorers"))) {
@@ -524,6 +525,11 @@ public class FootballTables {
         out.put("competition", comp);
         out.put("standings", List.of(total));
         return Optional.of(Json.write(out));
+    }
+
+    /** A scorer table saved before its update time was kept: to read once more (Refresh Matches). */
+    public boolean scorersNeedReread(String code) {
+        return store.refreshedAt("scorers/" + code).isPresent() && store.refreshedAt("scorers-read-v2/" + code).isEmpty();
     }
 
     /** {"competition":{...},"scorers":[...]} most goals first, if saved. */

@@ -280,6 +280,14 @@ public class StatsRefreshService {
                 call(s, "Table for " + code, () -> { goal.saveStandings(code); return 1; });
                 call(s, "Top scorers in " + code, () -> { goal.saveScorers(code); return 1; });
             }
+            // a scorer table read before its update time was kept (FootballTables.scorersNeedReread): read once more
+            // (1 call each), so one GOAL API last updated last season is known
+            for (String code : mine) {
+                if (parts.results() && !active.contains(code) && tables.scorersNeedReread(code)) {
+                    s.total++;
+                    call(s, "Top scorers in " + code, () -> { goal.saveScorers(code); return 1; });
+                }
+            }
             for (String code : needed) {
                 call(s, "Results in " + code, () -> goal.saveResults(code));
                 call(s, "Table for " + code, () -> { goal.saveStandings(code); return 1; });
