@@ -29,11 +29,22 @@ window.Live = (function () {
   function yes(v) { return v === true || v === 'true'; }
   function finished(fx) { return /^(FINISH|FT|AET|AFTER_PEN)/i.test(String(fx.status || '')); }
   /**
+   * GOAL API still says "live" at 90+ long after the game must have ended (it never marked it finished: Barnsley v
+   * Wycombe, 1 Dec, "90+" at 22:12 after a 19:45 kick-off): in the second half (not extra time), 90 minutes or more,
+   * and over 2¼ hours since kick-off. Taken as over: its last score as full time; the server stops refreshing it.
+   */
+  function stuck(fx) {
+    if (!fx || !yes(fx.live) || finished(fx)) return false;
+    var ko = new Date(fx.kickoff).getTime(), e = parseInt(fx.elapsed, 10);
+    var period = String(fx.period || '');
+    return /SECOND/i.test(period) && !/EXTRA|PENALT/i.test(period) && e >= 90 && !isNaN(ko) && Date.now() - ko > 2.25 * 3600000;
+  }
+  /**
    * Being played now, as of a recent refresh. A game GOAL API last saw at 68' isn't live any more once nothing has
    * refreshed it for 20 minutes or it kicked off over 3 hours ago (games nobody follows stop being refreshed).
    */
   function isLive(fx) {
-    if (!yes(fx.live) || finished(fx)) return false;
+    if (!yes(fx.live) || finished(fx) || stuck(fx)) return false;
     var now = Date.now(), ko = new Date(fx.kickoff).getTime(), seen = new Date(fx.updatedAt).getTime();
     if (!isNaN(ko) && now - ko > 3 * 3600000) return false;
     return isNaN(seen) || now - seen < 20 * 60000;
@@ -465,6 +476,7 @@ window.Live = (function () {
     }
     // The score and minute go in the page header (under the competition)
     if (window.onLiveFixture) window.onLiveFixture({ status: status(f), score: score(f), cards: cardCounts(s && s.rows) });
+    if (stuck(f) && score(f) && window.onLiveLastScore) window.onLiveLastScore(score(f), 'FT', true);   // never marked finished
     var view = el('div');
     var before = function (snap) { var i = snaps.indexOf(snap); return i > 0 ? snaps[i - 1] : null; };
     var e = parseInt(f.elapsed, 10);
@@ -866,7 +878,7 @@ window.Live = (function () {
   function onReplayed(fn) { replayed.push(fn); }
 
   return { onReplayed: onReplayed, getState: getState, findFor: findFor, isTracked: isTracked, monitoring: monitoring, isLive: isLive,
-           finished: finished, offWord: offWord, followingFor: followingFor, badge: badge, status: status, setTimelineHost: setTimelineHost, setHosts: setHosts, setTeamNames: setTeamNames, score: score, cardCounts: cardCounts, renderCard: renderCard,
+           finished: finished, stuck: stuck, offWord: offWord, followingFor: followingFor, badge: badge, status: status, setTimelineHost: setTimelineHost, setHosts: setHosts, setTeamNames: setTeamNames, score: score, cardCounts: cardCounts, renderCard: renderCard,
            checklist: checklist, eventsUpTo: eventsUpTo, timelineBox: timelineBox, windowFor: windowFor, pointFor: pointFor, setup: setup, momentum: momentum, since: since,
            momentumLabel: momentumLabel, updatedText: updatedText, agoText: agoText, POST_MATCH_CALLS: POST_MATCH_CALLS, confirmCalls: confirmCalls };
 })();

@@ -497,6 +497,21 @@ class LiveServiceTest {
     }
 
     @Test
+    void aGameGoalApiNeverMarksFinishedIsNotRefreshedPast90AfterTwoAndAQuarterHours() {
+        // Barnsley v Wycombe, 1 Dec: kick-off 19:45, GOAL API still "LIVE 90+" at 22:12
+        Instant ko = Instant.parse("2026-12-01T19:45:00Z");
+        Map<String, Object> f = new LinkedHashMap<>(Map.of("kickoff", ko.toString(), "live", true, "status", "LIVE",
+                "period", "SECOND_HALF", "elapsed", "90"));
+        assertThat(GoalData.isStuck(f, Instant.parse("2026-12-01T21:40:00Z"))).as("stoppage time, normal").isFalse();
+        assertThat(GoalData.isStuck(f, Instant.parse("2026-12-01T22:12:00Z"))).isTrue();
+        f.put("period", "EXTRA_TIME_SECOND_HALF");
+        assertThat(GoalData.isStuck(f, Instant.parse("2026-12-01T22:12:00Z"))).as("extra time: still playing").isFalse();
+        f.put("period", "SECOND_HALF");
+        f.put("elapsed", "80");
+        assertThat(GoalData.isStuck(f, Instant.parse("2026-12-01T22:12:00Z"))).as("a late kick-off at 80'").isFalse();
+    }
+
+    @Test
     void liveGameGetsScoresAndStatsThenWaitsForTheNextRefresh() throws InterruptedException {
         FakeApi api = new FakeApi();
         Instant kickoff = Instant.now().minus(Duration.ofMinutes(20));

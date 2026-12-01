@@ -600,6 +600,18 @@ test('match card: stopped following at HT, a while ago: ▶ to follow again and 
   assert.deepEqual(said, [['1–0', 'score at HT, when you stopped following']]);
 });
 
+test('GOAL API stuck at 90+ over 2¼ hours after kick-off: not live (its last score as FT); extra time and 80\' still live', () => {
+  const { Live } = load(['football-data.js', 'live.js']);
+  const ko = new Date(Date.now() - 150 * 60000).toISOString();
+  const s = fx('a', { kickoff: ko, live: true, status: 'LIVE', elapsed: '90', minute: '90+', period: 'SECOND_HALF',
+    homeScore: '2', awayScore: '2', updatedAt: new Date().toISOString() });
+  assert.equal(Live.stuck(s), true);
+  assert.equal(Live.isLive(s), false);
+  assert.equal(Live.stuck(Object.assign({}, s, { period: 'EXTRA_TIME_SECOND_HALF' })), false);
+  assert.equal(Live.stuck(Object.assign({}, s, { elapsed: '80' })), false);
+  assert.equal(Live.stuck(Object.assign({}, s, { kickoff: new Date(Date.now() - 115 * 60000).toISOString() })), false, 'normal stoppage time');
+});
+
 test('Timeline: in-possession lines are left out (older games saved them)', () => {
   const w = load(['football-data.js', 'live.js']);
   const ev = { home_team: 'Ipswich', away_team: 'Aston Villa' };

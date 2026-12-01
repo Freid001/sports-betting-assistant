@@ -62,7 +62,10 @@
     if (moved === 'ft') GoalAlert.phaseBanner('ft', fx.score);   // after a last-minute goal
   };
   // a game stopped being followed during play: its last refreshed score, said as such (no goal alerts from it)
-  window.onLiveLastScore = function (score, label) { showScore(score, label); };
+  window.onLiveLastScore = function (score, label, stuck) {
+    showScore(score, label);
+    $('score').title = stuck ? 'GOAL API hasn\'t marked this game finished: the last score it gave' : '';
+  };
   function cardCheck(cards) {
     if (!ev || !window.GoalAlert) return;
     GoalAlert.checkCards(cards).forEach(function (c) {
@@ -332,7 +335,7 @@
       if (listed && !Live.isTracked(state, listed) && (Live.isLive(listed) || Live.finished(listed)) && Live.score(listed)) {
         showScore(Live.score(listed), Live.status(listed));
       } else if (listed && !Live.isTracked(state, listed) && Live.score(listed) && !ev.result
-                 && Date.now() - new Date(ev.commence_time).getTime() > 3 * 3600000) {
+                 && (Live.stuck(listed) || Date.now() - new Date(ev.commence_time).getTime() > 3 * 3600000)) {
         // GOAL API's data stuck "live" hours after the game ended (it never marked it finished): its last score, as
         // full time, saying so on hover; not saved as the result until GOAL API confirms it
         showScore(Live.score(listed), 'FT');

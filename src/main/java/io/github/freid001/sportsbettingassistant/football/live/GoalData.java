@@ -44,6 +44,21 @@ final class GoalData {
         return st.contains("HALF_TIME") || st.contains("HALFTIME") || min.equalsIgnoreCase("HT") || min.equalsIgnoreCase("Half Time");
     }
 
+    /**
+     * GOAL API still says live at 90+ long after the game must have ended (it never marked it finished: Barnsley v
+     * Wycombe, 1 Dec, "90+" at 22:12 after a 19:45 kick-off): second half (not extra time), 90 minutes or more, over
+     * 2¼ hours since kick-off. Not refreshed any more (no more calls).
+     */
+    static boolean isStuck(Map<String, Object> f, java.time.Instant now) {
+        if (!Json.yes(f.get("live")) || isFinished(f)) {
+            return false;
+        }
+        java.time.Instant ko = instant(f.get("kickoff"));
+        String period = String.valueOf(f.get("period")).toUpperCase(java.util.Locale.ROOT);
+        return ko != null && period.contains("SECOND") && !period.contains("EXTRA") && !period.contains("PENALT") && num(Json.text(f.get("elapsed"))) >= 90
+                && now.isAfter(ko.plus(java.time.Duration.ofMinutes(135)));
+    }
+
     /** Not being played: cancelled, postponed or abandoned (for good), or suspended / interrupted (may restart). */
     static boolean isOff(Map<String, Object> f) {
         return isStopped(f) || isPaused(f);

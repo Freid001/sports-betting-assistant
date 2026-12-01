@@ -838,6 +838,9 @@ public class LiveService {
             if (GoalData.isStopped(f)) {
                 continue;   // cancelled, postponed or abandoned: no more calls. Suspended stays on: it may restart.
             }
+            if (GoalData.isStuck(f, now)) {
+                continue;   // GOAL API never marked it finished: still "90+" over 2¼ hours after kick-off
+            }
             Map<String, Object> s = stats.get(id);
             if (GoalData.isFinished(f) && s != null && Json.yes(s.get("final"))) {
                 continue;
