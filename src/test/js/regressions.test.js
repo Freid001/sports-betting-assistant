@@ -417,3 +417,13 @@ test('Setup / Settings words (application.yaml local-app.text): each point quote
   assert.match(yaml, /delete: \["Deletes everything, including your API keys"\]/);
   assert.match(yaml, /reset: \["Puts every setting back to the defaults", "Keeps your API keys, favourites and data"\]/);
 });
+
+test('the app\'s scripts stay small enough to change safely: none over 900 lines; the match page loads its parts before itself', () => {
+  const dir = path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js');
+  const big = fs.readdirSync(dir).filter(f => f.endsWith('.js'))
+    .map(f => [f, fs.readFileSync(path.join(dir, f), 'utf8').split('\n').length]).filter(x => x[1] > 900);
+  assert.deepStrictEqual(big, []);
+  const page = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'football-match.html'), 'utf8');
+  const order = ['match-players', 'match-explain', 'match-media', 'match-bets', 'match-prediction', 'match-page'].map(n => page.indexOf('/js/' + n + '.js'));
+  assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), 'each part, then match-page.js');
+});
