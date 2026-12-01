@@ -73,25 +73,36 @@ final class MatchTimeline {
     static List<Map<String, Object>> lineupsOf(Map<String, Object> body) {
         List<Map<String, Object>> out = new ArrayList<>();
         Map<String, Object> data = Json.map(body.get("data"));
-        String[][] roles = {{"startingLineups", "start"}, {"substitutes", "sub"}, {"missingPlayers", "missing"}};
+        // (each list under the names GOAL API's documented, and the other usual ones)
+        String[][] roles = {{"start", "startingLineups", "startingXI", "starting", "lineup"}, {"sub", "substitutes", "bench", "subs"},
+                {"missing", "missingPlayers", "missing", "sidelined"}};
         boolean starters = false;
         for (String side : new String[] {"home", "away"}) {
             Map<String, Object> team = Json.map(data.get(side));
             for (String[] role : roles) {
-                for (Map<String, Object> p : Json.maps(team.get(role[0]))) {
+                List<Map<String, Object>> list = List.of();
+                for (int k = 1; k < role.length && list.isEmpty(); k++) {
+                    list = Json.maps(team.get(role[k]));
+                }
+                for (Map<String, Object> p : list) {
                     String name = word(p.get("lineupPlayer"));
+                    for (String k : new String[] {"playerName", "name", "player"}) {
+                        if (name == null) {
+                            name = p.get(k) instanceof Map<?, ?> m ? word(m.get("name")) : word(p.get(k));
+                        }
+                    }
                     if (name == null) {
                         continue;
                     }
                     String position = word(p.get("playerPosition"));
                     Map<String, Object> row = new LinkedHashMap<>();
                     row.put("side", side);
-                    row.put("role", role[1]);
+                    row.put("role", role[0]);
                     row.put("name", name);
                     row.put("number", p.get("lineupNumber") instanceof Number n ? String.valueOf(n.longValue()) : word(p.get("lineupNumber")));
                     row.put("position", position != null ? position : word(p.get("lineupPosition")));
                     out.add(row);
-                    starters |= "start".equals(role[1]);
+                    starters |= "start".equals(role[0]);
                 }
             }
         }

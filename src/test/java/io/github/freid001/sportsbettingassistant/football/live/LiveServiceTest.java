@@ -276,6 +276,10 @@ class LiveServiceTest {
                         "away start R. Sanchez null Goalkeepers");
         assertThat(MatchTimeline.lineupsOf(Json.parse("{\"data\":{\"home\":{\"startingLineups\":[],\"missingPlayers\":[{\"lineupPlayer\":\"X\"}]}}}")))
                 .as("no starters yet: not announced").isEmpty();
+        // the other usual shapes: startingXI / bench, a name under playerName or in a player object
+        var other = MatchTimeline.lineupsOf(Json.parse("{\"data\":{\"home\":{\"startingXI\":[{\"playerName\":\"Matz Sels\"}],"
+                + "\"bench\":[{\"player\":{\"name\":\"Jair\"}}]}}}"));
+        assertThat(other).extracting(r -> r.get("role") + " " + r.get("name")).containsExactly("start Matz Sels", "sub Jair");
     }
 
     @Test

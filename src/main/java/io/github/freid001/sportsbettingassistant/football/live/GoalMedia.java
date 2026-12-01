@@ -86,8 +86,18 @@ class GoalMedia {
         if (id == null) {
             throw new IllegalArgumentException("Couldn't find this game in GOAL API.");
         }
-        saveLineups(game, MatchTimeline.lineupsOf(api.getJson("/fixtures/" + id + "/lineups", Map.of())));
-        return lineups(game);
+        Map<String, Object> body = api.getJson("/fixtures/" + id + "/lineups", Map.of());
+        List<Map<String, Object>> players = MatchTimeline.lineupsOf(body);
+        saveLineups(game, players);
+        Map<String, Object> out = lineups(game);
+        if (players.isEmpty()) {
+            // none read from GOAL API's answer: what it said, the start of it (Settings › Debugging and the logs: to see
+            // whether they weren't out yet or came in a shape this doesn't read)
+            String said = Json.write(body);
+            out.put("answer", said.length() > 1500 ? said.substring(0, 1500) + "…" : said);
+            log.info("GOAL API line-ups for game {}: none read from {}", game, out.get("answer"));
+        }
+        return out;
     }
 
     /** Keeps a game's line-ups (none: not out yet, so only when it was looked). */
