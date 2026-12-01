@@ -49,3 +49,6 @@
 .section-label { font-weight:700; text-align:center; color:var(--bs-body-color); margin:0 0 .25rem; }
 .section-label:not(:first-child) { margin-top:1rem; }
 .odds-tip .tooltip-inner { white-space:pre-line; text-align:left; max-width:260px; }
+/* Football list: Watching / Watched beside the status (a game followed live), outlined like the theme's buttons */
+.watch-badge { color:var(--theme-ink, var(--theme)); border:1px solid var(--theme); background:transparent; }
+[data-bs-theme=dark] .watch-badge { color:color-mix(in srgb, var(--theme) 25%, #adb5bd); border-color:color-mix(in srgb, var(--theme) 50%, #fff); }

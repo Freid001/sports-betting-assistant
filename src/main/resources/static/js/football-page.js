@@ -149,12 +149,15 @@
       ftScore(Live.score(listedFx), 'GOAL API hasn\'t marked this game finished: the last score it gave');
     }
     else status.appendChild(F.statusBadge(clock || 'Pre-Match'));   // same colours as live ones; not started yet: Pre-Match
-    // ▶ beside the status: followed live (its match page's ▶), ticked now or waiting for match day
-    if (!(m.result || clock === 'FT' || (listedFx && Live.finished(listedFx))) && (Live.isTracked(liveState, listedFx) || Live.followingFor(liveState, m))) {
-      var eye = el('span', 'text-theme small ms-1 following-live', '▶');
-      eye.title = 'Following live: refreshed during the game (■ on its match page to stop)';
-      eye.setAttribute('aria-label', 'Following live');
-      status.appendChild(eye);
+    // Watching (followed live: ticked, or waiting for match day) or Watched (followed, now finished): before the status
+    var finishedNow = !!(m.result || clock === 'FT' || (listedFx && Live.finished(listedFx)));
+    var watching = !finishedNow && (Live.isTracked(liveState, listedFx) || Live.followingFor(liveState, m));
+    var watched = finishedNow && listedFx && (Live.isTracked(liveState, listedFx) || listedFx.saved === true || listedFx.saved === 'true');
+    if (watching || watched) {
+      var tag = el('span', 'badge rounded-pill fw-normal me-1 watch-badge following-live', watching ? 'Watching' : 'Watched');
+      tag.title = watching ? 'Following live: refreshed during the game (■ on its match page to stop)'
+                           : 'Followed live: its saved points (30\', HT, 60\'...) are on its match page';
+      status.prepend(tag);
     }
     // finished: no Home / Draw / Away prices (the markets are closed)
     var over = !!m.result || clock === 'FT' || (listedFx && Live.finished(listedFx));
