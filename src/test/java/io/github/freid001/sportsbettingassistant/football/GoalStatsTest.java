@@ -317,15 +317,4 @@ class GoalStatsTest {
                 + "\"team\":{\"name\":\"Leyton Orient\"}}]}");
         assertThat(goal.findPlayer(9, "Leyton Orient", "D. Ballard")).isTrue();
     }
-
-    @Test
-    void aMissingScorerWithGoalApisIdIsLookedUpByItExactlyNotByName() {
-        tables.saveScorers("PL", "{\"scorers\":[{\"player\":{\"id\":34,\"goalId\":\"pl-dom\",\"name\":\"D. Ballard\"},\"team\":{\"id\":9},\"goals\":3}]}");
-        api.answer("/players/pl-dom", 200, "{\"data\":{\"id\":\"pl-dom\",\"apiId\":\"777\",\"name\":\"Dominic Ballard\",\"type\":\"Forwards\","
-                + "\"matchPlayed\":\"10\",\"goals\":\"3\",\"team\":{\"name\":\"Leyton Orient\"}}}");
-        assertThat(goal.findPlayer(9, "Leyton Orient", "D. Ballard", "pl-dom")).isTrue();
-        assertThat(api.requests).extracting(r -> r.path()).containsExactly("/players/pl-dom");   // no search by name
-        assertThat(tables.squadJson(9).orElseThrow()).contains("\"name\":\"D. Ballard\",\"position\":\"Forwards\"")
-                .contains("\"games\":10,\"goals\":3");   // at his club: his numbers too
-    }
 }

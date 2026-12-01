@@ -315,7 +315,7 @@ public class StatsRefreshService {
             int m = 0;
             for (Map<String, Object> p : missing) {
                 String step = "Players (" + (++m) + " of " + missing.size() + ")";
-                call(s, step, () -> goal.findPlayer((long) p.get("teamId"), (String) p.get("teamName"), (String) p.get("name"), (String) p.get("goalId")) ? 1 : 0);
+                call(s, step, () -> goal.findPlayer((long) p.get("teamId"), (String) p.get("teamName"), (String) p.get("name")) ? 1 : 0);
             }
 
             Instant now = Instant.now();

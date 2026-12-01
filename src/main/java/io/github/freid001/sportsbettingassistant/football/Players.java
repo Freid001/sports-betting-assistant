@@ -19,12 +19,8 @@ import io.github.freid001.localapp.store.Store;
  */
 public class Players {
 
-    /**
-     * player_sources.source: GOAL API's squad id (apiId), its top-scorer id (playerKey), and its own player id (id in
-     * a squad, playerId in a scorer table: the same player either way, so a scorer is matched to his squad entry by it,
-     * not by his name).
-     */
-    public static final String GOAL = "goal", GOAL_SCORER = "goal-scorer", GOAL_ID = "goal-id";
+    /** player_sources.source: GOAL API's squad id (apiId), and its top-scorer id (playerKey). */
+    public static final String GOAL = "goal", GOAL_SCORER = "goal-scorer";
 
     /** GOAL API's player fields that aren't season numbers: kept as columns, not stats. */
     static final Set<String> NOT_STATS = Set.of("number", "age", "isCaptain", "injured", "filedUnder", "image");
@@ -39,34 +35,6 @@ public class Players {
     public Optional<Long> player(String source, String sourceId) {
         return store.first("SELECT player_id FROM player_sources WHERE source = ? AND source_id = ?", rs -> rs.getLong(1),
                 source, sourceId);
-    }
-
-    /** Links an API's id to a player we know (e.g. a scorer to his squad entry by GOAL API's own id). */
-    public void linkTo(String source, String sourceId, long playerId) {
-        store.update("INSERT OR REPLACE INTO player_sources (source, source_id, player_id) VALUES (?, ?, ?)",
-                source, sourceId, playerId);
-    }
-
-    /**
-     * The player for an API's id, but first by GOAL API's own player id (goalId) where there is one: the player that id
-     * is linked to, else as link(); either way goalId is linked to him from then on.
-     */
-    public long link(String source, String sourceId, Long teamId, String name, String goalId) {
-        if (goalId == null || goalId.isBlank()) {
-            return link(source, sourceId, teamId, name);
-        }
-        synchronized (store) {
-            Optional<Long> byId = player(GOAL_ID, goalId);
-            long id;
-            if (byId.isPresent()) {
-                id = byId.get();
-                linkTo(source, sourceId, id);
-            } else {
-                id = link(source, sourceId, teamId, name);
-                linkTo(GOAL_ID, goalId, id);
-            }
-            return id;
-        }
     }
 
     /**

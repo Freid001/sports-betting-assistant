@@ -93,9 +93,7 @@ public class FootballTables {
                 if (name == null) {
                     continue;
                 }
-                // GOAL API's own player id first (the same as in the squads): by name only if there's none
-                long id = players.link(Players.GOAL_SCORER, String.valueOf(playerId), whole(team.get("id")), name,
-                        Json.text(player.get("goalId")));
+                long id = players.link(Players.GOAL_SCORER, String.valueOf(playerId), whole(team.get("id")), name);
                 store.update("UPDATE players SET position = COALESCE(position, ?) WHERE id = ?", position(player), id);
                 store.update("INSERT OR REPLACE INTO scorers (competition, player_id, team_id, goals, assists, penalties, games) "
                         + "VALUES (?, ?, ?, ?, ?, ?, ?)", code, id, whole(team.get("id")), whole(s.get("goals")),
@@ -121,7 +119,7 @@ public class FootballTables {
                 if (apiId < 0 || name == null) {
                     continue;
                 }
-                long id = players.link(Players.GOAL, String.valueOf(apiId), teamId, name, Json.text(p.get("goalId")));
+                long id = players.link(Players.GOAL, String.valueOf(apiId), teamId, name);
                 players.saveAtTeam(teamId, id, name, position(p), Json.map(p.get("stats")), false);
             }
             store.markRefreshed("squad/" + teamId, Instant.now());
@@ -151,11 +149,9 @@ public class FootballTables {
             }
             Instant saved = store.refreshedAt("squad/" + teamId).orElse(Instant.EPOCH);
             String teamName = store.first("SELECT name FROM teams WHERE id = ?", rs -> rs.getString(1), teamId).orElse(null);
-            for (String[] who : store.query("SELECT DISTINCT p.name, (SELECT x.source_id FROM player_sources x WHERE "
-                    + "x.player_id = p.id AND x.source = 'goal-id' LIMIT 1) FROM scorers s JOIN players p ON p.id = s.player_id "
+            for (String name : store.query("SELECT DISTINCT p.name FROM scorers s JOIN players p ON p.id = s.player_id "
                     + "WHERE s.team_id = ? AND NOT EXISTS (SELECT 1 FROM team_players t WHERE t.team_id = s.team_id "
-                    + "AND t.player_id = s.player_id)", rs -> new String[] {rs.getString(1), rs.getString(2)}, teamId)) {
-                String name = who[0];
+                    + "AND t.player_id = s.player_id)", rs -> rs.getString(1), teamId)) {
                 boolean looked = store.refreshedAt(lookupName(teamId, name))
                         .map(t -> t.isAfter(recently) && !t.isBefore(saved)).orElse(false);
                 if (!looked) {
@@ -163,7 +159,6 @@ public class FootballTables {
                     m.put("teamId", teamId);
                     m.put("teamName", teamName);
                     m.put("name", name);
-                    m.put("goalId", who[1]);   // GOAL API's own id for him (null: not known): an exact look-up
                     out.add(m);
                 }
             }
@@ -178,8 +173,7 @@ public class FootballTables {
     public void addToSquad(long teamId, String scorerName, Map<String, Object> player) {
         store.transaction(() -> {
             if (player != null) {
-                long id = players.link(Players.GOAL, String.valueOf(Json.number(player.get("id"))), teamId, scorerName,
-                        Json.text(player.get("goalId")));
+                long id = players.link(Players.GOAL, String.valueOf(Json.number(player.get("id"))), teamId, scorerName);
                 players.saveAtTeam(teamId, id, scorerName, Json.text(player.get("position")), Json.map(player.get("stats")), true);
             }
             store.markRefreshed(lookupName(teamId, scorerName), Instant.now());
