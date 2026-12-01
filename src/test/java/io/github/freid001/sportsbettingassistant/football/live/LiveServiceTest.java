@@ -456,8 +456,12 @@ class LiveServiceTest {
         live.lastRefresh = ko.plusSeconds(5);                                               // refreshed: GOAL API still says not started
         assertThat(live.kickOffDue(on, ko.plusSeconds(40))).as("not every tick").isFalse();
         assertThat(live.kickOffDue(on, ko.plusSeconds(66))).as("a minute later: again").isTrue();
+        live.lastRefresh = ko.plus(Duration.ofMinutes(10)).minusSeconds(70);
+        assertThat(live.kickOffDue(on, ko.plus(Duration.ofMinutes(11)))).as("kicking off late: after 10 minutes, back to the Data Refresh").isFalse();
+        waiting.put("kickoff", ko.plus(Duration.ofMinutes(15)).toString());                // GOAL API's new kick-off time
+        assertThat(live.kickOffDue(on, ko.plus(Duration.ofMinutes(15)).plusSeconds(5))).as("the new kick-off: checked at once").isTrue();
         waiting.put("live", true);
-        assertThat(live.kickOffDue(on, ko.plusSeconds(200))).as("live: back to the Data Refresh").isFalse();
+        assertThat(live.kickOffDue(on, ko.plus(Duration.ofMinutes(16)))).as("live: back to the Data Refresh").isFalse();
     }
 
     @Test

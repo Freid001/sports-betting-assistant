@@ -54,6 +54,7 @@ public class LiveService {
     /** A ticked game is watched from just before kick-off until it finishes (or 3 hours after kick-off at most). */
     private static final Duration BEFORE = Duration.ofMinutes(2), AFTER = Duration.ofHours(3);
     static final Duration KICK_OFF_RETRY = Duration.ofMinutes(1);   // kicked off, GOAL API not saying so yet: re-checked this often
+    static final Duration KICK_OFF_WINDOW = Duration.ofMinutes(10); // ... for this long after the kick-off time at most
     /** Timeline order of snapshots. */
     static final List<String> PERIODS = List.of("30", "HT", "60", "80", "FT");
     /** How long games with snapshots are kept (other games: 1 day after kick-off). */
@@ -794,12 +795,16 @@ public class LiveService {
     /**
      * A refresh at kick-off, not at the next Data Refresh: a ticked game whose kick-off time has passed but that's still
      * saved as not started is refreshed at once, then each minute until GOAL API marks it live (it's often a minute or
-     * so late): 1 call for its competition each time.
+     * so late), for up to 10 minutes: 1 call for its competition each time.
      */
     boolean kickOffDue(List<Map<String, Object>> on, Instant now) {
         for (Map<String, Object> f : on) {
             Instant ko = GoalData.instant(f.get("kickoff"));
-            boolean waiting = ko != null && !now.isBefore(ko) && !Json.yes(f.get("live")) && !GoalData.isFinished(f);
+            // only the first minutes after kick-off: a game that kicks off late (or GOAL API's kick-off time is wrong)
+            // goes back to the Data Refresh then, not a call a minute for hours. A new kick-off time GOAL API gives is
+            // saved by each refresh, so a delayed game gets its own kick-off check at the new time.
+            boolean waiting = ko != null && !now.isBefore(ko) && now.isBefore(ko.plus(KICK_OFF_WINDOW))
+                    && !Json.yes(f.get("live")) && !GoalData.isFinished(f);
             if (waiting && (lastRefresh == null || lastRefresh.isBefore(ko) || !lastRefresh.plus(KICK_OFF_RETRY).isAfter(now))) {
                 return true;
             }
