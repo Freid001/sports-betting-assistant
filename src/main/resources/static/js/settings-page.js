@@ -125,30 +125,6 @@
 
       /** A row of theme-coloured toggle buttons (the UI kit's). */
       var toggle = UI.toggle;
-      /** A tick box as a small bordered tile: name, a line on what it is, and a note (cost, or not offered). */
-      function tick(id, text, about, checked) {
-        var tile = el('label', 'd-flex gap-2 border rounded px-2 py-1 h-100');
-        tile.htmlFor = id;
-        tile.style.cursor = 'pointer';
-        var cb = el('input', 'form-check-input mt-1 flex-shrink-0');
-        cb.type = 'checkbox'; cb.id = id; cb.checked = checked;
-        var words = el('div');
-        var name = el('div', 'fw-semibold', text);
-        var note = el('span', 'text-muted small fw-normal ms-1');
-        name.appendChild(note);
-        words.append(name, el('div', 'text-muted small', about || ''));
-        tile.append(cb, words);
-        return { row: tile, cb: cb, note: note };
-      }
-      /** One setting: its name on the left (like the API Keys card), its controls on the right. */
-      function row(tbody, name) {
-        var tr = el('tr');
-        tr.appendChild(el('td', 'text-nowrap fw-semibold pt-2', name));
-        var td = el('td', 'w-100 pt-2');
-        tr.appendChild(td);
-        tbody.appendChild(tr);
-        return td;
-      }
       /** Cost row: credits per match for the ticked extra markets, and the most one Refresh Odds can cost now. */
       /**
        * Cost: the credits Live Odds spends on a followed game: each bet window fetches Home / Draw / Away if
@@ -158,17 +134,17 @@
         if (!costCell) return;
         var has = offered[book] || [];
         // Extra Markets Off: the bet windows fetch the match result only (as the server does)
-        var ticked = opts.scope === 'off' ? [] : rows.filter(function (x) { return x.cb.checked && has.indexOf(x.key) >= 0; });
+        var ticked = opts.scope === 'off' ? [] : rows.filter(function (x) { return x.box.checked && has.indexOf(x.key) >= 0; });
         // in-play, Alternate Goals also asks for the main goal line (bookmakers often drop the other lines): 1 more
         var mainLine = ticked.some(function (x) { return x.key === 'alternate_totals'; }) ? 1 : 0;
-        var perWindow = (result.cb.checked ? 1 : 0) + ticked.length + mainLine;
+        var perWindow = (result.box.checked ? 1 : 0) + ticked.length + mainLine;
         var pl = function (x) { return UI.plural(x, 'credit'); };
         var windows = (window.BET_WINDOWS || ['HT', '60', '80']).length;   // (the app's default)
         // the in-play cost (per bet window, per match) is in the Live Data card's footer; here only Refresh Odds
         costCell.replaceChildren();
         // always, at the top: what Refresh Odds (Football page) costs per match before kick-off: 1 per ticked extra
         // market (Home / Draw / Away is 2 per competition, for all its matches in one go)
-        var extras = opts.scope === 'off' ? 0 : rows.filter(function (x) { return x.cb.checked && has.indexOf(x.key) >= 0; }).length;
+        var extras = opts.scope === 'off' ? 0 : rows.filter(function (x) { return x.box.checked && has.indexOf(x.key) >= 0; }).length;
         var pre = el('table', 'table table-sm table-borderless mb-1 w-auto'), pb = el('tbody');
         function preRow(label, sum, credits) {
           var tr = el('tr'), left = el('td', 'ps-0', label);
@@ -176,17 +152,17 @@
           tr.append(left, el('td', 'text-end fw-semibold text-nowrap ps-4 align-top', pl(credits)));
           pb.appendChild(tr);
         }
-        preRow('Refresh Odds, per match', 'Extra markets' + (result.cb.checked ? ' (Match Result is 2 per competition)' : '') +
+        preRow('Refresh Odds, per match', 'Extra markets' + (result.box.checked ? ' (Match Result is 2 per competition)' : '') +
           (opts.scope === 'favs' ? ' · Favourite Teams only' : ''), extras);
         pre.appendChild(pb);
         costCell.prepend(pre);
         preMatchCredits = extras;   // Refresh Odds before kick-off: in the Live Data footer
         preMatchScope = opts.scope;
         preMatchFavGames = favMatches.length;   // favourite teams' upcoming matches: each gets the extra markets
-        preMatchBasic = result.cb.checked;   // the match result (and main goals line): 2 credits per competition
+        preMatchBasic = result.box.checked;   // the match result (and main goals line): 2 credits per competition
         // the same total next to Live Odds (Live Data card), while it's on
         oddsPerWindow = perWindow;
-        oddsSplit = [result.cb.checked ? 1 : 0, ticked.length, mainLine];
+        oddsSplit = [result.box.checked ? 1 : 0, ticked.length, mainLine];
         liveUsage();
         $('liveOddsNote').textContent = !oddsOn()
           ? 'No in-play odds while the bookmaker is off · 0 credits'   // like the other notes: what it does · its cost
@@ -201,8 +177,8 @@
 
       function save() {
         cost();
-        opts.markets = rows.filter(function (x) { return x.cb.checked; }).map(function (x) { return x.key; });
-        opts.matchResult = result.cb.checked;
+        opts.markets = rows.filter(function (x) { return x.box.checked; }).map(function (x) { return x.key; });
+        opts.matchResult = result.box.checked;
         cost();
         F.saveRefreshOptions(opts).catch(function (e) { notify('Couldn\'t save: ' + e.message, 'danger'); });
       }
@@ -213,49 +189,34 @@
           : 'No odds are fetched and no Odds API credits spent. Odds already saved still show.';
         // the bookmaker off: nothing below can be picked
         document.querySelectorAll('input[name="extraScope"]').forEach(function (i) { i.disabled = !oddsOn(); });
-        result.cb.disabled = true;   // always on
-        result.row.classList.toggle('opacity-50', !oddsOn());
+        result.box.disabled = true;   // always on
+        result.label.classList.toggle('opacity-50', !oddsOn());
         var live = window.LIVE_ODDS !== false;
         result.note.textContent = matchMarketsNote();   // 2 per competition: "· 10 credits" for 5
         var has = offered[book] || [], name = F.bookmakerName(book);
         rows.forEach(function (x) {
           var ok = has.indexOf(x.key) >= 0;
-          x.cb.disabled = !oddsOn() || opts.scope === 'off' || !ok;
-          x.row.classList.toggle('opacity-50', !oddsOn() || opts.scope === 'off' || !ok);
+          x.box.disabled = !oddsOn() || opts.scope === 'off' || !ok;
+          x.label.classList.toggle('opacity-50', !oddsOn() || opts.scope === 'off' || !ok);
           // just the rate: 1 credit a match (the Live Data card has the totals)
           x.note.textContent = ok ? '· 1 credit' : '· not at ' + name;
         });
       }
 
-      var table = el('table', 'table table-sm align-top mb-0'), tb = el('tbody');
-      table.appendChild(tb);
-
+      // the template's pieces: Rows (as Card Inputs' own), the toggles, Chips and Tick Tiles
       // Competitions: which of the configured ones to include (Refresh Matches, Refresh Odds and the Football page
-      // go by these); pick any
-      var compCell = row(tb, 'Competitions');
-      var compGroup = el('div', 'd-flex flex-wrap gap-1');
+      // go by these); pick any. Saved on the server, so not remembered in the browser too.
+      var compGroup = compList.length ? UI.multiToggle('comp', compList.map(function (c) {
+        return [c.key, F.title(c.name), c.teams ? c.teams + ' teams' : null];   // "Premier League 20 teams"
+      }), compList.filter(function (c) { return c.on; }).map(function (c) { return c.key; }), function (on) {
+        var off = compList.filter(function (k) { return on.indexOf(k.key) < 0; }).map(function (k) { return k.key; });
+        F.sendJson('/api/settings/competitions?off=' + encodeURIComponent(off.join(','))).then(loadRefresh)
+          .catch(function (e) { notify(e.message, 'danger'); });
+      }, { remember: false }) : el('span', 'text-muted small', 'Restart the app to pick competitions.');
       compGroup.id = 'competitions';
-      compList.forEach(function (c) {
-        var input = el('input', 'btn-check');
-        input.type = 'checkbox'; input.id = 'comp-' + c.key; input.checked = c.on;
-        input.addEventListener('change', function () {
-          var off = compList.filter(function (k) { return !$('comp-' + k.key).checked; }).map(function (k) { return k.key; });
-          F.sendJson('/api/settings/competitions?off=' + encodeURIComponent(off.join(','))).then(loadRefresh)
-            .catch(function (e) { notify(e.message, 'danger'); });
-        });
-        var label = el('label', 'btn btn-sm btn-outline-theme', F.title(c.name));
-        // and how many teams it has: "Premier League 20 teams"
-        if (c.teams) label.appendChild(el('span', 'small opacity-75 ms-1', c.teams + ' teams'));
-        label.htmlFor = input.id;
-        compGroup.append(input, label);
-      });
-      if (!compList.length) compGroup.appendChild(el('span', 'text-muted small', 'Restart the app to pick competitions.'));
-      compCell.appendChild(compGroup);
-      compCell.appendChild(el('div', 'text-muted small mt-1', 'The competitions Refresh Matches and Refresh Odds fetch.'));
 
-      var bookCell = row(tb, 'Bookmaker');
       // Off: no odds are fetched at all (no Odds API credits); the bookmaker picked before is kept for when it's back
-      bookCell.appendChild(toggle('bookmaker',
+      var bookToggle = UI.toggle('bookmaker',
         Object.keys(offered).map(function (k) { return [k, F.bookmakerName(k)]; }).concat([['off', 'Off']]),
         oddsOn() ? book : 'off',
         function (v) {
@@ -266,70 +227,54 @@
             F.sendJson('/api/settings/odds?on=' + oddsOn()).catch(function (e) { notify(e.message, 'danger'); });
           }
           update(); liveLocks();
-        }));
+        });
       var bookNote = el('div', 'text-muted small mt-1');
-      bookCell.appendChild(bookNote);
 
-      // Extra Markets: which matches get them (its own row), then every tick box together
-      var extraCell = row(tb, 'Extra Markets');
+      // Extra Markets: which matches get them
       if (opts.scope === 'all') opts.scope = 'favs';   // (from before: every match) now On
-      extraCell.appendChild(toggle('extraScope', [['favs', 'On'], ['off', 'Off']],
-        opts.scope, function (v) { opts.scope = v; update(); save(); dimFavs(); }));
-      extraCell.appendChild(el('div', 'text-muted small mt-1', 'Fetches the markets below for your favourite teams, and at each bet window in games you follow live.'));
+      var extraToggle = UI.toggle('extraScope', [['favs', 'On'], ['off', 'Off']],
+        opts.scope, function (v) { opts.scope = v; update(); save(); dimFavs(); });
 
-      // Favourite Teams (under Extra Markets, which they decide; dimmed while it's Off): a chip each (× removes it), + Add / Edit opens the
-      // same Favourites pop-up as the Football page, and how many upcoming matches they play
-      var favCell = row(tb, 'Favourite Teams');
+      // Favourite Teams (decided by Extra Markets; dimmed while it's Off): a chip each (× removes it), and the link to
+      // the same Favourites pop-up as the Football page, with how many upcoming matches they play
       var chips = el('div', 'd-flex flex-wrap align-items-center gap-1');
       favs.forEach(function (t) {
-        var chip = el('span', 'badge rounded-pill text-bg-light border d-inline-flex align-items-center gap-1 fw-normal fav-chip');
-        chip.appendChild(F.logo(t.crest ? [t] : [], t.name, 14));
-        chip.appendChild(el('span', null, t.shortName || t.name));
-        var x = el('button', 'btn-close ms-1');
-        x.type = 'button'; x.style.fontSize = '.5rem'; x.setAttribute('aria-label', 'Remove ' + t.name);
-        x.onclick = function () {
+        chips.appendChild(UI.chip(t.shortName || t.name, function () {
           var keep = favs.filter(function (f) { return f !== t; });
           F.sendJson('/api/football/favourites', { teams: keep }, 'PUT').then(loadRefresh)
             .catch(function (e) { notify('Couldn\'t save favourites: ' + e.message, 'danger'); });
-        };
-        chip.appendChild(x);
-        chips.appendChild(chip);
+        }, F.logo(t.crest ? [t] : [], t.name, 14)));
       });
       if (!favs.length) chips.appendChild(el('span', 'text-muted small', 'No favourites yet.'));
-      // the button on the note's line, under the chips (not at the end of the chips, where it wraps about)
-      var addFav = el('button', 'btn btn-link btn-sm p-0 align-baseline link-secondary small', favs.length ? 'Edit favourites' : '+ Add favourites');
-      addFav.type = 'button'; addFav.id = 'editFavourites';
-      addFav.onclick = function () { Favourites.openModal(function () { loadRefresh(); }); };
-      favCell.appendChild(chips);
+      var addFav = UI.link(favs.length ? 'Edit favourites' : '+ Add favourites', '#',
+        { onClick: function () { Favourites.openModal(function () { loadRefresh(); }); } });
+      addFav.id = 'editFavourites';
       var favNote = el('div', 'text-muted small mt-1', favMatches.length + ' upcoming match' +
         (favMatches.length === 1 ? '' : 'es') + ' in the next 30 days · ');
       favNote.appendChild(addFav);
-      favCell.appendChild(favNote);
 
-      function dimFavs() { favCell.parentNode.style.opacity = opts.scope === 'off' ? '.5' : ''; }
-      dimFavs();
-
-
-      var marketsCell = row(tb, 'Markets');
-      var grid = el('div', 'row row-cols-1 row-cols-md-2 g-2');
-      marketsCell.appendChild(grid);
-      // first, the match result: fetched for every match, whatever Extra Markets says
-      // always ticked (greyed): the match odds everything else builds on; Bookmaker Off is the way to fetch nothing
-      var result = tick('matchResult', 'Match Result',
-        'Who wins, and the main over/under 2.5 goals line, for every match', true);
-      result.note.textContent = matchMarketsNote();
-      result.cb.disabled = true;
-      result.row.style.cursor = 'default';
-      var col1 = el('div', 'col'); col1.appendChild(result.row); grid.appendChild(col1);
+      // Markets: tick tiles, two to a row. First the match result: always ticked (greyed), fetched for every match
+      // whatever Extra Markets says (Bookmaker Off is the way to fetch nothing); then each extra market
       var all = [];
       Object.keys(offered).forEach(function (k) { offered[k].forEach(function (m) { if (all.indexOf(m) < 0) all.push(m); }); });
-      var rows = F.sortMarkets(all).map(function (key) {
-        var x = tick('market-' + key, F.EXTRA_MARKET_NAMES[key] || key, F.EXTRA_MARKET_INFO[key], (opts.markets || []).indexOf(key) >= 0);
-        x.key = key;
-        x.cb.addEventListener('change', save);
-        var col = el('div', 'col'); col.appendChild(x.row); grid.appendChild(col);
-        return x;
-      });
+      var keys = F.sortMarkets(all);
+      var markets = UI.tiles('market', [['matchResult', 'Match Result', null, 'Who wins, and the main over/under 2.5 goals line, for every match']]
+        .concat(keys.map(function (key) { return [key, F.EXTRA_MARKET_NAMES[key] || key, null, F.EXTRA_MARKET_INFO[key]]; })),
+        ['matchResult'].concat(opts.markets || []), function () { save(); }, { columns: 2, disabled: ['matchResult'] });
+      var result = markets.item('matchResult');
+      result.label.style.cursor = 'default';
+      result.note.textContent = matchMarketsNote();
+      var rows = keys.map(function (key) { var x = markets.item(key); x.key = key; return x; });
+
+      var table = UI.rows([
+        ['Competitions', [compGroup, el('div', 'text-muted small mt-1', 'The competitions Refresh Matches and Refresh Odds fetch.')]],
+        ['Bookmaker', [bookToggle, bookNote]],
+        ['Extra Markets', [extraToggle, el('div', 'text-muted small mt-1', 'Fetches the markets below for your favourite teams, and at each bet window in games you follow live.')]],
+        ['Favourite Teams', [chips, favNote]],
+        ['Markets', markets]]);
+      var favRow = chips.parentNode.parentNode;   // (its row: Rows puts the chips in its cell)
+      function dimFavs() { favRow.style.opacity = opts.scope === 'off' ? '.5' : ''; }
+      dimFavs();
 
       costCell = el('div');   // not shown: the costs are in the Live Data card's footer (Predicted API usage)
       box.replaceChildren(table);

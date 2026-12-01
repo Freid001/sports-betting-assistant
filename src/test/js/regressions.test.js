@@ -242,14 +242,18 @@ test('Settings: Home / Draw / Away is always ticked and greyed (no "0 credits" f
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.doesNotMatch(js, /Match result off: no odds for the game/);
   assert.doesNotMatch(js, /!preMatchBasic \? '0 credits'/);
-  assert.match(js, /'Who wins, and the main over\/under 2\.5 goals line, for every match', true\);\s*result\.note\.textContent = matchMarketsNote\(\);\s*result\.cb\.disabled = true;/);
-  assert.doesNotMatch(js, /result\.cb\.disabled = !oddsOn\(\)/);
+  // the template's Tick Tiles: Match Result always picked and greyed (disabled)
+  assert.match(js, /\['matchResult'\]\.concat\(opts\.markets \|\| \[\]\)/);
+  assert.match(js, /disabled: \['matchResult'\]/);
+  assert.match(js, /result\.box\.disabled = true;/);
+  assert.doesNotMatch(js, /result\.box\.disabled = !oddsOn\(\)/);
 });
 
 test('Settings: a Favourite Teams row under Extra Markets, dimmed while it is Off (chips with ×, Edit opens the Favourites pop-up)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8');
-  assert.ok(js.indexOf("row(tb, 'Favourite Teams')") >= 0 && js.indexOf("row(tb, 'Favourite Teams')") > js.indexOf("row(tb, 'Extra Markets')"));
+  assert.ok(js.indexOf("['Favourite Teams', [chips, favNote]]") > js.indexOf("['Extra Markets', ["));   // (the template's Rows)
+  assert.match(js, /UI\.chip\(t\.shortName \|\| t\.name, function/);   // the template's Chip, with its ×
   assert.match(js, /opts\.scope === 'off' \? '\.5' : ''/);
   assert.match(js, /Favourites\.openModal\(function/);   // the kit's pop-up, made when it's opened
   assert.doesNotMatch(html, /id="favModal"/);
@@ -258,13 +262,13 @@ test('Settings: a Favourite Teams row under Extra Markets, dimmed while it is Of
 test('Settings: Edit favourites sits on the note line under the chips, not at the end of the chips', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.match(js, /favNote\.appendChild\(addFav\)/);
-  assert.match(js, /btn btn-link btn-sm p-0 align-baseline link-secondary/);   // grey, like the note, not blue
+  assert.match(js, /var addFav = UI\.link\(/);   // the template's Link: grey, like the note, not blue
   assert.doesNotMatch(js, /chips\.appendChild\(addFav\)/);
 });
 
 test('Settings: a Competitions row (pick any) first, above Bookmaker, saved as the ones off', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  const at = function (n) { return js.indexOf("row(tb, '" + n + "')"); };
+  const at = function (n) { return js.indexOf("['" + n + "', ["); };   // (the template's Rows, in order)
   assert.ok(at('Competitions') < at('Bookmaker') && at('Bookmaker') < at('Extra Markets') && at('Extra Markets') < at('Favourite Teams'));
   assert.match(js, /\/api\/settings\/competitions\?off=/);
   assert.match(js, /\/api\/odds\/cache\/tournaments\/all/);
@@ -284,7 +288,7 @@ test('Settings: each extra market tile just says "· 1 credit"', () => {
 
 test('Settings: the Home / Draw / Away tile is called Match Result (and the bet windows say "1 match result")', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /tick\('matchResult', 'Match Result',/);
+  assert.match(js, /\[\['matchResult', 'Match Result', null,/);
 });
 
 test('Settings: the Match Result tile says the total for the competitions on ("· 10 credits" for 5)', () => {
@@ -353,7 +357,7 @@ test('Settings: no separate Per match rows: the match total is in brackets on Pe
 
 test('Settings: each competition button says how many teams it has ("Premier League 20 teams")', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
-  assert.match(js, /if \(c\.teams\) label\.appendChild\(el\('span', 'small opacity-75 ms-1', c\.teams \+ ' teams'\)\)/);
+  assert.match(js, /c\.teams \? c\.teams \+ ' teams' : null\]/);   // the toggle's note after each label
 });
 
 test('Settings: the API usage rows read cost first ("12 credits per match result refresh"); boxes titled "... Usage"', () => {
