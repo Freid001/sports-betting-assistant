@@ -306,6 +306,48 @@ class LiveServiceTest {
     }
 
     @Test
+    void followingAGameSavesItsLineUpsFromTheKeepersCallAtNoExtraCostAndSavedOnesNeedNoCall() {
+        FakeApi api = new FakeApi();
+        var games = new io.github.freid001.sportsbettingassistant.football.Games(store);
+        String GOAL = io.github.freid001.sportsbettingassistant.football.Games.GOAL;
+        long game = games.link(GOAL, "g1", "PL", Instant.now().minus(Duration.ofMinutes(10)).toString(), 1L, 2L).orElseThrow();
+        api.answers.put("/fixtures/g1/lineups", Json.parse("{\"data\":{\"home\":{\"startingLineups\":["
+                + "{\"lineupPlayer\":\"Matz Sels\",\"playerPosition\":\"Goalkeepers\"}]},"
+                + "\"away\":{\"startingLineups\":[{\"lineupPlayer\":\"R. Sanchez\",\"playerPosition\":\"Goalkeepers\"}]}}}"));
+
+        LiveService live = service(api, 20);
+        live.refreshOfficial("g1", Set.of(), false);   // a followed game's first refresh: the keepers' call
+        assertThat(api.callsTo("/lineups")).isEqualTo(1);
+        assertThat(live.lineups(game)).as("the same call's line-ups, saved").containsEntry("announced", true);
+        assertThat(api.callsTo("/lineups")).as("reading them: no call").isEqualTo(1);
+
+        LiveService again = service(api, 20);          // (as after a restart: the keepers not known yet)
+        again.refreshOfficial("g1", Set.of(), false);
+        assertThat(api.callsTo("/lineups")).as("saved: the keepers come from them, no call").isEqualTo(1);
+    }
+
+    @Test
+    void highlightsAreOnlyLookedForWhenAskedOneFoundIsKept() {
+        FakeApi api = new FakeApi();
+        Instant ko = Instant.now().minus(Duration.ofDays(2));
+        api.answers.put("/fixtures/date/" + LocalDate.ofInstant(ko, ZoneOffset.UTC), data(finishedSpurs("g1", ko)));
+        api.answers.put("/fixtures/g1/statistics", statsWithHalves());
+        odds("e1", ko, "Tottenham Hotspur", "Ipswich Town");
+        LiveService live = service(api, 20);
+        live.replay("e1", false, false);
+        int before = api.calls.size();
+
+        assertThat(live.highlights("g1", false)).doesNotContainKey("url");
+        assertThat(api.calls).as("reading: no call").hasSize(before);
+
+        api.answers.put("/videos/match/g1", Json.parse("{\"data\":[{\"url\":\"https://www.youtube.com/embed/abc\",\"title\":\"Highlights\"}]}"));
+        assertThat(live.highlights("g1", true)).containsEntry("url", "https://www.youtube.com/embed/abc");
+        assertThat(api.callsTo("/videos/match/g1")).as("asked: 1 call").isEqualTo(1);
+        assertThat(live.highlights("g1", false)).as("kept").containsEntry("url", "https://www.youtube.com/embed/abc");
+        assertThat(api.callsTo("/videos/match/g1")).isEqualTo(1);
+    }
+
+    @Test
     void theKeepersComeFromTheLineUps() {
         var gk = MatchTimeline.keepersOf(Json.parse("{\"data\":{\"home\":{\"startingLineups\":["
                 + "{\"lineupPlayer\":\"Jair\",\"playerPosition\":\"Defenders\"},"

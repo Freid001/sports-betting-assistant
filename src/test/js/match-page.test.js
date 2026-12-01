@@ -517,3 +517,18 @@ test('Players › Fetch Line-ups: asks first (GOAL API usage, 1 call), then fetc
   await settle(); await settle();
   assert.equal(w.calls.filter(c => c.method === 'POST' && /lineups/.test(c.url)).length, 1, 'one fetch');
 });
+
+test('opening a match page asks no API for anything: every call is the user\'s (no POST, no fetch of line-ups or highlights)', async () => {
+  const w = withLineups({ announced: false, from: new Date(Date.now() - HOUR).toISOString(), calls: 1 });
+  await settle(); await settle(); await settle();
+  assert.deepEqual(w.calls.filter(c => c.method && c.method !== 'GET').map(c => c.method + ' ' + c.url), [], 'only reads of what\'s saved');
+});
+
+test('empty spots say how to get their data: the teams not saved: run Refresh Matches; TV & Radio: follow the game', async () => {
+  const w = withLineups({ announced: false });
+  await settle(); await settle();
+  for (const id of ['topScorers', 'topFoulers', 'topDefenders', 'discipline', 'predScore']) {
+    assert.match($(w, id).textContent, /run Refresh Matches on the Football page/, id);
+  }
+  assert.match($(w, 'bbc').textContent, /followed \(▶/);
+});
