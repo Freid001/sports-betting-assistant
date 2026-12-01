@@ -480,7 +480,7 @@
   }
 
   /**
-   * The player pop-up (the kit's Detailed pop-up, UI.details): his picture (or his initials), his name, his team, his
+   * The player pop-up (the kit's Profile pop-up, UI.profile): his picture (or his initials), his name, his team, his
    * position, shirt, age, games and rating; then, once the game's under way, This Match and Season tabs, else just his
    * season so far from GOAL API's squad list, in boxes (only what it filled in): Appearances, Attacking, Passing,
    * Defending, Discipline and, for keepers, Goalkeeping. Opened from another pop-up (Show all), that one comes back
@@ -560,7 +560,7 @@
     var facts = [['Position', p.position], ['Shirt', st.number ? '#' + st.number : null], ['Age', st.age || null],
                  ['Games', n('matchPlayed')], ['Rating', st.rating || null]]
       .filter(function (f) { return f[1] !== null && f[1] !== undefined && f[1] !== ''; });
-    return UI.details({ title: p.name, image: url, initials: initials, subtitle: shortTeam(team), badges: badges, facts: facts,
+    return UI.profile({ title: p.name, image: url, initials: initials, subtitle: shortTeam(team), badges: badges, facts: facts,
       tabs: thisMatch ? [['This Match', thisMatch], ['Season', season]] : null, body: thisMatch ? null : season });
   }
 
