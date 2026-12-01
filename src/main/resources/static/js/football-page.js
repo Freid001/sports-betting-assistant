@@ -149,15 +149,16 @@
       ftScore(Live.score(listedFx), 'GOAL API hasn\'t marked this game finished: the last score it gave');
     }
     else status.appendChild(F.statusBadge(clock || 'Pre-Match'));   // same colours as live ones; not started yet: Pre-Match
-    // Watching (followed live: ticked, or waiting for match day) or Watched (followed, now finished): before the status
+    // Watching (followed live: ticked, or waiting for match day) or Watched (followed, now finished): after the teams
+    var watchTag = null;
     var finishedNow = !!(m.result || clock === 'FT' || (listedFx && Live.finished(listedFx)));
     var watching = !finishedNow && (Live.isTracked(liveState, listedFx) || Live.followingFor(liveState, m));
     var watched = finishedNow && listedFx && (Live.isTracked(liveState, listedFx) || listedFx.saved === true || listedFx.saved === 'true');
     if (watching || watched) {
-      var tag = el('span', 'badge rounded-pill fw-normal me-1 watch-badge following-live', watching ? 'Watching' : 'Watched');
+      var tag = el('span', 'badge rounded-pill fw-normal ms-2 watch-badge following-live', watching ? 'Watching' : 'Watched');
       tag.title = watching ? 'Following live: refreshed during the game (■ on its match page to stop)'
                            : 'Followed live: its saved points (30\', HT, 60\'...) are on its match page';
-      status.prepend(tag);
+      watchTag = tag;   // after the teams (the Status column has no room beside the score)
     }
     // finished: no Home / Draw / Away prices (the markets are closed)
     var over = !!m.result || clock === 'FT' || (listedFx && Live.finished(listedFx));
@@ -168,6 +169,7 @@
     line.appendChild(el('span', 'text-muted fw-normal mx-1', 'v'));
     line.appendChild(F.logo(teams, m.away_team, 20, m.away_team_id));
     line.appendChild(el('span', null, m.away_team));
+    if (watchTag) line.appendChild(watchTag);
     var chances = (ph && pd && pa) ? F.fairChances([ph, pd, pa]).chances : [null, null, null];
     var odds = [ph, pd, pa].map(function (p, i) { return over ? '' : F.oddsBadge(p, chances[i]); });
     return { fav: isFav(m), time: start.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), comp: m.comp || '',
