@@ -425,6 +425,7 @@ test('the cards are the kit\'s: left Prediction and Bets, right Highlights (hidd
   const made = id => w.document.getElementById(id).closest('.card').getAttribute('data-ui');
   assert.equal(made('bestBets'), 'Card Table', 'Bets: the template, not a Card with tables put in it');
   assert.equal(made('topScorers'), 'Card Table', 'Top Players too');
+  assert.equal(made('form'), 'Card Table', 'Team Profile too (tables and comparisons)');
   // each footer: the page's note on the left, the source on the right
   const foot = id => w.document.getElementById(id).closest('.card').querySelector('.card-footer').textContent;
   assert.equal(foot('bestBets'), 'Test: Fetch Live OddsSource: the-odds-api.com');

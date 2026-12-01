@@ -66,8 +66,10 @@
   liveCard.querySelector('#liveNote').after(talkNote);
 
   // Team Profile: form & league position, head to head, goals and discipline, one per tab
-  var profileCard = card({ title: 'Team Profile', source: GOAL, tabs: [['form', 'Form', loading()], ['h2h', 'H2H', loading()],
-    ['stats', 'Goals', loading()], ['discipline', 'Discipline', loading()]] }, {});
+  // (a Card Table: every tab a table, or the kit's comparison; match-page.js and match-stats.js put them in)
+  var profileCard = card({ title: 'Team Profile', source: GOAL, search: false, tabs: [['Form', { id: 'form', body: UI.loading() }],
+    ['H2H', { id: 'h2h', body: UI.loading() }], ['Goals', { id: 'stats', body: UI.loading() }],
+    ['Discipline', { id: 'discipline', body: UI.loading() }]] }, {}, Cards.table);
   profileCard.querySelector('[data-bs-target="#h2h"]').title = 'Head to Head';
 
   // Top Players: the top 10 of both teams, one table per tab (a Card Table: match-page.js puts each tab's table in)
