@@ -222,3 +222,24 @@ test('a scorer whose own club season (the squad) says otherwise: the squad\'s go
   assert.equal(connolly.goals, 1, 'his own season: as his pop-up says');
   assert.equal(ballard.goals, 15, 'no club season of his own: the scorer table\'s');
 });
+
+test('a scorer table GOAL API last updated over 60 days ago is last season\'s: its goals aren\'t used (Dom Ballard\'s for Leyton Orient after he\'d left)', async () => {
+  const old = new Date(Date.now() - 200 * 24 * 3600000).toISOString(), fresh = new Date(Date.now() - 2 * 24 * 3600000).toISOString();
+  const run = async (updatedAt) => {
+    const { w } = page({
+      '/api/football/data/teams/1/matches': { matches: homeGames(6) },
+      '/api/football/data/teams/2/matches': { matches: awayGames(6) },
+      '/api/football/data/competitions/PL/standings': table([
+        { position: 1, points: 28, playedGames: 12, goalDifference: 15, team: { id: 1 } },
+        { position: 18, points: 9, playedGames: 12, goalDifference: -10, team: { id: 2 } }]),
+      '/api/football/data/competitions/PL/scorers': { competition: { name: 'Premier League' }, updatedAt, scorers: [
+        { player: { id: 34, name: 'D. Ballard' }, team: { id: 1 }, goals: 15, assists: 4 }] },
+      '/api/football/data/matches/77/head2head': { aggregates: { numberOfMatches: 0, totalGoals: 0 }, matches: [] }
+    }, event('epl', 'Premier League', 77), SPURS, IPSWICH);
+    await settle(); await settle();
+    return w.TopScorers.home.scorers.map(p => p.name);
+  };
+  assert.deepEqual(await run(old), [], 'last season\'s table: not used');
+  assert.deepEqual(await run(fresh), ['D. Ballard'], 'this season\'s: used');
+  assert.deepEqual(await run(undefined), ['D. Ballard'], 'not said: used');
+});

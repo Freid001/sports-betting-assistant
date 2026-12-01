@@ -75,7 +75,11 @@ public class FootballTables {
     /** Saves a /competitions/{code}/scorers answer (replaces that competition's list). */
     public void saveScorers(String code, String apiJson) {
         Map<String, Object> body = Json.parse(apiJson);
+        Instant updated = when(Json.text(body.get("updatedAt")));
         store.transaction(() -> {
+            if (updated != null) {
+                store.markRefreshed("scorers-updated/" + code, updated);   // when GOAL API last updated the table
+            }
             saveCompetition(code, Json.map(body.get("competition")));
             store.update("DELETE FROM scorers WHERE competition = ?", code);
             for (Map<String, Object> s : Json.maps(body.get("scorers"))) {
@@ -176,11 +180,30 @@ public class FootballTables {
         });
     }
 
-    /** Player lookups (see addToSquad); v2: another team's numbers are no longer kept as his club season. */
-    private static final String LOOKUP = "player-lookup-v2/";
+    /**
+     * Player lookups (see addToSquad); v2: another team's numbers are no longer kept as his club season; v3: a name
+     * matched by its initial alone at another club is no one (migration 10 cleared the ones looked up before).
+     */
+    private static final String LOOKUP = "player-lookup-v3/";
 
     private static String lookupName(long teamId, String name) {
         return LOOKUP + teamId + "/" + plainName(name);
+    }
+
+    /** A time as GOAL API gives it ("2026-11-30T09:12:00Z", or "2026-11-30 09:12:00": UTC), or null. */
+    static Instant when(String v) {
+        if (v == null || v.isBlank()) {
+            return null;
+        }
+        try {
+            return Instant.parse(v);
+        } catch (RuntimeException e) {
+            try {
+                return java.time.LocalDateTime.parse(v.trim().replace(' ', 'T')).toInstant(java.time.ZoneOffset.UTC);
+            } catch (RuntimeException e2) {
+                return null;
+            }
+        }
     }
 
     /** A name to compare: no accents, lower case, single spaces ("Pedro João" and "Pedro Joao" match). */
@@ -530,6 +553,9 @@ public class FootballTables {
         comp.put("name", competitionName(code));
         out.put("competition", comp);
         out.put("scorers", list);
+        // when GOAL API last updated it (null: not said): a table from before this season is last season's (the page
+        // then goes by the squads' own seasons)
+        out.put("updatedAt", store.refreshedAt("scorers-updated/" + code).map(Instant::toString).orElse(null));
         return Optional.of(Json.write(out));
     }
 

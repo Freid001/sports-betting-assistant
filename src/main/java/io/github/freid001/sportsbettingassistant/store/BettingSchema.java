@@ -455,6 +455,18 @@ public class BettingSchema implements AppSchema {
                     side TEXT NOT NULL, role TEXT NOT NULL, name TEXT NOT NULL, number TEXT, position TEXT,
                     PRIMARY KEY (game_id, seq));
                 CREATE TABLE game_lineup_reads (game_id INTEGER PRIMARY KEY REFERENCES games (id), checked_at TEXT NOT NULL);
+                """,
+            // 10: players looked up by name before v3 could be someone else with the same initial at another club (the
+            // scorer table's D. Ballard of Leyton Orient taken for Daniel Ballard of Northern Ireland): forgotten, so
+            // the next Refresh Matches looks them up again (FootballTables' player-lookup-v3)
+            () -> """
+                UPDATE players SET position = NULL, age = NULL, image = NULL
+                    WHERE id IN (SELECT player_id FROM team_players WHERE looked_up = 1);
+                DELETE FROM player_sources WHERE source = 'goal'
+                    AND player_id IN (SELECT player_id FROM team_players WHERE looked_up = 1);
+                DELETE FROM player_season_stats WHERE EXISTS (SELECT 1 FROM team_players t WHERE t.looked_up = 1
+                    AND t.player_id = player_season_stats.player_id AND t.team_id = player_season_stats.team_id);
+                DELETE FROM team_players WHERE looked_up = 1;
                 """);
 
     private final List<AppSchema.Migration> migrations;

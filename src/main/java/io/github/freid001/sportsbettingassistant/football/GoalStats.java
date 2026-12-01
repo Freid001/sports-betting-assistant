@@ -199,7 +199,16 @@ public class GoalStats {
     /** Top scorers (1 call). GOAL API names each scorer's team, so it's matched to the competition's teams by name. */
     public void saveScorers(String code) {
         List<Map<String, Object>> scorers = new ArrayList<>();
-        for (Map<String, Object> s : data(get("/leagues/" + league(code) + "/top-scorers", Map.of()))) {
+        Map<String, Object> body = get("/leagues/" + league(code) + "/top-scorers", Map.of());
+        // when GOAL API last updated the table (it has no season of its own: an old one is last season's)
+        // (metadata.lastUpdated; else the latest of its rows' updatedAt)
+        String updated = Json.text(Json.map(body.get("metadata")).get("lastUpdated"));
+        boolean fromRows = updated == null;
+        for (Map<String, Object> s : data(body)) {
+            String rowUpdated = Json.text(s.get("updatedAt"));
+            if (fromRows && rowUpdated != null && (updated == null || rowUpdated.compareTo(updated) > 0)) {
+                updated = rowUpdated;
+            }
             Long playerId = whole(s.get("playerKey"));
             String name = Json.text(s.get("playerName"));
             if (playerId == null || name == null) {
@@ -222,7 +231,11 @@ public class GoalStats {
             row.put("penalties", whole(s.get("penaltyGoals")));
             scorers.add(row);
         }
-        tables.saveScorers(code, Json.write(Map.of("competition", competition(code), "scorers", scorers)));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("competition", competition(code));
+        out.put("scorers", scorers);
+        out.put("updatedAt", updated);
+        tables.saveScorers(code, Json.write(out));
     }
 
     /**
@@ -311,9 +324,16 @@ public class GoalStats {
         }
         Map<String, Object> player = null;
         Long id = best == null ? null : whole(best.get("apiId"));
+        String bestTeam = best == null ? "" : FootballTables.plainName(Json.text(Json.map(best.get("team")).get("name")));
+        boolean bestAtClub = !club.isEmpty() && !bestTeam.isEmpty() && (bestTeam.contains(club) || club.contains(bestTeam));
+        if (id != null && !bestAtClub && !want.equals(FootballTables.plainName(Json.text(best.get("name"))))) {
+            // only his initial matches, and at another club: not him (the scorer table's "D. Ballard" of Leyton Orient,
+            // Dom, isn't Daniel Ballard of Northern Ireland), so nobody
+            id = null;
+        }
         if (id != null) {
-            String team = FootballTables.plainName(Json.text(Json.map(best.get("team")).get("name")));
-            boolean atClub = !club.isEmpty() && !team.isEmpty() && (team.contains(club) || club.contains(team));
+            String team = bestTeam;
+            boolean atClub = bestAtClub;
             player = new LinkedHashMap<>();
             player.put("id", id);
             player.put("name", name);   // the scorer list's spelling, so the page matches him

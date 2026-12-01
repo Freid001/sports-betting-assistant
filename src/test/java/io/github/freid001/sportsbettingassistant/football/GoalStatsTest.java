@@ -226,6 +226,21 @@ class GoalStatsTest {
     }
 
     @Test
+    void aScorerTableKeepsWhenGoalApiLastUpdatedItAnOldOneIsLastSeasons() {
+        plTeams();
+        api.answer(PL + "/top-scorers", 200, "{\"metadata\":{\"lastUpdated\":\"2026-05-04T18:00:00Z\"},\"data\":[{\"playerKey\":\"7\","
+                + "\"playerName\":\"Bryan Mbeumo\",\"teamName\":\"Manchester Utd\",\"goals\":\"9\"}]}");
+        goal.saveScorers("PL");
+        assertThat(tables.scorersJson("PL").orElseThrow()).contains("\"updatedAt\":\"2026-05-04T18:00:00Z\"");
+        // no metadata: its rows' latest, in GOAL API's other way of writing a time
+        api.answer(PL + "/top-scorers", 200, "{\"data\":[{\"playerKey\":\"7\",\"playerName\":\"Bryan Mbeumo\",\"teamName\":\"Manchester Utd\","
+                + "\"goals\":\"9\",\"updatedAt\":\"2026-11-30 09:12:00\"},{\"playerKey\":\"8\",\"playerName\":\"Someone\",\"goals\":\"3\","
+                + "\"updatedAt\":\"2026-11-02 10:00:00\"}]}");
+        goal.saveScorers("PL");
+        assertThat(tables.scorersJson("PL").orElseThrow()).contains("\"updatedAt\":\"2026-11-30T09:12:00Z\"");
+    }
+
+    @Test
     void squadsNeedTheTeamsGoalApiId() {
         plTeams();
         api.answer("/teams/g3086/players", 200, "{\"data\":[{\"apiId\":\"3975994970\",\"name\":\"Mark Flekken\",\"type\":\"Goalkeepers\"},"
@@ -278,5 +293,28 @@ class GoalStatsTest {
         assertThat(GoalStats.sameName("z. tripic", "a. tripic")).isFalse();
         assertThat(GoalStats.sameName("cole palmer", "colin palmer")).isFalse();
         assertThat(FootballTables.plainName("Z. Tripić")).isEqualTo("z. tripic");
+    }
+
+    @Test
+    void aMissingScorerKnownOnlyByHisInitialIsntTakenForSomeoneElseAtAnotherClub() {
+        // the League One scorer table's "D. Ballard" of Leyton Orient (Dom Ballard, since moved on): the search finds
+        // Daniel Ballard, filed under Northern Ireland: not him, so nobody (no defender, no Northern Ireland, no age)
+        tables.saveScorers("PL", "{\"scorers\":[{\"player\":{\"id\":34,\"name\":\"D. Ballard\"},\"team\":{\"id\":9},\"goals\":15},"
+                + "{\"player\":{\"id\":35,\"name\":\"Morgan Rogers\"},\"team\":{\"id\":58},\"goals\":5}]}");
+        api.answer("/players/search", 200, "{\"data\":[{\"apiId\":\"71915\",\"name\":\"Daniel Ballard\",\"type\":\"Defenders\","
+                + "\"age\":\"27\",\"team\":{\"name\":\"Northern Ireland\"}}]}");
+        assertThat(goal.findPlayer(9, "Leyton Orient", "D. Ballard")).isFalse();
+        assertThat(store.query("SELECT COUNT(*) FROM team_players WHERE team_id = 9", rs -> rs.getInt(1))).containsExactly(0);
+        assertThat(store.query("SELECT COUNT(*) FROM player_sources WHERE source = 'goal' AND source_id = '71915'", rs -> rs.getInt(1)))
+                .containsExactly(0);
+
+        // his whole name, filed under his country: him (who he is, not his country's numbers)
+        api.answer("/players/search", 200, "{\"data\":[{\"apiId\":\"900\",\"name\":\"Morgan Rogers\",\"type\":\"Midfielders\","
+                + "\"team\":{\"name\":\"England\"}}]}");
+        assertThat(goal.findPlayer(58, "Aston Villa", "Morgan Rogers")).isTrue();
+        // his initial, at his own club: him too
+        api.answer("/players/search", 200, "{\"data\":[{\"apiId\":\"901\",\"name\":\"Daniel Ballard\",\"type\":\"Defenders\","
+                + "\"team\":{\"name\":\"Leyton Orient\"}}]}");
+        assertThat(goal.findPlayer(9, "Leyton Orient", "D. Ballard")).isTrue();
     }
 }

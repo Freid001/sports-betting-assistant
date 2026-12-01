@@ -103,6 +103,11 @@ window.MatchStats = (function () {
    * A team's top 5 scorers: goals and assists added up across the given competitions (this competition and
    * the team's league). One saved scorer table per competition, no API calls.
    */
+  /** A scorer table GOAL API last updated over 60 days ago (last season's; it has no season of its own). */
+  function oldTable(updatedAt) {
+    var t = updatedAt ? new Date(updatedAt).getTime() : NaN;
+    return !isNaN(t) && Date.now() - t > 60 * 24 * 3600000;
+  }
   function keyPlayers(box, team, comps, side) {
     box.appendChild(el('div', 'section-label', team.shortName || team.name));
     var list = el('div', 'text-muted', 'Loading…'); box.appendChild(list);
@@ -127,6 +132,10 @@ window.MatchStats = (function () {
     })).then(function (n) { return n.reduce(function (a, b) { return a + b; }, 0); });
     Promise.all(comps.map(function (c) {
       return getJson('/api/football/data/competitions/' + c.code + '/scorers').then(function (d) {
+        // GOAL API's scorer table has no season of its own: one it last updated over 60 days ago is last season's
+        // (e.g. League One's still had Dom Ballard's goals for Leyton Orient after he'd left): not used, so the goals
+        // are each player's own this season (the squad's)
+        if (oldTable(d.updatedAt)) return [];
         return (d.scorers || []).filter(function (s) { return s.team && s.team.id === team.id; });
       }).catch(function () { return []; });
     }).concat([squad, played])).then(function (lists) {
@@ -152,9 +161,9 @@ window.MatchStats = (function () {
         if (have) {
           if (!players[have].games) players[have].games = sp.games;   // his own games, rather than the team's
           players[have].stats = sp.stats;
-          // his own club season (the squad's: not filed under another team) wins over the scorer tables', which GOAL
-          // API sometimes gives under the wrong name (e.g. another player's 8 goals): so the table, his pop-up and the
-          // goalscorer odds agree. What the scorer tables said is kept (scorerGoals) to show it differed.
+          // his own club season (the squad's: not filed under another team) wins over the scorer tables', which can
+          // be behind or last season's (Aaron Connolly: 8 goals there were his 2025-26): so the table, his pop-up and
+          // the goalscorer odds agree. What the scorer tables said is kept (scorerGoals) to show it differed.
           var club = !(sp.stats && sp.stats.filedUnder) && sp.goals != null;
           if (club && (sp.goals !== players[have].goals || (sp.assists || 0) !== players[have].assists)) {
             players[have].scorerGoals = players[have].goals;
