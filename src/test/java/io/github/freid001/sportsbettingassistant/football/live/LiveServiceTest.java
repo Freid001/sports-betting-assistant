@@ -443,6 +443,24 @@ class LiveServiceTest {
     }
 
     @Test
+    void atKickOffAGameStillSavedAsNotStartedIsRefreshedThenAtMostEachMinute() {
+        FakeApi api = new FakeApi();
+        LiveService live = service(api, 20);
+        Instant ko = Instant.parse("2026-12-01T20:00:00Z");
+        Map<String, Object> waiting = new LinkedHashMap<>(Map.of("id", "g1", "kickoff", ko.toString(), "live", false, "status", "SCHEDULED"));
+        List<Map<String, Object>> on = List.of(waiting);
+
+        live.lastRefresh = ko.minusSeconds(30);                                             // the last refresh: before kick-off
+        assertThat(live.kickOffDue(on, ko.minusSeconds(10))).as("not kicked off yet").isFalse();
+        assertThat(live.kickOffDue(on, ko.plusSeconds(5))).as("kick-off: at once, not at the next refresh").isTrue();
+        live.lastRefresh = ko.plusSeconds(5);                                               // refreshed: GOAL API still says not started
+        assertThat(live.kickOffDue(on, ko.plusSeconds(40))).as("not every tick").isFalse();
+        assertThat(live.kickOffDue(on, ko.plusSeconds(66))).as("a minute later: again").isTrue();
+        waiting.put("live", true);
+        assertThat(live.kickOffDue(on, ko.plusSeconds(200))).as("live: back to the Data Refresh").isFalse();
+    }
+
+    @Test
     void liveGameGetsScoresAndStatsThenWaitsForTheNextRefresh() throws InterruptedException {
         FakeApi api = new FakeApi();
         Instant kickoff = Instant.now().minus(Duration.ofMinutes(20));

@@ -53,6 +53,7 @@ public class LiveService {
     private static final Duration LIST_TTL = Duration.ofHours(3);
     /** A ticked game is watched from just before kick-off until it finishes (or 3 hours after kick-off at most). */
     private static final Duration BEFORE = Duration.ofMinutes(2), AFTER = Duration.ofHours(3);
+    static final Duration KICK_OFF_RETRY = Duration.ofMinutes(1);   // kicked off, GOAL API not saying so yet: re-checked this often
     /** Timeline order of snapshots. */
     static final List<String> PERIODS = List.of("30", "HT", "60", "80", "FT");
     /** How long games with snapshots are kept (other games: 1 day after kick-off). */
@@ -104,7 +105,8 @@ public class LiveService {
     private final Set<Long> following = new LinkedHashSet<>();
     /** Competition and day already looked up for followed games (so a game GOAL API doesn't list costs 1 call a day). */
     private final Set<String> lookedUp = new LinkedHashSet<>();
-    private Instant lastRefresh, lastList;
+    private Instant lastList;
+    Instant lastRefresh;   // package-private: the kick-off refresh test sets it
     private ApplicationEventPublisher events;   // tells others (the live odds) when a timeline point is saved
 
     /** A timeline point saved while it's happening (10, 25, HT, 60, 80): the moment to fetch that point's odds. */
@@ -674,7 +676,8 @@ public class LiveService {
             return;
         }
         commentaryDue(on, now);
-        if (lastRefresh != null && lastRefresh.plus(Duration.ofMinutes(refreshMinutes())).isAfter(now)) {
+        if (lastRefresh != null && lastRefresh.plus(Duration.ofMinutes(refreshMinutes())).isAfter(now)
+                && !kickOffDue(on, now)) {
             return;
         }
         long left = api.remaining();
@@ -786,6 +789,22 @@ public class LiveService {
             events.publishEvent(new PointSaved(id, point, Json.text(f.get("kickoff")), Json.text(f.get("home")), Json.text(f.get("away")),
                     Json.text(f.get("homeScore")) + "-" + Json.text(f.get("awayScore"))));
         }
+    }
+
+    /**
+     * A refresh at kick-off, not at the next Data Refresh: a ticked game whose kick-off time has passed but that's still
+     * saved as not started is refreshed at once, then each minute until GOAL API marks it live (it's often a minute or
+     * so late): 1 call for its competition each time.
+     */
+    boolean kickOffDue(List<Map<String, Object>> on, Instant now) {
+        for (Map<String, Object> f : on) {
+            Instant ko = GoalData.instant(f.get("kickoff"));
+            boolean waiting = ko != null && !now.isBefore(ko) && !Json.yes(f.get("live")) && !GoalData.isFinished(f);
+            if (waiting && (lastRefresh == null || lastRefresh.isBefore(ko) || !lastRefresh.plus(KICK_OFF_RETRY).isAfter(now))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Ticked games that are about to start or being played (and not finished with final stats). */
