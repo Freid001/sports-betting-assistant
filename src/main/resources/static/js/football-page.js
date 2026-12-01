@@ -33,7 +33,7 @@
   // ★ Favourites only, and which matches to list (Pre-Match / Live / Post-Match): remembered in this browser
   var favToggle = UI.multiToggle('footballFavs', [['fav', '★ Favourites']], [], function () { render(); });
   // Watching, in the same group: only the games followed live (Watching, and Watched ones with Post-Match on)
-  var phaseToggle = UI.multiToggle('footballPhases', [['pre', 'Pre-Match'], ['live', 'Live'], ['post', 'Post-Match'], ['watch', 'Watching']],
+  var phaseToggle = UI.multiToggle('footballPhases', [['pre', 'Pre-Match'], ['live', 'Live'], ['watch', 'Watching'], ['post', 'Post-Match']],
     oldPhases() || ['pre', 'live'], function () { render(); });
   var pageButtons = UI.inline([guideBtn, favBtn, refreshStatsBtn, refreshOddsBtn]);
   pageButtons.classList.add('ms-auto');   // right, on the same line as the competitions drop-down
@@ -167,13 +167,11 @@
       ftScore(Live.score(listedFx), 'GOAL API hasn\'t marked this game finished: the last score it gave');
     }
     else status.appendChild(F.statusBadge(clock || 'Pre-Match'));   // same colours as live ones; not started yet: Pre-Match
-    // Watching (followed live: ticked, or waiting for match day) or Watched (followed, now finished): after the teams
-    var watchTag = null, watch = watchState(m);
-    if (watch) {
-      var watching = watch === 'watching';
-      var tag = el('span', 'badge rounded-pill fw-normal ms-2 watch-badge following-live', watching ? 'Watching' : 'Watched');
-      tag.title = watching ? 'Following live: refreshed during the game (■ on its match page to stop)'
-                           : 'Followed live: its saved points (30\', HT, 60\'...) are on its match page';
+    // Watching: a game followed live while it's being played (not before kick-off, not after): after the teams
+    var watchTag = null;
+    if (watchState(m) === 'watching' && new Date(m.commence_time) <= new Date()) {
+      var tag = el('span', 'badge rounded-pill fw-normal ms-2 watch-badge following-live', 'Watching');
+      tag.title = 'Following live: refreshed during the game (■ on its match page to stop)';
       watchTag = tag;   // after the teams (the Status column has no room beside the score)
     }
     // finished: no Home / Draw / Away prices (the markets are closed)
