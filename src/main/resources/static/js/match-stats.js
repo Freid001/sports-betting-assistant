@@ -9,7 +9,9 @@ window.MatchStats = (function () {
                      uefa_european_championship: 'EC' };
   var FORM_GAMES = 8;   // tiles in the Form row
 
-  var getJson = F.getJson;
+  // the saved tables, squads and games (they don't change while the page is open): each asked for once, shared by
+  // every card that needs it
+  var getJson = App.getOnce;
 
   /** One finished match from a team's point of view. */
   function view(m, teamId) {

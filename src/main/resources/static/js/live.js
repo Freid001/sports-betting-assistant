@@ -39,7 +39,15 @@ window.Live = (function () {
     return isNaN(seen) || now - seen < 20 * 60000;
   }
 
-  function getState() { return F.getJson('/api/football/live'); }
+  /** The live state (ticked games, scores, calls left: no API calls). Asked for twice within 2 seconds (cards drawn
+   *  together as the page opens): the one answer. */
+  var lastState = null, lastStateAt = 0;
+  function getState() {
+    if (lastState && Date.now() - lastStateAt < 2000) return lastState;
+    lastStateAt = Date.now();
+    lastState = F.getJson('/api/football/live').catch(function (e) { lastState = null; throw e; });
+    return lastState;
+  }
 
   // ---- a GOAL API game for an Odds API match: the server links both to one game (eventId on each listed game) ----
   function findFor(state, ev) {

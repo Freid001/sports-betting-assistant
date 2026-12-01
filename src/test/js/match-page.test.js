@@ -532,3 +532,11 @@ test('empty spots say how to get their data: the teams not saved: run Refresh Ma
   }
   assert.match($(w, 'bbc').textContent, /followed \(▶/);
 });
+
+test('a match page asks the server for each thing once (the cards share the tables, squads and games)', async () => {
+  const w = withLineups({ announced: false });
+  await settle(); await settle(); await settle();
+  const gets = w.calls.filter(c => !c.method || c.method === 'GET').map(c => c.url);
+  const twice = gets.filter((u, i) => gets.indexOf(u) !== i);
+  assert.deepEqual([...new Set(twice)], [], 'asked for more than once');
+});

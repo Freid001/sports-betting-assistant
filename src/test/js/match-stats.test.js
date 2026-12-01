@@ -196,7 +196,8 @@ test('loadViews gives home games at home and away games away, or any venue when 
   assert.ok(v.awayVenue.every(x => !x.home));
 
   routes['/api/football/data/teams/2/matches'] = { matches: awayGames(2) };
-  const few = await w.MatchStats.loadViews(SPURS, IPSWICH);
+  const again = load(['football-data.js', 'match-stats.js'], { routes });   // (a new page: the saved games are asked for once a page)
+  const few = await again.MatchStats.loadViews(SPURS, IPSWICH);
   assert.equal(few.anyVenue, true);
 });
 
