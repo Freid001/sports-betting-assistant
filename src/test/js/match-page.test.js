@@ -314,6 +314,33 @@ test('Live card: ■ during the game stops its refresh bar at once and the LIVE 
   assert.ok(btn('button[data-follow="on"]'), '▶ to follow again');
 });
 
+test('Live card: a new commentary read re-reads the stats and timeline at once, so the tabs move together', async () => {
+  const kickoff = new Date(Date.now() - 1 * HOUR).toISOString();
+  const fixture = { id: 'g1', gameId: '191', eventId: null, home: 'Coventry', away: 'Ipswich', tournament: 'england_league1',
+    kickoff, status: 'LIVE', live: true, elapsed: '50', minute: '50', period: 'SECOND_HALF', homeScore: '0', awayScore: '0',
+    updatedAt: new Date().toISOString() };
+  let readAt = '2026-12-01T20:00:00Z';
+  const routes = {
+    '/api/football/live': { usage: {}, refreshMinutes: 2, lastRefresh: new Date().toISOString(), tracked: ['g1'], fixtures: [fixture] },
+    '/api/football/live/match/g1': { fixture, tracked: true, refreshMinutes: 2, events: [], snapshots: [],
+      stats: { updatedAt: kickoff, final: false, rows: [{ label: 'Shots', home: '4', away: '1' }], homePlayers: [], awayPlayers: [] } },
+    '/api/football/live/match/g1/commentary': () => ({ lines: [], updatedAt: readAt, everySeconds: 120 })
+  };
+  const w = withHistory(16, false, routes);
+  await settle(); await settle(); await settle();
+  const matchReads = () => w.calls.filter(c => /\/live\/match\/g1$/.test(c.url)).length;
+  const before = matchReads();
+  await w.Commentary.start(w.document.getElementById('commentary'), w.document.getElementById('commentaryNote'),
+    () => 'g1', () => true, w.MatchPage.commentaryOpts);
+  await settle();
+  assert.equal(matchReads(), before, 'the same commentary read: no extra stats read');
+  readAt = '2026-12-01T20:02:00Z';   // the server's next refresh (commentary and stats together)
+  await w.Commentary.start(w.document.getElementById('commentary'), w.document.getElementById('commentaryNote'),
+    () => 'g1', () => true, w.MatchPage.commentaryOpts);
+  await settle(); await settle();
+  assert.equal(matchReads(), before + 1, 'a new commentary read: the stats and timeline re-read at once');
+});
+
 test('Live card: the BBC tab has the radio (or TV) button while the game is live and BBC has it; says so when not', async () => {
   const kickoff = new Date(Date.now() - 1 * HOUR).toISOString();
   const fixture = { id: 'g1', gameId: '191', eventId: null, home: 'Milton Keynes Dons', away: 'Notts County', tournament: 'england_league1',

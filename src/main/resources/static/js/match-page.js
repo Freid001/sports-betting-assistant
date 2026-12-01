@@ -281,6 +281,7 @@
   }
   /** The Commentary card: GOAL API's running commentary (read by the server every minute), one line a moment. */
   var commentaryOpts = {};   // the Commentary card's (crests, faces, player links): the player pop-up draws his lines with them
+  var commentarySeenAt = null;   // the server's last commentary read, as last seen here
   function startCommentary() {
     var names = [ev.home_team, ev.away_team], ids = [ev.home_team_id, ev.away_team_id];
     var squadOf = function (side) { var ts = window.TopScorers || {}; return ((ts[side] || {}).squad) || []; };
@@ -294,6 +295,10 @@
         upTo: function () { return liveView && !liveView.live ? Commentary.cutoff(String(liveView.period)) : null; },
         paused: halfTime,
         onRead: function (c, live) {   // its refresh bar: until the server's next read of the commentary (none at half time)
+          // the server read the commentary and the stats together: a new read here re-reads the stats and timeline too,
+          // at once, so the tabs move together (not up to 30 seconds apart)
+          if (c.updatedAt && commentarySeenAt && c.updatedAt !== commentarySeenAt) showLive();
+          commentarySeenAt = c.updatedAt || commentarySeenAt;
           setBar('commentary', ['commentary'], c.updatedAt ? new Date(c.updatedAt).getTime() : 0, (c.everySeconds || 60) * 1000, live && !!c.updatedAt && !c.off && !halfTime());
         },
         team: function (side) { var i = side === 'home' ? 0 : 1; return shortNames[i] || shortTeam(names[i]); },

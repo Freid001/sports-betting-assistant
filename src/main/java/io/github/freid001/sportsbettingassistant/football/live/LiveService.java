@@ -745,6 +745,17 @@ public class LiveService {
                 log.warn("GOAL API stats for {} failed: {}", id, e.getMessage());
             }
         }
+        // 3) The commentary in the same refresh as the stats, so the Timeline and Stats tabs are from the same moment:
+        // a game whose commentary was read at another time (followed part way, a kick-off check) is read now, and
+        // from then on both come together (same interval: no extra calls once they're in step)
+        for (Map<String, Object> f0 : on) {
+            String id = String.valueOf(f0.get("id"));
+            Map<String, Object> f = fixtures.getOrDefault(id, f0);
+            if (!now.equals(lastCommentary.get(id)) && !GoalData.isHalfTime(f)) {
+                lastCommentary.remove(id);
+            }
+        }
+        commentaryDue(on, now);
         lastRefresh = now;
         save();
     }

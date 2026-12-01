@@ -519,6 +519,29 @@ class LiveServiceTest {
     }
 
     @Test
+    void aStatsRefreshReadsTheCommentaryTooSoTheTimelineAndStatsAreFromTheSameMoment() throws InterruptedException {
+        FakeApi api = new FakeApi();
+        Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofMinutes(20)), "LIVE", true);
+        api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
+        api.answers.put("/fixtures/date/" + f.get("matchDate"), data(f));
+        api.answers.put("/fixtures/g1/statistics", statsBody());
+        api.answers.put("/fixtures/g1/commentary", Json.parse("{\"data\":[]}"));
+        LiveService live = service(api, 20);
+        live.loadFixtures(true);
+        live.track(List.of("g1"));
+        waitFor(() -> api.callsTo("/statistics") == 1 && api.callsTo("/commentary") == 1);
+        assertThat(api.callsTo("/commentary")).as("the first refresh: both together").isEqualTo(1);
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> on = (List<Map<String, Object>>) live.state().get("fixtures");
+        live.commentaryDue(on, Instant.now().plusSeconds(61));           // out of step: commentary read on its own
+        live.lastRefresh = Instant.now().minus(Duration.ofMinutes(30));  // the stats are due
+        live.tick();
+        assertThat(api.callsTo("/statistics")).isEqualTo(2);
+        assertThat(api.callsTo("/commentary")).as("read again with the stats: back in step").isEqualTo(3);
+    }
+
+    @Test
     void aLiveGamesCommentaryIsReadEveryMinuteForTheCommentaryCard() throws InterruptedException {
         FakeApi api = new FakeApi();
         Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofMinutes(20)), "LIVE", true);
