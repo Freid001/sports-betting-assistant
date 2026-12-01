@@ -509,6 +509,20 @@ test('match card: 10 minutes past kick-off and still not started says it may be 
   assert.doesNotMatch(c.box.textContent, /Loading/);
 });
 
+test('match card: a game abandoned part way says so (not loading), keeps its stats, and its badge says ABANDONED', async () => {
+  const off = fx('g1', { kickoff: new Date(Date.now() - 70 * 60000).toISOString(), status: 'ABANDONED', live: false,
+    elapsed: '63', homeScore: '1', awayScore: '0' });
+  const c = card({ '/api/football/live/match/g1': { fixture: off, tracked: true, refreshMinutes: 2,
+    stats: { updatedAt: NOW, rows: [{ label: 'Shots', home: '5', away: '2' }] }, snapshots: [{ period: '30', homeScore: '1', awayScore: '0', rows: [{ label: 'Shots', home: '3', away: '1' }] }] } },
+    state({ tracked: ['g1'], fixtures: [off] }));
+  await c.run();
+  assert.match(c.box.textContent, /Abandoned at 63' \(1–0\): no more refreshes/);
+  assert.doesNotMatch(c.box.textContent, /Loading|late kick-off/);
+  assert.match(c.w.Live.badge(off).textContent, /ABANDONED1–0/);
+  const sus = Object.assign({}, off, { status: 'SUSPENDED' });
+  assert.equal(c.w.Live.offWord(sus), 'Suspended');
+});
+
 test('Timeline: in-possession lines are left out (older games saved them)', () => {
   const w = load(['football-data.js', 'live.js']);
   const ev = { home_team: 'Ipswich', away_team: 'Aston Villa' };

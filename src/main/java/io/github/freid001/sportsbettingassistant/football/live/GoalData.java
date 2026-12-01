@@ -44,9 +44,21 @@ final class GoalData {
         return st.contains("HALF_TIME") || st.contains("HALFTIME") || min.equalsIgnoreCase("HT") || min.equalsIgnoreCase("Half Time");
     }
 
+    /** Not being played: cancelled, postponed or abandoned (for good), or suspended / interrupted (may restart). */
     static boolean isOff(Map<String, Object> f) {
+        return isStopped(f) || isPaused(f);
+    }
+
+    /** Called off for good: cancelled, postponed or abandoned. Nothing more to refresh. */
+    static boolean isStopped(Map<String, Object> f) {
         String st = String.valueOf(f.get("status")).toUpperCase();
-        return st.contains("CANCEL") || st.contains("POSTPON") || st.contains("ABANDON") || st.contains("SUSPEND");
+        return st.contains("CANCEL") || st.contains("POSTPON") || st.contains("ABANDON");
+    }
+
+    /** Stopped part way but may restart (fog, floodlights, a medical emergency): suspended or interrupted. */
+    static boolean isPaused(Map<String, Object> f) {
+        String st = String.valueOf(f.get("status")).toUpperCase();
+        return st.contains("SUSPEND") || st.contains("INTERRUPT");
     }
 
     /** The fixtures in a GOAL API answer ({"data": [...]}). */
@@ -122,7 +134,8 @@ final class GoalData {
         String status = String.valueOf(f.get("matchStatus")).toUpperCase(java.util.Locale.ROOT);
         String period = String.valueOf(f.get("matchPeriod")).toUpperCase(java.util.Locale.ROOT);
         if (status.startsWith("FINISH") || status.startsWith("FT") || status.contains("CANCEL") || status.contains("POSTPON")
-                || status.contains("ABANDON") || status.equals("SCHEDULED") || status.equals("NOT_STARTED")) {
+                || status.contains("ABANDON") || status.contains("SUSPEND") || status.contains("INTERRUPT")
+                || status.equals("SCHEDULED") || status.equals("NOT_STARTED")) {
             return false;
         }
         return status.contains("LIVE") || status.contains("PLAY") || status.contains("HALF")

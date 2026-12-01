@@ -107,6 +107,8 @@ window.Live = (function () {
       wrap.appendChild(F.statusBadge(minute(fx) === 'HT' ? 'HT' : 'LIVE ' + minute(fx)) || el('span', 'badge rounded-pill status-badge status-live', 'LIVE ' + minute(fx)));
     } else if (finished(fx)) {
       wrap.appendChild(F.statusBadge('FT'));
+    } else if (offWord(fx)) {
+      wrap.appendChild(el('span', 'badge rounded-pill status-badge text-bg-secondary', offWord(fx).toUpperCase()));
     } else {
       return null;
     }
@@ -466,7 +468,7 @@ window.Live = (function () {
     // Followed after kick-off (▶ pressed during the game): until the first refresh the saved game can still say "not
     // started", so the card shows LIVE as loading (not the pre-match cards) and the page's re-reads fill it in
     var ko = new Date(f.kickoff || ev.commence_time).getTime();
-    if (!live && m.tracked && !status(f) && ko < Date.now() - 60000 && ko > Date.now() - 3 * 3600000) {
+    if (!live && m.tracked && !status(f) && !isOff(f) && ko < Date.now() - 60000 && ko > Date.now() - 3 * 3600000) {
       live = { period: windowFor(f), point: pointFor(f), live: true, loading: true, label: 'LIVE', minute: null, rows: [],
         late: ko < Date.now() - 10 * 60000 };   // 10 minutes on and still not started: a late kick-off?
     }
@@ -474,6 +476,14 @@ window.Live = (function () {
     var bar = timeline(snaps, f, pick, live, first.live ? 'LIVE' : first.period);
     if (!status(f) && m.tracked) bar.appendChild(followButton(box, footLeft, ev, false));   // not started: can still stop
     putTimeline(box, bar);
+    // stopped part way (or called off): said above the stats, which stay as they were when it stopped
+    var off = offWord(f);
+    if (off) {
+      var at = parseInt(f.elapsed, 10), sc = score(f);
+      box.appendChild(el('div', 'alert alert-secondary py-2 small mb-2', off + (at > 0 ? ' at ' + at + '\'' : '') + (sc ? ' (' + sc + ')' : '') +
+        (off === 'Suspended' || off === 'Interrupted' ? ': still checked at each Data Refresh in case it restarts.'
+          : off === 'Abandoned' ? ': no more refreshes. How it\'s settled (replayed, result stands) is up to the competition.' : '.')));
+    }
     box.appendChild(view);
     pick(first);
   }
@@ -487,7 +497,12 @@ window.Live = (function () {
     var now = minute(fx) === 'HT' ? 45.5 : parseInt(fx.elapsed, 10);
     return isNaN(now) || now < POINT_MINUTE[p];
   }
-  function isOff(fx) { return /CANCEL|POSTPON|ABANDON|SUSPEND/i.test(String(fx.status || '')); }
+  function isOff(fx) { return /CANCEL|POSTPON|ABANDON|SUSPEND|INTERRUPT/i.test(String(fx.status || '')); }
+  /** Abandoned / Suspended / Postponed / Cancelled / Interrupted, or null. */
+  function offWord(fx) {
+    var m = /CANCEL|POSTPON|ABANDON|SUSPEND|INTERRUPT/i.exec(String((fx && fx.status) || ''));
+    return m ? { CANCEL: 'Cancelled', POSTPON: 'Postponed', ABANDON: 'Abandoned', SUSPEND: 'Suspended', INTERRUPT: 'Interrupted' }[m[0].toUpperCase()] : null;
+  }
   /**
    * Buttons for the points in the match. Saved ones can be clicked; points still to come are greyed out until
    * they're saved; points that were missed (and can't be fetched afterwards) are hidden. live: the latest stats of a
@@ -819,7 +834,7 @@ window.Live = (function () {
   function onReplayed(fn) { replayed.push(fn); }
 
   return { onReplayed: onReplayed, getState: getState, findFor: findFor, isTracked: isTracked, monitoring: monitoring, isLive: isLive,
-           finished: finished, followingFor: followingFor, badge: badge, status: status, setTimelineHost: setTimelineHost, setHosts: setHosts, setTeamNames: setTeamNames, score: score, cardCounts: cardCounts, renderCard: renderCard,
+           finished: finished, offWord: offWord, followingFor: followingFor, badge: badge, status: status, setTimelineHost: setTimelineHost, setHosts: setHosts, setTeamNames: setTeamNames, score: score, cardCounts: cardCounts, renderCard: renderCard,
            checklist: checklist, eventsUpTo: eventsUpTo, timelineBox: timelineBox, windowFor: windowFor, pointFor: pointFor, setup: setup, momentum: momentum, since: since,
            momentumLabel: momentumLabel, updatedText: updatedText, agoText: agoText, POST_MATCH_CALLS: POST_MATCH_CALLS, confirmCalls: confirmCalls };
 })();

@@ -712,7 +712,7 @@ public class LiveService {
         for (Map<String, Object> f0 : on) {
             String id = String.valueOf(f0.get("id"));
             Map<String, Object> f = fixtures.getOrDefault(id, f0);
-            boolean live = Json.yes(f.get("live"));
+            boolean live = Json.yes(f.get("live")) && !GoalData.isOff(f);   // suspended: only the scores call, to see it restart
             boolean finishedNeedsFinal = GoalData.isFinished(f) && !(stats.get(id) != null && Json.yes(stats.get(id).get("final")));
             if (!live && !finishedNeedsFinal) {
                 continue;
@@ -824,8 +824,8 @@ public class LiveService {
             if (ko == null || now.isBefore(ko.minus(BEFORE)) || now.isAfter(ko.plus(AFTER))) {
                 continue;
             }
-            if (GoalData.isOff(f)) {
-                continue;
+            if (GoalData.isStopped(f)) {
+                continue;   // cancelled, postponed or abandoned: no more calls. Suspended stays on: it may restart.
             }
             Map<String, Object> s = stats.get(id);
             if (GoalData.isFinished(f) && s != null && Json.yes(s.get("final"))) {

@@ -465,6 +465,38 @@ class LiveServiceTest {
     }
 
     @Test
+    void aGameAbandonedPartWayStopsItsCallsButASuspendedOneIsStillWatchedForTheRestart() throws InterruptedException {
+        FakeApi api = new FakeApi();
+        Instant ko = Instant.now().minus(Duration.ofMinutes(60));
+        Map<String, Object> f = fixture("g1", ko, "LIVE", true);
+        api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
+        api.answers.put("/fixtures/g1/statistics", statsBody());
+        Map<String, Object> suspended = new LinkedHashMap<>(f);
+        suspended.put("matchStatus", "SUSPENDED");
+        api.answers.put("/fixtures/date/" + f.get("matchDate"), data(suspended));
+        LiveService live = service(api, 20);
+        live.loadFixtures(true);
+
+        live.track(List.of("g1"));
+        waitFor(() -> api.callsTo("/fixtures/date/") == 1 && live.state().get("lastRefresh") != null);
+        assertThat(api.callsTo("/statistics")).as("suspended: no stats call").isZero();
+        live.lastRefresh = Instant.now().minus(Duration.ofMinutes(30));                // the next Data Refresh
+        live.tick();
+        assertThat(api.callsTo("/fixtures/date/")).as("suspended: still watched, it may restart").isEqualTo(2);
+
+        Map<String, Object> abandoned = new LinkedHashMap<>(f);
+        abandoned.put("matchStatus", "ABANDONED");
+        abandoned.put("matchLive", "0");
+        api.answers.put("/fixtures/date/" + f.get("matchDate"), data(abandoned));
+        live.lastRefresh = Instant.now().minus(Duration.ofMinutes(30));
+        live.tick();                                                                   // reads it's abandoned
+        int calls = api.calls.size();
+        live.lastRefresh = Instant.now().minus(Duration.ofMinutes(30));
+        live.tick();
+        assertThat(api.calls).as("abandoned: no more calls").hasSize(calls);
+    }
+
+    @Test
     void liveGameGetsScoresAndStatsThenWaitsForTheNextRefresh() throws InterruptedException {
         FakeApi api = new FakeApi();
         Instant kickoff = Instant.now().minus(Duration.ofMinutes(20));
