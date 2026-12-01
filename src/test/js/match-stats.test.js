@@ -64,7 +64,7 @@ test('league match: form, one league row, goals profile from home/away games, ke
   assert.deepEqual(plain(rows), [['Kane', '9', '2'], ['Son', '4', '0'], ['Delap', '6', '0']]);
   assert.deepEqual(plain($('keyPlayers').querySelectorAll('thead th').map(th => th.textContent)), ['', 'Goals', 'Assists', '', 'Goals', 'Assists']);
   assert.equal($('keyPlayers').querySelectorAll('[data-bs-toggle]').length, 0);
-  assert.match($('h2h').textContent, /4 previous meetings, 10 goals \(2\.5 per game\)/);
+  assert.match($('h2h').textContent, /4 previous meetings.*10 goals \(2\.5 per game\)/);
   assert.match($('valueCheck').textContent, /Match Result/);
   // GOAL API's scorer lists have no games played: the team's games from the league table (12) stand in
   const ts = w.TopScorers;
@@ -108,12 +108,12 @@ test('cup match with few home/away games: any-venue note, a cup row, and individ
   assert.match($('form').textContent, /n\/a|–/);   // Ipswich: no CL table row
   // Goals and assists are added up across the cup and the league
   assert.deepEqual(plain($('keyPlayers').querySelectorAll('tbody tr')[0].children.map(c => c.textContent)), ['Kane', '12', '2']);
-  assert.equal($('h2h').querySelectorAll('tr').length, 2);
+  assert.equal($('h2h').querySelectorAll('tbody tr').length, 2, 'the template\'s Table, no heading row shown');
   assert.match($('h2h').textContent, /3–1/);
   // the winner in bold, like Goals and Discipline; a draw: neither
-  const rowOf = (score) => $('h2h').querySelectorAll('tr').find(r => r.textContent.includes(score));
+  const rowOf = (score) => $('h2h').querySelectorAll('tbody tr').find(r => r.textContent.includes(score));
   assert.equal(rowOf('3–1').querySelectorAll('.fw-bold').length, 1, 'the 3–1 winner');
-  assert.equal(rowOf('3–1').querySelector('.fw-bold').className.includes('text-end'), true, 'the home side won');
+  assert.equal(rowOf('3–1').querySelector('.fw-bold').textContent, rowOf('3–1').children[1].textContent, 'the home side won');
   assert.equal(rowOf('0–0').querySelectorAll('.fw-bold').length, 0, 'a draw: neither');
 });
 
@@ -163,24 +163,24 @@ test('head to head: fixture not found, not saved, or no meetings; and no scorers
   };
   const noFixture = page(base, event('epl', 'Premier League'), SPURS, IPSWICH);   // the odds not matched to a game
   await settle();
-  assert.equal(noFixture.$('h2h').textContent, 'No head-to-head data found.');
+  assert.equal(noFixture.$('h2h').textContent, 'No head-to-head data found');
   assert.match(noFixture.$('keyPlayers').textContent, /No players in the scorer tables yet/);
   assert.match(noFixture.$('form').textContent, /n\/a/);
 
   const notSaved = page(Object.assign({ '/api/football/data/matches/6/head2head': { status: 404, body: {} } }, base),
     event('epl', 'Premier League', 6), SPURS, IPSWICH);
   await settle();
-  assert.equal(notSaved.$('h2h').textContent, 'Refresh Matches');
+  assert.match(notSaved.$('h2h').textContent, /Refresh Matches/);
 
   const none = page(Object.assign({
     '/api/football/data/matches/5/head2head': { aggregates: { numberOfMatches: 0 } } }, base),
     event('epl', 'Premier League', 5), SPURS, IPSWICH);
   await settle();
-  assert.equal(none.$('h2h').textContent, 'No previous meetings found.');
+  assert.equal(none.$('h2h').textContent, 'No previous meetings found');
 
   const otherComp = page(base, event('some_other_cup', 'Some Other Cup'), SPURS, IPSWICH);   // not one of our competitions
   await settle();
-  assert.equal(otherComp.$('h2h').textContent, 'No head-to-head data found.');
+  assert.equal(otherComp.$('h2h').textContent, 'No head-to-head data found');
 });
 
 test('loadViews gives home games at home and away games away, or any venue when there are too few', async () => {

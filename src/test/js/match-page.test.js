@@ -28,15 +28,15 @@ function page(ev, fetchedAt) {
     } });
 }
 
-test('no odds: before Refresh Odds it says how to get them; after, when none came, just "No odds found."', async () => {
+test('no odds: before Refresh Odds it says how to get them; after, when none came, just "No odds found" (the template\'s Empty)', async () => {
   const before = page(game({ commence_time: new Date(Date.now() + 20 * HOUR).toISOString() }));
   await settle();
-  assert.equal($(before, 'bestBets').textContent, 'No odds to check yet.');
+  assert.equal($(before, 'bestBets').textContent, 'No odds to check yet');
   assert.match($(before, 'markets').textContent, /Refresh Odds/);
   const after = page(game({ commence_time: new Date(Date.now() + 20 * HOUR).toISOString() }), new Date().toISOString());
   await settle();
-  assert.equal($(after, 'bestBets').textContent, 'No odds found.');
-  assert.match($(after, 'markets').textContent, /^No .* odds found\.$/);
+  assert.equal($(after, 'bestBets').textContent, 'No odds found');
+  assert.match($(after, 'markets').textContent, /^No .* odds found$/);
   assert.equal($(after, 'marketsNote').textContent, 'Updated just now', 'when Refresh Odds last looked');
   assert.equal($(before, 'marketsNote').textContent, '');
 });
@@ -112,7 +112,7 @@ test('no odds saved yet: Team Profile\'s Goals tab still has Predicted Goals, wi
   const predicted = rows.find(r => /Predicted Goals/.test(r.textContent));
   assert.ok(predicted, 'the Predicted Goals row');
   assert.ok(rows.some(r => r.querySelector('.fw-bold')), 'the better side of a row in bold');
-  assert.equal($(w, 'bestBets').textContent, 'No odds to check yet.');
+  assert.equal($(w, 'bestBets').textContent, 'No odds to check yet');
 });
 
 // ---- Consistency: these rules hold on every match page (keep them when changing the cards) ----

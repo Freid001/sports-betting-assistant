@@ -311,29 +311,31 @@ window.MatchStats = (function () {
           .sort(function (a, b) { return b.utcDate.localeCompare(a.utcDate); }).slice(0, 5);
         var agg = h.aggregates;
         if (past.length) {
-          var t = el('table', 'table table-sm mb-0 stats-table'), tb = el('tbody');
-          past.forEach(function (m) {
-            var tr = el('tr');
-            tr.appendChild(el('td', 'text-muted text-nowrap', new Date(m.utcDate).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })));
-            // the winner in bold, like the better side in Goals and Discipline (a draw: neither)
-            var hg = m.score.fullTime.home, ag = m.score.fullTime.away;
-            tr.appendChild(el('td', 'text-end' + (hg > ag ? ' fw-bold' : ''), m.homeTeam.shortName || m.homeTeam.name));
-            tr.appendChild(el('td', 'text-center fw-semibold text-nowrap', hg + '–' + ag));
-            tr.appendChild(el('td', ag > hg ? 'fw-bold' : null, m.awayTeam.shortName || m.awayTeam.name));
-            tr.appendChild(el('td', 'text-muted small', m.competition ? m.competition.name : ''));
-            tb.appendChild(tr);
-          });
-          t.appendChild(tb); h2hBox.appendChild(t);
+          // the template's Table: date, the teams (the winner in bold, like the better side in Goals and Discipline;
+          // a draw: neither), the score, the competition. No heading row: each line says what it is.
+          var side = function (bold, name) { return el('span', bold ? 'fw-bold' : null, name); };
+          h2hBox.appendChild(UI.table({ headers: false, className: 'stats-table', rows: past.map(function (m) {
+            return { m: m, hg: m.score.fullTime.home, ag: m.score.fullTime.away };
+          }), columns: [
+            { key: 'date', label: 'Date', sort: false, cellClass: 'text-muted text-nowrap',
+              format: function (v, r) { return new Date(r.m.utcDate).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }); } },
+            { key: 'home', label: 'Home', sort: false, align: 'end',
+              render: function (v, r) { return side(r.hg > r.ag, r.m.homeTeam.shortName || r.m.homeTeam.name); } },
+            { key: 'score', label: 'Score', sort: false, align: 'center', cellClass: 'fw-semibold text-nowrap',
+              format: function (v, r) { return r.hg + '–' + r.ag; } },
+            { key: 'away', label: 'Away', sort: false,
+              render: function (v, r) { return side(r.ag > r.hg, r.m.awayTeam.shortName || r.m.awayTeam.name); } },
+            { key: 'comp', label: 'Competition', sort: false, cellClass: 'text-muted small',
+              format: function (v, r) { return r.m.competition ? r.m.competition.name : ''; } }] }));
         } else if (agg && agg.numberOfMatches) {
           // only the totals saved
-          h2hBox.appendChild(el('p', 'mb-0', agg.numberOfMatches + ' previous meetings, ' + agg.totalGoals + ' goals (' +
+          h2hBox.appendChild(UI.empty(agg.numberOfMatches + ' previous meetings', agg.totalGoals + ' goals (' +
             (agg.totalGoals / agg.numberOfMatches).toFixed(1) + ' per game).'));
         } else {
-          h2hBox.appendChild(el('p', 'text-muted mb-0', 'No previous meetings found.'));
+          h2hBox.appendChild(UI.empty('No previous meetings found'));
         }
       }).catch(function (e) {
-        h2hBox.replaceChildren(el('p', 'text-muted mb-0', e.status === 404
-          ? NOT_SAVED : 'No head-to-head data found.'));
+        h2hBox.replaceChildren(UI.empty(e.status === 404 ? 'Not saved yet' : 'No head-to-head data found', e.status === 404 ? NOT_SAVED : null));
       });
     }).catch(function (e) {
       var notSaved = e.status === 404 || e.status === 429;

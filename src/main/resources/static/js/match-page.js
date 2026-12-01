@@ -691,9 +691,10 @@
       // Refresh Odds has run for this competition but brought nothing for this match (or not from this bookmaker):
       // say so simply; not run yet: how to get them
       var tried = !!ev.fetchedAt;
-      box.appendChild(el('p', 'text-muted mb-0', tried ? 'No ' + name + ' odds found.'
-        : 'No ' + name + ' odds saved for this match yet. Refresh Odds with ' + name + ' picked.'));
-      $('bestBets').replaceChildren(el('span', 'text-muted', tried ? 'No odds found.' : 'No odds to check yet.'));
+      // (the template's Empty)
+      box.appendChild(tried ? UI.empty('No ' + name + ' odds found')
+        : UI.empty('No ' + name + ' odds yet', 'Refresh Odds on the Football page with ' + name + ' picked.'));
+      $('bestBets').replaceChildren(UI.empty(tried ? 'No odds found' : 'No odds to check yet'));
       oddsNote(tried ? ev.fetchedAt : null, '');
       var noOdds = views ? ValueCheck.analyse(ev, views.home, views.away, ValueCheck.DEFAULT_STAKE) : null;   // needs no odds
       showPredictionCard(noOdds);
@@ -765,8 +766,7 @@
     var box = $('bestBets');
     box.replaceChildren();
     if (!a) {
-      box.appendChild(el('span', 'text-muted', views ? 'Not enough results yet to estimate chances.'
-        : noStats ? 'No Bet' : 'Loading…'));
+      box.appendChild(views ? UI.empty('Not enough results yet', 'to estimate chances.') : noStats ? UI.empty('No Bet') : UI.loading());
       return;
     }
     var live = liveView && liveView.period ? liveView : null;   // a point in the match (FT says there's nothing left)
@@ -786,7 +786,7 @@
     });
     var picks = ValueCheck.recommend(checked);
     if (!picks.length) {
-      box.appendChild(el('div', 'text-muted', 'No Bet'));
+      box.appendChild(UI.empty('No Bet', 'Nothing is worth betting on at these prices.'));
     } else {
       var rows = picks.map(function (p) { return Object.assign({}, p.b.x, { label: p.b.x.label + ' · ' + p.b.market, key: p.key }); });
       box.appendChild(table(rows, 'Bet', false, true));
