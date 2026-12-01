@@ -288,6 +288,7 @@ window.Live = (function () {
     footLeft.textContent = '';
     var tournament = tournamentOf(ev);
     if (!played && tournament && timelineHost) {
+      cards(false);   // only Pre-Match to pick (and ▶): the pre-match cards, even once it has kicked off
       var bar = el('div', 'd-flex justify-content-center flex-wrap gap-1 mb-2 live-timeline');
       var pre = el('button', 'btn btn-sm btn-outline-theme active', periodLabel('PRE'));
       pre.type = 'button';
@@ -474,7 +475,8 @@ window.Live = (function () {
     }
     var first = chosen || live || snaps[snaps.length - 1] || { period: 'PRE' };
     var bar = timeline(snaps, f, pick, live, first.live ? 'LIVE' : first.period);
-    if (!status(f) && m.tracked) bar.appendChild(followButton(box, footLeft, ev, false));   // not started: can still stop
+    // followed and not over: ■ to stop following, before kick-off or during the game (no more calls for it)
+    if (m.tracked && !finished(f)) bar.appendChild(followButton(box, footLeft, ev, false));
     putTimeline(box, bar);
     // stopped part way (or called off): said above the stats, which stay as they were when it stopped
     var off = offWord(f);

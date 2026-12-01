@@ -523,6 +523,32 @@ test('match card: a game abandoned part way says so (not loading), keeps its sta
   assert.equal(c.w.Live.offWord(sus), 'Suspended');
 });
 
+test('match card: a game being played but not followed shows the pre-match cards with Pre-Match and ▶', async () => {
+  const c = card({}, state({ fixtures: [fx('a', { live: true, status: 'LIVE', elapsed: '30' })] }));
+  const host = c.w.document.createElement('div');
+  c.w.Live.setTimelineHost(host);
+  const shown = [];
+  c.w.onLiveCards = x => shown.push(x);
+  const ev = { id: 'e1', sport_key: 'soccer_epl', home_team: 'Tottenham Hotspur', away_team: 'Ipswich Town',
+    commence_time: new Date(Date.now() - 30 * 60000).toISOString() };
+  await c.w.Live.renderCard(c.box, c.foot, state({ fixtures: [fx('a', { live: true, status: 'LIVE', elapsed: '30' })] }), ev);
+  assert.equal(shown[shown.length - 1], false, 'only Pre-Match can be picked: its cards');
+  assert.ok(host.querySelector('button[data-follow="on"]'));
+});
+
+test('match card: a followed game being played has ■ to stop following it', async () => {
+  const live = fx('g1', { live: true, status: 'LIVE', elapsed: '30', homeScore: '0', awayScore: '0' });
+  const c = card({ '/api/football/live/match/g1': { fixture: live, tracked: true, refreshMinutes: 2, stats: null, snapshots: [] } },
+    state({ tracked: ['g1'], fixtures: [live] }));
+  await c.run();
+  assert.ok(c.box.querySelector('button[data-follow="off"]'), 'stop button while live');
+  const done = fx('g1', { status: 'FINISHED', homeScore: '1', awayScore: '0' });
+  const d = card({ '/api/football/live/match/g1': { fixture: done, tracked: true, refreshMinutes: 2, stats: null, snapshots: [] } },
+    state({ tracked: ['g1'], fixtures: [done] }));
+  await d.run();
+  assert.equal(d.box.querySelector('button[data-follow="off"]'), null, 'finished: nothing to stop');
+});
+
 test('Timeline: in-possession lines are left out (older games saved them)', () => {
   const w = load(['football-data.js', 'live.js']);
   const ev = { home_team: 'Ipswich', away_team: 'Aston Villa' };
