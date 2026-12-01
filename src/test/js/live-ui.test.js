@@ -585,6 +585,21 @@ test('match card: the LIVE timeline button is the theme colour like the other po
   assert.ok(!b.classList.contains('btn-outline-live'));
 });
 
+test('match card: stopped following at HT, a while ago: ▶ to follow again and the last score said as such', async () => {
+  // Coventry v Ipswich: ■ at half time; 20 minutes on, its saved copy (HT 1–0) is stale: no score, no ▶
+  const ko = new Date(Date.now() - 75 * 60000).toISOString();
+  const stale = fx('g1', { kickoff: ko, status: 'HALF_TIME', live: true, minute: 'Half Time', elapsed: 45, period: 'HALF_TIME',
+    homeScore: '1', awayScore: '0', updatedAt: new Date(Date.now() - 25 * 60000).toISOString(), saved: true });
+  const c = card({ '/api/football/live/match/g1': { fixture: stale, tracked: false, refreshMinutes: 2, stats: null,
+    snapshots: [{ period: '30', homeScore: '1', awayScore: '0', rows: [{ label: 'Shots', home: '3', away: '1' }] }] } },
+    state({ tracked: [], fixtures: [stale] }));
+  const said = [];
+  c.w.onLiveLastScore = (sc, label) => said.push([sc, label]);
+  await c.run();
+  assert.ok(c.box.querySelector('button[data-follow="on"]'), '▶ to follow again');
+  assert.deepEqual(said, [['1–0', 'score at HT, when you stopped following']]);
+});
+
 test('Timeline: in-possession lines are left out (older games saved them)', () => {
   const w = load(['football-data.js', 'live.js']);
   const ev = { home_team: 'Ipswich', away_team: 'Aston Villa' };

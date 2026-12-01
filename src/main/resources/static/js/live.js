@@ -471,6 +471,15 @@ window.Live = (function () {
     // LIVE as soon as it kicks off, even before GOAL API has any stats (the first few minutes)
     // stopped following (■) during the game: no LIVE (it isn't refreshed any more), ▶ to follow it again
     var stopped = m.tracked === false;
+    // stopped during the game, which is still going (by the clock: its saved copy goes stale once not refreshed)
+    var koAt = new Date(f.kickoff || ev.commence_time).getTime();
+    var stoppedDuring = stopped && !finished(f) && !isOff(f) && koAt < Date.now() && koAt > Date.now() - 3 * 3600000 &&
+      (isLive(f) || !!score(f));
+    if (stoppedDuring && score(f) && window.onLiveLastScore) {
+      // the score when it was last refreshed, said as such (not refreshed since ■): not a live score
+      var at = /HALF_TIME/i.test(String(f.period)) || /half/i.test(String(f.minute)) ? 'HT' : minute(f);
+      window.onLiveLastScore(score(f), 'score at ' + (at || F.time(f.updatedAt)) + ', when you stopped following');
+    }
     var live = isLive(f) && !stopped ? { period: windowFor(f), point: pointFor(f), live: true,
       label: 'LIVE ' + minute(f), minute: isNaN(e) ? null : e, xg: s && s.xg, rows: (s && s.rows) || [], homeScore: f.homeScore, awayScore: f.awayScore } : null;
     var pick = function (snap) {
@@ -490,7 +499,7 @@ window.Live = (function () {
     var bar = timeline(snaps, f, pick, live, first.live ? 'LIVE' : first.period);
     // followed and not over: ■ to stop following, before kick-off or during the game (no more calls for it)
     if (m.tracked && !finished(f)) bar.appendChild(followButton(box, footLeft, ev, false));
-    else if (stopped && isLive(f)) bar.appendChild(followButton(box, footLeft, ev, true));
+    else if (stoppedDuring) bar.appendChild(followButton(box, footLeft, ev, true));
     // stopped following before full time, now finished: FT (greyed) loads its full-time stats (asks first, 1 call)
     else if (stopped && finished(f) && !snaps.some(function (x) { return x.period === 'FT'; }) && tournamentOf(ev)) {
       var ft = postMatchButton(box, footLeft, ev, periodLabel('FT'));

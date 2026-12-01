@@ -61,6 +61,8 @@
     goalCheck(fx.score);
     if (moved === 'ft') GoalAlert.phaseBanner('ft', fx.score);   // after a last-minute goal
   };
+  // a game stopped being followed during play: its last refreshed score, said as such (no goal alerts from it)
+  window.onLiveLastScore = function (score, label) { showScore(score, label); };
   function cardCheck(cards) {
     if (!ev || !window.GoalAlert) return;
     GoalAlert.checkCards(cards).forEach(function (c) {
