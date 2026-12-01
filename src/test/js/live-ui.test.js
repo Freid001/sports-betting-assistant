@@ -549,6 +549,18 @@ test('match card: a followed game being played has ■ to stop following it', as
   assert.equal(d.box.querySelector('button[data-follow="off"]'), null, 'finished: nothing to stop');
 });
 
+test('match card: after ■ during the game, no LIVE button (not refreshed any more) and ▶ to follow again', async () => {
+  const live = fx('g1', { live: true, status: 'LIVE', elapsed: '40', homeScore: '1', awayScore: '0', saved: true });
+  const c = card({ '/api/football/live/match/g1': { fixture: live, tracked: false, refreshMinutes: 2,
+    stats: { updatedAt: NOW, rows: [{ label: 'Shots', home: '4', away: '1' }] },
+    snapshots: [{ period: '30', homeScore: '1', awayScore: '0', rows: [{ label: 'Shots', home: '3', away: '1' }] }] } },
+    state({ tracked: [], fixtures: [live] }));
+  await c.run();
+  assert.equal(c.box.querySelector('.live-timeline button[data-period="LIVE"]'), null);
+  assert.ok(c.box.querySelector('button[data-follow="on"]'), '▶ to follow it again');
+  assert.equal(c.box.querySelector('button[data-follow="off"]'), null);
+});
+
 test('Timeline: in-possession lines are left out (older games saved them)', () => {
   const w = load(['football-data.js', 'live.js']);
   const ev = { home_team: 'Ipswich', away_team: 'Aston Villa' };

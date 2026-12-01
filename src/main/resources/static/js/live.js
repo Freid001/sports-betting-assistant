@@ -458,7 +458,9 @@ window.Live = (function () {
     var before = function (snap) { var i = snaps.indexOf(snap); return i > 0 ? snaps[i - 1] : null; };
     var e = parseInt(f.elapsed, 10);
     // LIVE as soon as it kicks off, even before GOAL API has any stats (the first few minutes)
-    var live = isLive(f) ? { period: windowFor(f), point: pointFor(f), live: true,
+    // stopped following (■) during the game: no LIVE (it isn't refreshed any more), ▶ to follow it again
+    var stopped = m.tracked === false;
+    var live = isLive(f) && !stopped ? { period: windowFor(f), point: pointFor(f), live: true,
       label: 'LIVE ' + minute(f), minute: isNaN(e) ? null : e, xg: s && s.xg, rows: (s && s.rows) || [], homeScore: f.homeScore, awayScore: f.awayScore } : null;
     var pick = function (snap) {
       drawView(view, snap, ev, snap.live || snap.period === 'FT' ? s : null, snap.live ? snaps[snaps.length - 1] || null : before(snap));
@@ -477,6 +479,7 @@ window.Live = (function () {
     var bar = timeline(snaps, f, pick, live, first.live ? 'LIVE' : first.period);
     // followed and not over: ■ to stop following, before kick-off or during the game (no more calls for it)
     if (m.tracked && !finished(f)) bar.appendChild(followButton(box, footLeft, ev, false));
+    else if (stopped && isLive(f)) bar.appendChild(followButton(box, footLeft, ev, true));
     putTimeline(box, bar);
     // stopped part way (or called off): said above the stats, which stay as they were when it stopped
     var off = offWord(f);
