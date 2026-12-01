@@ -467,7 +467,8 @@ window.Live = (function () {
     // started", so the card shows LIVE as loading (not the pre-match cards) and the page's re-reads fill it in
     var ko = new Date(f.kickoff || ev.commence_time).getTime();
     if (!live && m.tracked && !status(f) && ko < Date.now() - 60000 && ko > Date.now() - 3 * 3600000) {
-      live = { period: windowFor(f), point: pointFor(f), live: true, loading: true, label: 'LIVE', minute: null, rows: [] };
+      live = { period: windowFor(f), point: pointFor(f), live: true, loading: true, label: 'LIVE', minute: null, rows: [],
+        late: ko < Date.now() - 10 * 60000 };   // 10 minutes on and still not started: a late kick-off?
     }
     var first = chosen || live || snaps[snaps.length - 1] || { period: 'PRE' };
     var bar = timeline(snaps, f, pick, live, first.live ? 'LIVE' : first.period);
@@ -541,7 +542,9 @@ window.Live = (function () {
       return;
     }
     if (snap.live && !(snap.rows && snap.rows.length)) {   // kicked off, but no stats from GOAL API yet
-      view.appendChild(el('div', 'text-muted', snap.loading
+      view.appendChild(el('div', 'text-muted', snap.late
+        ? 'Past the kick-off time, but GOAL API hasn\'t marked it started yet (a late kick-off?). Checked at each Data Refresh.'
+        : snap.loading
         ? 'Loading the live stats from GOAL API… (it can take a minute or two after kick-off)'
         : 'Kicked off · no stats from GOAL API yet (they usually appear a few minutes in).'));
       hostsSay('No Live Stats yet');

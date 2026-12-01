@@ -488,7 +488,7 @@ test('match card: kicked off with no stats from GOAL API yet still shows the liv
 
 test('match card: ▶ pressed after kick-off shows the Live card loading at once, not the pre-match cards', async () => {
   // Coventry v Ipswich: followed at 18', the saved game still said SCHEDULED until the next refresh, so no Live card
-  const ko = new Date(Date.now() - 18 * 60000).toISOString();
+  const ko = new Date(Date.now() - 5 * 60000).toISOString();   // (5' here: past 10' it's a late kick-off, below)
   const saved = fx('g1', { kickoff: ko });
   const c = card({ '/api/football/live/match/g1': { fixture: saved, tracked: true, refreshMinutes: 2, stats: null, snapshots: [] } },
     state({ tracked: ['g1'], fixtures: [saved] }));
@@ -498,6 +498,15 @@ test('match card: ▶ pressed after kick-off shows the Live card loading at once
   assert.deepEqual(shown, [true]);
   assert.match(c.box.textContent, /Loading the live stats/);
   assert.doesNotMatch(c.box.textContent, /Match Not Started/);
+});
+
+test('match card: 10 minutes past kick-off and still not started says it may be a late kick-off', async () => {
+  const saved = fx('g1', { kickoff: new Date(Date.now() - 25 * 60000).toISOString() });
+  const c = card({ '/api/football/live/match/g1': { fixture: saved, tracked: true, refreshMinutes: 2, stats: null, snapshots: [] } },
+    state({ tracked: ['g1'], fixtures: [saved] }));
+  await c.run();
+  assert.match(c.box.textContent, /late kick-off/);
+  assert.doesNotMatch(c.box.textContent, /Loading/);
 });
 
 test('Timeline: in-possession lines are left out (older games saved them)', () => {
