@@ -75,4 +75,32 @@ class PlayersTest {
         tables.saveSquad(58, "{\"squad\":[{\"id\":100,\"name\":\"Ollie Watkins\"}]}");   // the squad again: he stays
         assertThat(tables.squadJson(58).orElseThrow()).contains("Morgan Rogers");
     }
+
+    @Test
+    void aScorerIsHisSquadEntryByGoalApisOwnIdNotByHisName() {
+        // the squad first: Dominic Ballard, GOAL API id "pl-dom"; the scorer table calls him "D. Ballard" (the same id)
+        tables.saveSquad(61, "{\"squad\":[{\"id\":501,\"goalId\":\"pl-dom\",\"name\":\"Dominic Ballard\",\"position\":\"Forwards\"},"
+                + "{\"id\":502,\"goalId\":\"pl-dan\",\"name\":\"Daniel Ballard\",\"position\":\"Defenders\"}]}");
+        tables.saveScorers("PL", "{\"scorers\":[{\"player\":{\"id\":34,\"goalId\":\"pl-dom\",\"name\":\"D. Ballard\"},"
+                + "\"team\":{\"id\":61},\"goals\":15}]}");
+        long dom = players.player(Players.GOAL, "501").orElseThrow();
+        assertThat(players.player(Players.GOAL_SCORER, "34")).as("by the id, not the name (both are D. Ballard)").contains(dom);
+        assertThat(store.query("SELECT COUNT(*) FROM players", rs -> rs.getInt(1))).containsExactly(2);
+
+        // the scorer table first: the squad then finds him by the id too
+        tables.saveScorers("PL", "{\"scorers\":[{\"player\":{\"id\":77,\"goalId\":\"pl-nj\",\"name\":\"N. Jackson\"},"
+                + "\"team\":{\"id\":58},\"goals\":5}]}");
+        tables.saveSquad(58, "{\"squad\":[{\"id\":600,\"goalId\":\"pl-nj\",\"name\":\"Nico Jackson\"}]}");
+        assertThat(players.player(Players.GOAL, "600")).contains(players.player(Players.GOAL_SCORER, "77").orElseThrow());
+        assertThat(tables.scorersMissingFromSquads(java.util.List.of(58L))).isEmpty();
+    }
+
+    @Test
+    void aScorerMissingFromHisSquadCarriesGoalApisIdForAnExactLookUp() {
+        tables.saveSquad(58, "{\"squad\":[{\"id\":100,\"name\":\"Ollie Watkins\"}]}");
+        tables.saveScorers("PL", "{\"scorers\":[{\"player\":{\"id\":5,\"goalId\":\"pl-mr\",\"name\":\"Morgan Rogers\"},"
+                + "\"team\":{\"id\":58},\"goals\":5}]}");
+        assertThat(tables.scorersMissingFromSquads(java.util.List.of(58L))).singleElement()
+                .satisfies(m -> assertThat(m).containsEntry("goalId", "pl-mr"));
+    }
 }

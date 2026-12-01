@@ -216,6 +216,7 @@ public class GoalStats {
             }
             Map<String, Object> player = new LinkedHashMap<>();
             player.put("id", playerId);
+            player.put("goalId", Json.text(s.get("playerId")));   // GOAL API's own id for him (as in the squads)
             player.put("name", name);
             Map<String, Object> team = new LinkedHashMap<>();
             String teamName = Json.text(s.get("teamName"));
@@ -256,6 +257,7 @@ public class GoalStats {
             }
             Map<String, Object> player = new LinkedHashMap<>();
             player.put("id", id);
+            player.put("goalId", Json.text(p.get("id")));       // GOAL API's own id for him (as in the scorer tables)
             player.put("name", name);
             player.put("position", Json.text(p.get("type")));   // "Forwards", "Midfielders"...
             player.put("games", whole(p.get("matchPlayed")));   // this season so far, for goals per game
@@ -301,7 +303,21 @@ public class GoalStats {
      * age), not that team's numbers. True if he was found.
      */
     public boolean findPlayer(long teamId, String teamName, String name) {
+        return findPlayer(teamId, teamName, name, null);
+    }
+
+    /**
+     * The same, by GOAL API's own id for him (goalId, from the scorer table) when known: /players/{id}, exactly him (1
+     * call, no name matching); else by name as above.
+     */
+    public boolean findPlayer(long teamId, String teamName, String name, String goalId) {
         String want = FootballTables.plainName(name), club = FootballTables.plainName(teamName);
+        if (goalId != null && !goalId.isBlank()) {
+            Map<String, Object> him = Json.map(get("/players/" + goalId, Map.of()).get("data"));
+            if (!him.isEmpty()) {
+                return addFound(teamId, name, club, him);
+            }
+        }
         // the search takes plain letters only (no accents: "Z. Tripić" is refused), and an initial ("Z. Tripic")
         // finds nothing, so a name with one is looked up by surname
         String[] parts = want.split(" ");
@@ -322,20 +338,29 @@ public class GoalStats {
                 best = p;
             }
         }
-        Map<String, Object> player = null;
-        Long id = best == null ? null : whole(best.get("apiId"));
         String bestTeam = best == null ? "" : FootballTables.plainName(Json.text(Json.map(best.get("team")).get("name")));
         boolean bestAtClub = !club.isEmpty() && !bestTeam.isEmpty() && (bestTeam.contains(club) || club.contains(bestTeam));
-        if (id != null && !bestAtClub && !want.equals(FootballTables.plainName(Json.text(best.get("name"))))) {
+        if (best != null && !bestAtClub && !want.equals(FootballTables.plainName(Json.text(best.get("name"))))) {
             // only his initial matches, and at another club: not him (the scorer table's "D. Ballard" of Leyton Orient,
             // Dom, isn't Daniel Ballard of Northern Ireland), so nobody
-            id = null;
+            best = null;
         }
+        return addFound(teamId, name, club, best);
+    }
+
+    /**
+     * Adds a player found in GOAL API (best: his /players entry, or null: none) to a team's squad: who he is, and his
+     * numbers only if they're at that club (club: its plain name).
+     */
+    private boolean addFound(long teamId, String name, String club, Map<String, Object> best) {
+        Map<String, Object> player = null;
+        Long id = best == null ? null : whole(best.get("apiId"));
         if (id != null) {
-            String team = bestTeam;
-            boolean atClub = bestAtClub;
+            String team = FootballTables.plainName(Json.text(Json.map(best.get("team")).get("name")));
+            boolean atClub = !club.isEmpty() && !team.isEmpty() && (team.contains(club) || club.contains(team));
             player = new LinkedHashMap<>();
             player.put("id", id);
+            player.put("goalId", Json.text(best.get("id")));   // GOAL API's own id for him
             player.put("name", name);   // the scorer list's spelling, so the page matches him
             player.put("position", Json.text(best.get("type")));
             Map<String, Object> stats = playerStats(best);
