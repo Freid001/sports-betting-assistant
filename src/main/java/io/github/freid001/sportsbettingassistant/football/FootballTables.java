@@ -93,7 +93,8 @@ public class FootballTables {
                 if (name == null) {
                     continue;
                 }
-                long id = players.link(Players.GOAL_SCORER, String.valueOf(playerId), whole(team.get("id")), name);
+                // GOAL API's playerKey is his player id (as in the squads): him by it, never by his name
+                long id = players.scorer(String.valueOf(playerId), name);
                 store.update("UPDATE players SET position = COALESCE(position, ?) WHERE id = ?", position(player), id);
                 store.update("INSERT OR REPLACE INTO scorers (competition, player_id, team_id, goals, assists, penalties, games) "
                         + "VALUES (?, ?, ?, ?, ?, ?, ?)", code, id, whole(team.get("id")), whole(s.get("goals")),
@@ -149,9 +150,11 @@ public class FootballTables {
             }
             Instant saved = store.refreshedAt("squad/" + teamId).orElse(Instant.EPOCH);
             String teamName = store.first("SELECT name FROM teams WHERE id = ?", rs -> rs.getString(1), teamId).orElse(null);
-            for (String name : store.query("SELECT DISTINCT p.name FROM scorers s JOIN players p ON p.id = s.player_id "
+            for (String[] who : store.query("SELECT DISTINCT p.name, (SELECT x.source_id FROM player_sources x WHERE "
+                    + "x.player_id = p.id AND x.source = 'goal' LIMIT 1) FROM scorers s JOIN players p ON p.id = s.player_id "
                     + "WHERE s.team_id = ? AND NOT EXISTS (SELECT 1 FROM team_players t WHERE t.team_id = s.team_id "
-                    + "AND t.player_id = s.player_id)", rs -> rs.getString(1), teamId)) {
+                    + "AND t.player_id = s.player_id)", rs -> new String[] {rs.getString(1), rs.getString(2)}, teamId)) {
+                String name = who[0];
                 boolean looked = store.refreshedAt(lookupName(teamId, name))
                         .map(t -> t.isAfter(recently) && !t.isBefore(saved)).orElse(false);
                 if (!looked) {
@@ -159,6 +162,7 @@ public class FootballTables {
                     m.put("teamId", teamId);
                     m.put("teamName", teamName);
                     m.put("name", name);
+                    m.put("apiId", who[1]);   // GOAL API's player id for him (the scorer table's playerKey): the look-up's
                     out.add(m);
                 }
             }

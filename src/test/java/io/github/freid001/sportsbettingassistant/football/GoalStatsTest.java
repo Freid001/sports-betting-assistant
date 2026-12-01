@@ -317,4 +317,19 @@ class GoalStatsTest {
                 + "\"team\":{\"name\":\"Leyton Orient\"}}]}");
         assertThat(goal.findPlayer(9, "Leyton Orient", "D. Ballard")).isTrue();
     }
+
+    @Test
+    void aMissingScorerIsLookedUpByHisGoalApiIdOnlyTheResultWithItIsHim() {
+        tables.saveScorers("PL", "{\"scorers\":[{\"player\":{\"id\":34,\"name\":\"D. Ballard\"},\"team\":{\"id\":9},\"goals\":15}]}");
+        // the search finds two Ballards: Daniel (Northern Ireland) first, then Dominic (id 2966970302, now at Bristol City)
+        api.answer("/players/search", 200, "{\"data\":[{\"apiId\":\"3073780095\",\"name\":\"Daniel Ballard\",\"type\":\"Defenders\","
+                + "\"team\":{\"name\":\"Northern Ireland\"}},{\"apiId\":\"2966970302\",\"name\":\"Dominic Ballard\",\"type\":\"Forwards\","
+                + "\"team\":{\"name\":\"Bristol City\"}}]}");
+        assertThat(goal.findPlayer(9, "Leyton Orient", "D. Ballard", "2966970302")).isTrue();
+        assertThat(tables.squadJson(9).orElseThrow()).contains("\"position\":\"Forwards\"").contains("Bristol City")
+                .doesNotContain("Defenders");
+        // an id none of the results has: nobody
+        api.answer("/players/search", 200, "{\"data\":[{\"apiId\":\"3073780095\",\"name\":\"Daniel Ballard\",\"team\":{\"name\":\"Leyton Orient\"}}]}");
+        assertThat(goal.findPlayer(9, "Leyton Orient", "D. Ballard", "1")).isFalse();
+    }
 }

@@ -301,6 +301,14 @@ public class GoalStats {
      * age), not that team's numbers. True if he was found.
      */
     public boolean findPlayer(long teamId, String teamName, String name) {
+        return findPlayer(teamId, teamName, name, null);
+    }
+
+    /**
+     * The same, but with GOAL API's player id for him (apiId: the scorer table's playerKey): of the search's results,
+     * only the one with that id is him (never another with his name or initial); none: nobody.
+     */
+    public boolean findPlayer(long teamId, String teamName, String name, String apiId) {
         String want = FootballTables.plainName(name), club = FootballTables.plainName(teamName);
         // the search takes plain letters only (no accents: "Z. Tripić" is refused), and an initial ("Z. Tripic")
         // finds nothing, so a name with one is looked up by surname
@@ -314,6 +322,13 @@ public class GoalStats {
         List<Map<String, Object>> found = data(get("/players/search", Map.of("q", query)));
         Map<String, Object> best = null;
         for (Map<String, Object> p : found) {
+            if (apiId != null && !apiId.isBlank()) {   // his id: exactly him, whatever the name says
+                if (apiId.equals(String.valueOf(whole(p.get("apiId"))))) {
+                    best = p;
+                    break;
+                }
+                continue;
+            }
             if (!sameName(want, FootballTables.plainName(Json.text(p.get("name"))))) {
                 continue;
             }
@@ -326,7 +341,7 @@ public class GoalStats {
         Long id = best == null ? null : whole(best.get("apiId"));
         String bestTeam = best == null ? "" : FootballTables.plainName(Json.text(Json.map(best.get("team")).get("name")));
         boolean bestAtClub = !club.isEmpty() && !bestTeam.isEmpty() && (bestTeam.contains(club) || club.contains(bestTeam));
-        if (id != null && !bestAtClub && !want.equals(FootballTables.plainName(Json.text(best.get("name"))))) {
+        if (id != null && apiId == null && !bestAtClub && !want.equals(FootballTables.plainName(Json.text(best.get("name"))))) {
             // only his initial matches, and at another club: not him (the scorer table's "D. Ballard" of Leyton Orient,
             // Dom, isn't Daniel Ballard of Northern Ireland), so nobody
             id = null;

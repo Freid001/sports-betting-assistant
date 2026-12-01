@@ -37,13 +37,14 @@ class PlayersTest {
 
     @Test
     void aScorerAndHisSquadEntryAreOnePlayerThoughGoalApiNumbersThemDifferently() {
+        // a scorer table's playerKey is GOAL API's player id: the same as his squad entry's apiId (whatever the name says)
         tables.saveScorers("PL", "{\"scorers\":[{\"player\":{\"id\":2465174313,\"name\":\"Cole Palmer\"},\"team\":{\"id\":61},\"goals\":8},"
-                + "{\"player\":{\"id\":77,\"name\":\"N. Jackson\"},\"team\":{\"id\":61},\"goals\":5}]}");
+                + "{\"player\":{\"id\":3973598339,\"name\":\"N. Jackson\"},\"team\":{\"id\":61},\"goals\":5}]}");
         tables.saveSquad(61, "{\"squad\":[{\"id\":3973598339,\"name\":\"Nicolas Jackson\",\"position\":\"Forwards\","
                 + "\"stats\":{\"matchPlayed\":\"12\",\"goals\":\"5\",\"shotsTotal\":\"30\",\"rating\":\"7.25\",\"number\":\"15\","
                 + "\"injured\":\"No\",\"isCaptain\":\"false\",\"age\":\"24\"}}]}");
 
-        long jackson = players.player(Players.GOAL_SCORER, "77").orElseThrow();
+        long jackson = players.player(Players.GOAL_SCORER, "3973598339").orElseThrow();
         assertThat(players.player(Players.GOAL, "3973598339")).contains(jackson);              // "N. Jackson" = "Nicolas Jackson"
         assertThat(store.query("SELECT COUNT(*) FROM players", rs -> rs.getInt(1))).containsExactly(2);
         String squad = tables.squadJson(61).orElseThrow();
@@ -58,21 +59,36 @@ class PlayersTest {
 
     @Test
     void aScorerMissingFromHisSquadIsLookedUpOnceAndThenBelongsToIt() {
-        tables.saveScorers("PL", "{\"scorers\":[{\"player\":{\"id\":5,\"name\":\"Morgan Rogers\"},\"team\":{\"id\":58},\"goals\":5}]}");
+        tables.saveScorers("PL", "{\"scorers\":[{\"player\":{\"id\":900,\"name\":\"Morgan Rogers\"},\"team\":{\"id\":58},\"goals\":5}]}");
         tables.saveSquad(58, "{\"squad\":[{\"id\":100,\"name\":\"Ollie Watkins\"}]}");
         assertThat(tables.scorersMissingFromSquads(java.util.List.of(58L))).singleElement()
-                .satisfies(m -> assertThat(m).containsEntry("name", "Morgan Rogers").containsEntry("teamName", "Aston Villa"));
+                .satisfies(m -> assertThat(m).containsEntry("name", "Morgan Rogers").containsEntry("teamName", "Aston Villa")
+                        .containsEntry("apiId", "900"));   // his GOAL API id: the look-up takes only the result with it
 
         // found under England: who he is, not England's numbers (GoalStats.findPlayer keeps only these)
         tables.addToSquad(58, "Morgan Rogers", Map.of("id", 900, "position", "Midfielders",
                 "stats", Map.of("filedUnder", "England", "age", "23")));
         assertThat(tables.scorersMissingFromSquads(java.util.List.of(58L))).isEmpty();
-        long rogers = players.player(Players.GOAL_SCORER, "5").orElseThrow();
+        long rogers = players.player(Players.GOAL_SCORER, "900").orElseThrow();
         assertThat(players.player(Players.GOAL, "900")).contains(rogers);
         assertThat(tables.squadJson(58).orElseThrow()).contains("\"id\":" + rogers + ",\"name\":\"Morgan Rogers\",\"position\":\"Midfielders\"")
                 .contains("\"filedUnder\":\"England\"");
 
         tables.saveSquad(58, "{\"squad\":[{\"id\":100,\"name\":\"Ollie Watkins\"}]}");   // the squad again: he stays
         assertThat(tables.squadJson(58).orElseThrow()).contains("Morgan Rogers");
+    }
+
+    @Test
+    void aScorerIsThePlayerWithHisGoalApiIdNeverOneWithTheSameName() {
+        // two D. Ballards: Leyton Orient's scorer (id 2966970302) and Daniel Ballard (id 3073780095) in Chelsea's squad
+        tables.saveSquad(61, "{\"squad\":[{\"id\":3073780095,\"name\":\"D. Ballard\",\"position\":\"Defenders\"}]}");
+        tables.saveScorers("PL", "{\"scorers\":[{\"player\":{\"id\":2966970302,\"name\":\"D. Ballard\"},\"team\":{\"id\":61},\"goals\":15}]}");
+        assertThat(players.player(Players.GOAL, "2966970302")).isNotEqualTo(players.player(Players.GOAL, "3073780095"));
+        assertThat(store.query("SELECT COUNT(*) FROM players", rs -> rs.getInt(1))).containsExactly(2);
+        // the scorer table first, the squad after: the same player by the id
+        tables.saveScorers("PL", "{\"scorers\":[{\"player\":{\"id\":555,\"name\":\"N. Jackson\"},\"team\":{\"id\":58},\"goals\":5}]}");
+        tables.saveSquad(58, "{\"squad\":[{\"id\":555,\"name\":\"Nicolas Jackson\"}]}");
+        assertThat(players.player(Players.GOAL, "555")).isEqualTo(players.player(Players.GOAL_SCORER, "555"));
+        assertThat(tables.scorersMissingFromSquads(java.util.List.of(58L))).isEmpty();
     }
 }

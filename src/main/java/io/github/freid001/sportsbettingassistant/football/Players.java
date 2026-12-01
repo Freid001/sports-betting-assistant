@@ -19,7 +19,10 @@ import io.github.freid001.localapp.store.Store;
  */
 public class Players {
 
-    /** player_sources.source: GOAL API's squad id (apiId), and its top-scorer id (playerKey). */
+    /**
+     * player_sources.source: GOAL API's player id (apiId in a squad; in a scorer table it's the row's playerKey: the
+     * same number for the same player), and the scorer tables' playerKey as before (GOAL_SCORER: kept as well).
+     */
     public static final String GOAL = "goal", GOAL_SCORER = "goal-scorer";
 
     /** GOAL API's player fields that aren't season numbers: kept as columns, not stats. */
@@ -35,6 +38,29 @@ public class Players {
     public Optional<Long> player(String source, String sourceId) {
         return store.first("SELECT player_id FROM player_sources WHERE source = ? AND source_id = ?", rs -> rs.getLong(1),
                 source, sourceId);
+    }
+
+    /** Links an API's id to a player we know. */
+    public void linkTo(String source, String sourceId, long playerId) {
+        store.update("INSERT OR REPLACE INTO player_sources (source, source_id, player_id) VALUES (?, ?, ?)",
+                source, sourceId, playerId);
+    }
+
+    /**
+     * A scorer table's player: GOAL API's playerKey is his player id (his squad entry's apiId), so he's the player
+     * with that id, else the one this key was linked to before, else a new player: never matched by name (two
+     * D. Ballards). Linked by both from then on.
+     */
+    public long scorer(String playerKey, String name) {
+        synchronized (store) {
+            long id = player(GOAL, playerKey).or(() -> player(GOAL_SCORER, playerKey)).orElseGet(() -> {
+                store.update("INSERT INTO players (name) VALUES (?)", name);
+                return store.first("SELECT last_insert_rowid()", rs -> rs.getLong(1)).orElseThrow();
+            });
+            linkTo(GOAL, playerKey, id);
+            linkTo(GOAL_SCORER, playerKey, id);
+            return id;
+        }
     }
 
     /**
