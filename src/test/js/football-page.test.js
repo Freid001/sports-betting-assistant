@@ -84,6 +84,21 @@ test('GOAL API stuck "live" hours after a game: the list shows FT and its last s
   assert.match(status.querySelectorAll('span').find(x => x.title).title, /hasn't marked this game finished/);
 });
 
+test('the list marks the games being followed live with ▶ (ticked, or waiting for match day); not others or finished ones', async () => {
+  const fx = { id: 'g1', gameId: '1', home: 'Coventry', away: 'Ipswich', kickoff: at(-0.3), status: 'LIVE', live: true,
+    elapsed: '18', minute: '18', homeScore: '0', awayScore: '0', updatedAt: new Date().toISOString() };
+  const w = page([game(1, -0.3, 'Coventry City', 'Ipswich Town'), game(2, 2, 'Arsenal', 'Leeds'), game(3, 48, 'Spurs', 'Fulham')],
+    { '/api/football/live': { usage: {}, tracked: ['g1'], fixtures: [fx], following: [{ gameId: '3' }] } });
+  await settle();
+  const marked = rows(w).map(tr => !!tr.querySelector('.following-live'));
+  const names = rows(w).map(tr => tr.textContent);
+  const at_ = name => marked[names.findIndex(t => t.includes(name))];
+  assert.equal(at_('Coventry'), true, 'ticked');
+  assert.equal(at_('Spurs'), true, 'followed days ahead');
+  assert.equal(at_('Arsenal'), false);
+  assert.match(rows(w)[names.findIndex(t => t.includes('Coventry'))].querySelector('.following-live').title, /Following live/);
+});
+
 test('a finished game without a saved score yet shows FT from the clock, with no score', async () => {
   const w = page([game(1, -5, 'Arsenal', 'Chelsea')]);
   await settle();
