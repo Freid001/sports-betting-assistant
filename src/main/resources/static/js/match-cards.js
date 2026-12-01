@@ -7,9 +7,12 @@
   var GOAL = ['goal-api.com', 'https://goal-api.com'], ODDS = ['the-odds-api.com', 'https://the-odds-api.com'];
   var loading = function () { return el('span', 'text-muted', 'Loading…'); };
 
-  /** A kit card for this page: no gap under it (the columns space them), its title's and footer note's ids. */
-  function card(opts, ids) {
-    var c = UI.card(opts);
+  /**
+   * A kit card for this page: no gap under it (the columns space them), its title's and footer note's ids. make: the
+   * template (UI.card, or Cards.table for a card of tables).
+   */
+  function card(opts, ids, make) {
+    var c = (make || UI.card)(opts);
     c.classList.remove('mb-3');
     if (ids.card) c.id = ids.card;
     if (ids.title) c.querySelector('.card-header .ui-title').id = ids.title;
@@ -33,8 +36,10 @@
   // its body (#prediction) is its tables (a group per tab), edge to edge like Card Table's
   predictionCard.querySelector('.card-body').id = 'prediction';
 
-  var betsCard = card({ title: 'Bets', updated: ' ', source: ODDS,
-    tabs: [['bestBets', 'Recommended', loading()], ['markets', 'Markets', loading()]] }, { title: 'marketsTitle', note: 'marketsNote' });
+  // Bets: a Card Table, a tab each: Recommended, and every market's table (match-page.js puts them in)
+  var betsCard = card({ title: 'Bets', updated: ' ', source: ODDS, search: false,
+    tabs: [['Recommended', { id: 'bestBets', body: UI.loading() }], ['Markets', { id: 'markets', body: UI.loading() }]] },
+    { title: 'marketsTitle', note: 'marketsNote' }, Cards.table);
   // TEMPORARY test button: fetch the in-play odds for the ticked markets now (not saved)
   var test = UI.button('Test: Fetch Live Odds', { kind: 'outline', size: 'sm' });
   test.id = 'testLiveOdds';
@@ -67,9 +72,10 @@
     ['stats', 'Goals', loading()], ['discipline', 'Discipline', loading()]] }, {});
   profileCard.querySelector('[data-bs-target="#h2h"]').title = 'Head to Head';
 
-  // Top Players: the top 10 of both teams, one table per tab
-  var playersCard = card({ title: 'Top Players', source: GOAL, tabs: [['topScorers', 'Scorers', loading()],
-    ['topFoulers', 'Foulers', loading()], ['topDefenders', 'Defenders', loading()]] }, {});
+  // Top Players: the top 10 of both teams, one table per tab (a Card Table: match-page.js puts each tab's table in)
+  var playersCard = card({ title: 'Top Players', source: GOAL, search: false, tabs: [
+    ['Scorers', { id: 'topScorers', body: UI.loading() }], ['Foulers', { id: 'topFoulers', body: UI.loading() }],
+    ['Defenders', { id: 'topDefenders', body: UI.loading() }]] }, {}, Cards.table);
 
   // (their tables sit in the card's body, in its padding, as the template's Card Table's do)
 

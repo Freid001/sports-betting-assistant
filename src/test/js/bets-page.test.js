@@ -64,28 +64,34 @@ test('nothing worth a bet: the card says No Bets', async () => {
   assert.match($(w, 'list').querySelector('.ui-empty').textContent, /^No Bets/);
 });
 
-test('Model Accuracy: a kit card, its note and model version in the footer; nothing logged says so', async () => {
+test('Model Accuracy: a Card Table, a tab each (Match Result, Calibration, Recommended Bets); its note and model version in the footer; nothing logged says so', async () => {
   const w = page([]);
   await settle();
-  const card = $(w, 'accuracy').closest('.card');
-  assert.equal(card.querySelector('.card-header').textContent, 'Model Accuracy');
-  assert.match(card.querySelector('.card-footer').textContent, /^Predictions are logged.*Model version \d{4}-\d\d-\d\d$/);
-  assert.match($(w, 'accuracy').textContent, /^Nothing logged yet\./);
+  const card = $(w, 'accuracy');
+  assert.equal(card.getAttribute('data-ui'), 'Card Table', 'the template, not a Card with tables put in it');
+  assert.equal(card.querySelector('.card-header .ui-title').textContent, 'Model Accuracy');
+  assert.deepEqual(card.querySelectorAll('.card-header .nav-link').map(b => b.textContent), ['Match Result', 'Calibration', 'Recommended Bets']);
+  assert.match(card.querySelector('.card-footer').textContent, /Model version \d{4}-\d\d-\d\d$/);
+  assert.match(card.querySelector('.tab-pane').querySelector('.ui-empty').textContent, /^Nothing Logged Yet/);
 });
 
-test('Model Accuracy with results: Match Result and Calibration tables, then the Recommended Bets\' profit', async () => {
+test('Model Accuracy with results: Match Result and Calibration tables, and the Recommended Bets\' profit', async () => {
   const report = { pending: 0,
     points: [{ point: 'PRE', games: 12, right: 0.5, bookRight: 0.42, logLoss: 0.98, bookLogLoss: 1.01 }],
     calibration: [{ from: 0.4, to: 0.5, n: 20, said: 0.45, happened: 0.5 }],
     bets: { n: 4, won: 2, profit: 1.5, unsettled: 0 } };
   const w = page([], { report });
   await settle();
-  const box = $(w, 'accuracy');
-  assert.deepEqual(box.querySelectorAll('.ui-heading').map(h => h.textContent),
-    ['Match Result', 'Calibration (pre-match): when we said…', 'Recommended Bets (pre-match, £1 each)']);
-  const first = box.querySelectorAll('table')[0].querySelector('tbody tr').querySelectorAll('td').map(td => td.textContent);
+  const card = $(w, 'accuracy'), panes = card.querySelectorAll('.tab-pane');
+  const first = panes[0].querySelector('tbody tr').querySelectorAll('td').map(td => td.textContent);
   assert.deepEqual(first, ['Pre-Match', '12', '50%', '42%', '0.980', '1.010', 'Ours better']);
-  assert.match(box.textContent, /4 settled · 2 won · \+£1\.50 \(\+38% return\)/);
+  const tab = name => card.querySelectorAll('.card-header .nav-link').find(b => b.textContent === name);
+  tab('Calibration').click();
+  await settle();
+  assert.deepEqual(panes[1].querySelector('tbody tr').querySelectorAll('td').map(td => td.textContent), ['40–50%', '20', '45%', '50%']);
+  tab('Recommended Bets').click();
+  await settle();
+  assert.deepEqual(panes[2].querySelector('tbody tr').querySelectorAll('td').map(td => td.textContent), ['4', '2', '+£1.50', '+38%', '0']);
 });
 
 test('Horse Racing: the kit\'s page title and a Coming Soon card', () => {

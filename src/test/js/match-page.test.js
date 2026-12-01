@@ -96,7 +96,7 @@ test('little history (e.g. a Champions League club\'s few games): Recommended Be
   await settle(); await settle();
   const note = $(w, 'bestBets').querySelector('.alert');
   assert.ok(note, 'the note is shown');
-  assert.match(note.textContent, /^Little history: 3 games each \(confidence Very Low\), so our stats move the bookmaker's chances by at most 2 points/);
+  assert.match(note.textContent, /^Little history3 games each \(confidence Very Low\), so our stats move the bookmaker's chances by at most 2 points/);
 });
 
 test('enough history (8 home games for the home side, 8 away for the away side): no note', async () => {
@@ -426,6 +426,9 @@ test('the cards are the kit\'s: left Prediction and Bets, right Highlights (hidd
   assert.deepEqual(tabs('liveStats'), ['Stats', 'Timeline', 'TV & Radio']);
   assert.deepEqual(tabs('form'), ['Form', 'H2H', 'Goals', 'Discipline']);
   assert.deepEqual(tabs('topScorers'), ['Scorers', 'Foulers', 'Defenders']);
+  const made = id => w.document.getElementById(id).closest('.card').getAttribute('data-ui');
+  assert.equal(made('bestBets'), 'Card Table', 'Bets: the template, not a Card with tables put in it');
+  assert.equal(made('topScorers'), 'Card Table', 'Top Players too');
   // each footer: the page's note on the left, the source on the right
   const foot = id => w.document.getElementById(id).closest('.card').querySelector('.card-footer').textContent;
   assert.equal(foot('bestBets'), 'Test: Fetch Live OddsSource: the-odds-api.com');

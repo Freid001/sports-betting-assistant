@@ -146,51 +146,56 @@
    * (when we said ~X%, how often it happened) and the Recommended Bets' profit at £1 each.
    */
   function accuracy() {
-    var box = el('div');
-    box.id = 'accuracy';
-    box.appendChild(UI.loading());
-    var card = UI.card({ title: 'Model Accuracy', body: box,
-      updated: 'Predictions are logged before kick-off and at each bet window; results come in with Refresh Matches.' });
+    var got = F.getJson('/api/predictions').then(function (d) { return ValueCheck.report(d.predictions || []); });
+    var pc = function (x) { return x === null ? '–' : Math.round(x * 100) + '%'; };
+    var NAMES = { PRE: 'Pre-Match', HT: 'Half time' };
+    var end = function (key, label, format) { return { key: key, label: label, align: 'end', sort: false, format: format }; };
+    // a tab's table, or an Empty saying why there's none yet
+    var none = function (rep) {
+      return { body: UI.empty(rep.pending ? rep.pending + ' Waiting for Results' : 'Nothing Logged Yet',
+        'Predictions are saved before kick-off and at each bet window of a followed game, and scored once Refresh Matches ' +
+        'brings in the results. A handful of games proves little: give it 100+ before reading much into it.') };
+    };
+    var failed = function (e) { return { body: UI.empty('Couldn\'t Load the Log', e.message) }; };
+    var card = Cards.table({ title: 'Model Accuracy', search: false, tabs: [
+      { label: 'Match Result', load: function () {
+        return got.then(function (rep) {
+          if (!rep.points.length) return none(rep);
+          return { rows: rep.points, columns: [
+            { key: 'point', label: 'When', sort: false, cellClass: 'text-nowrap', format: function (v) { return NAMES[v] || v + '\''; } },
+            end('games', 'Games'), end('right', 'Right (ours)', pc), end('bookRight', 'Right (bookie)', pc),
+            end('logLoss', 'Log loss (ours)', function (v) { return v.toFixed(3); }),
+            end('bookLogLoss', 'Log loss (bookie)', function (v) { return v === null ? '–' : v.toFixed(3); }),
+            { key: 'who', label: '', align: 'end', sort: false, render: function (v, p) {
+              var who = p.bookLogLoss === null ? '' : p.logLoss < p.bookLogLoss ? 'Ours better' : 'Bookie better';
+              return el('span', 'text-nowrap ' + (who === 'Ours better' ? 'text-success' : 'text-muted'), who);
+            } }] };
+        }, failed);
+      } },
+      { label: 'Calibration', load: function () {   // pre-match: when we said about X%, how often it happened
+        return got.then(function (rep) {
+          if (!rep.calibration.length) return none(rep);
+          return { rows: rep.calibration, columns: [
+            { key: 'from', label: 'Our chance', sort: false, format: function (v, b) { return Math.round(b.from * 100) + '–' + Math.round(b.to * 100) + '%'; } },
+            end('n', 'Outcomes'), end('said', 'Average we said', pc), end('happened', 'Happened', pc)] };
+        }, failed);
+      } },
+      { label: 'Recommended Bets', load: function () {   // pre-match, £1 each
+        return got.then(function (rep) {
+          var b = rep.bets;
+          if (!b.n) return { body: UI.empty('None Settled Yet', 'The Recommended Bets\' profit (pre-match, £1 each) shows once games are played.') };
+          var money = function (v) { return (v >= 0 ? '+' : '−') + '£' + Math.abs(v).toFixed(2); };
+          return { rows: [b], columns: [end('n', 'Settled'), end('won', 'Won'), end('profit', 'Profit (£1 each)', money),
+            end('ret', 'Return', function (v, x) { return (x.profit >= 0 ? '+' : '') + Math.round(100 * x.profit / x.n) + '%'; }),
+            end('unsettled', 'Can\'t settle (e.g. scorers)')] };
+        }, failed);
+      } }],
+      updated: ' ' });   // ("Updated …" once it's loaded; the model version on the right)
     card.classList.remove('mb-3');
+    card.id = 'accuracy';
     card.querySelector('.card-footer').lastElementChild.textContent = 'Model version ' + ValueCheck.MODEL_VERSION;
     $('accuracyCard').replaceWith(card);
     card.classList.add('mt-4');
-    F.getJson('/api/predictions').then(function (d) {
-      var rep = ValueCheck.report(d.predictions || []);
-      box.replaceChildren();
-      if (!rep.points.length) {
-        box.appendChild(el('span', 'text-muted', (rep.pending ? rep.pending + ' prediction(s) logged, waiting for results. ' : 'Nothing logged yet. ') +
-          'Predictions are saved when this page or a match page works them out before kick-off, and at each bet window of a ' +
-          'followed game. Once games are played and Refresh Matches brings in the results, they\'re scored here.'));
-        return;
-      }
-      var pc = function (x) { return x === null ? '–' : Math.round(x * 100) + '%'; };
-      var NAMES = { PRE: 'Pre-Match', HT: 'Half time' };
-      var end = function (key, label, format) { return { key: key, label: label, align: 'end', sort: false, format: format }; };
-      box.appendChild(UI.heading('Match Result'));
-      box.appendChild(UI.table({ columns: [
-        { key: 'point', label: 'When', sort: false, cellClass: 'text-nowrap', format: function (v) { return NAMES[v] || v + '\''; } },
-        end('games', 'Games'), end('right', 'Right (ours)', pc), end('bookRight', 'Right (bookie)', pc),
-        end('logLoss', 'Log loss (ours)', function (v) { return v.toFixed(3); }),
-        end('bookLogLoss', 'Log loss (bookie)', function (v) { return v === null ? '–' : v.toFixed(3); }),
-        { key: 'who', label: '', align: 'end', sort: false, render: function (v, p) {
-          var who = p.bookLogLoss === null ? '' : p.logLoss < p.bookLogLoss ? 'Ours better' : 'Bookie better';
-          return el('span', 'text-nowrap ' + (who === 'Ours better' ? 'text-success' : 'text-muted'), who);
-        } }], rows: rep.points }));
-      if (rep.calibration.length) {
-        box.appendChild(UI.heading('Calibration (pre-match): when we said…'));
-        box.appendChild(UI.table({ columns: [
-          { key: 'from', label: 'Our chance', sort: false, format: function (v, b) { return Math.round(b.from * 100) + '–' + Math.round(b.to * 100) + '%'; } },
-          end('n', 'Outcomes'), end('said', 'Average we said', pc), end('happened', 'Happened', pc)], rows: rep.calibration }));
-      }
-      var b = rep.bets;
-      box.appendChild(UI.heading('Recommended Bets (pre-match, £1 each)'));
-      box.appendChild(el('div', null, b.n ? b.n + ' settled · ' + b.won + ' won · ' + (b.profit >= 0 ? '+' : '−') + '£' + Math.abs(b.profit).toFixed(2) +
-        ' (' + (b.profit >= 0 ? '+' : '') + Math.round(100 * b.profit / b.n) + '% return)' +
-        (b.unsettled ? ' · ' + b.unsettled + ' can\'t be settled from the score (e.g. goalscorers)' : '') : 'None settled yet.'));
-      if (rep.pending) box.appendChild(el('div', 'text-muted mt-2', rep.pending + ' more prediction(s) waiting for results.'));
-      box.appendChild(el('div', 'text-muted mt-2', 'A handful of games proves little: give it a few weekends (100+ games) before reading much into it.'));
-    }).catch(function (e) { box.replaceChildren(UI.empty('Couldn\'t Load the Log', e.message)); });
   }
   accuracy();
 

@@ -87,7 +87,7 @@
   // the stats couldn't load (e.g. Refresh Matches not run yet): Top Scorers says why, Recommended Bets says No Bet
   window.onNoStats = function (text) {
     noStats = true;
-    $('topScorers').replaceChildren(el('span', 'text-muted', text));
+    $('topScorers').replaceChildren(UI.empty(text));
     draw();
   };
 
@@ -653,7 +653,7 @@
     var box = $(id);
     var by = score || function (c) { return c[0] * 1000 + (c[1] || 0); };
     rows = rows.slice().sort(function (a, b) { return by(b.cols, b) - by(a.cols, a); });
-    if (!rows.length) { box.replaceChildren(el('span', 'text-muted', empty)); return; }
+    if (!rows.length) { box.replaceChildren(UI.empty(empty)); return; }
     var val = function (x, c) { var v = x.sort ? x.sort[c] : parseFloat(x.cols[c]); return isNaN(v) || v === null ? -1 : v; };
     var columns = [
       { key: 'name', label: 'Player', sort: false, cellClass: 'text-nowrap', render: function (v) { return playerCell(v).firstChild || v; } },   // (his name: a link to his pop-up)
@@ -741,12 +741,10 @@
       if (box.children.length) t.classList.add('mt-3');   // a gap after the market above
       box.appendChild(t);
       if (m.rows.length > m.show) {
-        var more = el('a', 'small d-inline-block mt-1 link-secondary', m.more || 'Show all ' + m.rows.length);
-        more.href = '#';
-        more.addEventListener('click', function (e) {
-          e.preventDefault();
+        var more = UI.link(m.more || 'Show all ' + m.rows.length, '#', { onClick: function () {   // (the kit's Link)
           UI.modal({ title: title + ' · ' + name, size: 'lg', body: table(m.sortAll ? m.sortAll(m.rows) : m.rows, title, players) });
-        });
+        } });
+        more.classList.add('small', 'd-inline-block', 'mt-1');
         box.appendChild(more);
       }
     });
@@ -773,11 +771,9 @@
     if (live) return inPlayBets(a, live);
     // little history (e.g. Champions League clubs: their games in it only, or internationals): say so, and how it's handled
     if (a.level && (a.level.name === 'Low' || a.level.name === 'Very Low')) {
-      var thin = el('div', 'alert alert-light border small px-2 py-1 mx-3 my-2');   // (in the edge-to-edge card: a gap round it)
-      thin.appendChild(el('span', 'fw-semibold', 'Little history: '));
-      thin.appendChild(document.createTextNode(a.games + ' game' + (a.games === 1 ? '' : 's') + ' each (confidence ' +
+      var thin = UI.block('info', 'Little history', a.games + ' game' + (a.games === 1 ? '' : 's') + ' each (confidence ' +
         a.level.name + '), so our stats move the bookmaker\'s chances by at most ' +
-        Math.round(ValueCheck.CONSTANTS.MAX_NUDGE[a.level.name] * 100) + ' points, and Good Value shows as Possible Value.'));
+        Math.round(ValueCheck.CONSTANTS.MAX_NUDGE[a.level.name] * 100) + ' points, and Good Value shows as Possible Value.');   // (the kit's Info block)
       box.appendChild(thin);
     }
     // The same bets, in the same order, as this match on the Recommended Bets page (ValueCheck.recommend)
@@ -1966,9 +1962,8 @@
       noStats = !ht || !at || ht.id == null || at.id == null;
       MatchStats.render($('stats'), ev, ht, at);
       if (noStats) {
-        ['topScorers', 'topFoulers', 'topDefenders', 'discipline'].forEach(function (id) {
-          $(id).replaceChildren(el('span', 'text-muted', 'No data available for this game.'));
-        });
+        ['topScorers', 'topFoulers', 'topDefenders'].forEach(function (id) { $(id).replaceChildren(UI.empty('No Data', 'No data available for this game.')); });
+        $('discipline').replaceChildren(el('span', 'text-muted', 'No data available for this game.'));
         draw();
       }
       // the live cards name the teams like Form and Goals Profile do (e.g. "Tottenham")
