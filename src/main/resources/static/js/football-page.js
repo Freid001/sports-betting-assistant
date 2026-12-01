@@ -26,7 +26,7 @@
   favBtn.id = 'favBtn';
   var guideBtn = UI.button('Guide', { kind: 'outline', size: 'sm', onClick: function () { Guide.open(); } });
   guideBtn.id = 'guideBtn';
-  $('head').replaceWith(UI.page('Football Matches', [guideBtn, favBtn, refreshStatsBtn, refreshOddsBtn]));
+  $('head').replaceWith(UI.page('Football Matches', []));   // the buttons sit on the filters' line, on the right
 
   var compSelect = UI.select([['', 'All competitions']], '', function () { render(); });
   compSelect.id = 'filterComp';
@@ -34,7 +34,9 @@
   var favToggle = UI.multiToggle('footballFavs', [['fav', '★ Favourites']], [], function () { render(); });
   var phaseToggle = UI.multiToggle('footballPhases', [['pre', 'Pre-Match'], ['live', 'Live'], ['post', 'Post-Match']],
     oldPhases() || ['pre', 'live'], function () { render(); });
-  $('filters').appendChild(UI.inline([compSelect, favToggle, phaseToggle]));
+  var pageButtons = UI.inline([guideBtn, favBtn, refreshStatsBtn, refreshOddsBtn]);
+  pageButtons.classList.add('ms-auto');   // right, on the same line as the competitions drop-down
+  $('filters').appendChild(UI.inline([compSelect, favToggle, phaseToggle, pageButtons]));
 
   /** The ticks kept before the toggle (listPhases: {filterPre, filterLive, filterPost}), moved across once. */
   function oldPhases() {

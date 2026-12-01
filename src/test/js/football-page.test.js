@@ -276,13 +276,17 @@ test('no Watch Live button: following a game and Post-Match are on its match pag
 
 // ---------------------------------------------------------------- built from the template's kit
 
-test('the page: its title with Guide, Favourites, Refresh Matches and Refresh Odds; then the filters', async () => {
+test('the page: its title, then the filters with Guide, Favourites, Refresh Matches and Refresh Odds on the right of their line', async () => {
   const w = page([game(1, 20, 'Everton', 'Liverpool')]);
   await settle();
   const head = w.document.querySelector('.page-head');
   assert.equal(head.querySelector('h1').textContent, 'Football Matches');
-  assert.deepEqual(head.querySelectorAll('button').map(b => b.textContent), ['Guide', 'Favourites', 'Refresh Matches', 'Refresh Odds']);
+  assert.equal(head.querySelectorAll('button').length, 0, 'no buttons beside the title');
   const filters = $(w, 'filters');
+  const right = $(w, 'guideBtn').parentNode;
+  assert.equal(right.parentNode, $(w, 'filterComp').parentNode, 'the same line as the competitions drop-down');
+  assert.ok(right.classList.contains('ms-auto'), 'on the right');
+  assert.deepEqual(right.querySelectorAll('button').map(b => b.textContent), ['Guide', 'Favourites', 'Refresh Matches', 'Refresh Odds']);
   assert.deepEqual($(w, 'filterComp').querySelectorAll('option').map(o => o.textContent), ['All competitions', 'Premier League']);
   assert.deepEqual(filters.querySelectorAll('label').map(l => l.textContent), ['★ Favourites', 'Pre-Match', 'Live', 'Post-Match']);
 });

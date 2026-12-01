@@ -24,7 +24,7 @@ test('match page: no pop-ups in the page itself: the player and Show all pop-ups
 test('Football page: Refresh Matches comes before Refresh Odds, and there is no Watch Live button', async () => {
   const w = load(['football-data.js', 'live.js', 'favourites.js', 'guide.js', 'football-page.js'], {
     html: '<div id="head"></div><div id="filters"></div><div id="list"></div><span id="navStake"></span>' });
-  const labels = w.document.querySelector('.page-head').querySelectorAll('button').map(b => b.textContent);
+  const labels = w.document.getElementById('guideBtn').parentNode.querySelectorAll('button').map(b => b.textContent);
   assert.deepEqual(labels, ['Guide', 'Favourites', 'Refresh Matches', 'Refresh Odds']);
   assert.doesNotMatch(template('football.html'), /Watch Live/);
 });
