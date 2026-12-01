@@ -449,12 +449,13 @@ test('Top Players is the kit\'s table (a top 10, click a number to rank by it); 
   w.onTopScorers();
   const scorers = $(w, 'topScorers');
   assert.ok(scorers.querySelector('.ui-table'), 'the kit\'s table');
-  assert.deepEqual(scorers.querySelectorAll('th').map(th => th.textContent), ['Player', 'Team', 'Pos', 'Goals', 'Assists', 'Shots', 'Per game', 'Conv.']);
-  const names = () => scorers.querySelectorAll('tbody tr').map(tr => tr.children[0].textContent);
+  assert.deepEqual(scorers.querySelectorAll('th').map(th => th.textContent), ['Player', 'Goals', 'Assists', 'Shots', 'Per game', 'Conv.'], 'team and position under the name (it fits the card)');
+  const names = () => scorers.querySelectorAll('tbody tr').map(tr => tr.children[0].children[0].childNodes[0].textContent);
+  assert.match(scorers.querySelector('tbody tr').children[0].textContent, /^Alex Smith.+/, 'his team under his name');
   assert.deepEqual(names(), ['Alex Smith', 'Carl Brown', 'Ben Jones'], 'most goals first');
-  scorers.querySelectorAll('th')[4].click();   // Assists: highest first
+  scorers.querySelectorAll('th')[2].click();   // Assists: highest first
   assert.deepEqual(names(), ['Carl Brown', 'Alex Smith', 'Ben Jones']);
-  assert.match(scorers.querySelectorAll('th')[7].title, /^Conversion/);
+  assert.match(scorers.querySelectorAll('th')[5].title, /^Conversion/);
   // Discipline: home | a game | away, the higher in bold, Predicted Cards in bold
   const d = $(w, 'discipline').querySelector('.ui-compare');
   assert.ok(d, 'the kit\'s comparison');

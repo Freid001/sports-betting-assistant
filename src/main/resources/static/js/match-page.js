@@ -656,10 +656,14 @@
     if (!rows.length) { box.replaceChildren(UI.empty(empty)); return; }
     var val = function (x, c) { var v = x.sort ? x.sort[c] : parseFloat(x.cols[c]); return isNaN(v) || v === null ? -1 : v; };
     var columns = [
-      { key: 'name', label: 'Player', sort: false, cellClass: 'text-nowrap', render: function (v) { return playerCell(v).firstChild || v; } },   // (his name: a link to his pop-up)
-      { key: 'team', label: 'Team', sort: false, cellClass: 'text-muted text-nowrap', format: function (v) { return shortTeam(v); } },
-      { key: 'position', label: 'Pos', sort: false, cellClass: 'text-muted',
-        format: function (v) { return v ? POS_SHORT[v] || v : '–'; }, cellTitle: function (v) { return v || null; } }
+      // his name (a link to his pop-up), and under it his team and position: one column, so the table fits the card
+      { key: 'name', label: 'Player', sort: false, cellClass: 'text-nowrap', render: function (v, x) {
+        var who = el('div');
+        who.appendChild(playerCell(v).firstChild || document.createTextNode(v));
+        var pos = x.position ? POS_SHORT[x.position] || x.position : '';
+        who.appendChild(el('div', 'small text-muted', [shortTeam(x.team), pos].filter(Boolean).join(' · ')));
+        return who;
+      } }
     ].concat(heads.map(function (h, c) {
       return { key: 'c' + c, label: h, align: 'center', desc: true, title: (FULL[h] || h) + ' · click to rank by this',
         sortValue: function (x) { return val(x, c); }, format: function (v, x) { return String(x.cols[c]); } };
