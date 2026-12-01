@@ -118,10 +118,10 @@
       days[days.length - 1].rows.push(row(m));
     });
     days.forEach(function (d) {
-      var t = UI.table({ columns: COLUMNS, rows: d.rows, className: 'small match-list',
+      var card = Cards.table({ title: d.day, search: false, columns: COLUMNS, rows: d.rows, className: 'small match-list',
         onRow: function (r) { location.href = r.href; } });   // click anywhere on the row to open the match page
-      t.classList.add('table-responsive');
-      list.appendChild(UI.card({ title: d.day, body: t }));
+      card.table.classList.add('table-responsive');
+      list.appendChild(card);
     });
   }
 

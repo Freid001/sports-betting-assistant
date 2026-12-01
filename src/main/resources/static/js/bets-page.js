@@ -111,11 +111,11 @@
     var days = {};
     bets.forEach(function (b) { var d = F.day(b.time); (days[d] = days[d] || []).push(b); });
     Object.keys(days).forEach(function (d) {
-      var t = UI.table({ columns: COLUMNS, rows: days[d].sort(ValueCheck.byRecommendation), className: 'small match-list',
-        onRow: function (b) { location.href = b.url; } });
-      t.classList.add('table-responsive');
-      t.querySelectorAll('th')[4].title = 'The stake the Betting Framework suggests for it: not a bet placed';
-      list.appendChild(UI.card({ title: d, body: t, source: SOURCES }));
+      var card = Cards.table({ title: d, search: false, source: SOURCES, columns: COLUMNS, rows: days[d].sort(ValueCheck.byRecommendation),
+        className: 'small match-list', onRow: function (b) { location.href = b.url; } });
+      card.table.classList.add('table-responsive');
+      card.table.querySelectorAll('th')[4].title = 'The stake the Betting Framework suggests for it: not a bet placed';
+      list.appendChild(card);
     });
     if (unchecked) {
       list.appendChild(el('div', 'text-muted small', unchecked + ' game(s) couldn\'t be checked: not enough results saved (Refresh Matches on the Football page).'));

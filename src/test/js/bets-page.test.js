@@ -45,6 +45,7 @@ test('a card per day: the bets in the kit\'s table, its sources in the footer, a
   const w = page([game(1, 20, 'Everton', 'Liverpool')]);
   await settle(); await settle();
   const card = $(w, 'list').querySelector('.card');
+  assert.strictEqual(card.getAttribute('data-ui'), 'Card Table', 'a Card Table (the template), not a Card with a table put in it');
   assert.match(card.querySelector('.card-header').textContent, /day \d+ /);
   assert.deepEqual(card.querySelectorAll('th').map(th => th.textContent),
     ['', 'Time', 'Event', 'Bet', 'Suggested Stake', 'Odds', 'Chance', 'Verdict']);

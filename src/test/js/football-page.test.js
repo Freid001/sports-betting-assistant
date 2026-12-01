@@ -269,6 +269,7 @@ test('a card per day: the day as its title, its matches in a table with the same
   const w = page([game(1, 20, 'Everton', 'Liverpool'), game(2, 50, 'Arsenal', 'Chelsea')]);
   await settle();
   const cards = $(w, 'list').querySelectorAll('.card');
+  assert.ok(cards.every(c => c.getAttribute('data-ui') === 'Card Table'), 'each a Card Table (the template), not a Card with a table put in it');
   assert.equal(cards.length, 2, 'two days');
   assert.match(cards[0].querySelector('.card-header').textContent, /^[A-Z][a-z]+day \d+ [A-Z]/);
   const widths = c => c.querySelectorAll('col').map(x => x.style.width || 'auto');
