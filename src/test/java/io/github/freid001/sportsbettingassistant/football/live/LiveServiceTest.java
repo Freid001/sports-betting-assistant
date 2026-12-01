@@ -1225,6 +1225,29 @@ class LiveServiceTest {
     }
 
     @Test
+    void followingAGameAfterKickOffRefreshesStraightAway() throws InterruptedException {
+        // Coventry v Ipswich: ▶ pressed at 18', the saved game still said SCHEDULED, no Live card until the next refresh
+        FakeApi api = new FakeApi();
+        Instant ko = Instant.now().minus(Duration.ofMinutes(18));
+        Map<String, Object> f = fixture("g1", ko, "LIVE", true);
+        f.put("homeTeamName", "Coventry");
+        f.put("awayTeamName", "Ipswich");
+        Map<String, Object> listed = fixture("g1", ko, "SCHEDULED", false);   // as listed before kick-off
+        listed.put("homeTeamName", "Coventry");
+        listed.put("awayTeamName", "Ipswich");
+        api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(listed));
+        api.answers.put("/fixtures/date/" + f.get("matchDate"), data(f));
+        api.answers.put("/fixtures/g1/statistics", statsBody());
+        odds("e1", ko, "Coventry City", "Ipswich Town");
+        LiveService live = service(api, 20);
+        live.loadFixtures(true);
+        live.follow("e1");                                    // no scheduled tick runs in the test: only follow's own
+        waitFor(() -> api.callsTo("/statistics") == 1);
+        assertThat(api.callsTo("/fixtures/date/")).isEqualTo(1);
+        assertThat(live.match("g1").get("stats")).isNotNull();
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void unfollowForgetsAWaitingGameAndUnticksAListedOne() {
         FakeApi api = new FakeApi();

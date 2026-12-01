@@ -260,15 +260,28 @@ public class LiveService {
      * GOAL API (1 call per competition and day) and ticked, then refreshed and saved at 30', HT, 60', 80' and FT.
      * A game GOAL API already lists is ticked straight away. id: our game id (games.id), or The Odds API's id for it.
      */
-    public synchronized Map<String, Object> follow(String id) {
-        long game = gameOf(id);
-        String known = fixtureOf(game);
-        if (known != null) {
-            addTracked(known);
-        } else if (following.add(game)) {
-            resolveFollowing(Instant.now());
+    public Map<String, Object> follow(String id) {
+        boolean refreshNow;
+        synchronized (this) {
+            long game = gameOf(id);
+            String known = fixtureOf(game);
+            if (known != null) {
+                addTracked(known);
+            } else if (following.add(game)) {
+                resolveFollowing(Instant.now());
+            }
+            // a game that's already on (▶ pressed after kick-off): refreshed now, not at the next 2-minute refresh,
+            // so the Live card shows in seconds (the saved game still said "not started" until then)
+            String now = fixtureOf(game);
+            refreshNow = now != null && active(Instant.now()).stream().anyMatch(f -> now.equals(String.valueOf(f.get("id"))));
+            if (refreshNow) {
+                lastRefresh = null;
+            }
+            save();
         }
-        save();
+        if (refreshNow) {
+            Thread.startVirtualThread(this::tick);
+        }
         return state();
     }
 
