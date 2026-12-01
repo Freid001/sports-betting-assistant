@@ -561,6 +561,20 @@ test('match card: after ■ during the game, no LIVE button (not refreshed any m
   assert.equal(c.box.querySelector('button[data-follow="off"]'), null);
 });
 
+test('match card: stopped following before full time, now finished: FT is offered to load its full-time stats', async () => {
+  const done = fx('g1', { status: 'FINISHED', live: true, homeScore: '2', awayScore: '1', saved: true });
+  const c = card({ '/api/football/live/match/g1': { fixture: done, tracked: false, refreshMinutes: 2, stats: null,
+    snapshots: ['30', 'HT', '60', '80'].map(p => ({ period: p, homeScore: '1', awayScore: '0', rows: [{ label: 'Shots', home: '3', away: '1' }] })) } },
+    state({ tracked: [], fixtures: [done] }));
+  c.w.document.body.appendChild(c.box);
+  await c.w.Live.renderCard(c.box, c.foot, state({ tracked: [], fixtures: [done] }),
+    { id: 'e1', sport_key: 'soccer_epl', home_team: 'Tottenham Hotspur', away_team: 'Ipswich Town', commence_time: new Date(Date.now() - 2 * 3600000).toISOString() });
+  const ft = c.box.querySelector('button[data-post-match]');
+  assert.ok(ft, 'FT to load');
+  assert.equal(ft.textContent, 'FT');
+  assert.match(ft.title, /stopped following before full time/);
+});
+
 test('Timeline: in-possession lines are left out (older games saved them)', () => {
   const w = load(['football-data.js', 'live.js']);
   const ev = { home_team: 'Ipswich', away_team: 'Aston Villa' };

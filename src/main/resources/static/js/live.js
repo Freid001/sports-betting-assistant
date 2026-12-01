@@ -303,23 +303,7 @@ window.Live = (function () {
     }
     if (played && tournament) {
       // not loaded yet: it asks first (the Post-Match Analysis pop-up); once loaded the timeline is Pre-Match, HT, FT
-      var btn = el('button', 'btn btn-sm btn-outline-theme' + (timelineHost ? '' : ' d-block mx-auto mt-2'), 'Post-Match Analysis');
-      btn.type = 'button';
-      btn.onclick = function () {
-        // first a pop-up with the GOAL API usage and what it'll cost (like the Football page's refreshes)
-        confirmPostMatch(ev, function (choice) { load(choice); });
-      };
-      var load = function (choice) {
-        btn.disabled = true;
-        replay(ev, choice).then(function (m) {
-          drawCard(box, footLeft, m, m.fixture, ev);
-          replayed.forEach(function (fn) { fn(m); });   // the match page: its commentary, timeline and predictions
-          notify('Loaded the stats for ' + ev.home_team + ' v ' + ev.away_team + '.', 'success');
-        }).catch(function (e) {
-          btn.disabled = false;
-          notify('Couldn\'t load the game\'s stats: ' + e.message, 'danger');
-        });
-      };
+      var btn = postMatchButton(box, footLeft, ev, 'Post-Match Analysis', timelineHost ? '' : ' d-block mx-auto mt-2');
       if (timelineHost) {
         var row = el('div', 'd-flex justify-content-center flex-wrap gap-1 mb-2 live-timeline');
         var preBtn = el('button', 'btn btn-sm btn-outline-theme active', periodLabel('PRE'));
@@ -334,6 +318,30 @@ window.Live = (function () {
       timelineHost.replaceChildren();
     }
     return Promise.resolve(null);
+  }
+
+  /**
+   * A button that loads a finished game's stats (the Post-Match Analysis pop-up first: GOAL API usage and cost), then
+   * redraws the card with them. label: Post-Match Analysis, or FT for a game stopped being followed before full time.
+   */
+  function postMatchButton(box, footLeft, ev, label, extraClass) {
+    var btn = el('button', 'btn btn-sm btn-outline-theme' + (extraClass || ''), label);
+    btn.type = 'button';
+    btn.setAttribute('data-post-match', '');
+    var load = function (choice) {
+      btn.disabled = true;
+      replay(ev, choice).then(function (m) {
+        drawCard(box, footLeft, m, m.fixture, ev);
+        replayed.forEach(function (fn) { fn(m); });   // the match page: its commentary, timeline and predictions
+        notify('Loaded the stats for ' + ev.home_team + ' v ' + ev.away_team + '.', 'success');
+      }).catch(function (e) {
+        btn.disabled = false;
+        notify('Couldn\'t load the game\'s stats: ' + e.message, 'danger');
+      });
+    };
+    // first a pop-up with the GOAL API usage and what it'll cost (like the Football page's refreshes)
+    btn.onclick = function () { confirmPostMatch(ev, function (choice) { load(choice); }); };
+    return btn;
   }
 
   /**
@@ -483,6 +491,13 @@ window.Live = (function () {
     // followed and not over: ■ to stop following, before kick-off or during the game (no more calls for it)
     if (m.tracked && !finished(f)) bar.appendChild(followButton(box, footLeft, ev, false));
     else if (stopped && isLive(f)) bar.appendChild(followButton(box, footLeft, ev, true));
+    // stopped following before full time, now finished: FT (greyed) loads its full-time stats (asks first, 1 call)
+    else if (stopped && finished(f) && !snaps.some(function (x) { return x.period === 'FT'; }) && tournamentOf(ev)) {
+      var ft = postMatchButton(box, footLeft, ev, periodLabel('FT'));
+      ft.classList.add('opacity-50');
+      ft.title = 'Not saved: you stopped following before full time. Load the full-time stats (GOAL API, asks first)';
+      bar.appendChild(ft);
+    }
     putTimeline(box, bar);
     // stopped part way (or called off): said above the stats, which stay as they were when it stopped
     var off = offWord(f);
