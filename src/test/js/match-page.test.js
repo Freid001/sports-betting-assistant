@@ -460,6 +460,7 @@ test('Top Players is the kit\'s table (a top 10, click a number to rank by it); 
   // Discipline: home | a game | away, the higher in bold, Predicted Cards in bold
   const d = $(w, 'discipline').querySelector('.ui-compare');
   assert.ok(d, 'the kit\'s comparison');
+  assert.strictEqual(d.querySelectorAll('thead th')[1].textContent, '', 'no "A game" heading in the middle');
   const fouls = d.querySelectorAll('tbody tr')[0].children;
   assert.deepEqual(fouls.map(td => td.textContent), ['3.2', 'Fouls', '0.5']);
   assert.ok(fouls[0].classList.contains('fw-bold'));

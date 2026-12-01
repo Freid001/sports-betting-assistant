@@ -1646,7 +1646,7 @@
     }).filter(function (r) { return r.home !== null || r.away !== null; });
     if (!rows.length) { box.appendChild(el('span', 'text-muted', 'No player stats yet: run Refresh Matches on the Football page.')); return; }
     // home | what | away (the kit's UI.compare), the higher number in bold, like Goals
-    var t = UI.compare({ left: shortTeam(ev.home_team), middle: 'A game', right: shortTeam(ev.away_team),
+    var t = UI.compare({ left: shortTeam(ev.home_team), right: shortTeam(ev.away_team),   // (each a game: no heading for it)
       rows: rows.map(function (r) {
         var f = function (v) { return v === null ? null : v.toFixed(r.dp); };
         return { label: r.label, left: f(r.home), right: f(r.away), higher: true };
