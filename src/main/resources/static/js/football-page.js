@@ -31,9 +31,9 @@
   var compSelect = UI.select([['', 'All competitions']], '', function () { render(); });
   compSelect.id = 'filterComp';
   // ★ Favourites only, and which matches to list (Pre-Match / Live / Post-Match): remembered in this browser
-  // ★ Favourites and Watching (games followed live): only those, either kind when both are on
-  var favToggle = UI.multiToggle('footballFavs', [['fav', '★ Favourites'], ['watch', 'Watching']], [], function () { render(); });
-  var phaseToggle = UI.multiToggle('footballPhases', [['pre', 'Pre-Match'], ['live', 'Live'], ['post', 'Post-Match']],
+  var favToggle = UI.multiToggle('footballFavs', [['fav', '★ Favourites']], [], function () { render(); });
+  // Watching, in the same group: only the games followed live (Watching, and Watched ones with Post-Match on)
+  var phaseToggle = UI.multiToggle('footballPhases', [['pre', 'Pre-Match'], ['live', 'Live'], ['post', 'Post-Match'], ['watch', 'Watching']],
     oldPhases() || ['pre', 'live'], function () { render(); });
   var pageButtons = UI.inline([guideBtn, favBtn, refreshStatsBtn, refreshOddsBtn]);
   pageButtons.classList.add('ms-auto');   // right, on the same line as the competitions drop-down
@@ -97,10 +97,10 @@
   function render() {
     var list = $('list');
     list.replaceChildren();
-    var comp = compSelect.value, only = favToggle.picked(), phases = phaseToggle.picked();
-    var picked = function (m) {
-      return !only.length || only.indexOf('fav') >= 0 && isFav(m) || only.indexOf('watch') >= 0 && !!watchState(m);
-    };
+    var comp = compSelect.value, onlyFavs = favToggle.picked().length > 0, phases = phaseToggle.picked();
+    var onlyWatching = phases.indexOf('watch') >= 0;
+    if (onlyWatching && phases.length === 1) phases = ['pre', 'live', 'post'];   // Watching alone: all of them
+    var picked = function (m) { return (!onlyFavs || isFav(m)) && (!onlyWatching || !!watchState(m)); };
     var shown = matches.filter(function (m) {
       return (!comp || m.comp === comp) && picked(m) && phases.indexOf(phaseOf(m)) >= 0;
     });
@@ -108,10 +108,10 @@
       if (!matches.length) {
         list.appendChild(UI.card({ title: 'Matches', body: UI.empty('No Upcoming Matches', 'Refresh Matches fetches the upcoming matches.',
           UI.button('Refresh Matches', { size: 'sm', onClick: function () { openRefreshMatches(); } })) }));
-      } else if (only.length === 1 && only[0] === 'watch') {
+      } else if (onlyWatching && !matches.some(function (m) { return watchState(m); })) {
         list.appendChild(UI.card({ title: 'Matches', body: UI.empty('Not Watching Any Games',
           'Open a match and press ▶ on its Live card to follow it live: it shows here as Watching, then Watched once it\'s over (with Post-Match on).') }));
-      } else if (only.indexOf('fav') >= 0 && !favs.length) {
+      } else if (onlyFavs && !favs.length) {
         list.appendChild(UI.card({ title: 'Matches', body: UI.empty('No Favourites Yet', 'Pick your teams in Favourites.',
           UI.button('Favourites', { kind: 'outline', size: 'sm', onClick: function () { favBtn.click(); } })) }));
       } else {
