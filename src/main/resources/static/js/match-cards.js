@@ -57,7 +57,7 @@
   var liveCard = card({ title: 'Live', updated: ' ', source: GOAL, tabs: [
     ['liveStats', 'Stats', 'Loading…'],
     ['commentary', 'Timeline', el('div', 'text-muted p-3', 'Follow the game live (▶) to see GOAL API\'s commentary.')],
-    ['bbc', 'TV & Radio', el('span', 'text-muted', 'Radio and TV coverage shows here once the game is live.')]] },
+    ['bbc', 'TV & Radio', UI.empty('No TV or Radio Yet', 'BBC\'s coverage shows here while the game\'s live and followed (▶).')]] },
     { card: 'liveCard', note: 'liveNote' });
   liveCard.querySelector('#liveStats').classList.add('text-muted');
   liveCard.querySelector('#commentary').classList.add('p-0');

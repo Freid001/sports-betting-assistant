@@ -234,7 +234,7 @@ window.Live = (function () {
   /** Follow (on) or stop following this game live, then redraw the card. */
   function follow(box, footLeft, ev, on) {
     return F.sendJson('/api/football/live/follow?eventId=' + encodeURIComponent(ev.id) + '&on=' + on).then(function (state) {
-      notify(on ? 'Following ' + ev.home_team + ' v ' + ev.away_team + ' live: its stats are saved at 30\', HT, 60\', 80\' and FT.'
+      notify(on ? 'Following ' + ev.home_team + ' v ' + ev.away_team + ' live: its line-ups are saved at kick-off, its stats at 30\', HT, 60\', 80\' and FT.'
                 : 'Stopped following ' + ev.home_team + ' v ' + ev.away_team + '.', 'success');
       return renderCard(box, footLeft, state, ev);
     }).catch(function (e) { notify('Couldn\'t ' + (on ? 'follow' : 'stop following') + ' the game: ' + e.message, 'danger'); });
@@ -400,6 +400,23 @@ window.Live = (function () {
       try { localStorage.setItem('postMatchParts', JSON.stringify(choice)); } catch (e) { /* not remembered */ }
       onYes(asked());
     });
+  }
+
+  /**
+   * Asks before a GOAL API call the user asked for (Fetch Line-ups, Look for Highlights): the kit's UI.confirm with
+   * GOAL API's usage today on top and what it costs, what it fetches in a block, Cancel and ok. Resolves true on ok.
+   */
+  function confirmCalls(o) {
+    var top = el('div', 'mb-2');
+    top.appendChild(UI.loading('Checking…'));
+    getState().then(function (state) {
+      var u = state.usage || {}, limit = parseFloat(u.limit), left = parseFloat(u.remaining);
+      var reset = u.reset && !isNaN(u.reset) ? new Date(Number(u.reset) * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : null;
+      top.replaceChildren(F.usage({ api: 'GOAL API', plan: isNaN(limit) ? null : limit > 1000 ? 'Paid' : 'Free',
+        used: isNaN(limit) || isNaN(left) ? null : limit - left, limit: isNaN(limit) ? 1000 : limit, unit: 'calls', period: 'today',
+        reset: reset, cost: o.calls, costText: 'Estimated cost: ' + o.calls + (o.calls === 1 ? ' call' : ' calls') }));
+    }).catch(function () { top.replaceChildren(el('div', 'text-muted', 'Couldn\'t check the GOAL API usage.')); });
+    return UI.confirm({ title: o.title, size: 'lg', top: top, block: o.points, ok: o.ok });
   }
 
   function replay(ev, choice) {
@@ -785,5 +802,5 @@ window.Live = (function () {
   return { onReplayed: onReplayed, getState: getState, findFor: findFor, isTracked: isTracked, monitoring: monitoring, isLive: isLive,
            finished: finished, followingFor: followingFor, badge: badge, status: status, setTimelineHost: setTimelineHost, setHosts: setHosts, setTeamNames: setTeamNames, score: score, cardCounts: cardCounts, renderCard: renderCard,
            checklist: checklist, eventsUpTo: eventsUpTo, timelineBox: timelineBox, windowFor: windowFor, pointFor: pointFor, setup: setup, momentum: momentum, since: since,
-           momentumLabel: momentumLabel, updatedText: updatedText, agoText: agoText, POST_MATCH_CALLS: POST_MATCH_CALLS };
+           momentumLabel: momentumLabel, updatedText: updatedText, agoText: agoText, POST_MATCH_CALLS: POST_MATCH_CALLS, confirmCalls: confirmCalls };
 })();

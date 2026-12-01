@@ -632,7 +632,7 @@
       x.cols = [x.goals, x.assists, x.shots || '–', x.shots && x.games ? (x.shots / x.games).toFixed(1) : '–', conv !== null ? conv + '%' : '–'];
       x.sort = [x.goals, x.assists, x.shots || 0, x.shots && x.games ? x.shots / x.games : 0, x.shots >= 5 ? conv : -1];
     });
-    leaderboard('topScorers', scorers, ['Goals', 'Assists', 'Shots', 'Per game', 'Conv.'], 'No players in the scorer tables yet.',
+    leaderboard('topScorers', scorers, ['Goals', 'Assists', 'Shots', 'Per game', 'Conv.'], 'No players in the scorer tables yet: run Refresh Matches on the Football page.',
       // most goals; level on goals: the better finisher (conversion, 5+ shots), then more shots
       function (c, x) { return x.goals * 1e6 + (x.shots >= 5 ? Math.round(1000 * x.goals / x.shots) : 0) * 1000 + Math.min(x.shots || 0, 999); });
     leaderboard('topFoulers', squadRows(function (n) { return [n('foulsCommitted'), n('yellowCards'), n('redCards')]; }),
@@ -675,19 +675,14 @@
 
   /**
    * Players › Line-ups: each side's starting XI, then the subs and who's missing, side by side (home | away), each name
-   * opening his stats. The server asks GOAL API only from 90 minutes before kick-off (at most every 10 minutes) and
-   * keeps them once they're in; until then it says so. The card's bar while it's asked.
+   * opening his stats. Only what's saved (no API call): they come in when the game's followed (▶: saved at kick-off at
+   * no extra cost) or with Fetch Line-ups (after its usage pop-up), from about an hour before kick-off.
    */
-  function lineups() {
-    var box = $('lineups'), card = $('playersCard');
-    card.loading();
-    F.getJson('/api/football/live/game/' + encodeURIComponent(matchId) + '/lineups').then(function (l) {
-      card.loading(false);
-      if (!l.announced) {
-        var from = l.from ? ' (we\'ll look from ' + F.time(l.from) + ')' : '';
-        box.replaceChildren(UI.empty('Not Announced Yet', 'Line-ups usually come out about an hour before kick-off' + from + '.'));
-        return;
-      }
+  function lineups(fetched) {
+    var box = $('lineups');
+    var got = fetched ? Promise.resolve(fetched) : F.getJson('/api/football/live/game/' + encodeURIComponent(matchId) + '/lineups');
+    return got.then(function (l) {
+      if (!l.announced) return box.replaceChildren(lineupsNotYet(l));
       var names = [shortTeam(ev.home_team), shortTeam(ev.away_team)];
       var who = function (p) {   // his name (a link to his stats), and his number and position under it
         if (!p) return '';
@@ -710,10 +705,28 @@
           { key: 'home', label: names[0], sort: false, render: function (v) { return who(v); } },
           { key: 'away', label: names[1], sort: false, render: function (v) { return who(v); } }] }));
       });
-    }).catch(function (e) {
-      card.loading(false);
-      box.replaceChildren(UI.empty('Couldn\'t Load the Line-ups', e.message));
-    });
+    }).catch(function (e) { box.replaceChildren(UI.empty('Couldn\'t Load the Line-ups', e.message)); });
+  }
+  /** Line-ups not in yet: how to get them (follow the game, or fetch them now: off until 90 minutes before kick-off). */
+  function lineupsNotYet(l) {
+    var opens = l.from ? new Date(l.from) : null, early = opens && opens > new Date();
+    var looked = l.checkedAt ? ' Last looked at ' + F.time(l.checkedAt) + ': not out then.' : '';
+    var btn = UI.button('Fetch Line-ups', { size: 'sm', disabled: !!early, onClick: function () {
+      return Live.confirmCalls({ title: 'Fetch Line-ups', calls: l.calls || 1, ok: 'Fetch Line-ups',
+        points: ['Both sides\' starting XI, subs and who\'s missing (GOAL API)', 'Saved once they\'re in: never fetched again'] })
+        .then(function (yes) {
+          if (!yes) return;
+          $('playersCard').loading();
+          return F.sendJson('/api/football/live/game/' + encodeURIComponent(matchId) + '/lineups').then(function (got) {
+            $('playersCard').loading(false);
+            if (!got.announced) notify('The line-ups aren\'t out yet: try again nearer kick-off.', 'info');
+            return lineups(got);
+          }).catch(function (e) { $('playersCard').loading(false); notify('Couldn\'t fetch the line-ups: ' + e.message, 'danger'); });
+        });
+    } });
+    if (early) btn.title = 'From ' + F.time(l.from) + ' (90 minutes before kick-off)';
+    return UI.empty('No Line-ups Yet', 'They come out about an hour before kick-off. Follow the game (▶ on the Live card) and ' +
+      'they\'re saved at kick-off at no extra cost, or fetch them now' + (early ? ' from ' + F.time(l.from) : '') + '.' + looked, btn);
   }
 
   /**
@@ -741,7 +754,8 @@
       // (the template's Empty)
       box.appendChild(tried ? UI.empty('No ' + name + ' odds found')
         : UI.empty('No ' + name + ' odds yet', 'Refresh Odds on the Football page with ' + name + ' picked.'));
-      $('bestBets').replaceChildren(UI.empty(tried ? 'No odds found' : 'No odds to check yet'));
+      $('bestBets').replaceChildren(tried ? UI.empty('No odds found', 'The bookmaker had none for this game when Refresh Odds last looked.')
+      : UI.empty('No odds to check yet', 'Refresh Odds on the Football page.'));
       oddsNote(tried ? ev.fetchedAt : null, '');
       var noOdds = views ? ValueCheck.analyse(ev, views.home, views.away, ValueCheck.DEFAULT_STAKE) : null;   // needs no odds
       showPredictionCard(noOdds);
@@ -811,7 +825,8 @@
     var box = $('bestBets');
     box.replaceChildren();
     if (!a) {
-      box.appendChild(views ? UI.empty('Not enough results yet', 'to estimate chances.') : noStats ? UI.empty('No Bet') : UI.loading());
+      box.appendChild(views ? UI.empty('Not enough results yet', 'Refresh Matches on the Football page brings in more of both teams\' games.')
+        : noStats ? UI.empty('No Bet', 'This game\'s teams aren\'t in the saved tables yet: run Refresh Matches on the Football page.') : UI.loading());
       return;
     }
     var live = liveView && liveView.period ? liveView : null;   // a point in the match (FT says there's nothing left)
@@ -1477,7 +1492,7 @@
   function predictionPanes(make) {
     return ['predScore', 'predGoals', 'predCards'].map(function (id) {
       var pane = $(id);
-      pane.replaceChildren(make ? make() : UI.empty('Nothing Yet'));
+      pane.replaceChildren(make ? make() : UI.empty('Nothing Yet', 'No calls of this kind for this game.'));
       return pane;
     });
   }
@@ -1536,7 +1551,7 @@
   function prediction(a) {
     var card = $('prediction');
     $('predictionTitle').textContent = 'Prediction · Pre-Match';
-    if (!a || !a.model) { predictionPanes(function () { return noStats ? UI.empty('No Data', 'No data available for this game.') : UI.loading('Waiting for the stats…'); }); return; }
+    if (!a || !a.model) { predictionPanes(function () { return noStats ? UI.empty('No Data', 'This game\'s teams aren\'t in the saved tables yet: run Refresh Matches on the Football page.') : UI.loading('Waiting for the stats…'); }); return; }
     // our view (fitted to the chances the verdicts use), so the card agrees with Markets and Recommended Bets
     var m = a.view || a.model, pois = ValueCheck.pois, names = [ev.home_team, ev.away_team];
     var pc = function (p) { return Math.round(p * 100) + '%'; };
@@ -1668,7 +1683,7 @@
                 ['Penalties given away', 'penCommitted', 2]].map(function (d) {
       return { label: d[0], home: rate('home', d[1]), away: rate('away', d[1]), dp: d[2] };
     }).filter(function (r) { return r.home !== null || r.away !== null; });
-    if (!rows.length) { box.appendChild(el('span', 'text-muted', 'No player stats yet: run Refresh Matches on the Football page.')); return; }
+    if (!rows.length) { box.appendChild(UI.empty('No Player Stats Yet', 'Run Refresh Matches on the Football page.')); return; }
     // home | what | away (the kit's UI.compare), the higher number in bold, like Goals
     var t = UI.compare({ left: shortTeam(ev.home_team), right: shortTeam(ev.away_team),   // (each a game: no heading for it)
       rows: rows.map(function (r) {
@@ -1814,19 +1829,41 @@
   function showHighlights(gameId) {
     if (highlightsAsked || !gameId) return;
     highlightsAsked = true;
-    F.getJson('/api/football/live/match/' + encodeURIComponent(gameId) + '/highlights').then(function (v) {
-      // only YouTube's embed player (what GOAL API sends)
-      if (!v || !/^https:\/\/www\.youtube(-nocookie)?\.com\/embed\/[\w-]+/.test(v.url || '')) return;
-      var frame = document.createElement('iframe');
-      frame.src = v.url;
-      frame.title = (v.title || 'Highlights') + ': ' + ev.home_team + ' v ' + ev.away_team;
-      frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
-      frame.allowFullscreen = true;
-      frame.loading = 'lazy';
-      frame.referrerPolicy = 'strict-origin-when-cross-origin';
-      $('highlights').replaceChildren(frame);
+    var url = '/api/football/live/match/' + encodeURIComponent(gameId) + '/highlights';
+    var box = $('highlights');
+    var show = function (v) {
       $('highlightsCard').classList.remove('d-none');
-    }).catch(function () { /* no video: the card stays hidden */ });
+      // only YouTube's embed player (what GOAL API sends)
+      if (v && /^https:\/\/www\.youtube(-nocookie)?\.com\/embed\/[\w-]+/.test(v.url || '')) {
+        var frame = document.createElement('iframe');
+        frame.src = v.url;
+        frame.title = (v.title || 'Highlights') + ': ' + ev.home_team + ' v ' + ev.away_team;
+        frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
+        frame.allowFullscreen = true;
+        frame.loading = 'lazy';
+        frame.referrerPolicy = 'strict-origin-when-cross-origin';
+        box.className = 'ratio ratio-16x9';
+        box.replaceChildren(frame);
+        return;
+      }
+      // none saved: how to get it (asked only with the button, after its usage pop-up)
+      var looked = v && v.checkedAt ? ' Last looked at ' + F.time(v.checkedAt) + ': none then.' : '';
+      box.className = 'p-3';
+      box.replaceChildren(UI.empty('No Highlights Yet', 'GOAL API often has a video a few hours after full time.' + looked,
+        UI.button('Look for Highlights', { size: 'sm', onClick: function () {
+          return Live.confirmCalls({ title: 'Look for Highlights', calls: 1, ok: 'Look for Highlights',
+            points: ['The game\'s highlights video (GOAL API, from YouTube)', 'Kept once found'] }).then(function (yes) {
+            if (!yes) return;
+            $('highlightsCard').loading();
+            return F.sendJson(url).then(function (got) {
+              $('highlightsCard').loading(false);
+              if (!got.url) notify('No highlights yet: try again later.', 'info');
+              show(got);
+            }).catch(function (e) { $('highlightsCard').loading(false); notify('Couldn\'t look for highlights: ' + e.message, 'danger'); });
+          });
+        } })));
+    };
+    F.getJson(url).then(show).catch(function () { /* couldn't read it: the card stays hidden */ });
   }
   /** The saved in-play odds (no API call): redraws Recommended Bets and Markets when a new point's odds have arrived. */
   var oddsRetry = null;
@@ -1921,7 +1958,7 @@
           : 'BBC doesn\'t have this game on the radio or TV yet (checked ' + Live.agoText(Date.now() - new Date(c.checkedAt).getTime()) +
             '; it can add commentary after kick-off, so it\'s checked again for a few minutes).'));
       } else {
-        box.appendChild(el('span', 'text-muted', 'Radio and TV coverage shows here once the game is live.'));
+        box.appendChild(UI.empty('No TV or Radio Yet', 'BBC\'s coverage shows here while the game\'s live and followed (▶ on the Live card).'));
       }
     };
     if (bbcFound) { show(bbcFound); return; }
@@ -1990,15 +2027,14 @@
       noStats = !ht || !at || ht.id == null || at.id == null;
       MatchStats.render($('stats'), ev, ht, at);
       if (noStats) {
-        ['topScorers', 'topFoulers', 'topDefenders'].forEach(function (id) { $(id).replaceChildren(UI.empty('No Data', 'No data available for this game.')); });
-        $('discipline').replaceChildren(el('span', 'text-muted', 'No data available for this game.'));
+        ['topScorers', 'topFoulers', 'topDefenders', 'discipline'].forEach(function (id) { $(id).replaceChildren(UI.empty('No Data', 'This game\'s teams aren\'t in the saved tables yet: run Refresh Matches on the Football page.')); });
         draw();
       }
       // the live cards name the teams like Form and Goals Profile do (e.g. "Tottenham")
       shortNames = [ht && (ht.shortName || ht.name), at && (at.shortName || at.name)].filter(Boolean);
       Live.setTeamNames([ht && (ht.shortName || ht.name), at && (at.shortName || at.name)]);
       topScorers();
-      lineups();
+      lineups();   // (what's saved: no API call)
       showLive();
     });
     draw();

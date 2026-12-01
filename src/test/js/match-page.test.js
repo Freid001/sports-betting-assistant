@@ -31,11 +31,11 @@ function page(ev, fetchedAt) {
 test('no odds: before Refresh Odds it says how to get them; after, when none came, just "No odds found" (the template\'s Empty)', async () => {
   const before = page(game({ commence_time: new Date(Date.now() + 20 * HOUR).toISOString() }));
   await settle();
-  assert.equal($(before, 'bestBets').textContent, 'No odds to check yet');
+  assert.equal($(before, 'bestBets').textContent, 'No odds to check yetRefresh Odds on the Football page.', 'how to get them');
   assert.match($(before, 'markets').textContent, /Refresh Odds/);
   const after = page(game({ commence_time: new Date(Date.now() + 20 * HOUR).toISOString() }), new Date().toISOString());
   await settle();
-  assert.equal($(after, 'bestBets').textContent, 'No odds found');
+  assert.match($(after, 'bestBets').textContent, /^No odds found/);
   assert.match($(after, 'markets').textContent, /^No .* odds found$/);
   assert.equal($(after, 'marketsNote').textContent, 'Updated just now', 'when Refresh Odds last looked');
   assert.equal($(before, 'marketsNote').textContent, '');
@@ -112,7 +112,7 @@ test('no odds saved yet: Team Profile\'s Goals tab still has Predicted Goals, wi
   const predicted = rows.find(r => /Predicted Goals/.test(r.textContent));
   assert.ok(predicted, 'the Predicted Goals row');
   assert.ok(rows.some(r => r.querySelector('.fw-bold')), 'the better side of a row in bold');
-  assert.equal($(w, 'bestBets').textContent, 'No odds to check yet');
+  assert.match($(w, 'bestBets').textContent, /^No odds to check yet/);
 });
 
 // ---- Consistency: these rules hold on every match page (keep them when changing the cards) ----
@@ -412,7 +412,7 @@ test('the cards are the kit\'s: left Prediction and Bets, right Highlights (hidd
     .map(c => c.querySelector('.card-header .ui-title').textContent);
   assert.deepEqual(titles('leftCards'), ['Prediction', 'Bets']);
   assert.deepEqual(titles('rightCards'), ['Highlights', 'Live', 'Team Profile', 'Players']);
-  assert.ok(w.document.getElementById('highlightsCard').classList.contains('d-none'), 'only shown with a video');
+  assert.ok(w.document.getElementById('highlightsCard').classList.contains('d-none'), 'only for a finished game (its video, or a button to look for one)');
   // their tables in the card's body, in its padding, as the template's Card Table's (not edge to edge)
   for (const id of ['prediction', 'bestBets', 'markets', 'form', 'stats', 'discipline', 'topScorers']) {
     assert.ok(!w.document.getElementById(id).classList.contains('ui-flush'), id + ': in the card\'s body');
@@ -484,7 +484,11 @@ function withLineups(lineups) {
 test('Players › Line-ups: not out yet says so; once in, each side\'s starting XI, subs and missing side by side', async () => {
   const before = withLineups({ announced: false, from: new Date(Date.now() + HOUR).toISOString() });
   await settle(); await settle();
-  assert.match($(before, 'lineups').querySelector('.ui-empty').textContent, /^Not Announced Yet.*about an hour before kick-off/);
+  const empty = $(before, 'lineups').querySelector('.ui-empty');
+  assert.match(empty.textContent, /^No Line-ups Yet.*about an hour before kick-off.*Follow the game \(▶ on the Live card\)/, 'says how to get them');
+  const fetch = empty.querySelectorAll('button').find(b => b.textContent === 'Fetch Line-ups');
+  assert.ok(fetch && fetch.disabled, 'Fetch Line-ups: off until 90 minutes before kick-off');
+  assert.ok(!before.calls.some(c => /lineups/.test(c.url || c) && /POST/i.test(c.method || '')), 'opening the page fetches nothing');
   const w = withLineups({ announced: true, players: [
     { side: 'home', role: 'start', name: 'Matz Sels', number: '26', position: 'Goalkeepers' },
     { side: 'home', role: 'start', name: 'Jair', number: null, position: null },
@@ -497,4 +501,19 @@ test('Players › Line-ups: not out yet says so; once in, each side\'s starting 
   const first = box.querySelector('tbody tr').children.map(td => td.textContent);
   assert.deepEqual(first, ['Matz Sels#26 · Goalkeepers', 'R. Sanchez#1 · Goalkeepers'], 'home | away, his number and position under his name');
   assert.equal(box.querySelectorAll('table')[0].querySelectorAll('tbody tr')[1].children[1].textContent, '', 'one side shorter: blank');
+});
+
+test('Players › Fetch Line-ups: asks first (GOAL API usage, 1 call), then fetches once and shows them', async () => {
+  const w = withLineups({ announced: false, from: new Date(Date.now() - HOUR).toISOString(), calls: 1 });
+  await settle(); await settle();
+  const btn = $(w, 'lineups').querySelectorAll('button').find(b => b.textContent === 'Fetch Line-ups');
+  assert.ok(!btn.disabled, 'on from 90 minutes before kick-off');
+  btn.click();
+  await settle();
+  const pop = w.popUp();
+  assert.equal(pop.querySelector('.modal-title').textContent, 'Fetch Line-ups');
+  assert.ok(!w.calls.some(c => c.method === 'POST' && /lineups/.test(c.url)), 'nothing fetched before OK');
+  pop.querySelectorAll('.modal-footer button').find(b => b.textContent === 'Fetch Line-ups').click();
+  await settle(); await settle();
+  assert.equal(w.calls.filter(c => c.method === 'POST' && /lineups/.test(c.url)).length, 1, 'one fetch');
 });

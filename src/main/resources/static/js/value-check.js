@@ -710,7 +710,7 @@ window.ValueCheck = (function () {
     }
 
     if (a.rows.length) section('Match Result', a.rows, 3);
-    else box.appendChild(el('p', 'text-muted', 'No ' + F.bookmakerName() + ' match odds saved for this game.'));
+    else box.appendChild(el('p', 'text-muted', 'No ' + F.bookmakerName() + ' match odds saved for this game: Refresh Odds on the Football page.'));
     var firstGs = a.markets.find(function (mk) { return mk.key === 'player_first_goal_scorer'; });
     var anyGs = a.markets.find(function (mk) { return mk.key === 'player_goal_scorer_anytime'; });
     var scorersDone = false;

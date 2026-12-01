@@ -279,29 +279,29 @@ class LiveServiceTest {
     }
 
     @Test
-    void lineUpsAreAskedForFrom90MinutesBeforeKickOffAtMostEvery10MinutesThenSavedAndNeverAskedForAgain() {
+    void lineUpsAreOnlyFetchedWhenAskedNotBefore90MinutesThenSavedAndNeverAskedForAgain() {
         FakeApi api = new FakeApi();
         LiveService live = service(api, 5);
         var games = new io.github.freid001.sportsbettingassistant.football.Games(store);
-        long early = games.link(io.github.freid001.sportsbettingassistant.football.Games.GOAL, "fxEarly", "PL", Instant.now().plus(Duration.ofHours(3)).toString(), 1L, 2L).orElseThrow();
-        long soon = games.link(io.github.freid001.sportsbettingassistant.football.Games.GOAL, "fxSoon", "PL", Instant.now().plus(Duration.ofMinutes(30)).toString(), 3L, 4L).orElseThrow();
+        String GOAL = io.github.freid001.sportsbettingassistant.football.Games.GOAL;
+        long early = games.link(GOAL, "fxEarly", "PL", Instant.now().plus(Duration.ofHours(3)).toString(), 1L, 2L).orElseThrow();
+        long soon = games.link(GOAL, "fxSoon", "PL", Instant.now().plus(Duration.ofMinutes(30)).toString(), 3L, 4L).orElseThrow();
 
-        Map<String, Object> notYet = live.lineups(early);
-        assertThat(notYet).containsEntry("announced", false).containsKey("from");
-        assertThat(api.calls).as("more than 90 minutes before kick-off: no call").isEmpty();
+        assertThat(live.lineups(soon)).containsEntry("announced", false).containsEntry("calls", 1).containsKey("from");
+        assertThat(api.calls).as("reading them: never a call").isEmpty();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> live.fetchLineups(early)).isInstanceOf(IllegalStateException.class);
+        assertThat(api.calls).as("more than 90 minutes before kick-off: refused, no call").isEmpty();
 
-        assertThat(live.lineups(soon)).containsEntry("announced", false);
-        assertThat(live.lineups(soon)).containsEntry("announced", false);
-        assertThat(api.callsTo("/fixtures/fxSoon/lineups")).as("not out yet: asked once, then not for 10 minutes").isEqualTo(1);
+        assertThat(live.fetchLineups(soon)).containsEntry("announced", false).containsKey("checkedAt");
+        assertThat(api.callsTo("/fixtures/fxSoon/lineups")).as("not out yet: the one call asked for").isEqualTo(1);
 
         api.answers.put("/fixtures/fxSoon/lineups", Json.parse("{\"data\":{\"home\":{\"startingLineups\":[{\"lineupPlayer\":\"Matz Sels\"}]},"
                 + "\"away\":{\"startingLineups\":[{\"lineupPlayer\":\"R. Sanchez\"}]}}}"));
-        store.update("UPDATE game_lineup_reads SET checked_at = ?", Instant.now().minus(Duration.ofMinutes(11)).toString());
-        Map<String, Object> in = live.lineups(soon);
+        Map<String, Object> in = live.fetchLineups(soon);
         assertThat(in).containsEntry("announced", true);
         assertThat(Json.maps(in.get("players"))).extracting(p -> p.get("name")).containsExactly("Matz Sels", "R. Sanchez");
-        store.update("UPDATE game_lineup_reads SET checked_at = ?", Instant.now().minus(Duration.ofHours(1)).toString());
         assertThat(Json.maps(live.lineups(soon).get("players"))).hasSize(2);
+        live.fetchLineups(soon);
         assertThat(api.callsTo("/fixtures/fxSoon/lineups")).as("saved: never asked for again").isEqualTo(2);
     }
 

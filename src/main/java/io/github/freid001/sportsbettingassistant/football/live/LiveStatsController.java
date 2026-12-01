@@ -20,7 +20,8 @@ import io.github.freid001.localapp.json.Json;
  * POST /api/football/live/fixtures     load today's games (1 call per competition, reused 3 hours)
  * POST /api/football/live/track        {"ids":[...]} save the ticked games
  * GET  /api/football/live/match/{id}   one game's latest stats and snapshots (no API calls)
- * GET  /api/football/live/game/{game}/lineups   one of our games' line-ups (saved once in; see lineups)
+ * GET  /api/football/live/game/{game}/lineups   one of our games' line-ups as saved (no API calls)
+ * POST /api/football/live/game/{game}/lineups   fetch them now (1 call; 2 if its GOAL API id isn't known yet)
  * POST /api/football/live/replay       Post-Match: a finished game's stats (1 call); &events: its goals, cards and subs (3),
  *                                      &commentary: its commentary (1); its day's games first (1) if it wasn't saved:
  *                                      ?tournament=epl&date=2026-11-21&kickoff=...&home=...&away=...
@@ -103,20 +104,39 @@ public class LiveStatsController {
         return Json.ok(live.commentary(id));
     }
 
-    /**
-     * One of our games' line-ups (its id as the match page's): {announced, players: [...]}; saved once announced. GOAL
-     * API: 1 call at most every 10 minutes from 90 minutes before kick-off until they're in (and 1 for its day's games
-     * if its GOAL API id isn't known yet).
-     */
+    /** One of our games' line-ups as saved (its id as the match page's): no API call. */
     @GetMapping("/game/{game}/lineups")
     public ResponseEntity<String> lineups(@PathVariable long game) {
         return Json.ok(live.lineups(game));
     }
 
-    /** A finished game's highlights video: {url, title} or {} (1 GOAL API call at most every 6 hours a game). */
+    /**
+     * Fetches a game's line-ups now (the match page's Fetch Line-ups, after its usage pop-up): 1 GOAL API call, or 2
+     * if its GOAL API id isn't known yet. Saved once in. 409 more than 90 minutes before kick-off.
+     */
+    @PostMapping("/game/{game}/lineups")
+    public ResponseEntity<String> fetchLineups(@PathVariable long game) {
+        try {
+            return Json.ok(live.fetchLineups(game));
+        } catch (IllegalStateException e) {
+            return Json.message(409, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return Json.message(404, e.getMessage());
+        } catch (RuntimeException e) {
+            return Json.message(503, e.getMessage());
+        }
+    }
+
+    /** A finished game's highlights video as saved: {url, title}, or {checkedAt} if none came (no API call). */
     @GetMapping("/match/{id}/highlights")
     public ResponseEntity<String> highlights(@PathVariable String id) {
-        return Json.ok(live.highlights(id));
+        return Json.ok(live.highlights(id, false));
+    }
+
+    /** Looks for a finished game's highlights video now (the match page's button, after its usage pop-up): 1 call. */
+    @PostMapping("/match/{id}/highlights")
+    public ResponseEntity<String> fetchHighlights(@PathVariable String id) {
+        return Json.ok(live.highlights(id, true));
     }
 
     private BbcCoverage bbc;

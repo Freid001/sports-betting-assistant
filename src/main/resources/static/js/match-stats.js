@@ -189,7 +189,7 @@ window.MatchStats = (function () {
                                   squad: squadList };
       if (window.ValueCheck) window.ValueCheck.rerender();
       if (typeof window.onTopScorers === 'function') window.onTopScorers();
-      if (!top.length) { list.appendChild(el('div', 'text-muted', 'No players in the scorer tables yet.')); return; }
+      if (!top.length) { list.appendChild(el('div', 'text-muted', 'No players in the scorer tables yet: run Refresh Matches on the Football page.')); return; }
       var t = el('table', 'table table-sm mb-0 stats-table');
       var head = el('tr', 'text-muted');
       head.appendChild(el('th', 'fw-normal', ''));
