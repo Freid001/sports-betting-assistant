@@ -417,11 +417,10 @@ test('the cards are the kit\'s: left Prediction and Bets, right Highlights (hidd
   assert.deepEqual(titles('leftCards'), ['Prediction', 'Bets']);
   assert.deepEqual(titles('rightCards'), ['Highlights', 'Live', 'Team Profile', 'Top Players']);
   assert.ok(w.document.getElementById('highlightsCard').classList.contains('d-none'), 'only shown with a video');
-  // table cards: their tables edge to edge, like Card Table
+  // their tables in the card's body, in its padding, as the template's Card Table's (not edge to edge)
   for (const id of ['prediction', 'bestBets', 'markets', 'form', 'stats', 'discipline', 'topScorers']) {
-    assert.ok(w.document.getElementById(id).classList.contains('ui-flush'), id + ': edge to edge');
+    assert.ok(!w.document.getElementById(id).classList.contains('ui-flush'), id + ': in the card\'s body');
   }
-  assert.ok(!w.document.getElementById('liveStats').classList.contains('ui-flush'), 'Live: not a table card');
   const tabs = id => w.document.getElementById(id).closest('.card').querySelectorAll('.card-header .nav-link').map(t => t.textContent);
   assert.deepEqual(tabs('bestBets'), ['Recommended', 'Markets']);
   assert.deepEqual(tabs('liveStats'), ['Stats', 'Timeline', 'TV & Radio']);

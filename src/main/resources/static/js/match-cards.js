@@ -71,11 +71,7 @@
   var playersCard = card({ title: 'Top Players', source: GOAL, tabs: [['topScorers', 'Scorers', loading()],
     ['topFoulers', 'Foulers', loading()], ['topDefenders', 'Defenders', loading()]] }, {});
 
-  // table cards (ui-flush): Prediction, Bets, Team Profile and Top Players' tables go edge to edge, like a Card
-  // Table's; anything else in them (a note, Show all) keeps the card's spacing
-  [predictionCard, betsCard, profileCard, playersCard].forEach(function (c) {
-    c.querySelectorAll('.card-body').forEach(function (b) { b.classList.add('ui-flush'); });
-  });
+  // (their tables sit in the card's body, in its padding, as the template's Card Table's do)
 
   document.getElementById('leftCards').append(predictionCard, betsCard);
   document.getElementById('rightCards').prepend(highlightsCard, liveCard, profileCard, playersCard);
