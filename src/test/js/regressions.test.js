@@ -427,3 +427,14 @@ test('the app\'s scripts stay small enough to change safely: none over 900 lines
   const order = ['match-players', 'match-explain', 'match-media', 'match-bets', 'match-prediction', 'match-page'].map(n => page.indexOf('/js/' + n + '.js'));
   assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), 'each part, then match-page.js');
 });
+
+test('the match page\'s parts: everything one asks of window.MatchPage (M.x) is given by one of them', () => {
+  const dir = path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js');
+  const files = fs.readdirSync(dir).filter(f => /^match-(page|players|explain|media|bets|prediction)\.js$/.test(f));
+  const all = files.map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
+  const given = new Set();
+  for (const m of all.matchAll(/Object\.assign\(M, \{([^}]*)\}\)/g)) m[1].split(',').forEach(p => given.add(p.split(':')[0].trim()));
+  for (const m of all.matchAll(/Object\.defineProperty\(M, '(\w+)'/g)) given.add(m[1]);
+  const asked = new Set([...all.matchAll(/\bM\.(\w+)/g)].map(m => m[1]));
+  assert.deepStrictEqual([...asked].filter(n => !given.has(n)).sort(), [], 'asked for but given by none');
+});
