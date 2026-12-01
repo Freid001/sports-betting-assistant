@@ -540,3 +540,12 @@ test('a match page asks the server for each thing once (the cards share the tabl
   const twice = gets.filter((u, i) => gets.indexOf(u) !== i);
   assert.deepEqual([...new Set(twice)], [], 'asked for more than once');
 });
+
+test('the match page does its sums once as it opens (not once per piece of data that arrives)', async () => {
+  const w = withHistory(8);
+  let sums = 0;
+  const analyse = w.ValueCheck.analyse;
+  w.ValueCheck.analyse = function () { sums++; return analyse.apply(this, arguments); };
+  await settle(); await settle(); await settle();
+  assert.ok(sums <= 2, 'worked out ' + sums + ' times (once as it opens, once when the stats are in: was 3+)');
+});

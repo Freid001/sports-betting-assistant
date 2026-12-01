@@ -153,7 +153,18 @@
     if (oddsFetchedAt && !oddsTimer) oddsTimer = setInterval(show, 15000);
   }
 
+  /**
+   * Redraws Bets and Prediction (and logs the prediction) once what the page is waiting for has stopped arriving: the
+   * calls made in the same moment (the stats, the squads, the odds, the live point as the page opens) make one draw,
+   * so the sums are done once. drawNow: straight away.
+   */
+  var drawQueued = false;
   function draw() {
+    if (drawQueued) return;
+    drawQueued = true;
+    setTimeout(function () { drawQueued = false; drawNow(); }, 0);
+  }
+  function drawNow() {
     if (!M.ev) return;
     var box = $('markets'), bk = F.pickBook(M.ev), name = F.bookmakerName();
     $('marketsTitle').textContent = 'Bets · ' + name + ' · Pre-Match';
@@ -385,5 +396,5 @@
   }
 
 
-  Object.assign(M, { bestBets: bestBets, draw: draw, label: label, table: table, windowBets: windowBets });
+  Object.assign(M, { drawNow: drawNow, bestBets: bestBets, draw: draw, label: label, table: table, windowBets: windowBets });
 })(window.MatchPage = window.MatchPage || {});
