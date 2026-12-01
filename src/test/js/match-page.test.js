@@ -503,6 +503,23 @@ test('Players › Line-ups: not out yet says so; once in, each side\'s starting 
   assert.equal(box.querySelectorAll('table')[0].querySelectorAll('tbody tr')[1].children[1].textContent, '', 'one side shorter: blank');
 });
 
+test('Players › Line-ups: once the squads load, each player is a link to his pop-up (the line-ups may come first)', async () => {
+  const w = withLineups({ announced: true, players: [
+    { side: 'home', role: 'start', name: 'Bobby Thomas', number: '4', position: 'Defenders' },
+    { side: 'away', role: 'start', name: 'Nobody Known', number: '1', position: 'Goalkeepers' }] });
+  await settle(); await settle();
+  assert.equal($(w, 'lineups').querySelectorAll('a').length, 0, 'no squads yet: plain names');
+  w.TopScorers = { home: { team: 'Coventry', squad: [{ id: 1, name: 'Bobby Thomas', position: 'Defender', stats: { matchPlayed: '12' } }] },
+                   away: { team: 'Ipswich', squad: [] } };
+  w.onTopScorers();
+  await settle();
+  const links = $(w, 'lineups').querySelectorAll('a');
+  assert.deepEqual(links.map(a => a.textContent), ['Bobby Thomas'], 'a link once his season stats are in; unknown players stay plain');
+  links[0].click();
+  await settle();
+  assert.match(w.popUp().textContent, /Bobby Thomas/, 'opens his pop-up');
+});
+
 test('Players › Fetch Line-ups: asks first (GOAL API usage, 1 call), then fetches once and shows them', async () => {
   const w = withLineups({ announced: false, from: new Date(Date.now() - HOUR).toISOString(), calls: 1 });
   await settle(); await settle();

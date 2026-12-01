@@ -25,15 +25,19 @@
   /** A table cell with the player's name: a link to his stats pop-up when we have his season stats. */
   function playerCell(name) {
     var td = el('td');
+    td.appendChild(playerLink(name));
+    return td;
+  }
+  /** The player's name: a link to his stats pop-up when we have his season stats, else just his name. */
+  function playerLink(name) {
     var found = playerFor(name);
-    if (!found) { td.textContent = name; return td; }
+    if (!found) return document.createTextNode(name);
     var a = el('a', 'link-body-emphasis text-decoration-none', name);
     a.href = '#';
     a.style.borderBottom = '1px dotted currentColor';
     a.title = 'Season stats';
     a.addEventListener('click', function (e) { e.preventDefault(); showPlayer(found.p, found.team); });
-    td.appendChild(a);
-    return td;
+    return a;
   }
 
   /**
@@ -467,16 +471,20 @@
    * opening his stats. Only what's saved (no API call): they come in when the game's followed (▶: saved at kick-off at
    * no extra cost) or with Fetch Line-ups (after its usage pop-up), from about an hour before kick-off.
    */
+  var lastLineups = null;   // the line-ups shown: drawn again (no call) once the squads are in, so names become links
+  /** The line-ups again, once the squads (season stats) have loaded: each player a link to his pop-up. */
+  function redrawLineups() { if (lastLineups) lineups(lastLineups); }
   function lineups(fetched) {
     var box = $('lineups');
     var got = fetched ? Promise.resolve(fetched) : F.getJson('/api/football/live/game/' + encodeURIComponent(matchId) + '/lineups');
     return got.then(function (l) {
       if (!l.announced) return box.replaceChildren(lineupsNotYet(l));
+      lastLineups = l;
       var names = [shortTeam(M.ev.home_team), shortTeam(M.ev.away_team)];
       var who = function (p) {   // his name (a link to his stats), and his number and position under it
         if (!p) return '';
         var d = el('div');
-        d.appendChild(playerCell(p.name).firstChild || document.createTextNode(p.name));
+        d.appendChild(playerLink(p.name));
         var more = [p.number ? '#' + p.number : '', p.position || ''].filter(Boolean).join(' · ');
         if (more) d.appendChild(el('div', 'small text-muted', more));
         return d;
@@ -562,5 +570,5 @@
   }
 
 
-  Object.assign(M, { POS_SHORT: POS_SHORT, discipline: discipline, lineups: lineups, playerCell: playerCell, playerFor: playerFor, scorerInfo: scorerInfo, showPlayer: showPlayer, topScorers: topScorers });
+  Object.assign(M, { POS_SHORT: POS_SHORT, discipline: discipline, lineups: lineups, redrawLineups: redrawLineups, playerCell: playerCell, playerLink: playerLink, playerFor: playerFor, scorerInfo: scorerInfo, showPlayer: showPlayer, topScorers: topScorers });
 })(window.MatchPage = window.MatchPage || {});

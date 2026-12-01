@@ -101,6 +101,7 @@
   ValueCheck.render = function (box, e, homeVenue, awayVenue) { views = { home: homeVenue, away: awayVenue }; setTimeout(draw, 0); };
   window.onTopScorers = function () {
     draw(); topScorers(); discipline();
+    M.redrawLineups();   // the squads are in: the line-ups' players become links to their pop-ups
     if (window.Commentary) Commentary.redraw();   // the squads are in: the commentary's players become links
   };   // goalscorer checks need the scorer tables
   // the stats couldn't load (e.g. Refresh Matches not run yet): Top Scorers says why, Recommended Bets says No Bet
