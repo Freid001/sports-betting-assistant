@@ -463,6 +463,12 @@ window.Live = (function () {
     // Keep the point picked by hand across the minute-by-minute re-reads; otherwise LIVE, the latest point, Pre-Match
     var chosen = picked === 'LIVE' ? live : picked === 'PRE' ? { period: 'PRE' } :
       snaps.find(function (x) { return x.period === picked; }) || null;
+    // Followed after kick-off (▶ pressed during the game): until the first refresh the saved game can still say "not
+    // started", so the card shows LIVE as loading (not the pre-match cards) and the page's re-reads fill it in
+    var ko = new Date(f.kickoff || ev.commence_time).getTime();
+    if (!live && m.tracked && !status(f) && ko < Date.now() - 60000 && ko > Date.now() - 3 * 3600000) {
+      live = { period: windowFor(f), point: pointFor(f), live: true, loading: true, label: 'LIVE', minute: null, rows: [] };
+    }
     var first = chosen || live || snaps[snaps.length - 1] || { period: 'PRE' };
     var bar = timeline(snaps, f, pick, live, first.live ? 'LIVE' : first.period);
     if (!status(f) && m.tracked) bar.appendChild(followButton(box, footLeft, ev, false));   // not started: can still stop
@@ -535,7 +541,9 @@ window.Live = (function () {
       return;
     }
     if (snap.live && !(snap.rows && snap.rows.length)) {   // kicked off, but no stats from GOAL API yet
-      view.appendChild(el('div', 'text-muted', 'Kicked off · no stats from GOAL API yet (they usually appear a few minutes in).'));
+      view.appendChild(el('div', 'text-muted', snap.loading
+        ? 'Loading the live stats from GOAL API… (a few seconds)'
+        : 'Kicked off · no stats from GOAL API yet (they usually appear a few minutes in).'));
       hostsSay('No Live Stats yet');
       cards(true);   // the live cards from kick-off (Team Profile has nothing to say once it has started)
       if (window.onLiveView) window.onLiveView(snap);

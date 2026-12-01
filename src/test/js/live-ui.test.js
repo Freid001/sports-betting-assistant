@@ -486,6 +486,20 @@ test('match card: kicked off with no stats from GOAL API yet still shows the liv
   assert.match(c.box.textContent, /no stats from GOAL API yet/);
 });
 
+test('match card: ▶ pressed after kick-off shows the Live card loading at once, not the pre-match cards', async () => {
+  // Coventry v Ipswich: followed at 18', the saved game still said SCHEDULED until the next refresh, so no Live card
+  const ko = new Date(Date.now() - 18 * 60000).toISOString();
+  const saved = fx('g1', { kickoff: ko });
+  const c = card({ '/api/football/live/match/g1': { fixture: saved, tracked: true, refreshMinutes: 2, stats: null, snapshots: [] } },
+    state({ tracked: ['g1'], fixtures: [saved] }));
+  const shown = [];
+  c.w.onLiveCards = x => shown.push(x);
+  await c.run();
+  assert.deepEqual(shown, [true]);
+  assert.match(c.box.textContent, /Loading the live stats/);
+  assert.doesNotMatch(c.box.textContent, /Match Not Started/);
+});
+
 test('Timeline: in-possession lines are left out (older games saved them)', () => {
   const w = load(['football-data.js', 'live.js']);
   const ev = { home_team: 'Ipswich', away_team: 'Aston Villa' };
