@@ -13,28 +13,7 @@ const OPTS = { team: s => (s === 'home' ? 'Arsenal' : 'Man City'), photo: () => 
 
 // ---------------------------------------------------------------- the match page's layout (football-match.html)
 
-// (the cards are built by match-cards.js from the template's kit)
-const matchCards = () => load(['match-cards.js'], { html: '<div id="leftCards"></div><div id="rightCards"></div>' }).document;
-
-test('match page: the Live card\'s tabs are Stats, Timeline and TV & Radio (not Commentary)', () => {
-  const live = matchCards().getElementById('liveCard');
-  assert.deepEqual(live.querySelectorAll('.card-header .nav-link').map(t => t.textContent), ['Stats', 'Timeline', 'TV & Radio']);
-});
-
-test('match page: the live card is called just "Live"', () => {
-  assert.equal(matchCards().getElementById('liveCard').querySelector('.card-header .ui-title').textContent, 'Live');
-});
-
-test('match page: the Prediction card has no Rest of game tab', () => {
-  assert.doesNotMatch(template('football-match.html'), /Rest of game/);
-});
-
-test('match page: the Prediction and Bets card footers have the "Updated" note and the source', () => {
-  const doc = matchCards();
-  assert.ok(doc.getElementById('predictionNote') && doc.getElementById('marketsNote'));
-  assert.match(doc.getElementById('marketsNote').closest('.card-footer').textContent, /Source: the-odds-api\.com/);
-});
-
+// (its cards, built by match-cards.js from the template's kit: match-page.test.js)
 test('match page: no pop-ups in the page itself: the player and Show all pop-ups are the kit\'s, made when opened', () => {
   const html = template('football-match.html');
   assert.doesNotMatch(html, /id="playerModal"|id="marketModal"|class="modal/);
@@ -333,13 +312,10 @@ test('Settings: GOAL API has Refresh Matches\' four parts as rows (teams, squads
   assert.strictEqual(text(null), null);
 });
 
-test('Settings: each API box\'s title has the Low / Medium / High Usage badge on its right (no "About 21 matches a month")', () => {
+test('Settings: each API box\'s title has its Low / Medium / High Usage badge on its right (no "About 21 matches a month")', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.doesNotMatch(js, /api-matches/);
   assert.match(js, /level: level,/, 'the kit\'s usage box puts the level badge on the title\'s right');   // (settings-page.test.js)
-});
-test('Settings: the API boxes\' badge says Low / Medium / High Usage (not just "High")', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'settings-page.js'), 'utf8');
   assert.match(js, /\['Low Usage', 'success'/);
   assert.match(js, /\['Medium Usage', 'warning'/);
   assert.match(js, /\['High Usage', 'danger'/);
@@ -390,13 +366,9 @@ test('Refresh options: only the server\'s; the old browser copy is never sent ba
   assert.match(src, /localStorage\.removeItem\(k\)/);
 });
 
-test('Setup: the API Keys block puts what to do (Click ⓘ ...) on its own line', () => {
+test('Setup: the API Keys block: a space above, what to do (Click ⓘ ...) on its own line; the welcome is the app\'s', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8');
   assert.match(html, /Both have free &amp; paid plans\.<\/div>\s*<div>Click <span class="fw-semibold">ⓘ<\/span> to see how to get a key\.<\/div>/);
-});
-
-test('Setup: a space above Click ⓘ in the API Keys block, and the welcome is the app\'s', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8');
   assert.match(html, /<div class="mb-3">The app uses/);
   const yaml = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'application.yaml'), 'utf8');
   assert.match(yaml, /Sports Betting Assistant uses team stats to make predictions/);   // Setup's welcome (local-app.description)
