@@ -287,6 +287,33 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
     'not listed, but his side\'s listed shots don\'t add up to its total: not known, not 0');
 });
 
+test('Live card: ■ during the game stops its refresh bar at once and the LIVE button goes, ▶ comes back', async () => {
+  const kickoff = new Date(Date.now() - 1 * HOUR).toISOString();
+  const fixture = { id: 'g1', gameId: '191', eventId: null, home: 'Coventry', away: 'Ipswich', tournament: 'england_league1',
+    kickoff, status: 'LIVE', live: true, elapsed: '45', minute: '45', period: 'FIRST_HALF', homeScore: '1', awayScore: '0',
+    updatedAt: new Date().toISOString() };
+  let followed = true;
+  const state = () => ({ usage: {}, refreshMinutes: 2, lastRefresh: new Date().toISOString(), tracked: followed ? ['g1'] : [], fixtures: [fixture] });
+  const routes = {
+    '/api/football/live': () => state(),
+    '/api/football/live/match/g1': () => ({ fixture, tracked: followed, refreshMinutes: 2, events: [], snapshots: [],
+      stats: { updatedAt: kickoff, final: false, rows: [{ label: 'Shots', home: '4', away: '1' }], homePlayers: [], awayPlayers: [] } }),
+    '/api/football/live/match/g1/commentary': { lines: [], updatedAt: null },
+    '/api/football/live/follow*': () => { followed = false; return state(); }
+  };
+  const w = withHistory(16, false, routes);
+  await settle(); await settle(); await settle();
+  const bar = () => w.document.getElementById('liveCard').querySelector('.card-refresh-bar[data-for="liveStats"]');
+  const btn = (sel) => $(w, 'timeline').querySelector(sel);
+  assert.ok(bar() && !bar().classList.contains('d-none'), 'followed and live: the refresh bar runs');
+  assert.ok(btn('button[data-period="LIVE"]'));
+  btn('button[data-follow="off"]').click();
+  await settle(); await settle(); await settle();
+  assert.ok(bar().classList.contains('d-none'), 'stopped: no refresh bar, at once');
+  assert.equal(btn('button[data-period="LIVE"]'), null, 'no LIVE: not refreshed any more');
+  assert.ok(btn('button[data-follow="on"]'), '▶ to follow again');
+});
+
 test('Live card: the BBC tab has the radio (or TV) button while the game is live and BBC has it; says so when not', async () => {
   const kickoff = new Date(Date.now() - 1 * HOUR).toISOString();
   const fixture = { id: 'g1', gameId: '191', eventId: null, home: 'Milton Keynes Dons', away: 'Notts County', tournament: 'england_league1',

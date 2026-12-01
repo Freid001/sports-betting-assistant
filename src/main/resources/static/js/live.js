@@ -246,6 +246,9 @@ window.Live = (function () {
     return F.sendJson('/api/football/live/follow?eventId=' + encodeURIComponent(ev.id) + '&on=' + on).then(function (state) {
       notify(on ? 'Following ' + ev.home_team + ' v ' + ev.away_team + ' live: its line-ups are saved at kick-off, its stats at 30\', HT, 60\', 80\' and FT.'
                 : 'Stopped following ' + ev.home_team + ' v ' + ev.away_team + '.', 'success');
+      lastState = Promise.resolve(state); lastStateAt = Date.now();   // the answer is the new state: no stale cached one
+      // the page redraws what goes with it at once (its refresh bar stops on ■), not at its next 30-second read
+      if (window.onLiveFollowChanged) { window.onLiveFollowChanged(state); return null; }
       return renderCard(box, footLeft, state, ev);
     }).catch(function (e) { notify('Couldn\'t ' + (on ? 'follow' : 'stop following') + ' the game: ' + e.message, 'danger'); });
   }

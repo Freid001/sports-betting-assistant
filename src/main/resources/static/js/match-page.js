@@ -314,6 +314,7 @@
   // Post-Match Analysis just loaded the game: read it again (saved, no calls) for the commentary, timeline and
   // which predictions came true, as a reload would
   if (Live.onReplayed) Live.onReplayed(function () { showLive(); });
+  window.onLiveFollowChanged = function () { showLive(); };   // ▶ / ■ pressed: the card and refresh bar at once
   function showLive() {
     Live.setTimelineHost($('timeline'));
     Live.setHosts({ checklist: $('checklist'), players: $('players') });   // their own cards   // the match points sit under the score, as the page's navigation
@@ -346,7 +347,8 @@
         liveSnaps = ((m && m.snapshots) || []).map(function (x) {   // for the prediction log's bet windows
           return { period: String(x.period), rows: x.rows, xg: x.xg, homeScore: x.homeScore, awayScore: x.awayScore };
         });
-        showRefreshBar(state, on && m && m.fixture && Live.isLive(m.fixture));
+        // the refresh bar only while it's being refreshed: followed (not after ■) and live
+        showRefreshBar(state, on && m && m.tracked !== false && m.fixture && Live.isLive(m.fixture));
         if (m && m.fixture && window.Commentary) startCommentary();
         if (m && m.fixture) bbcButton(m.fixture);
         if (m && m.fixture && Live.finished(m.fixture)) showHighlights(m.fixture.id);
