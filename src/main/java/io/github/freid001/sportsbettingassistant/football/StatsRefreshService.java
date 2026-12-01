@@ -85,7 +85,7 @@ public class StatsRefreshService {
 
     /**
      * What a refresh fetches besides the matches (teams and fixtures, always): results (with tables and top
-     * scorers), squads, and top scorers looked up by name (players). Untick one to save its calls.
+     * scorers) and squads. Untick one to save its calls. (players: top scorers looked up by name: no longer done.)
      */
     public record Parts(boolean results, boolean squads, boolean players) {
         public static final Parts ALL = new Parts(true, true, true);
@@ -228,18 +228,9 @@ public class StatsRefreshService {
         long otherCalls = others.stream().mapToLong(c -> (leagueScorers ? 2 : 1) + resultPages(c)).sum();
         // before any fixtures are saved: every team in my competitions, national teams too (better too high than low)
         int squads = known ? squadsDue().size() : mine.stream().mapToInt(c -> Competitions.CLUBS.getOrDefault(c, 0)).sum();
-        // top scorers missing from their club's squad, looked up by name (every 3 days); before any are saved, the most
-        // it can be: every top scorer (GOAL API lists 20 per competition) of the competitions counted for results
-        // once games are known: the ones missing from squads already saved, plus, for squads about to be fetched (not
-        // saved, or old), every one of their top scorers (any could be missing: it's only known once the squad's in)
-        int players;
-        if (known) {
-            List<Long> due = squadsDue();
-            List<Long> fresh = tables.teamsPlayingWithin(SQUAD_DAYS).stream().filter(id -> !due.contains(id)).toList();
-            players = tables.scorersMissingFromSquads(fresh).size() + tables.scorersOf(due);
-        } else {
-            players = (int) active * TOP_SCORERS;
-        }
+        // top scorers missing from their club's squad aren't looked up any more (a scorer is matched to his squad entry
+        // by GOAL API's player id; the few who aren't in it keep the scorer table's goals): no calls for them
+        int players = 0;
         Map<String, Object> out = new java.util.LinkedHashMap<>();
         out.put("competitions", mine.size());
         out.put("teamsCalls", mine.stream().filter(this::teamsDue).count());          // once a season
@@ -305,17 +296,6 @@ public class StatsRefreshService {
             for (long id : squads) {
                 String step = "Squads (" + (++n) + " of " + squads.size() + ")";
                 call(s, step, () -> goal.saveSquad(id) ? 1 : 0);
-            }
-
-            // Top scorers GOAL API files under another team (e.g. internationals under their country): found by
-            // name and added to their club's squad, so they get a position and games. 1 call each, every 3 days.
-            List<Map<String, Object>> missing = parts.players()
-                    ? tables.scorersMissingFromSquads(tables.teamsPlayingWithin(SQUAD_DAYS)) : List.of();
-            s.total += missing.size();
-            int m = 0;
-            for (Map<String, Object> p : missing) {
-                String step = "Players (" + (++m) + " of " + missing.size() + ")";
-                call(s, step, () -> goal.findPlayer((long) p.get("teamId"), (String) p.get("teamName"), (String) p.get("name"), (String) p.get("apiId")) ? 1 : 0);
             }
 
             Instant now = Instant.now();

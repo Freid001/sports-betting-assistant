@@ -191,8 +191,8 @@ class StatsRefreshServiceTest {
     void theEstimateCountsCompetitionsThenTheOnesWithGamesOnceMatchesAreSaved() throws Exception {
         // nothing saved yet (after Clear Data): which have games isn't known, so stats counts every competition
         assertThat(stats.estimate()).containsEntry("competitions", 1).containsEntry("active", 1L)
-                .containsEntry("squads", 20).containsEntry("players", 20).containsEntry("gamesKnown", false).containsEntry("calls", 49L)
-                .containsEntry("statsCalls", 7L).containsEntry("resultsMax", true).containsEntry("squadsMax", true);   // the most: 5 pages of results, 20 clubs, their 20 top scorers   // squads: the 20 clubs, guessed
+                .containsEntry("squads", 20).containsEntry("players", 0).containsEntry("gamesKnown", false).containsEntry("calls", 29L)
+                .containsEntry("statsCalls", 7L).containsEntry("resultsMax", true).containsEntry("squadsMax", true);   // the most: 5 pages of results, 20 clubs (no top scorers looked up)   // squads: the 20 clubs, guessed
         premierLeagueHasFixtures();
         premierLeagueAnswers(goalTeams("England", "England"));
         stats.start();
@@ -325,16 +325,14 @@ class StatsRefreshServiceTest {
     }
 
     @Test
-    void squadsNotFetchedYetCountAllTheirTopScorersAsPossiblyMissing() throws Exception {
+    void topScorersMissingFromTheirSquadsArentLookedUpNoCallsForThem() throws Exception {
         premierLeagueHasFixtures();
-        api.answer(PL + "/top-scorers", 200, "{\"data\":[{\"playerKey\":\"1\",\"playerName\":\"Striker One\",\"teamName\":\"Club 1\",\"goals\":\"9\"},"
-                + "{\"playerKey\":\"2\",\"playerName\":\"Striker Two\",\"teamName\":\"Club 1\",\"goals\":\"5\"},"
-                + "{\"playerKey\":\"3\",\"playerName\":\"Striker Three\",\"teamName\":\"Club 2\",\"goals\":\"4\"}]}");
-        premierLeagueAnswers(goalTeams("England", "England"));   // (answers go in order: the scorers above first)
-        stats.start(new StatsRefreshService.Parts(true, false, false));   // results (top scorers), no squads yet
+        api.answer(PL + "/top-scorers", 200, "{\"data\":[{\"playerKey\":\"1\",\"playerName\":\"Striker One\",\"teamName\":\"Club 1\",\"goals\":\"9\"}]}");
+        premierLeagueAnswers(goalTeams("England", "England"));
+        stats.start(StatsRefreshService.Parts.ALL);
         waitUntilDone(stats);
-        // the 2 squads are due; any of their 3 top scorers could be missing from them: at most 3 lookups
-        assertThat(stats.estimate()).containsEntry("squads", 2).containsEntry("players", 3);
+        assertThat(stats.estimate()).containsEntry("players", 0);
+        assertThat(api.count("/players/search")).as("no look-ups by name").isZero();
     }
 
     @Test
