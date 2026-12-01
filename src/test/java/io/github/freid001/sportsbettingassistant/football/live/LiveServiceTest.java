@@ -265,6 +265,47 @@ class LiveServiceTest {
     }
 
     @Test
+    void lineUpsAreRowsHomeFirstStartersThenSubsThenMissingAndNoneUntilAnnounced() {
+        var rows = MatchTimeline.lineupsOf(Json.parse("{\"data\":{\"home\":{\"startingLineups\":["
+                + "{\"lineupPlayer\":\"Matz Sels\",\"playerPosition\":\"Goalkeepers\",\"lineupNumber\":26}],"
+                + "\"substitutes\":[{\"lineupPlayer\":\"Jair\",\"lineupPosition\":\"Defenders\",\"lineupNumber\":\"5\"}],"
+                + "\"missingPlayers\":[{\"lineupPlayer\":\"Ola Aina\"}]},"
+                + "\"away\":{\"startingLineups\":[{\"lineupPlayer\":\"R. Sanchez\",\"playerPosition\":\"Goalkeepers\"},{\"lineupPlayer\":\" \"}]}}}"));
+        assertThat(rows).extracting(r -> r.get("side") + " " + r.get("role") + " " + r.get("name") + " " + r.get("number") + " " + r.get("position"))
+                .containsExactly("home start Matz Sels 26 Goalkeepers", "home sub Jair 5 Defenders", "home missing Ola Aina null null",
+                        "away start R. Sanchez null Goalkeepers");
+        assertThat(MatchTimeline.lineupsOf(Json.parse("{\"data\":{\"home\":{\"startingLineups\":[],\"missingPlayers\":[{\"lineupPlayer\":\"X\"}]}}}")))
+                .as("no starters yet: not announced").isEmpty();
+    }
+
+    @Test
+    void lineUpsAreAskedForFrom90MinutesBeforeKickOffAtMostEvery10MinutesThenSavedAndNeverAskedForAgain() {
+        FakeApi api = new FakeApi();
+        LiveService live = service(api, 5);
+        var games = new io.github.freid001.sportsbettingassistant.football.Games(store);
+        long early = games.link(io.github.freid001.sportsbettingassistant.football.Games.GOAL, "fxEarly", "PL", Instant.now().plus(Duration.ofHours(3)).toString(), 1L, 2L).orElseThrow();
+        long soon = games.link(io.github.freid001.sportsbettingassistant.football.Games.GOAL, "fxSoon", "PL", Instant.now().plus(Duration.ofMinutes(30)).toString(), 3L, 4L).orElseThrow();
+
+        Map<String, Object> notYet = live.lineups(early);
+        assertThat(notYet).containsEntry("announced", false).containsKey("from");
+        assertThat(api.calls).as("more than 90 minutes before kick-off: no call").isEmpty();
+
+        assertThat(live.lineups(soon)).containsEntry("announced", false);
+        assertThat(live.lineups(soon)).containsEntry("announced", false);
+        assertThat(api.callsTo("/fixtures/fxSoon/lineups")).as("not out yet: asked once, then not for 10 minutes").isEqualTo(1);
+
+        api.answers.put("/fixtures/fxSoon/lineups", Json.parse("{\"data\":{\"home\":{\"startingLineups\":[{\"lineupPlayer\":\"Matz Sels\"}]},"
+                + "\"away\":{\"startingLineups\":[{\"lineupPlayer\":\"R. Sanchez\"}]}}}"));
+        store.update("UPDATE game_lineup_reads SET checked_at = ?", Instant.now().minus(Duration.ofMinutes(11)).toString());
+        Map<String, Object> in = live.lineups(soon);
+        assertThat(in).containsEntry("announced", true);
+        assertThat(Json.maps(in.get("players"))).extracting(p -> p.get("name")).containsExactly("Matz Sels", "R. Sanchez");
+        store.update("UPDATE game_lineup_reads SET checked_at = ?", Instant.now().minus(Duration.ofHours(1)).toString());
+        assertThat(Json.maps(live.lineups(soon).get("players"))).hasSize(2);
+        assertThat(api.callsTo("/fixtures/fxSoon/lineups")).as("saved: never asked for again").isEqualTo(2);
+    }
+
+    @Test
     void theKeepersComeFromTheLineUps() {
         var gk = MatchTimeline.keepersOf(Json.parse("{\"data\":{\"home\":{\"startingLineups\":["
                 + "{\"lineupPlayer\":\"Jair\",\"playerPosition\":\"Defenders\"},"

@@ -447,6 +447,14 @@ public class BettingSchema implements AppSchema {
                     clock TEXT, half INTEGER, minute TEXT, sort_order INTEGER, side TEXT, player TEXT, kind TEXT, text TEXT,
                     PRIMARY KEY (game_id, seq));
                 CREATE TABLE live_commentary_reads (game_id INTEGER PRIMARY KEY REFERENCES games (id), read_at TEXT NOT NULL);
+                """,
+            // 9: a game's line-ups (the match page's Players card): a row per player, home's first, kept once announced;
+            // and when GOAL API was last asked while they weren't
+            () -> """
+                CREATE TABLE game_lineups (game_id INTEGER NOT NULL REFERENCES games (id), seq INTEGER NOT NULL,
+                    side TEXT NOT NULL, role TEXT NOT NULL, name TEXT NOT NULL, number TEXT, position TEXT,
+                    PRIMARY KEY (game_id, seq));
+                CREATE TABLE game_lineup_reads (game_id INTEGER PRIMARY KEY REFERENCES games (id), checked_at TEXT NOT NULL);
                 """);
 
     private final List<AppSchema.Migration> migrations;

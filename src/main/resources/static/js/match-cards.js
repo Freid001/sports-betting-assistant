@@ -1,6 +1,6 @@
 // The match page's cards (templates/football-match.html), from the template's kit (UI.card): built first, before the
 // page's other scripts, which fill them in by id. Left: Prediction, then Bets; right: Highlights, Live, Team Profile and
-// Top Players. Each card: its title (and tabs) in the header, "Source: ..." on the footer's right, and a note on its left
+// Players. Each card: its title (and tabs) in the header, "Source: ..." on the footer's right, and a note on its left
 // that the page keeps up to date (predictionNote, marketsNote, liveNote...).
 (function () {
   var el = UI.el;
@@ -72,10 +72,10 @@
     ['Discipline', { id: 'discipline', body: UI.loading() }]] }, {}, Cards.table);
   profileCard.querySelector('[data-bs-target="#h2h"]').title = 'Head to Head';
 
-  // Top Players: the top 10 of both teams, one table per tab (a Card Table: match-page.js puts each tab's table in)
-  var playersCard = card({ title: 'Top Players', source: GOAL, search: false, tabs: [
-    ['Scorers', { id: 'topScorers', body: UI.loading() }], ['Foulers', { id: 'topFoulers', body: UI.loading() }],
-    ['Defenders', { id: 'topDefenders', body: UI.loading() }]] }, {}, Cards.table);
+    // Players: the line-ups (match-page.js asks for them), then each side's top 10s; a Card Table, a tab each
+  var playersCard = card({ title: 'Players', source: GOAL, search: false, tabs: [['Line-ups', { id: 'lineups', body: UI.loading() }],
+    ['Top Scorers', { id: 'topScorers', body: UI.loading() }], ['Top Foulers', { id: 'topFoulers', body: UI.loading() }],
+    ['Top Defenders', { id: 'topDefenders', body: UI.loading() }]] }, { card: 'playersCard' }, Cards.table);
 
   // (their tables sit in the card's body, in its padding, as the template's Card Table's do)
 

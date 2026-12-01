@@ -67,6 +67,46 @@ final class MatchTimeline {
     }
 
     /**
+     * GOAL API's line-ups as rows, home's first: {side (home | away), role (start | sub | missing), name, number, position}
+     * (number and position null when not given). None while they aren't announced (no starting players yet).
+     */
+    static List<Map<String, Object>> lineupsOf(Map<String, Object> body) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        Map<String, Object> data = Json.map(body.get("data"));
+        String[][] roles = {{"startingLineups", "start"}, {"substitutes", "sub"}, {"missingPlayers", "missing"}};
+        boolean starters = false;
+        for (String side : new String[] {"home", "away"}) {
+            Map<String, Object> team = Json.map(data.get(side));
+            for (String[] role : roles) {
+                for (Map<String, Object> p : Json.maps(team.get(role[0]))) {
+                    String name = word(p.get("lineupPlayer"));
+                    if (name == null) {
+                        continue;
+                    }
+                    String position = word(p.get("playerPosition"));
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("side", side);
+                    row.put("role", role[1]);
+                    row.put("name", name);
+                    row.put("number", p.get("lineupNumber") instanceof Number n ? String.valueOf(n.longValue()) : word(p.get("lineupNumber")));
+                    row.put("position", position != null ? position : word(p.get("lineupPosition")));
+                    out.add(row);
+                    starters |= "start".equals(role[1]);
+                }
+            }
+        }
+        return starters ? out : new ArrayList<>();
+    }
+
+    /** A value given as text (not a list or an object), trimmed; null if blank. */
+    private static String word(Object o) {
+        if (!(o instanceof String s) || s.isBlank()) {
+            return o instanceof Number n ? String.valueOf(n) : null;
+        }
+        return s.trim();
+    }
+
+    /**
      * GOAL API's live commentary: [{time "53:09", text "Nottingham shot on goal", state "J McAtee,"}]. Only some moments
      * are in it (not every shot), but each names the player: every kind with a player except the ones the official
      * feeds have in full (goals, cards, substitutions). Longer names first ("dangerous attack" before "attack"); possession is left out.

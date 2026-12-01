@@ -940,6 +940,85 @@ public class LiveService {
 
     static final Duration VIDEO_RECHECK = Duration.ofHours(6);
 
+    /** Line-ups come out about an hour before kick-off: asked from 90 minutes before, at most every 10 minutes until in. */
+    static final Duration LINEUPS_FROM = Duration.ofMinutes(90), LINEUPS_RECHECK = Duration.ofMinutes(10);
+
+    /**
+     * One of our games' line-ups (the match page's Players card): {announced, players: [{side, role (start | sub |
+     * missing), name, number, position}]}, or {announced: false, from: when it'll first ask}. Saved once they're in and
+     * never asked for again; before then GOAL API is asked (1 call) only from 90 minutes before kick-off, at most every
+     * 10 minutes. A game whose GOAL API id isn't known yet: its day's games are read first (1 call).
+     */
+    public synchronized Map<String, Object> lineups(long game) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        List<Map<String, Object>> saved = savedLineups(game);
+        out.put("announced", !saved.isEmpty());
+        if (!saved.isEmpty()) {
+            out.put("players", saved);
+            return out;
+        }
+        Instant kickoff = games.get(game).map(g -> GoalData.instant(g.get("kickoffAt"))).orElse(null);
+        Instant now = Instant.now();
+        if (kickoff == null) {
+            return out;
+        }
+        if (now.isBefore(kickoff.minus(LINEUPS_FROM))) {
+            out.put("from", kickoff.minus(LINEUPS_FROM).toString());
+            return out;
+        }
+        Instant checked = store.first("SELECT checked_at FROM game_lineup_reads WHERE game_id = ?", rs -> rs.getString(1), game)
+                .map(x -> GoalData.instant(x)).orElse(null);
+        if (checked != null && checked.plus(LINEUPS_RECHECK).isAfter(now)) {
+            return out;
+        }
+        try {
+            String id = games.sourceId(game, Games.GOAL).orElse(null);
+            if (id == null) {
+                String tournament = tournamentOf(game);
+                if (tournament == null || !leagues.containsKey(tournament)) {
+                    return out;
+                }
+                loadDay(tournament, leagues.get(tournament), LocalDate.ofInstant(kickoff, UK).toString());
+                id = fixtureOf(game);
+                if (id == null) {
+                    return out;
+                }
+            }
+            List<Map<String, Object>> players = MatchTimeline.lineupsOf(api.getJson("/fixtures/" + id + "/lineups", Map.of()));
+            store.update("INSERT OR REPLACE INTO game_lineup_reads (game_id, checked_at) VALUES (?, ?)", game, now.toString());
+            if (players.isEmpty()) {
+                return out;
+            }
+            store.transaction(() -> {
+                store.update("DELETE FROM game_lineups WHERE game_id = ?", game);
+                for (int i = 0; i < players.size(); i++) {
+                    Map<String, Object> p = players.get(i);
+                    store.update("INSERT INTO game_lineups (game_id, seq, side, role, name, number, position) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                            game, i, p.get("side"), p.get("role"), p.get("name"), p.get("number"), p.get("position"));
+                }
+            });
+        } catch (RuntimeException e) {
+            log.warn("GOAL API line-ups for game {} failed: {}", game, e.getMessage());
+            return out;
+        }
+        out.put("announced", true);
+        out.put("players", savedLineups(game));
+        return out;
+    }
+
+    /** A game's saved line-ups, in GOAL API's order (home's first). */
+    private List<Map<String, Object>> savedLineups(long game) {
+        return store.query("SELECT side, role, name, number, position FROM game_lineups WHERE game_id = ? ORDER BY seq", rs -> {
+            Map<String, Object> p = new LinkedHashMap<>();
+            p.put("side", rs.getString(1));
+            p.put("role", rs.getString(2));
+            p.put("name", rs.getString(3));
+            p.put("number", rs.getString(4));
+            p.put("position", rs.getString(5));
+            return p;
+        }, game);
+    }
+
     /**
      * A finished game's highlights video from GOAL API (/videos/match/{id}, 1 call): {url, title}, or {} if there's
      * none (yet). Videos can turn up days later, so "none" is checked again after 6 hours; one found is kept.

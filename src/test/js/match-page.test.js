@@ -406,12 +406,12 @@ test('header score: a game not followed shows the same score as the Football lis
   assert.match($(w3, 'score').title, /hasn't marked this game finished/);
 });
 
-test('the cards are the kit\'s: left Prediction and Bets, right Highlights (hidden), Live, Team Profile, Top Players', () => {
+test('the cards are the kit\'s: left Prediction and Bets, right Highlights (hidden), Live, Team Profile, Players', () => {
   const w = load(['match-cards.js'], { html: html('1') });
   const titles = id => Array.from(w.document.getElementById(id).children).filter(c => c.classList.contains('card'))
     .map(c => c.querySelector('.card-header .ui-title').textContent);
   assert.deepEqual(titles('leftCards'), ['Prediction', 'Bets']);
-  assert.deepEqual(titles('rightCards'), ['Highlights', 'Live', 'Team Profile', 'Top Players']);
+  assert.deepEqual(titles('rightCards'), ['Highlights', 'Live', 'Team Profile', 'Players']);
   assert.ok(w.document.getElementById('highlightsCard').classList.contains('d-none'), 'only shown with a video');
   // their tables in the card's body, in its padding, as the template's Card Table's (not edge to edge)
   for (const id of ['prediction', 'bestBets', 'markets', 'form', 'stats', 'discipline', 'topScorers']) {
@@ -421,7 +421,7 @@ test('the cards are the kit\'s: left Prediction and Bets, right Highlights (hidd
   assert.deepEqual(tabs('bestBets'), ['Recommended', 'Markets']);
   assert.deepEqual(tabs('liveStats'), ['Stats', 'Timeline', 'TV & Radio']);
   assert.deepEqual(tabs('form'), ['Form', 'H2H', 'Goals', 'Discipline']);
-  assert.deepEqual(tabs('topScorers'), ['Scorers', 'Foulers', 'Defenders']);
+  assert.deepEqual(tabs('topScorers'), ['Line-ups', 'Top Scorers', 'Top Foulers', 'Top Defenders']);
   const made = id => w.document.getElementById(id).closest('.card').getAttribute('data-ui');
   assert.equal(made('bestBets'), 'Card Table', 'Bets: the template, not a Card with tables put in it');
   assert.equal(made('topScorers'), 'Card Table', 'Top Players too');
@@ -467,4 +467,34 @@ test('Top Players is the kit\'s table (a top 10, click a number to rank by it); 
   const last = d.querySelectorAll('tbody tr').pop();
   assert.equal(last.children[1].textContent, 'Predicted Cards');
   assert.ok(last.classList.contains('fw-bold'));
+});
+
+function withLineups(lineups) {
+  const ev = game({ commence_time: new Date(Date.now() + HOUR / 2).toISOString() });
+  return load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
+    'goal-alert.js', 'match-page.js'], { html: html(ev.id), routes: {
+      '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
+      '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
+      '/api/football/teams/england_league1': { teams: [] },
+      '/api/football/live': { usage: {}, tracked: [], fixtures: [] },
+      ['/api/football/live/game/' + ev.id + '/lineups']: lineups
+    } });
+}
+
+test('Players › Line-ups: not out yet says so; once in, each side\'s starting XI, subs and missing side by side', async () => {
+  const before = withLineups({ announced: false, from: new Date(Date.now() + HOUR).toISOString() });
+  await settle(); await settle();
+  assert.match($(before, 'lineups').querySelector('.ui-empty').textContent, /^Not Announced Yet.*about an hour before kick-off/);
+  const w = withLineups({ announced: true, players: [
+    { side: 'home', role: 'start', name: 'Matz Sels', number: '26', position: 'Goalkeepers' },
+    { side: 'home', role: 'start', name: 'Jair', number: null, position: null },
+    { side: 'away', role: 'start', name: 'R. Sanchez', number: '1', position: 'Goalkeepers' },
+    { side: 'away', role: 'sub', name: 'Ben Jones', number: '12', position: null }] });
+  await settle(); await settle();
+  const box = $(w, 'lineups');
+  assert.equal(box.closest('.card').querySelector('.card-header .ui-title').textContent, 'Players');
+  assert.deepEqual(box.querySelectorAll('.ui-heading').map(h => h.textContent), ['Starting XI', 'Subs'], 'no Missing: none listed');
+  const first = box.querySelector('tbody tr').children.map(td => td.textContent);
+  assert.deepEqual(first, ['Matz Sels#26 · Goalkeepers', 'R. Sanchez#1 · Goalkeepers'], 'home | away, his number and position under his name');
+  assert.equal(box.querySelectorAll('table')[0].querySelectorAll('tbody tr')[1].children[1].textContent, '', 'one side shorter: blank');
 });

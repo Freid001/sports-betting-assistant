@@ -20,6 +20,7 @@ import io.github.freid001.localapp.json.Json;
  * POST /api/football/live/fixtures     load today's games (1 call per competition, reused 3 hours)
  * POST /api/football/live/track        {"ids":[...]} save the ticked games
  * GET  /api/football/live/match/{id}   one game's latest stats and snapshots (no API calls)
+ * GET  /api/football/live/game/{game}/lineups   one of our games' line-ups (saved once in; see lineups)
  * POST /api/football/live/replay       Post-Match: a finished game's stats (1 call); &events: its goals, cards and subs (3),
  *                                      &commentary: its commentary (1); its day's games first (1) if it wasn't saved:
  *                                      ?tournament=epl&date=2026-11-21&kickoff=...&home=...&away=...
@@ -100,6 +101,16 @@ public class LiveStatsController {
     @GetMapping("/match/{id}/commentary")
     public ResponseEntity<String> commentary(@PathVariable String id) {
         return Json.ok(live.commentary(id));
+    }
+
+    /**
+     * One of our games' line-ups (its id as the match page's): {announced, players: [...]}; saved once announced. GOAL
+     * API: 1 call at most every 10 minutes from 90 minutes before kick-off until they're in (and 1 for its day's games
+     * if its GOAL API id isn't known yet).
+     */
+    @GetMapping("/game/{game}/lineups")
+    public ResponseEntity<String> lineups(@PathVariable long game) {
+        return Json.ok(live.lineups(game));
     }
 
     /** A finished game's highlights video: {url, title} or {} (1 GOAL API call at most every 6 hours a game). */

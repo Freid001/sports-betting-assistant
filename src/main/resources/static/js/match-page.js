@@ -1,5 +1,5 @@
 // The match page (templates/football-match.html): the header, Prediction, Bets (Recommended / Markets), the
-// live timeline and bet windows, Team Profile, Top Players and the player pop-up. Needs football-data.js,
+// live timeline and bet windows, Team Profile, Players (line-ups and top 10s) and the player pop-up. Needs football-data.js,
 // value-check.js, match-stats.js, live.js, in-play.js and goal-alert.js loaded first.
 (function () {
   var F = window.Football, el = F.el;
@@ -547,7 +547,7 @@
     var elsewhere = filed && club && filed.indexOf(club) < 0 && club.indexOf(filed) < 0;   // e.g. Cole Palmer under England
     if (boxes.length) season.appendChild(UI.columns(boxes.map(function (b) { return UI.figures(b.title, b.rows); })));
     else season.appendChild(el('div', 'text-muted', elsewhere
-      ? 'GOAL API lists him under ' + st.filedUnder + ', not ' + team + ', so it has no club season stats for him. His goals and assists are in Top Players.'
+      ? 'GOAL API lists him under ' + st.filedUnder + ', not ' + team + ', so it has no club season stats for him. His goals and assists are in Players › Top Scorers.'
       : 'No stats for him yet this season.'));
     if (elsewhere && boxes.length) {
       season.appendChild(el('div', 'text-muted mt-2', 'GOAL API lists him under ' + st.filedUnder + ': these are the stats it has for him there.'));
@@ -671,6 +671,49 @@
     var t = UI.table({ columns: columns, rows: rows, limit: 10, className: 'stats-table' });
     t.classList.add('table-responsive');   // 8 columns in the narrow card: scrolls sideways rather than spilling out
     box.replaceChildren(t);
+  }
+
+  /**
+   * Players › Line-ups: each side's starting XI, then the subs and who's missing, side by side (home | away), each name
+   * opening his stats. The server asks GOAL API only from 90 minutes before kick-off (at most every 10 minutes) and
+   * keeps them once they're in; until then it says so. The card's bar while it's asked.
+   */
+  function lineups() {
+    var box = $('lineups'), card = $('playersCard');
+    card.loading();
+    F.getJson('/api/football/live/game/' + encodeURIComponent(matchId) + '/lineups').then(function (l) {
+      card.loading(false);
+      if (!l.announced) {
+        var from = l.from ? ' (we\'ll look from ' + F.time(l.from) + ')' : '';
+        box.replaceChildren(UI.empty('Not Announced Yet', 'Line-ups usually come out about an hour before kick-off' + from + '.'));
+        return;
+      }
+      var names = [shortTeam(ev.home_team), shortTeam(ev.away_team)];
+      var who = function (p) {   // his name (a link to his stats), and his number and position under it
+        if (!p) return '';
+        var d = el('div');
+        d.appendChild(playerCell(p.name).firstChild || document.createTextNode(p.name));
+        var more = [p.number ? '#' + p.number : '', p.position || ''].filter(Boolean).join(' · ');
+        if (more) d.appendChild(el('div', 'small text-muted', more));
+        return d;
+      };
+      box.replaceChildren();
+      [['start', 'Starting XI'], ['sub', 'Subs'], ['missing', 'Missing']].forEach(function (r) {
+        var home = l.players.filter(function (p) { return p.role === r[0] && p.side === 'home'; });
+        var away = l.players.filter(function (p) { return p.role === r[0] && p.side === 'away'; });
+        if (!home.length && !away.length) return;
+        var rows = [];
+        for (var i = 0; i < Math.max(home.length, away.length); i++) rows.push({ home: home[i], away: away[i] });
+        if (box.children.length) box.appendChild(el('div', 'mt-3'));
+        box.appendChild(UI.heading(r[1]));
+        box.appendChild(UI.table({ rows: rows, className: 'stats-table', columns: [
+          { key: 'home', label: names[0], sort: false, render: function (v) { return who(v); } },
+          { key: 'away', label: names[1], sort: false, render: function (v) { return who(v); } }] }));
+      });
+    }).catch(function (e) {
+      card.loading(false);
+      box.replaceChildren(UI.empty('Couldn\'t Load the Line-ups', e.message));
+    });
   }
 
   /**
@@ -1955,6 +1998,7 @@
       shortNames = [ht && (ht.shortName || ht.name), at && (at.shortName || at.name)].filter(Boolean);
       Live.setTeamNames([ht && (ht.shortName || ht.name), at && (at.shortName || at.name)]);
       topScorers();
+      lineups();
       showLive();
     });
     draw();
