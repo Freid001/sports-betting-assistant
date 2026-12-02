@@ -21,6 +21,10 @@ local-app:
   host: sportsbetting               # the browser opens http://sportsbetting.localhost:8517
   home: /football                   # where the app opens once set up
   old-registry-node: freid001/sportsbettingassistant   # where the location was kept before: moved across once
+  debug:                            # tools for building the app (Settings → Debugging). A deployed app: tools: false
+    tools: true                     #   (then none of them exist: tracing, API docs, overlays)
+    tracing: true                   # each request's database and API times: F12 → Network → a request → Timing;
+                                    # background work in the log ("Trace:" lines). false: nothing traced
   about: https://github.com/Freid001/sports-betting-assistant#readme
   description: >-
     Sports Betting Assistant uses team stats to make predictions and spot bookmaker odds that look like good value.
