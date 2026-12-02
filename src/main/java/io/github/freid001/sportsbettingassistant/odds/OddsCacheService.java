@@ -33,6 +33,7 @@ public class OddsCacheService {
 
     private final OddsApiClient client;
     private final Store store;
+    private final OddsRepository odds;   // the saved odds: this fetches, that keeps and reads
     private final List<String> tournaments;
     /** Bookmakers you can pick (odds-api.bookmakers) and the extra markets each offers, in settings order. */
     private final Map<String, List<String>> bookmakerMarkets;
@@ -58,10 +59,12 @@ public class OddsCacheService {
     @org.springframework.beans.factory.annotation.Autowired
     public OddsCacheService(OddsApiClient client, Store store,
                             io.github.freid001.sportsbettingassistant.config.OddsApiProperties oddsApi,
-                            io.github.freid001.sportsbettingassistant.config.FootballProperties football) {
+                            io.github.freid001.sportsbettingassistant.config.FootballProperties football,
+                            OddsRepository odds, io.github.freid001.sportsbettingassistant.football.GameRepository games) {
         this.client = client;
         this.store = store;
-        this.games = new io.github.freid001.sportsbettingassistant.football.GameRepository(store);
+        this.odds = odds;
+        this.games = games;
         Map<String, String> books = oddsApi.bookmakers() == null || oddsApi.bookmakers().isEmpty()
                 ? DEFAULT_BOOKMAKERS : oddsApi.bookmakers();
         Map<String, List<String>> markets = new LinkedHashMap<>();
@@ -74,7 +77,8 @@ public class OddsCacheService {
     /** Tests: odds-api and football from these settings. */
     public OddsCacheService(OddsApiClient client, Store store, Environment env) {
         this(client, store, io.github.freid001.sportsbettingassistant.config.OddsApiProperties.from(env),
-                io.github.freid001.sportsbettingassistant.config.FootballProperties.from(env));
+                io.github.freid001.sportsbettingassistant.config.FootballProperties.from(env), new OddsRepository(store),
+                new io.github.freid001.sportsbettingassistant.football.GameRepository(store));
     }
 
     /** The Odds API calls football "soccer"; we only use that word when talking to the API. */
@@ -234,10 +238,9 @@ public class OddsCacheService {
         java.util.Set<String> ids = new java.util.HashSet<>();
         events.forEach(e -> ids.add(Json.text(e.get("id"))));
         store.transaction(() -> {
-            for (String old : store.query("SELECT id FROM odds_events e WHERE sport = ? AND NOT EXISTS "
-                    + "(SELECT 1 FROM odds_prices p WHERE p.event_id = e.id)", rs -> rs.getString(1), sport)) {
+            for (String old : odds.unpricedEvents(sport)) {
                 if (!ids.contains(old)) {
-                    deleteEvent(old);
+                    odds.deleteEvent(old);
                 }
             }
             for (Map<String, Object> e : events) {
@@ -245,11 +248,7 @@ public class OddsCacheService {
                 if (id == null) {
                     continue;
                 }
-                store.update("INSERT INTO odds_events (id, sport, sport_title, kickoff_at, home_team, away_team) VALUES (?, ?, ?, ?, ?, ?) "
-                        + "ON CONFLICT(id) DO UPDATE SET sport = excluded.sport, sport_title = excluded.sport_title, "
-                        + "kickoff_at = excluded.kickoff_at, home_team = excluded.home_team, away_team = excluded.away_team",
-                        id, sport, Json.text(e.get("sport_title")), Json.text(e.get("commence_time")),
-                        Json.text(e.get("home_team")), Json.text(e.get("away_team")));
+                odds.saveEvent(id, sport, e);
             }
         });
     }
@@ -278,9 +277,9 @@ public class OddsCacheService {
             replaced.addAll(List.of(markets.split(",")));
         }
         store.transaction(() -> {
-            for (String old : store.query("SELECT id FROM odds_events WHERE sport = ?", rs -> rs.getString(1), sport)) {
+            for (String old : odds.eventIds(sport)) {
                 if (!ids.contains(old)) {
-                    deleteEvent(old);
+                    odds.deleteEvent(old);
                 }
             }
             for (Map<String, Object> e : events) {
@@ -288,79 +287,14 @@ public class OddsCacheService {
                 if (id == null) {
                     continue;
                 }
-                store.update("INSERT INTO odds_events (id, sport, sport_title, kickoff_at, home_team, away_team) VALUES (?, ?, ?, ?, ?, ?) "
-                        + "ON CONFLICT(id) DO UPDATE SET sport = excluded.sport, sport_title = excluded.sport_title, "
-                        + "kickoff_at = excluded.kickoff_at, home_team = excluded.home_team, away_team = excluded.away_team",
-                        id, sport, Json.text(e.get("sport_title")), Json.text(e.get("commence_time")),
-                        Json.text(e.get("home_team")), Json.text(e.get("away_team")));
-                savePrices(id, Json.maps(e.get("bookmakers")), replaced, replacedBooks);
+                odds.saveEvent(id, sport, e);
+                odds.savePrices(id, Json.maps(e.get("bookmakers")), replaced, replacedBooks);
             }
-            store.update("INSERT OR REPLACE INTO odds_fetches (sport, fetched_at, days, credits) VALUES (?, ?, ?, ?)",
-                    sport, fetchedAt, days, credits == null || credits.isBlank() ? null : number(credits));
-            saveList("odds_fetch_markets", "market", sport, markets);
-            saveList("odds_fetch_bookmakers", "bookmaker", sport, bookmakers);
+            odds.saveFetch(sport, fetchedAt, days, credits == null || credits.isBlank() ? null : number(credits));
+            odds.saveList("odds_fetch_markets", "market", sport, markets);
+            odds.saveList("odds_fetch_bookmakers", "bookmaker", sport, bookmakers);
         });
         games.linkOddsEvents();   // new events: each to its game (once)
-    }
-
-    /**
-     * Saves a match's prices: first removes the prices of the markets in {@code replace} (and of any market in the
-     * answer), so other markets saved earlier stay. Returns the markets that came back.
-     */
-    private java.util.Set<String> savePrices(String eventId, List<Map<String, Object>> bookmakers, java.util.Set<String> replace,
-                                             java.util.Set<String> books) {
-        java.util.Set<String> returned = new java.util.TreeSet<>();
-        bookmakers.forEach(b -> Json.maps(b.get("markets")).forEach(m -> {
-            if (!Json.maps(m.get("outcomes")).isEmpty() && Json.text(m.get("key")) != null) {
-                returned.add(Json.text(m.get("key")));
-            }
-        }));
-        java.util.Set<String> remove = new java.util.TreeSet<>(replace);
-        remove.addAll(returned);
-        for (String market : remove) {
-            for (String book : books) {
-                store.update("DELETE FROM odds_prices WHERE event_id = ? AND market = ? AND bookmaker = ?", eventId, market, book);
-            }
-        }
-        int position = store.first("SELECT COALESCE(MAX(position) + 1, 0) FROM odds_prices WHERE event_id = ?",
-                rs -> rs.getInt(1), eventId).orElse(0);
-        for (Map<String, Object> b : bookmakers) {
-            if (Json.text(b.get("key")) != null) {   // its name, once
-                store.update("INSERT INTO bookmakers (key, title) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET "
-                        + "title = COALESCE(excluded.title, title)", Json.text(b.get("key")), Json.text(b.get("title")));
-            }
-            for (Map<String, Object> m : Json.maps(b.get("markets"))) {
-                for (Map<String, Object> o : Json.maps(m.get("outcomes"))) {
-                    store.update("INSERT INTO odds_prices (event_id, position, bookmaker, market, "
-                            + "outcome, description, line, price, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                            eventId, position++, Json.text(b.get("key")), Json.text(m.get("key")),
-                            Json.text(o.get("name")), Json.text(o.get("description")), decimal(o.get("point")),
-                            decimal(o.get("price")), Json.text(m.get("last_update")));
-                }
-            }
-        }
-        return returned;
-    }
-
-    /** A fetch's comma list (as The Odds API was asked) as rows. */
-    private void saveList(String table, String column, String sport, String list) {
-        store.update("DELETE FROM " + table + " WHERE sport = ?", sport);
-        if (list == null) {
-            return;
-        }
-        for (String v : new java.util.LinkedHashSet<>(List.of(list.split(",")))) {
-            if (!v.isBlank()) {
-                store.update("INSERT INTO " + table + " (sport, " + column + ") VALUES (?, ?)", sport, v.trim());
-            }
-        }
-    }
-
-    private void deleteEvent(String eventId) {
-        store.update("DELETE FROM odds_prices WHERE event_id = ?", eventId);
-        store.update("DELETE FROM odds_extra_fetches WHERE event_id = ?", eventId);
-        store.update("DELETE FROM odds_extra_fetch_markets WHERE event_id = ?", eventId);
-        // (its in-play prices are kept: a match leaves the list once it's started)
-        store.update("DELETE FROM odds_events WHERE id = ?", eventId);
     }
 
     // ---------------------------------------------------------------- all markets, one request per match
@@ -375,8 +309,7 @@ public class OddsCacheService {
      * show its prices and the live odds at each point are fetched from it.
      */
     public String bookmaker() {
-        return store.first("SELECT value FROM settings WHERE name = 'bookmaker'", rs -> rs.getString(1))
-                .filter(bookmakerMarkets::containsKey).orElse("skybet");
+        return odds.bookmaker().filter(bookmakerMarkets::containsKey).orElse("skybet");
     }
 
     /** Picks the bookmaker (one listed in odds-api.bookmakers). */
@@ -384,7 +317,7 @@ public class OddsCacheService {
         if (!bookmakerMarkets.containsKey(key)) {
             throw new IllegalArgumentException("Unknown bookmaker: " + key);
         }
-        store.update("INSERT OR REPLACE INTO settings (name, value) VALUES ('bookmaker', ?)", key);
+        odds.saveBookmaker(key);
         return key;
     }
 
@@ -430,8 +363,7 @@ public class OddsCacheService {
             throw new IllegalArgumentException("days must be between 1 and 60");
         }
         Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
-        List<String> ids = store.query("SELECT id FROM odds_events WHERE sport = ? AND kickoff_at >= ? AND kickoff_at <= ? ORDER BY kickoff_at",
-                rs -> rs.getString(1), sport, now.toString(), now.plus(days, ChronoUnit.DAYS).toString());
+        List<String> ids = odds.eventIdsBetween(sport, now.toString(), now.plus(days, ChronoUnit.DAYS).toString());
         if (onlyIds != null) {
             ids = ids.stream().filter(onlyIds::contains).toList();
         }
@@ -466,14 +398,9 @@ public class OddsCacheService {
             int cost = number(res.getHeaders().getFirst("x-requests-last"));
             java.util.Set<String> got = new java.util.TreeSet<>();
             store.transaction(() -> {
-                got.addAll(savePrices(id, Json.maps(Json.parse(res.getBody()).get("bookmakers")), new java.util.HashSet<>(markets),
+                got.addAll(odds.savePrices(id, Json.maps(Json.parse(res.getBody()).get("bookmakers")), new java.util.HashSet<>(markets),
                         java.util.Set.of(bookmaker)));
-                store.update("INSERT OR REPLACE INTO odds_extra_fetches (event_id, bookmaker, fetched_at, credits) VALUES (?, ?, ?, ?)",
-                        id, bookmaker, Instant.now().truncatedTo(ChronoUnit.SECONDS).toString(), cost);
-                store.update("DELETE FROM odds_extra_fetch_markets WHERE event_id = ? AND bookmaker = ?", id, bookmaker);
-                for (String m : got) {
-                    store.update("INSERT INTO odds_extra_fetch_markets (event_id, bookmaker, market) VALUES (?, ?, ?)", id, bookmaker, m);
-                }
+                odds.saveExtraFetch(id, bookmaker, Instant.now().truncatedTo(ChronoUnit.SECONDS).toString(), cost, got);
             });
             got.forEach(m -> returned.merge(m, 1, Integer::sum));
             matches++;
@@ -588,20 +515,7 @@ public class OddsCacheService {
         String fetchedAt = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString();
         int cost = number(res.getHeaders().getFirst("x-requests-last"));
         if (save) {
-            store.transaction(() -> {
-                store.update("INSERT OR REPLACE INTO odds_live_points (event_id, bookmaker, point, fetched_at, credits) "
-                        + "VALUES (?, ?, ?, ?, ?)", eventId, bookmaker, point, fetchedAt, cost);
-                store.update("DELETE FROM odds_live_prices WHERE event_id = ? AND bookmaker = ? AND point = ?", eventId, bookmaker, point);
-                int position = 0;
-                for (Map<String, Object> m : got) {
-                    for (Map<String, Object> o : Json.maps(m.get("outcomes"))) {
-                        store.update("INSERT INTO odds_live_prices (event_id, bookmaker, point, position, market, outcome, "
-                                + "description, line, price) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", eventId, bookmaker, point,
-                                position++, m.get("key"), Json.text(o.get("name")), Json.text(o.get("description")),
-                                o.get("point"), o.get("price"));
-                    }
-                }
-            });
+            store.transaction(() -> odds.saveLivePoint(eventId, bookmaker, point, fetchedAt, cost, got));
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("eventId", eventId);
@@ -626,8 +540,7 @@ public class OddsCacheService {
     public Optional<Map<String, String>> findEvent(String goalFixtureId) {
         return games.game(io.github.freid001.sportsbettingassistant.football.GameRepository.GOAL, goalFixtureId)
                 .flatMap(games::oddsEvent)
-                .flatMap(id -> store.first("SELECT sport FROM odds_events WHERE id = ?", rs -> rs.getString(1), id)
-                        .map(sport -> Map.of("sport", sport, "id", id)));
+                .flatMap(id -> odds.sportOf(id).map(sport -> Map.of("sport", sport, "id", id)));
     }
 
     /**
@@ -635,46 +548,7 @@ public class OddsCacheService {
      * {eventId, bookmaker, points:{"HT":{fetchedAt, credits, markets}, ...}} (points is empty when there are none).
      */
     public Map<String, Object> live(String eventId, String bookmaker) {
-        Map<String, Object> points = new LinkedHashMap<>();
-        store.query("SELECT * FROM odds_live_points WHERE event_id = ? AND bookmaker = ?", rs -> {
-            Map<String, Object> p = new LinkedHashMap<>();
-            p.put("fetchedAt", rs.getString("fetched_at"));
-            p.put("credits", rs.getInt("credits"));
-            p.put("markets", new ArrayList<Map<String, Object>>());
-            points.put(rs.getString("point"), p);
-            return p;
-        }, eventId, bookmaker);
-        // the prices, as The Odds API answered: [{key, outcomes:[{name, price, point?, description?}]}] in its order
-        store.query("SELECT * FROM odds_live_prices WHERE event_id = ? AND bookmaker = ? ORDER BY point, position", rs -> {
-            @SuppressWarnings("unchecked")
-            Map<String, Object> p = (Map<String, Object>) points.get(rs.getString("point"));
-            if (p == null) {
-                return null;
-            }
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> markets = (List<Map<String, Object>>) p.get("markets");
-            String key = rs.getString("market");
-            if (markets.isEmpty() || !key.equals(markets.get(markets.size() - 1).get("key"))) {
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("key", key);
-                m.put("outcomes", new ArrayList<Map<String, Object>>());
-                markets.add(m);
-            }
-            Map<String, Object> o = new LinkedHashMap<>();
-            o.put("name", rs.getString("outcome"));
-            o.put("price", Store.doubleOrNull(rs, "price"));
-            Double line = Store.doubleOrNull(rs, "line");
-            if (line != null) {
-                o.put("point", line);
-            }
-            if (rs.getString("description") != null) {
-                o.put("description", rs.getString("description"));
-            }
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> outcomes = (List<Map<String, Object>>) markets.get(markets.size() - 1).get("outcomes");
-            outcomes.add(o);
-            return null;
-        }, eventId, bookmaker);
+        Map<String, Object> points = odds.livePoints(eventId, bookmaker);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("eventId", eventId);
         out.put("bookmaker", bookmaker);
@@ -730,30 +604,10 @@ public class OddsCacheService {
     /** Saved odds for a sport, in the shape the pages use: {sport, fetchedAt, ..., events:[The Odds API events]}. Free. */
     public Optional<String> read(String sport) {
         OddsApiClient.safeId(sport);
-        return header(sport).map(out -> {
-            out.put("events", events(sport));
+        return odds.header(sport).map(out -> {
+            out.put("events", odds.events(sport));
             return Json.write(out);
         }).or(() -> eventCount(sport) == 0 ? Optional.empty() : Optional.of(Json.write(listedOnly(sport))));
-    }
-
-    /** A sport's last Refresh Odds: {sport, fetchedAt, days, creditsUsed, markets, bookmakers}; empty if never. */
-    private Optional<Map<String, Object>> header(String sport) {
-        return store.first("SELECT * FROM odds_fetches WHERE sport = ?", rs -> {
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("sport", rs.getString("sport"));
-            out.put("fetchedAt", rs.getString("fetched_at"));
-            out.put("days", Store.longOrNull(rs, "days"));
-            Long credits = Store.longOrNull(rs, "credits");
-            out.put("creditsUsed", credits == null ? null : String.valueOf(credits));
-            return out;
-        }, sport).map(out -> {
-            // (the pages read these as the comma lists The Odds API was asked for)
-            out.put("markets", String.join(",", store.query("SELECT market FROM odds_fetch_markets WHERE sport = ? ORDER BY market",
-                    rs -> rs.getString(1), sport)));
-            out.put("bookmakers", String.join(",", store.query("SELECT bookmaker FROM odds_fetch_bookmakers WHERE sport = ? "
-                    + "ORDER BY bookmaker", rs -> rs.getString(1), sport)));
-            return out;
-        });
     }
 
     /** A sport whose matches are listed but whose odds haven't been fetched yet (fetchedAt null). */
@@ -765,7 +619,7 @@ public class OddsCacheService {
         out.put("creditsUsed", null);
         out.put("markets", "");
         out.put("bookmakers", "");
-        out.put("events", events(sport));
+        out.put("events", odds.events(sport));
         return out;
     }
 
@@ -788,49 +642,42 @@ public class OddsCacheService {
         Instant now = Instant.now();
         String from = now.minus(LIST_AFTER_KICKOFF).truncatedTo(ChronoUnit.SECONDS).toString();
         String to = now.plus(days, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS).toString();
-        Map<String, Map<String, Object>> odds = new LinkedHashMap<>();
-        events(sport).forEach(e -> odds.put(String.valueOf(e.get("id")), e));
+        Map<String, Map<String, Object>> priced = new LinkedHashMap<>();   // the saved odds events, by id
+        odds.events(sport).forEach(e -> priced.put(String.valueOf(e.get("id")), e));
         List<Map<String, Object>> list = new ArrayList<>();
         if (code != null) {
-            store.query("SELECT g.id, g.kickoff_at, g.home_team_id, g.away_team_id, h.name AS home, a.name AS away, "
-                    + "g.status, g.home_goals, g.away_goals, "
-                    + "(SELECT s.source_id FROM game_sources s WHERE s.game_id = g.id AND s.source = 'odds' LIMIT 1) AS odds_id "
-                    + "FROM games g JOIN teams h ON h.id = g.home_team_id JOIN teams a ON a.id = g.away_team_id "
-                    + "WHERE g.competition = ? AND g.kickoff_at >= ? AND g.kickoff_at <= ? ORDER BY g.kickoff_at, g.id", rs -> {
-                        String oddsId = rs.getString("odds_id");
-                        Map<String, Object> e = oddsId == null ? null : odds.remove(oddsId);
-                        Map<String, Object> ev = new LinkedHashMap<>();
-                        if (e != null) {
-                            ev.putAll(e);   // its odds, and The Odds API's spelling of the names (the prices use them)
-                        } else {
-                            ev.put("sport_key", sport);
-                            ev.put("sport_title", io.github.freid001.sportsbettingassistant.football.Competitions.NAMES.get(code));
-                            ev.put("commence_time", rs.getString("kickoff_at"));
-                            ev.put("home_team", rs.getString("home"));
-                            ev.put("away_team", rs.getString("away"));
-                            ev.put("extras_fetched_at", new LinkedHashMap<String, String>());
-                            ev.put("bookmakers", new ArrayList<Map<String, Object>>());
-                        }
-                        long game = rs.getLong("id");
-                        ev.put("id", String.valueOf(game));
-                        ev.put("oddsId", e == null ? null : oddsId);
-                        ev.put("game_id", game);
-                        ev.put("home_team_id", rs.getLong("home_team_id"));
-                        ev.put("away_team_id", rs.getLong("away_team_id"));
-                        // a finished game's score from its saved result (Refresh Matches), e.g. "2–1"
-                        Object hg = rs.getObject("home_goals"), ag = rs.getObject("away_goals");
-                        if ("FINISHED".equals(rs.getString("status")) && hg != null && ag != null) {
-                            ev.put("result", hg + "–" + ag);
-                        }
-                        list.add(ev);
-                        return null;
-                    }, code, from, to);
+            for (OddsRepository.Game g : odds.games(code, from, to)) {
+                String oddsId = g.oddsId();
+                Map<String, Object> e = oddsId == null ? null : priced.remove(oddsId);
+                Map<String, Object> ev = new LinkedHashMap<>();
+                if (e != null) {
+                    ev.putAll(e);   // its odds, and The Odds API's spelling of the names (the prices use them)
+                } else {
+                    ev.put("sport_key", sport);
+                    ev.put("sport_title", io.github.freid001.sportsbettingassistant.football.Competitions.NAMES.get(code));
+                    ev.put("commence_time", g.kickoffAt());
+                    ev.put("home_team", g.home());
+                    ev.put("away_team", g.away());
+                    ev.put("extras_fetched_at", new LinkedHashMap<String, String>());
+                    ev.put("bookmakers", new ArrayList<Map<String, Object>>());
+                }
+                ev.put("id", String.valueOf(g.id()));
+                ev.put("oddsId", e == null ? null : oddsId);
+                ev.put("game_id", g.id());
+                ev.put("home_team_id", g.homeTeamId());
+                ev.put("away_team_id", g.awayTeamId());
+                // a finished game's score from its saved result (Refresh Matches), e.g. "2–1"
+                if ("FINISHED".equals(g.status()) && g.homeGoals() != null && g.awayGoals() != null) {
+                    ev.put("result", g.homeGoals() + "–" + g.awayGoals());
+                }
+                list.add(ev);
+            }
         }
         if (list.isEmpty()) {
             return Optional.empty();
         }
         list.sort(java.util.Comparator.comparing(ev -> String.valueOf(ev.get("commence_time"))));
-        Map<String, Object> out = header(sport).orElseGet(() -> listedOnly(sport));
+        Map<String, Object> out = odds.header(sport).orElseGet(() -> listedOnly(sport));
         out.put("events", list);
         return Optional.of(Json.write(out));
     }
@@ -839,8 +686,7 @@ public class OddsCacheService {
     public boolean hasGames(String sport) {
         String code = io.github.freid001.sportsbettingassistant.football.Competitions.CODES.get(footballName(sport));
         String from = Instant.now().minus(LIST_AFTER_KICKOFF).truncatedTo(ChronoUnit.SECONDS).toString();
-        return code != null && store.first("SELECT 1 FROM games WHERE competition = ? AND kickoff_at >= ?",
-                rs -> 1, code, from).isPresent();
+        return code != null && odds.hasGames(code, from);
     }
 
     /** Whether a sport's saved odds have any matches (Refresh Matches only fetches for those). */
@@ -850,116 +696,12 @@ public class OddsCacheService {
 
     /** How many matches a sport's saved odds have. */
     public int eventCount(String sport) {
-        return store.first("SELECT COUNT(*) FROM odds_events WHERE sport = ?", rs -> rs.getInt(1), sport).orElse(0);
+        return odds.eventCount(sport);
     }
 
     /** Football tournaments (API sport keys) that have saved matches (with odds, or just listed). */
     public List<String> cachedSports() {
-        return store.query("SELECT sport FROM odds_fetches WHERE sport LIKE ? UNION SELECT DISTINCT sport FROM odds_events "
-                + "WHERE sport LIKE ? ORDER BY sport", rs -> rs.getString(1), FOOTBALL_API_PREFIX + "%", FOOTBALL_API_PREFIX + "%");
-    }
-
-    private List<Map<String, Object>> events(String sport) {
-        Map<String, Map<String, Object>> events = new LinkedHashMap<>();
-        for (Map<String, Object> e : store.query("SELECT e.*, g.id AS game_id, g.home_team_id, g.away_team_id FROM odds_events e "
-                + "LEFT JOIN game_sources s ON s.source = 'odds' AND s.source_id = e.id LEFT JOIN games g ON g.id = s.game_id "
-                + "WHERE e.sport = ? ORDER BY e.kickoff_at, e.id", rs -> {
-            Map<String, Object> ev = new LinkedHashMap<>();
-            ev.put("id", rs.getString("id"));
-            // our game and its teams (GOAL API's, as the stats tables have them): null if the names weren't matched
-            ev.put("game_id", Store.longOrNull(rs, "game_id"));
-            ev.put("home_team_id", Store.longOrNull(rs, "home_team_id"));
-            ev.put("away_team_id", Store.longOrNull(rs, "away_team_id"));
-            ev.put("sport_key", sport);
-            ev.put("sport_title", rs.getString("sport_title"));
-            ev.put("commence_time", rs.getString("kickoff_at"));
-            ev.put("home_team", rs.getString("home_team"));
-            ev.put("away_team", rs.getString("away_team"));
-            ev.put("extras_fetched_at", new LinkedHashMap<String, String>());   // bookmaker -> when its extra markets were fetched
-            ev.put("bookmakers", new ArrayList<Map<String, Object>>());
-            return ev;
-        }, sport)) {
-            events.put(String.valueOf(e.get("id")), e);
-        }
-        store.query("SELECT x.event_id, x.bookmaker, x.fetched_at FROM odds_extra_fetches x JOIN odds_events e ON e.id = x.event_id "
-                + "WHERE e.sport = ?", rs -> {
-                    Map<String, Object> ev = events.get(rs.getString(1));
-                    if (ev != null) {
-                        @SuppressWarnings("unchecked")
-                        Map<String, String> at = (Map<String, String>) ev.get("extras_fetched_at");
-                        at.put(rs.getString(2), rs.getString(3));
-                    }
-                    return null;
-                }, sport);
-        store.query("SELECT p.*, b.title AS bookmaker_title FROM odds_prices p JOIN odds_events e ON e.id = p.event_id "
-                + "LEFT JOIN bookmakers b ON b.key = p.bookmaker WHERE e.sport = ? "
-                + "ORDER BY p.event_id, CASE WHEN p.market IN ('h2h', 'totals', 'spreads') THEN 0 ELSE 1 END, p.position", rs -> {
-                    Map<String, Object> ev = events.get(rs.getString("event_id"));
-                    if (ev == null) {
-                        return null;
-                    }
-                    Map<String, Object> bookmaker = find(list(ev, "bookmakers"), rs.getString("bookmaker"), () -> {
-                        Map<String, Object> b = new LinkedHashMap<>();
-                        b.put("key", rs.getString("bookmaker"));
-                        b.put("title", rs.getString("bookmaker_title"));
-                        b.put("markets", new ArrayList<Map<String, Object>>());
-                        return b;
-                    });
-                    Map<String, Object> market = find(list(bookmaker, "markets"), rs.getString("market"), () -> {
-                        Map<String, Object> m = new LinkedHashMap<>();
-                        m.put("key", rs.getString("market"));
-                        m.put("last_update", rs.getString("updated_at"));
-                        m.put("outcomes", new ArrayList<Map<String, Object>>());
-                        return m;
-                    });
-                    Map<String, Object> o = new LinkedHashMap<>();
-                    o.put("name", rs.getString("outcome"));
-                    String description = rs.getString("description");
-                    if (description != null) {
-                        o.put("description", description);
-                    }
-                    o.put("price", Store.doubleOrNull(rs, "price"));
-                    Double point = Store.doubleOrNull(rs, "line");
-                    if (point != null) {
-                        o.put("point", point == Math.rint(point) ? (Object) point.longValue() : point);
-                    }
-                    list(market, "outcomes").add(o);
-                    return null;
-                }, sport);
-        return new ArrayList<>(events.values());
-    }
-
-    @SuppressWarnings("unchecked")
-    private static List<Map<String, Object>> list(Map<String, Object> m, String key) {
-        return (List<Map<String, Object>>) m.get(key);
-    }
-
-    /** The entry with this key in a list, adding a new one (made by {@code create}) if missing. */
-    private static Map<String, Object> find(List<Map<String, Object>> list, String key, SqlSupplier create)
-            throws java.sql.SQLException {
-        for (Map<String, Object> m : list) {
-            if (java.util.Objects.equals(m.get("key"), key)) {
-                return m;
-            }
-        }
-        Map<String, Object> m = create.get();
-        list.add(m);
-        return m;
-    }
-
-    private interface SqlSupplier {
-        Map<String, Object> get() throws java.sql.SQLException;
-    }
-
-    private static Double decimal(Object o) {
-        if (o instanceof Number n) {
-            return n.doubleValue();
-        }
-        try {
-            return o == null ? null : Double.parseDouble(String.valueOf(o));
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return odds.sportsLike(FOOTBALL_API_PREFIX + "%");
     }
 
     private static String checkList(String value, String name) {
