@@ -1,7 +1,5 @@
 package io.github.freid001.sportsbettingassistant.vendor.goalapi;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -12,9 +10,6 @@ import org.springframework.boot.json.BasicJsonParser;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestClient;
 
 import io.github.freid001.localapp.json.Json;
@@ -23,9 +18,9 @@ import io.github.freid001.localapp.json.Json;
  * GOAL API (https://api.goal-api.com/v1), free plan 1,000 calls a day. Read-only. The key comes from
  * the key saved on the Settings page, is sent as a Bearer token and is never shown to the browser.
  * Also keeps the calls-left numbers from the last response, for the Live Stats pop-up.
- * Test route: GET /api/football/goal-api?path=/fixtures/live
+ * test(): one call as asked (GoalApiDebugController: Settings › Debugging's "Try a GOAL API call").
  */
-@RestController
+@org.springframework.stereotype.Component
 public class GoalApiClient {
 
     /** Only simple read paths like /fixtures/live or /fixtures/123/statistics (no "." or ".." segments). */
@@ -139,10 +134,8 @@ public class GoalApiClient {
                 });
     }
 
-    /** Test route: one GET to GOAL API, returning its JSON and the calls-left headers. */
-    @Operation(tags = "Debugging", summary = "Try a GOAL API call", description = "For building the app: one GET to GOAL API with your key, answering its JSON and the calls-left headers. Uses 1 call.", parameters = {@Parameter(name = "path", description = "A GOAL API path", example = "/fixtures/live")})
-    @GetMapping("/api/football/goal-api")
-    public ResponseEntity<String> test(@RequestParam String path, @RequestParam Map<String, String> all) {
+    /** One GET to GOAL API as asked (a debug tool), answering its JSON and the calls-left headers. */
+    public ResponseEntity<String> test(String path, Map<String, String> all) {
         all.remove("path");
         try {
             Raw raw = fetch(path, all);
