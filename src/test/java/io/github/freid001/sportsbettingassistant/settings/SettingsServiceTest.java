@@ -224,7 +224,7 @@ class SettingsServiceTest {
     void clientsUseANewKeyWithoutARestart() {
         try (FakeServer api = new FakeServer()) {
             api.answer("/leagues", 200, "{\"data\":[]}");
-            GoalApiClient goal = new GoalApiClient(api.url());
+            GoalApiClient goal = new GoalApiClient("", api.url());   // no key of its own: the Settings page's
             goal.setSettings(settings);
             assertThat(goal.configured()).isFalse();
             settings.setApiKey("goal-api", "goal-key-5678");
