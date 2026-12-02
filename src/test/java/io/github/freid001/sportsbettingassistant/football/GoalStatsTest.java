@@ -329,6 +329,7 @@ class GoalStatsTest {
     @Test
     void aMissingScorerIsLookedUpByHisGoalApiIdOnlyTheResultWithItIsHim() {
         tables.saveScorers("PL", "{\"scorers\":[{\"player\":{\"id\":34,\"name\":\"D. Ballard\"},\"team\":{\"id\":9},\"goals\":15}]}");
+        tables.saveSquad(9, "{\"squad\":[]}");   // (his team's squad saved: him not in it)
         // the search finds two Ballards: Daniel (Northern Ireland) first, then Dominic (id 2966970302, now at Bristol City)
         api.answer("/players/search", 200, "{\"data\":[{\"apiId\":\"3073780095\",\"name\":\"Daniel Ballard\",\"type\":\"Defenders\","
                 + "\"team\":{\"name\":\"Northern Ireland\"}},{\"apiId\":\"2966970302\",\"name\":\"Dominic Ballard\",\"type\":\"Forwards\","
