@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-import org.springframework.stereotype.Service;
 
 import io.github.freid001.sportsbettingassistant.football.Competitions;
 import io.github.freid001.sportsbettingassistant.football.GameRepository;
@@ -23,15 +22,15 @@ import io.github.freid001.localapp.store.Store;
  * The pages work the predictions out (the model runs in the browser) and send them here. Pre-match ones can be
  * updated until kick-off (the last before kick-off counts); a bet window's is kept as first sent, never changed.
  */
-@Service
-public class PredictionLog {
+@org.springframework.stereotype.Repository
+public class PredictionRepository {
 
     static final Set<String> POINTS = Set.of("PRE", "10", "25", "30", "HT", "60", "80");   // 10, 25: older logs (the windows are 30', HT, 60', 80' now)
 
     private final Store store;
     private final GameRepository games;
 
-    public PredictionLog(Store store) {
+    public PredictionRepository(Store store) {
         this.store = store;
         this.games = new GameRepository(store);
     }

@@ -21,9 +21,9 @@ import io.github.freid001.localapp.json.Json;
 @RestController
 public class PredictionController {
 
-    private final PredictionLog log;
+    private final PredictionRepository log;
 
-    public PredictionController(PredictionLog log) {
+    public PredictionController(PredictionRepository log) {
         this.log = log;
     }
 

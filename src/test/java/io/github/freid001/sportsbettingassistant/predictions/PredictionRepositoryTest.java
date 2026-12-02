@@ -18,18 +18,18 @@ import org.junit.jupiter.api.io.TempDir;
 import io.github.freid001.localapp.store.Store;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 
-class PredictionLogTest {
+class PredictionRepositoryTest {
 
     @TempDir
     Path tmp;
     Store store;
-    PredictionLog log;
+    PredictionRepository log;
     static final Instant KO = Instant.parse("2026-11-28T15:00:00Z");
 
     @BeforeEach
     void setUp() {
         store = TempStore.in(tmp);
-        log = new PredictionLog(store);
+        log = new PredictionRepository(store);
     }
 
     @AfterEach
