@@ -411,9 +411,9 @@ test('the match page\'s parts: everything one asks of window.MatchPage (M.x) is 
   assert.deepStrictEqual([...asked].filter(n => !given.has(n)).sort(), [], 'asked for but given by none');
 });
 
-// ---------------------------------------------------------------- the Request Overlay (Settings › Debugging)
+// ---------------------------------------------------------------- the trace (the template's Tracing)
 
-test('Request Overlay: the app traces its external APIs (GOAL API, The Odds API, BBC) and names its background jobs', () => {
+test('Trace: the app traces its external APIs (GOAL API, The Odds API, BBC) and names its background jobs', () => {
   const java = p => fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'java', 'io', 'github', 'freid001', 'sportsbettingassistant', p), 'utf8');
   assert.match(java('football/live/GoalApiClient.java'), /requestInterceptor\(io\.github\.freid001\.localapp\.debug\.ApiCalls\.recording\("GOAL API"\)\)/);
   assert.match(java('odds/OddsApiClient.java'), /requestInterceptor\(io\.github\.freid001\.localapp\.debug\.ApiCalls\.recording\("The Odds API"\)\)/);

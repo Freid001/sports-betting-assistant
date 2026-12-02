@@ -102,7 +102,7 @@ public class StatsRefreshService {
         s.step = "Starting";
         status = s;
         Thread t = new Thread(() -> io.github.freid001.localapp.debug.ApiCalls.job("Refresh Matches", () -> run(s, parts)),
-                "stats-refresh");   // traced under this name (the Request Overlay)
+                "stats-refresh");   // traced under this name (the template's Tracing)
         t.setDaemon(true);
         t.start();
         return true;

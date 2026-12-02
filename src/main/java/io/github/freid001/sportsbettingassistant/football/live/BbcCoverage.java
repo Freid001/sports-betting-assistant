@@ -190,7 +190,7 @@ public class BbcCoverage {
                 io.github.freid001.localapp.debug.ApiCalls.record("BBC", req.uri(), 0, (System.nanoTime() - t0) / 1_000_000);
                 throw e;
             }
-            io.github.freid001.localapp.debug.ApiCalls.record("BBC", req.uri(), res.statusCode(), (System.nanoTime() - t0) / 1_000_000);   // the Request Overlay (Settings › Debugging)
+            io.github.freid001.localapp.debug.ApiCalls.record("BBC", req.uri(), res.statusCode(), (System.nanoTime() - t0) / 1_000_000);   // traced (the template's Tracing: DevTools Server-Timing, log)
             return res.statusCode() == 200 ? res.body() : null;
         } catch (java.io.IOException e) {
             return null;
