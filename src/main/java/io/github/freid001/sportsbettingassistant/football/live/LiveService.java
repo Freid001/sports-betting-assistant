@@ -60,6 +60,7 @@ public class LiveService {
 
     private final GoalApiClient api;
     private final Store store;
+    private final LiveRepository saved;   // the live tables (saved after each change, read back after a restart)
     private final GameRepository games;
     private final GoalMedia media;   // line-ups and highlights
     private final Map<String, String> leagues;   // our tournament key -> GOAL API league id
@@ -135,9 +136,10 @@ public class LiveService {
 
     @org.springframework.beans.factory.annotation.Autowired
     public LiveService(GoalApiClient api, io.github.freid001.sportsbettingassistant.config.GoalApiProperties props, Store store,
-                       GameRepository games, MediaRepository mediaRepository) {
+                       GameRepository games, MediaRepository mediaRepository, LiveRepository saved) {
         this.api = api;
         this.store = store;
+        this.saved = saved;
         this.games = games;
         this.leagues = props.leagues();
         this.refreshMinutes = Math.max(1, props.refreshMinutes());
@@ -150,7 +152,7 @@ public class LiveService {
     /** Tests: the repositories on this Store. */
     public LiveService(GoalApiClient api, io.github.freid001.sportsbettingassistant.config.GoalApiProperties props, Store store) {
         this(api, props, store, new GameRepository(store),
-                new MediaRepository(org.springframework.jdbc.core.simple.JdbcClient.create(store.dataSource())));
+                new MediaRepository(org.springframework.jdbc.core.simple.JdbcClient.create(store.dataSource())), new LiveRepository(store));
     }
 
     /** Tests: goal-api's leagues from these settings, the limits as given. */
@@ -383,17 +385,16 @@ public class LiveService {
 
     /** A followed game as the pop-up lists it: {gameId, eventId, tournament, kickoff, home, away}. */
     private Optional<Map<String, Object>> followed(long game) {
-        return store.first("SELECT g.competition, g.kickoff_at, COALESCE(h.short_name, h.name), COALESCE(a.short_name, a.name) "
-                + "FROM games g JOIN teams h ON h.id = g.home_team_id JOIN teams a ON a.id = g.away_team_id WHERE g.id = ?", rs -> {
-                    Map<String, Object> w = new LinkedHashMap<>();
-                    w.put("gameId", game);
-                    w.put("eventId", games.oddsEvent(game).orElse(null));
-                    w.put("tournament", Competitions.tournament(rs.getString(1)));
-                    w.put("kickoff", rs.getString(2));
-                    w.put("home", rs.getString(3));
-                    w.put("away", rs.getString(4));
-                    return w;
-                }, game);
+        return saved.game(game).map(g -> {
+            Map<String, Object> w = new LinkedHashMap<>();
+            w.put("gameId", game);
+            w.put("eventId", games.oddsEvent(game).orElse(null));
+            w.put("tournament", Competitions.tournament(g[0]));
+            w.put("kickoff", g[1]);
+            w.put("home", g[2]);
+            w.put("away", g[3]);
+            return w;
+        });
     }
 
     /**
@@ -427,7 +428,7 @@ public class LiveService {
     private Optional<Long> team(String code, Map<String, Object> f, String side) {
         String goalId = GoalData.text(f, side + "TeamGoalId");
         Optional<Long> byId = goalId == null ? Optional.empty()
-                : store.first("SELECT team_id FROM goal_teams WHERE goal_id = ?", rs -> rs.getLong(1), goalId);
+                : saved.teamByGoalId(goalId);
         return byId.isPresent() ? byId : games.team(GameRepository.GOAL, code, GoalData.text(f, side));
     }
 
@@ -543,8 +544,7 @@ public class LiveService {
 
     /** A team's short name (GOAL API's naming, as the live cards show it), else its name. */
     private String teamName(Long teamId) {
-        return teamId == null ? null : store.first("SELECT COALESCE(short_name, name) FROM teams WHERE id = ?",
-                rs -> rs.getString(1), teamId).orElse(null);
+        return teamId == null ? null : saved.teamName(teamId).orElse(null);
     }
 
     /** One game's stats (1 call), saved as its latest stats plus HT and FT points where it's got that far. */
@@ -576,16 +576,14 @@ public class LiveService {
         if (h == null || a == null) {
             return;
         }
-        games.game(GameRepository.GOAL, id).ifPresent(game -> store.update("UPDATE games SET status = 'FINISHED', home_goals = ?, "
-                + "away_goals = ?, ht_home = COALESCE(?, ht_home), ht_away = COALESCE(?, ht_away) WHERE id = ?",
-                h, a, whole(f.get("htHome")), whole(f.get("htAway")), game));
+        games.game(GameRepository.GOAL, id).ifPresent(game -> saved.finished(game, h, a, whole(f.get("htHome")), whole(f.get("htAway"))));
     }
 
     private static String text(Long n) {
         return n == null ? null : String.valueOf(n);
     }
 
-    private static Long whole(Object o) {
+    static Long whole(Object o) {
         try {
             return o == null ? null : Long.valueOf(String.valueOf(o).trim());
         } catch (NumberFormatException e) {
@@ -1289,10 +1287,7 @@ public class LiveService {
     private void save() {
         try {
             store.transaction(() -> {
-                for (String table : new String[] {"live_events", "live_point_stats", "live_points", "live_shooters",
-                        "live_commentary", "live_commentary_reads", "live_state"}) {
-                    store.update("DELETE FROM " + table);
-                }
+                saved.clear();
                 Map<String, Long> ids = new LinkedHashMap<>();
                 for (String id : fixtures.keySet()) {
                     games.game(GameRepository.GOAL, id).ifPresent(g -> ids.put(id, g));
@@ -1304,34 +1299,26 @@ public class LiveService {
                         continue;
                     }
                     int tick = ticks.indexOf(id);
-                    store.update("INSERT OR REPLACE INTO live_state (game_id, league_id, status, live, minute, elapsed, extra, "
-                            + "period, home_score, away_score, ht_home, ht_away, updated_at, ticked) "
-                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                            ids.get(id), GoalData.text(f, "leagueId"), GoalData.text(f, "status"), Json.yes(f.get("live")),
-                            GoalData.text(f, "minute"), whole(f.get("elapsed")), whole(f.get("extra")), GoalData.text(f, "period"),
-                            whole(f.get("homeScore")), whole(f.get("awayScore")), whole(f.get("htHome")), whole(f.get("htAway")),
-                            GoalData.text(f, "updatedAt"), tick < 0 ? null : tick + 1);
+                    saved.saveState(ids.get(id), f, tick < 0 ? null : tick + 1);
                 }
                 stats.forEach((id, st) -> {
                     Long game = ids.get(id);
                     if (game == null) {
                         return;
                     }
-                    savePoint(game, "LIVE", GoalData.text(st, "minute"), null, null, st.get("xg"), Json.yes(st.get("final")),
+                    saved.savePoint(game, "LIVE", GoalData.text(st, "minute"), null, null, st.get("xg"), Json.yes(st.get("final")),
                             GoalData.text(st, "updatedAt"), st.get("rows"));
                     for (String side : new String[] {"home", "away"}) {
                         int n = 0;
                         for (Map<String, Object> pl : Json.maps(st.get(side + "Players"))) {
-                            store.update("INSERT INTO live_shooters (game_id, side, position, name, shots, on_target, goals) "
-                                    + "VALUES (?, ?, ?, ?, ?, ?, ?)", game, side, n++, GoalData.text(pl, "name"),
-                                    pl.get("shots"), pl.get("onTarget"), pl.get("goals"));
+                            saved.saveShooter(game, side, n++, pl);
                         }
                     }
                 });
                 snapshots.forEach((id, byPeriod) -> byPeriod.forEach((period, snap) -> {
                     Long game = ids.get(id);
                     if (game != null) {
-                        savePoint(game, period, null, whole(snap.get("homeScore")), whole(snap.get("awayScore")), snap.get("xg"),
+                        saved.savePoint(game, period, null, whole(snap.get("homeScore")), whole(snap.get("awayScore")), snap.get("xg"),
                                 null, GoalData.text(snap, "savedAt"), snap.get("rows"));
                     }
                 }));
@@ -1342,11 +1329,7 @@ public class LiveService {
                     }
                     int seq = 0;
                     for (Map<String, Object> e : list) {
-                        store.update("INSERT INTO live_events (game_id, seq, kind, side, player, assist, info, score, minute, "
-                                + "half, elapsed, sort_order, source, seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                                game, seq++, GoalData.text(e, "kind"), GoalData.text(e, "side"), GoalData.text(e, "player"),
-                                GoalData.text(e, "assist"), GoalData.text(e, "info"), GoalData.text(e, "score"), GoalData.text(e, "minute"),
-                                e.get("half"), e.get("elapsed"), e.get("order"), GoalData.text(e, "source"), GoalData.text(e, "at"));
+                        saved.saveEvent(game, seq++, e);
                     }
                 });
                 // the commentary: its lines, and when it was last read
@@ -1357,20 +1340,14 @@ public class LiveService {
                     }
                     int seq = 0;
                     for (Map<String, Object> l : lines) {
-                        store.update("INSERT INTO live_commentary (game_id, seq, clock, half, minute, sort_order, side, player, "
-                                + "kind, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                                game, seq++, GoalData.text(l, "clock"), l.get("half"), GoalData.text(l, "minute"), l.get("sec"),
-                                GoalData.text(l, "side"), GoalData.text(l, "player"), GoalData.text(l, "kind"), GoalData.text(l, "text"));
+                        saved.saveCommentaryLine(game, seq++, l);
                     }
                     Instant read = commentaryAt.get(id);
                     if (read != null) {
-                        store.update("INSERT INTO live_commentary_reads (game_id, read_at) VALUES (?, ?)", game, read.toString());
+                        saved.saveCommentaryRead(game, read);
                     }
                 });
-                store.update("DELETE FROM live_follow");
-                for (Long game : following) {
-                    store.update("INSERT OR REPLACE INTO live_follow (game_id) VALUES (?)", game);
-                }
+                saved.replaceFollowing(following);
                 remember("live", lastRefresh);
                 remember("live-list", lastList);
                 if (!api.usage().isEmpty()) {
@@ -1379,22 +1356,6 @@ public class LiveService {
             });
         } catch (RuntimeException e) {
             log.warn("Couldn't save Live Stats: {}", e.getMessage());
-        }
-    }
-
-    /** One point's numbers (LIVE: the latest) and its stat rows: numbers as numbers, "56%" as 56 with its unit. */
-    private void savePoint(long game, String point, String minute, Long homeScore, Long awayScore, Object xg, Boolean fin,
-                           String savedAt, Object rows) {
-        List<?> x = xg instanceof List<?> l && l.size() == 2 ? l : null;
-        store.update("INSERT OR REPLACE INTO live_points (game_id, point, minute, home_score, away_score, xg_home, xg_away, "
-                + "final, saved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", game, point, minute, homeScore, awayScore,
-                x == null ? null : x.get(0), x == null ? null : x.get(1), fin, savedAt);
-        int position = 0;
-        for (Map<String, Object> r : Json.maps(rows)) {
-            String home = GoalData.text(r, "home"), away = GoalData.text(r, "away");
-            store.update("INSERT INTO live_point_stats (game_id, point, position, stat, home, away, unit) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    game, point, position++, GoalData.text(r, "label"), statNumber(home), statNumber(away),
-                    home != null && home.contains("%") ? "%" : null);
         }
     }
 
@@ -1418,7 +1379,7 @@ public class LiveService {
 
     private void remember(String name, Instant when) {
         if (when == null) {
-            store.update("DELETE FROM refreshes WHERE name = ?", name);
+            saved.forgetRefresh(name);
         } else {
             store.markRefreshed(name, when);
         }
@@ -1427,34 +1388,7 @@ public class LiveService {
     /** Reads the live tables back (after a restart). */
     private void load() {
         Map<Long, String> fixtureOf = new LinkedHashMap<>();   // games.id -> GOAL API's id
-        for (Map<String, Object> f : store.query("SELECT s.*, x.source_id AS fixture_id, g.competition, g.kickoff_at, "
-                + "COALESCE(h.short_name, h.name) AS home, COALESCE(a.short_name, a.name) AS away FROM live_state s "
-                + "JOIN games g ON g.id = s.game_id JOIN game_sources x ON x.game_id = s.game_id AND x.source = 'goal' "
-                + "JOIN teams h ON h.id = g.home_team_id JOIN teams a ON a.id = g.away_team_id ORDER BY g.kickoff_at", rs -> {
-            Map<String, Object> g = new LinkedHashMap<>();
-            g.put("gameId", rs.getLong("game_id"));
-            g.put("id", rs.getString("fixture_id"));
-            g.put("tournament", Competitions.tournament(rs.getString("competition")));
-            g.put("leagueId", rs.getString("league_id"));
-            Instant ko = GoalData.instant(rs.getString("kickoff_at"));
-            g.put("date", ko == null ? null : LocalDate.ofInstant(ko, UK).toString());
-            g.put("kickoff", rs.getString("kickoff_at"));
-            g.put("home", rs.getString("home"));
-            g.put("away", rs.getString("away"));
-            g.put("homeScore", text(Store.longOrNull(rs, "home_score")));
-            g.put("awayScore", text(Store.longOrNull(rs, "away_score")));
-            g.put("status", rs.getString("status"));
-            g.put("live", rs.getInt("live") == 1);
-            g.put("minute", rs.getString("minute"));
-            g.put("elapsed", text(Store.longOrNull(rs, "elapsed")));
-            g.put("extra", text(Store.longOrNull(rs, "extra")));
-            g.put("period", rs.getString("period"));
-            g.put("htHome", text(Store.longOrNull(rs, "ht_home")));
-            g.put("htAway", text(Store.longOrNull(rs, "ht_away")));
-            g.put("updatedAt", rs.getString("updated_at"));
-            g.put("ticked", Store.longOrNull(rs, "ticked"));
-            return g;
-        })) {
+        for (Map<String, Object> f : saved.states()) {
             fixtureOf.put((Long) f.remove("gameId"), String.valueOf(f.get("id")));
             fixtures.put(String.valueOf(f.get("id")), f);
         }
@@ -1462,30 +1396,13 @@ public class LiveService {
                 .sorted(Comparator.comparingLong(f -> (Long) f.get("ticked")))
                 .forEach(f -> tracked.add(String.valueOf(f.get("id"))));
         fixtures.values().forEach(f -> f.remove("ticked"));
-        for (Map<String, Object> p : store.query("SELECT * FROM live_points ORDER BY game_id", rs -> {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("game", rs.getLong("game_id"));
-            m.put("point", rs.getString("point"));
-            Double h = Store.doubleOrNull(rs, "xg_home"), a = Store.doubleOrNull(rs, "xg_away");
-            if (h != null && a != null) {
-                m.put("xg", List.of(h, a));
-            }
-            m.put("minute", rs.getString("minute"));
-            m.put("homeScore", text(Store.longOrNull(rs, "home_score")));
-            m.put("awayScore", text(Store.longOrNull(rs, "away_score")));
-            m.put("final", rs.getInt("final") == 1);
-            m.put("savedAt", rs.getString("saved_at"));
-            return m;
-        })) {
+        for (Map<String, Object> p : saved.points()) {
             long game = (Long) p.get("game");
             String id = fixtureOf.get(game), point = String.valueOf(p.get("point"));
             if (id == null) {
                 continue;
             }
-            List<Map<String, Object>> rows = store.query("SELECT stat, home, away, unit FROM live_point_stats "
-                    + "WHERE game_id = ? AND point = ? ORDER BY position", rs -> GoalData.row(rs.getString(1),
-                            statText(rs.getString(1), Store.doubleOrNull(rs, "home"), rs.getString(4)),
-                            statText(rs.getString(1), Store.doubleOrNull(rs, "away"), rs.getString(4))), game, point);
+            List<Map<String, Object>> rows = saved.pointStats(game, point);
             if ("LIVE".equals(point)) {
                 Map<String, Object> st = new LinkedHashMap<>();
                 if (p.get("xg") != null) {
@@ -1496,15 +1413,7 @@ public class LiveService {
                 st.put("updatedAt", p.get("savedAt"));
                 st.put("rows", rows);
                 for (String side : new String[] {"home", "away"}) {
-                    st.put(side + "Players", store.query("SELECT * FROM live_shooters WHERE game_id = ? AND side = ? ORDER BY position",
-                            rs -> {
-                                Map<String, Object> pl = new LinkedHashMap<>();
-                                pl.put("name", rs.getString("name"));
-                                pl.put("shots", rs.getInt("shots"));
-                                pl.put("onTarget", rs.getInt("on_target"));
-                                pl.put("goals", rs.getInt("goals"));
-                                return pl;
-                            }, game, side));
+                    st.put(side + "Players", saved.shooters(game, side));
                 }
                 stats.put(id, st);
             } else {
@@ -1518,57 +1427,26 @@ public class LiveService {
                 snapshots.computeIfAbsent(id, k -> new LinkedHashMap<>()).put(point, snap);
             }
         }
-        for (Map<String, Object> e : store.query("SELECT * FROM live_events ORDER BY game_id, seq", rs -> {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("game", rs.getLong("game_id"));
-            m.put("kind", rs.getString("kind"));
-            m.put("side", rs.getString("side"));
-            m.put("player", rs.getString("player"));
-            m.put("assist", rs.getString("assist"));
-            m.put("info", rs.getString("info"));
-            m.put("source", rs.getString("source"));
-            m.put("score", rs.getString("score"));
-            m.put("minute", rs.getString("minute"));
-            m.put("half", rs.getInt("half"));
-            m.put("elapsed", rs.getInt("elapsed"));
-            m.put("order", rs.getInt("sort_order"));
-            m.put("at", rs.getString("seen_at"));
-            return m;
-        })) {
+        for (Map<String, Object> e : saved.events()) {
             String id = fixtureOf.get((Long) e.remove("game"));
             if (id != null) {
                 timeline.computeIfAbsent(id, k -> new ArrayList<>()).add(e);
             }
         }
-        for (Map<String, Object> l : store.query("SELECT * FROM live_commentary ORDER BY game_id, seq", rs -> {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("game", rs.getLong("game_id"));
-            m.put("clock", rs.getString("clock"));
-            m.put("half", rs.getInt("half"));
-            m.put("minute", rs.getString("minute"));
-            m.put("sec", rs.getInt("sort_order"));
-            m.put("side", rs.getString("side"));
-            m.put("player", rs.getString("player"));
-            m.put("kind", rs.getString("kind"));
-            m.put("text", rs.getString("text"));
-            return m;
-        })) {
+        for (Map<String, Object> l : saved.commentary()) {
             String id = fixtureOf.get((Long) l.remove("game"));
             if (id != null) {
                 commentary.computeIfAbsent(id, k -> new ArrayList<>()).add(l);
             }
         }
         commentary.values().forEach(MatchTimeline::stoppageMarks);   // (lines saved before: Full time as "FT")
-        store.query("SELECT game_id, read_at FROM live_commentary_reads", rs -> {
-            String id = fixtureOf.get(rs.getLong("game_id"));
-            Instant at = GoalData.instant(rs.getString("read_at"));
-            if (id != null && at != null) {
+        saved.commentaryReads().forEach((game, at) -> {
+            String id = fixtureOf.get(game);
+            if (id != null) {
                 commentaryAt.put(id, at);
             }
-            return null;
         });
-        following.addAll(store.query("SELECT f.game_id FROM live_follow f JOIN games g ON g.id = f.game_id ORDER BY g.kickoff_at",
-                rs -> rs.getLong(1)));
+        following.addAll(saved.following());
         lastRefresh = store.refreshedAt("live").orElse(null);
         lastList = store.refreshedAt("live-list").orElse(null);
         store.usage("goal-api").ifPresent(api::restoreUsage);
