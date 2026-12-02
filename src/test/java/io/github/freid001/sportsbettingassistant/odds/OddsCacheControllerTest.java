@@ -53,10 +53,9 @@ class OddsCacheControllerTest {
         settings.setCompetitionsOff(java.util.List.of("soccer_fifa_world_cup"));
         assertThat(c.tournaments()).containsExactly("soccer_epl");
         assertThat(c.allTournaments()).hasSize(2);
-        assertThat(c.allTournaments().get(1)).containsEntry("key", "soccer_fifa_world_cup")
-                .containsEntry("name", "fifa_world_cup").containsEntry("on", false).containsEntry("teams", 48);
-        assertThat(c.allTournaments().get(0)).containsEntry("teams", 20);   // the Premier League
-        assertThat(c.allTournaments().get(0)).containsEntry("on", true);
+        assertThat(c.allTournaments().get(1)).isEqualTo(new OddsCacheController.Tournament("soccer_fifa_world_cup", "fifa_world_cup", false, 48));
+        assertThat(c.allTournaments().get(0).teams()).isEqualTo(20);   // the Premier League
+        assertThat(c.allTournaments().get(0).on()).isTrue();
 
         settings.setCompetitionsOff(java.util.List.of());
         assertThat(c.tournaments()).hasSize(2);
