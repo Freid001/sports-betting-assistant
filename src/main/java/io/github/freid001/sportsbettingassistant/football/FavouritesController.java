@@ -46,11 +46,19 @@ public class FavouritesController {
         "Morocco", "Senegal", "Nigeria"};
 
     private final Store store;
+    private final FavouritesRepository favourites;
     private final FootballTables tables;
 
-    public FavouritesController(Store store, FootballTables tables) {
+    @org.springframework.beans.factory.annotation.Autowired
+    public FavouritesController(Store store, FavouritesRepository favourites, FootballTables tables) {
         this.store = store;
+        this.favourites = favourites;
         this.tables = tables;
+    }
+
+    /** Tests: on this Store. */
+    public FavouritesController(Store store, FootballTables tables) {
+        this(store, new FavouritesRepository(org.springframework.jdbc.core.simple.JdbcClient.create(store.dataSource())), tables);
     }
 
     @Operation(summary = "Your favourite teams", description = "Answers {\"teams\": [{name, shortName, tla, crest, type}]}.")
@@ -62,26 +70,17 @@ public class FavouritesController {
     @Operation(summary = "Save your favourite teams", description = "Replaces the list.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "The teams (type: club or national)", content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "application/json", examples = @io.swagger.v3.oas.annotations.media.ExampleObject(value = "{\"teams\": [{\"name\": \"Arsenal FC\", \"shortName\": \"Arsenal\", \"tla\": \"ARS\", \"crest\": \"/crests/57.png\", \"type\": \"club\"}]}"))))
     @PutMapping
     public ResponseEntity<String> save(@RequestBody String body) {
-        List<Map<String, Object>> teams = new ArrayList<>();
+        List<FavouritesRepository.NewFavourite> teams = new ArrayList<>();
         for (Map<String, Object> t : Json.maps(Json.parse(body).get("teams"))) {
             long id = Json.number(t.get("id"));
-            boolean known = id >= 0 && store.first("SELECT 1 FROM teams WHERE id = ?", rs -> 1, id).isPresent();
+            boolean known = id >= 0 && favourites.teamExists(id);
             if (known || Json.text(t.get("name")) != null) {
-                Map<String, Object> f = new LinkedHashMap<>();
-                f.put("teamId", known ? id : null);                       // a saved team: by its id
-                f.put("name", known ? null : Json.text(t.get("name")));   // a nation with no saved team: by name
-                f.put("type", Json.text(t.get("type")));
-                teams.add(f);
+                teams.add(new FavouritesRepository.NewFavourite(known ? id : null,   // a saved team: by its id
+                        known ? null : Json.text(t.get("name")),                       // a nation with no saved team: by name
+                        Json.text(t.get("type"))));
             }
         }
-        store.transaction(() -> {
-            store.update("DELETE FROM favourites");
-            int position = 0;
-            for (Map<String, Object> t : teams) {
-                store.update("INSERT OR IGNORE INTO favourites (position, team_id, name, type) VALUES (?, ?, ?, ?)",
-                        position++, t.get("teamId"), t.get("name"), t.get("type"));
-            }
-        });
+        store.transaction(() -> favourites.replaceAll(teams));
         return get();
     }
 
@@ -117,34 +116,32 @@ public class FavouritesController {
      * clearly one saved team now: kept by its id from then on.
      */
     private void matchNames() {
-        for (Object[] f : store.query("SELECT position, name FROM favourites WHERE team_id IS NULL",
-                rs -> new Object[] {rs.getInt(1), rs.getString(2)})) {
+        List<FavouritesRepository.ByName> byName = favourites.byName();
+        List<FavouritesRepository.TeamName> teams = byName.isEmpty() ? List.of() : favourites.teamNames();
+        for (FavouritesRepository.ByName f : byName) {
             Long best = null;
             int bestScore = 1, alike = 0;
-            for (Object[] t : store.query("SELECT id, name, short_name FROM teams", rs -> new Object[] {rs.getLong(1), rs.getString(2), rs.getString(3)})) {
-                int score = Math.max(io.github.freid001.sportsbettingassistant.football.live.TeamNames.similar(f[1], t[1]),
-                        io.github.freid001.sportsbettingassistant.football.live.TeamNames.similar(f[1], t[2]));
+            for (FavouritesRepository.TeamName t : teams) {
+                int score = Math.max(io.github.freid001.sportsbettingassistant.football.live.TeamNames.similar(f.name(), t.name()),
+                        io.github.freid001.sportsbettingassistant.football.live.TeamNames.similar(f.name(), t.shortName()));
                 if (score > bestScore) {
-                    best = (Long) t[0];
+                    best = t.id();
                     bestScore = score;
                     alike = 1;
                 } else if (score == bestScore && best != null) {
                     alike++;
                 }
             }
-            if (best != null && alike == 1
-                    && store.first("SELECT 1 FROM favourites WHERE team_id = ?", rs -> 1, best).isEmpty()) {
-                store.update("UPDATE favourites SET team_id = ?, name = NULL WHERE position = ?", best, f[0]);
+            if (best != null && alike == 1 && !favourites.isFavourite(best)) {
+                favourites.link(f.position(), best);
             }
         }
     }
 
     private List<Map<String, Object>> favourites() {
         matchNames();
-        return store.query("SELECT f.team_id, f.type, COALESCE(t.name, f.name) AS name, COALESCE(t.short_name, f.name) AS short_name, "
-                + "t.tla, t.crest FROM favourites f LEFT JOIN teams t ON t.id = f.team_id ORDER BY f.position",
-                rs -> team(Store.longOrNull(rs, "team_id"), rs.getString("name"), rs.getString("short_name"), rs.getString("tla"),
-                        rs.getString("crest"), rs.getString("type")));
+        return favourites.all().stream()
+                .map(f -> team(f.teamId(), f.name(), f.shortName(), f.tla(), f.crest(), f.type())).toList();
     }
 
     /** Teams that played in a competition and aren't already listed under another group. */

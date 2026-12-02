@@ -8,6 +8,10 @@ import io.github.freid001.localapp.store.AppSchema;
 import io.github.freid001.localapp.store.Store;
 
 /**
+ * The older way (before Flyway): new databases get their tables from Flyway (src/main/resources/db/migration:
+ * V1__tables.sql is the schema at version 10, the last one here), and changes go in new Flyway files. This only
+ * brings a database from before that up to version 10; Flyway carries on from there.
+ * <p>
  * The Sports Betting Assistant's tables in the template's database (io.github.freid001.localapp.store.Store): the
  * version-1 tables ({@link #SCHEMA}), columns added later, clean-ups of older data, and the schema changes since
  * ({@link #MIGRATIONS}). Clear Data keeps the favourites (by team name: the teams are cleared and come back with new ids).
@@ -470,19 +474,28 @@ public class BettingSchema implements AppSchema {
                 """);
 
     private final List<AppSchema.Migration> migrations;
+    private final boolean newDatabases;
 
     public BettingSchema() {
-        this(MIGRATIONS);
+        this.migrations = MIGRATIONS;
+        this.newDatabases = false;
     }
 
-    /** With these migrations instead of MIGRATIONS (tests). */
+    /** With these migrations instead of MIGRATIONS (tests of the old way: a new file gets them, as before Flyway). */
     public BettingSchema(List<AppSchema.Migration> migrations) {
         this.migrations = migrations;
+        this.newDatabases = true;
     }
 
     /** The schema version the code expects. */
     public static int currentVersion() {
         return 1 + MIGRATIONS.size();
+    }
+
+    /** A new database gets its tables from Flyway (db/migration/V1__tables.sql): this is for databases from before. */
+    @Override
+    public boolean newDatabases() {
+        return newDatabases;
     }
 
     @Override

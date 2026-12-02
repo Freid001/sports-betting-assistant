@@ -19,6 +19,11 @@ class StoreTest {
     @TempDir
     Path tmp;
 
+    /** A database the old way (before Flyway): the AppSchema only, no Flyway files. */
+    private static Store legacy(Path file, BettingSchema schema) {
+        return new Store(file, schema, null);
+    }
+
     private Store open() {
         return new Store(tmp.resolve("data/test.db"), new BettingSchema());
     }
@@ -48,10 +53,10 @@ class StoreTest {
                     + "goals INTEGER, assists INTEGER, penalties INTEGER, games INTEGER, PRIMARY KEY (competition, player_id))");
         }
         // (schema 1 only: schema 3 replaces scorers)
-        try (Store s = new Store(tmp.resolve("data/test.db"), new BettingSchema(java.util.List.of()))) {
+        try (Store s = legacy(tmp.resolve("data/test.db"), new BettingSchema(java.util.List.of()))) {
             assertThat(s.query("SELECT name FROM pragma_table_info('scorers')", rs -> rs.getString(1))).contains("position");
         }
-        try (Store s = new Store(tmp.resolve("data/test.db"), new BettingSchema(java.util.List.of()))) {   // again: already there, no error
+        try (Store s = legacy(tmp.resolve("data/test.db"), new BettingSchema(java.util.List.of()))) {   // again: already there, no error
             assertThat(s.query("SELECT name FROM pragma_table_info('scorers')", rs -> rs.getString(1))).contains("position");
         }
     }
@@ -96,7 +101,7 @@ class StoreTest {
     void schema7KeepsRefreshTimesAndFavouritesAsTeams() {
         Path db = tmp.resolve("data/test.db");
         java.util.List<AppSchema.Migration> upTo6 = BettingSchema.MIGRATIONS.subList(0, 5);
-        try (Store s = new Store(db, new BettingSchema(upTo6))) {
+        try (Store s = legacy(db, new BettingSchema(upTo6))) {
             s.update("INSERT INTO refreshes (name, finished_at) VALUES ('x', 1795823756484)");
             s.update("INSERT INTO teams (id, name, short_name) VALUES (7, 'Tottenham Hotspur', 'Tottenham')");
             s.update("INSERT INTO favourites (position, name, short_name) VALUES (0, 'Tottenham', 'Tottenham'), (1, 'Wales', 'Wales')");
@@ -138,32 +143,62 @@ class StoreTest {
     }
 
     @Test
-    void aNewFileIsAtTheCurrentSchemaWithNoBackup() {
+    void aNewFileGetsItsTablesFromFlywayWithNoBackup() {
         try (Store s = open()) {
+            assertThat(s.query("SELECT version FROM flyway_app_history WHERE success = 1 AND type = 'SQL'", rs -> rs.getString(1)))
+                    .containsExactly("1");
+            assertThat(version(s)).as("the old way's version: not used").isZero();
+        }
+        try (Store s = open()) {   // again: nothing re-runs
+            assertThat(s.query("SELECT version FROM flyway_app_history WHERE type = 'SQL'", rs -> rs.getString(1))).containsExactly("1");
+        }
+        assertThat(tmp.resolve("data").toFile().list()).noneMatch(n -> n.contains("before-"));
+    }
+
+    @Test
+    void aDatabaseAtTheLastVersionBeforeFlywayCarriesOnWithItsData() {
+        Path db = tmp.resolve("data/test.db");
+        try (Store s = legacy(db, new BettingSchema(BettingSchema.MIGRATIONS))) {   // version 10, the old way
+            s.update("INSERT INTO teams (id, name) VALUES (7, 'Tottenham Hotspur')");
             assertThat(version(s)).isEqualTo(BettingSchema.currentVersion());
         }
-        assertThat(tmp.resolve("data").toFile().list()).noneMatch(n -> n.contains("before-schema"));
+        try (Store s = open()) {   // the app now: Flyway takes over, nothing lost, V1 finds it all there
+            assertThat(s.first("SELECT name FROM teams WHERE id = 7", rs -> rs.getString(1))).contains("Tottenham Hotspur");
+            assertThat(s.query("SELECT version FROM flyway_app_history WHERE success = 1 AND type = 'SQL'", rs -> rs.getString(1)))
+                    .containsExactly("1");
+            assertThat(version(s)).isEqualTo(BettingSchema.currentVersion());
+        }
+        assertThat(tmp.resolve("data/test.before-update.db")).as("a copy before Flyway's first run").exists();
+    }
+
+    @Test
+    void flywaysV1IsTheSameSchemaAsTheOldWaysLastVersion() {
+        try (Store flyway = open(); Store old = legacy(tmp.resolve("old.db"), new BettingSchema(BettingSchema.MIGRATIONS))) {
+            String q = "SELECT m.name || '.' || p.name || ':' || p.type FROM sqlite_master m, pragma_table_info(m.name) p "
+                    + "WHERE m.type = 'table' AND m.name NOT LIKE 'flyway_%' ORDER BY 1";
+            assertThat(flyway.query(q, rs -> rs.getString(1))).containsExactlyElementsOf(old.query(q, rs -> rs.getString(1)));
+        }
     }
 
     @Test
     void migrationsRunOnceInOrderAfterABackupOfTheOldFile() {
         Path db = tmp.resolve("data/test.db");
-        try (Store s = new Store(db, new BettingSchema(java.util.List.of()))) {   // schema 1, with some data
+        try (Store s = legacy(db, new BettingSchema(java.util.List.of()))) {   // schema 1, with some data
             s.update("INSERT INTO settings (name, value) VALUES ('theme', 'black')");
         }
         var steps = java.util.List.of(
                 sql("CREATE TABLE games (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO games VALUES (1, 'a')"),
                 sql("ALTER TABLE games ADD COLUMN kickoff_at TEXT; UPDATE games SET kickoff_at = 'k'"));
-        try (Store s = new Store(db, new BettingSchema(steps))) {
+        try (Store s = legacy(db, new BettingSchema(steps))) {
             assertThat(version(s)).isEqualTo(3);
             assertThat(s.first("SELECT name || kickoff_at FROM games", rs -> rs.getString(1))).contains("ak");
         }
-        try (Store s = new Store(db, new BettingSchema(steps))) {   // again: nothing re-runs (CREATE TABLE games would fail)
+        try (Store s = legacy(db, new BettingSchema(steps))) {   // again: nothing re-runs (CREATE TABLE games would fail)
             assertThat(version(s)).isEqualTo(3);
         }
         Path backup = tmp.resolve("data/test.before-schema-2.db");
         assertThat(backup).exists();
-        try (Store old = new Store(backup, new BettingSchema(java.util.List.of()))) {   // the copy as it was: schema 1, its data, no games
+        try (Store old = legacy(backup, new BettingSchema(java.util.List.of()))) {   // the copy as it was: schema 1, its data, no games
             assertThat(version(old)).isEqualTo(1);
             assertThat(old.first("SELECT value FROM settings WHERE name = 'theme'", rs -> rs.getString(1))).contains("black");
             assertThat(old.query("SELECT name FROM sqlite_master WHERE name = 'games'", rs -> rs.getString(1))).isEmpty();
@@ -173,11 +208,11 @@ class StoreTest {
     @Test
     void aDatabaseFromBeforeSchemaVersionsIsBackedUpToo() throws Exception {
         Path db = tmp.resolve("data/test.db");
-        try (Store s = new Store(db, new BettingSchema(java.util.List.of()))) {
+        try (Store s = legacy(db, new BettingSchema(java.util.List.of()))) {
             s.update("INSERT INTO settings (name, value) VALUES ('theme', 'black')");
             s.update("PRAGMA user_version = 0");   // as every database made before versions were recorded
         }
-        try (Store s = new Store(db, new BettingSchema(java.util.List.of(sql("CREATE TABLE games (id INTEGER)"))))) {
+        try (Store s = legacy(db, new BettingSchema(java.util.List.of(sql("CREATE TABLE games (id INTEGER)"))))) {
             assertThat(version(s)).isEqualTo(2);
         }
         assertThat(tmp.resolve("data/test.before-schema-2.db")).exists();
@@ -186,10 +221,10 @@ class StoreTest {
     @Test
     void aFailedMigrationChangesNothingAndSaysWhy() {
         Path db = tmp.resolve("data/test.db");
-        new Store(db, new BettingSchema(java.util.List.of())).close();
+        legacy(db, new BettingSchema(java.util.List.of())).close();
         var steps = java.util.List.of(sql("CREATE TABLE games (id INTEGER); INSERT INTO nowhere VALUES (1)"));
-        assertThatThrownBy(() -> new Store(db, new BettingSchema(steps))).hasMessageContaining("schema 2");
-        try (Store s = new Store(db, new BettingSchema(java.util.List.of()))) {
+        assertThatThrownBy(() -> legacy(db, new BettingSchema(steps))).hasMessageContaining("schema 2");
+        try (Store s = legacy(db, new BettingSchema(java.util.List.of()))) {
             assertThat(version(s)).isEqualTo(1);
             assertThat(s.query("SELECT name FROM sqlite_master WHERE name = 'games'", rs -> rs.getString(1))).isEmpty();
         }
@@ -198,7 +233,7 @@ class StoreTest {
     @Test
     void schema2MovesMatchesIntoGamesKeepingTheirIdsAndRemembersGoalApisNumbers() {
         Path db = tmp.resolve("data/test.db");
-        try (Store s = new Store(db, new BettingSchema(java.util.List.of()))) {   // schema 1
+        try (Store s = legacy(db, new BettingSchema(java.util.List.of()))) {   // schema 1
             s.update("INSERT INTO matches (id, competition, utc_date, status, home_team_id, away_team_id, home_goals, away_goals) "
                     + "VALUES (812812, 'PL', '2026-12-27T19:00:00Z', 'FINISHED', 3429, 141, 2, 1), "
                     + "(7, 'PL', NULL, 'SCHEDULED', 1, 2, NULL, NULL)");   // no kick-off: not a game
@@ -228,7 +263,7 @@ class StoreTest {
     @Test
     void anOlderDatabaseLosesItsUnusedKeyValueTable() {
         Path db = tmp.resolve("data/test.db");
-        try (Store s = new Store(db, new BettingSchema(java.util.List.of()))) {   // a database from before schema versions
+        try (Store s = legacy(db, new BettingSchema(java.util.List.of()))) {   // a database from before schema versions
             s.update("CREATE TABLE saved (key TEXT PRIMARY KEY, value TEXT, saved_at INTEGER)");
             s.markRefreshed("old-files-imported", Instant.now());
             s.update("PRAGMA user_version = 0");
