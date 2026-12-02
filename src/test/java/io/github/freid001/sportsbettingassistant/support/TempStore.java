@@ -11,6 +11,6 @@ public final class TempStore {
     }
 
     public static Store in(Path dir) {
-        return new Store(dir.resolve("test.db"), new io.github.freid001.sportsbettingassistant.store.BettingSchema());
+        return new Store(dir.resolve("test.db"), new io.github.freid001.sportsbettingassistant.repository.BettingSchema());
     }
 }

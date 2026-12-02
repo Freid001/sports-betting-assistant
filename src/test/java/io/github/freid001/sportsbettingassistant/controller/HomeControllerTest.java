@@ -6,7 +6,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import io.github.freid001.sportsbettingassistant.BettingUi;
+import io.github.freid001.sportsbettingassistant.config.BettingUi;
 
 import io.github.freid001.localapp.AppInfo;
 import io.github.freid001.localapp.web.NavItem;
