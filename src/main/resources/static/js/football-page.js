@@ -32,12 +32,13 @@
   compSelect.id = 'filterComp';
   // ★ Favourites only, and which matches to list (Pre-Match / Live / Post-Match): remembered in this browser
   var favToggle = UI.multiToggle('footballFavs', [['fav', '★ Favourites']], [], function () { render(); });
-  // Watching, in the same group: only the games followed live (Watching, and Watched ones with Post-Match on)
-  var phaseToggle = UI.multiToggle('footballPhases', [['pre', 'Pre-Match'], ['live', 'Live'], ['watch', 'Watching'], ['post', 'Post-Match']],
+  // Watching: its own button beside ★ Favourites: only the games followed live (at the stages picked)
+  var watchToggle = UI.multiToggle('footballWatching', [['watch', 'Watching']], [], function () { render(); });
+  var phaseToggle = UI.multiToggle('footballPhases', [['pre', 'Pre-Match'], ['live', 'Live'], ['post', 'Post-Match']],
     oldPhases() || ['pre', 'live'], function () { render(); });
   var pageButtons = UI.inline([guideBtn, favBtn, refreshStatsBtn, refreshOddsBtn]);
   pageButtons.classList.add('ms-auto');   // right, on the same line as the competitions drop-down
-  $('filters').appendChild(UI.inline([compSelect, favToggle, phaseToggle, pageButtons]));
+  $('filters').appendChild(UI.inline([compSelect, favToggle, watchToggle, phaseToggle, pageButtons]));
 
   /** The ticks kept before the toggle (listPhases: {filterPre, filterLive, filterPost}), moved across once. */
   function oldPhases() {
@@ -98,8 +99,7 @@
     var list = $('list');
     list.replaceChildren();
     var comp = compSelect.value, onlyFavs = favToggle.picked().length > 0, phases = phaseToggle.picked();
-    var onlyWatching = phases.indexOf('watch') >= 0;
-    if (onlyWatching && phases.length === 1) phases = ['pre', 'live', 'post'];   // Watching alone: all of them
+    var onlyWatching = watchToggle.picked().length > 0;
     var picked = function (m) { return (!onlyFavs || isFav(m)) && (!onlyWatching || !!watchState(m)); };
     var shown = matches.filter(function (m) {
       return (!comp || m.comp === comp) && picked(m) && phases.indexOf(phaseOf(m)) >= 0;
