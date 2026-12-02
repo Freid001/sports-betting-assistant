@@ -1,5 +1,8 @@
 package io.github.freid001.sportsbettingassistant.football;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,6 +22,7 @@ import io.github.freid001.sportsbettingassistant.odds.OddsCacheService;
 import io.github.freid001.localapp.json.Json;
 
 /** Football page: every upcoming match in my tournaments, from the local cache. */
+@Tag(name = "Football", description = "The Football page: my tournaments, their games with saved odds, team crests, and refreshing odds.")
 @Controller
 public class FootballController {
 
@@ -31,6 +35,7 @@ public class FootballController {
     }
 
     /** Team crests for a tournament (saved after the first call). Empty list if not available. */
+    @Operation(summary = "Team crests for a tournament", description = "Saved after the first call. An empty list if none are available.", parameters = {@Parameter(name = "tournament", description = "The tournament key", example = "epl")})
     @GetMapping("/api/football/teams/{tournament}")
     @ResponseBody
     public ResponseEntity<String> teams(@PathVariable String tournament,
@@ -72,6 +77,7 @@ public class FootballController {
      * The Football page's matches for one tournament (sport key): GOAL API's games with their saved odds (see
      * OddsCacheService.readGames). Free. 404 if it has nothing to list.
      */
+    @Operation(summary = "A tournament's games", description = "GOAL API's games with their saved odds, as the Football page lists them. Free. 404 if there's nothing to list.", parameters = {@Parameter(name = "sport", description = "The Odds API's sport key", example = "soccer_epl")})
     @GetMapping("/api/football/games/{sport}")
     @ResponseBody
     public ResponseEntity<String> games(@PathVariable String sport, @RequestParam(defaultValue = "30") int days) {
@@ -80,6 +86,7 @@ public class FootballController {
     }
 
     /** My tournaments: our name, the API key used to read its cache, and whether it has been cached. */
+    @Operation(summary = "My tournaments", description = "Each one's name, its sport key, and whether it has saved odds yet.")
     @GetMapping("/api/football/tournaments")
     @ResponseBody
     public List<Map<String, Object>> tournaments() {
@@ -100,6 +107,7 @@ public class FootballController {
      * odds-api.extra-markets if none given. {@code ids} limits it to those matches (the pop-up's "Favourites'
      * matches"); all matches if not given. 1 credit per market the bookmaker returns per match.
      */
+    @Operation(summary = "Refresh the extra markets", description = "For each saved match kicking off within days: one request for the extra markets (BTTS, goal lines, corners, cards, player shots...). Costs 1 Odds API credit per market the bookmaker returns, per match.", parameters = {@Parameter(name = "markets", description = "Comma-separated (blank: all configured)", example = "btts,alternate_totals"), @Parameter(name = "days", description = "Matches kicking off within this many days", example = "3"), @Parameter(name = "ids", description = "Only these matches (blank: all)")})
     @PostMapping("/api/football/refresh-markets")
     @ResponseBody
     public ResponseEntity<String> refreshMarkets(@RequestParam(defaultValue = "30") int days,
@@ -119,6 +127,7 @@ public class FootballController {
     }
 
     /** Refresh all my tournaments (inactive ones are skipped for free). */
+    @Operation(summary = "Refresh Odds for all my tournaments", description = "Tournaments with no games coming up are skipped for free. Costs Odds API credits.")
     @PostMapping("/api/football/refresh")
     @ResponseBody
     public ResponseEntity<String> refresh(@RequestParam(defaultValue = "h2h,totals") String markets,

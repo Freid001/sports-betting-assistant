@@ -1,5 +1,8 @@
 package io.github.freid001.sportsbettingassistant.settings;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +29,7 @@ import io.github.freid001.localapp.settings.SettingsValues;
  * GET /api/settings gets them too (BettingValues). The declared ones (Stake Bar, Animations, Sounds and Live Data's)
  * are the template's: POST /api/settings/app/{key}?value=...
  */
+@Tag(name = "Settings")
 @Controller
 public class SettingsController {
 
@@ -52,6 +56,7 @@ public class SettingsController {
     }
 
     /** The Bookmaker's Off (on=false): no odds are fetched and no Odds API credits spent; saved odds still show. */
+    @Operation(summary = "Bookmaker on or off", description = "Off: no odds are fetched and no Odds API credits spent; saved odds still show.", parameters = {@Parameter(name = "on", description = "true or false", example = "true")})
     @PostMapping("/api/settings/odds")
     @ResponseBody
     public ResponseEntity<String> odds(@RequestParam boolean on) {
@@ -60,6 +65,7 @@ public class SettingsController {
     }
 
     /** Competitions switched off (API sport keys, comma-separated; empty: all on). */
+    @Operation(summary = "Switch competitions off", description = "Those switched off are left out of the pages and refreshes.", parameters = {@Parameter(name = "off", description = "Sport keys, comma-separated (blank: all on)", example = "soccer_uefa_nations_league")})
     @PostMapping("/api/settings/competitions")
     @ResponseBody
     public ResponseEntity<String> competitions(@RequestParam(defaultValue = "") String off) {
@@ -68,6 +74,7 @@ public class SettingsController {
         return Json.ok(Map.of("off", settings.competitionsOff()));
     }
 
+    @Operation(summary = "Refresh Odds options", description = "What Refresh Odds fetches: the match result, and the extra markets for all games or favourites only.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "The options (scope: off, favs or all)", content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "application/json", examples = @io.swagger.v3.oas.annotations.media.ExampleObject(value = "{\"matchResult\": true, \"scope\": \"favs\", \"markets\": [\"btts\"]}"))))
     @PostMapping("/api/settings/refresh")
     @ResponseBody
     public ResponseEntity<String> refresh(@RequestBody String body) {

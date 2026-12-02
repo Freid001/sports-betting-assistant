@@ -1,5 +1,7 @@
 package io.github.freid001.sportsbettingassistant.football;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,6 +25,7 @@ import io.github.freid001.localapp.store.Store;
  * GET /api/football/favourites/options   teams to choose from: clubs from the saved
  *                                        results (no API calls) and national teams
  */
+@Tag(name = "Favourites", description = "Favourite teams: kept when the data is cleared. Their games come first and can be refreshed on their own.")
 @RestController
 @RequestMapping("/api/football/favourites")
 public class FavouritesController {
@@ -50,11 +53,13 @@ public class FavouritesController {
         this.tables = tables;
     }
 
+    @Operation(summary = "Your favourite teams", description = "Answers {\"teams\": [{name, shortName, tla, crest, type}]}.")
     @GetMapping
     public ResponseEntity<String> get() {
         return Json.ok(Map.of("teams", favourites()));
     }
 
+    @Operation(summary = "Save your favourite teams", description = "Replaces the list.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "The teams (type: club or national)", content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "application/json", examples = @io.swagger.v3.oas.annotations.media.ExampleObject(value = "{\"teams\": [{\"name\": \"Arsenal FC\", \"shortName\": \"Arsenal\", \"tla\": \"ARS\", \"crest\": \"/crests/57.png\", \"type\": \"club\"}]}"))))
     @PutMapping
     public ResponseEntity<String> save(@RequestBody String body) {
         List<Map<String, Object>> teams = new ArrayList<>();
@@ -81,6 +86,7 @@ public class FavouritesController {
     }
 
     /** Teams to choose from, built from the saved results (quick: one query per competition). */
+    @Operation(summary = "Teams to choose from", description = "Clubs from the saved results, and national teams. No API calls.")
     @GetMapping("/options")
     public ResponseEntity<String> options() {
         Map<String, Map<String, Object>> seen = new LinkedHashMap<>();

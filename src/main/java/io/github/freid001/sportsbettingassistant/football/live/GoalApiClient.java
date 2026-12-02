@@ -1,5 +1,7 @@
 package io.github.freid001.sportsbettingassistant.football.live;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -138,6 +140,7 @@ public class GoalApiClient {
     }
 
     /** Test route: one GET to GOAL API, returning its JSON and the calls-left headers. */
+    @Operation(tags = "Debugging", summary = "Try a GOAL API call", description = "For building the app: one GET to GOAL API with your key, answering its JSON and the calls-left headers. Uses 1 call.", parameters = {@Parameter(name = "path", description = "A GOAL API path", example = "/fixtures/live")})
     @GetMapping("/api/football/goal-api")
     public ResponseEntity<String> test(@RequestParam String path, @RequestParam Map<String, String> all) {
         all.remove("path");

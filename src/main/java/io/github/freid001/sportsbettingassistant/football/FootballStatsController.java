@@ -1,5 +1,8 @@
 package io.github.freid001.sportsbettingassistant.football;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
@@ -22,6 +25,7 @@ import io.github.freid001.localapp.json.Json;
  * "Refresh Matches" (StatsRefreshService) in the tables; these endpoints only read them.
  * Head to head is one call the first time a match page needs it.
  */
+@Tag(name = "Match stats", description = "Refresh Matches (GOAL API: teams, results, fixtures, tables, scorers, squads) and the saved stats the match pages read. Reading is free: only Refresh Matches and a first head to head call GOAL API.")
 @RestController
 @RequestMapping("/api/football")
 public class FootballStatsController {
@@ -43,6 +47,7 @@ public class FootballStatsController {
 
     // ---- Refresh Matches (background) ----
 
+    @Operation(summary = "Start Refresh Matches", description = "Runs in the background: GET /api/football/stats/refresh for its progress. Uses GOAL API calls (see /stats/estimate first).", parameters = {@Parameter(name = "results", description = "Results, fixtures and tables", example = "true"), @Parameter(name = "squads", description = "Squads of teams playing soon", example = "true"), @Parameter(name = "players", description = "Top scorers", example = "true")})
     @PostMapping("/stats/refresh")
     public StatsRefreshService.Status startRefresh(@RequestParam(defaultValue = "true") boolean results,
                                                    @RequestParam(defaultValue = "true") boolean squads,
@@ -51,12 +56,14 @@ public class FootballStatsController {
         return refresh.status();
     }
 
+    @Operation(summary = "Refresh Matches progress", description = "Running or not, steps done of total, the current step, when it started and finished, and any errors.")
     @GetMapping("/stats/refresh")
     public StatsRefreshService.Status refreshStatus() {
         return refresh.status();
     }
 
     /** What Refresh Matches would cost now (no calls): competitions, those with games, squads due. */
+    @Operation(summary = "What Refresh Matches would cost", description = "Competitions, those with games coming up, and squads due. No calls.")
     @GetMapping("/stats/estimate")
     public java.util.Map<String, Object> refreshEstimate() {
         return refresh.estimate();
@@ -65,18 +72,21 @@ public class FootballStatsController {
     // ---- Data for the match page ----
 
     /** A team's recent results, from the saved competition results (no calls). */
+    @Operation(summary = "A team's recent results", description = "From the saved results. No calls.", parameters = {@Parameter(name = "id", description = "The team's id", example = "57")})
     @GetMapping("/data/teams/{id}/matches")
     public ResponseEntity<String> teamMatches(@PathVariable long id) {
         return tables.teamResults(id).map(Json::ok).orElseGet(FootballStatsController::notSaved);
     }
 
     /** A team's squad: every player and his position (saved by Refresh Matches; no calls). */
+    @Operation(summary = "A team's squad", description = "Every player and his position, as saved by Refresh Matches. No calls.", parameters = {@Parameter(name = "id", description = "The team's id", example = "57")})
     @GetMapping("/data/teams/{id}/squad")
     public ResponseEntity<String> teamSquad(@PathVariable long id) {
         return tables.squadJson(id).map(Json::ok).orElseGet(FootballStatsController::notSaved);
     }
 
     /** A competition's fixtures (SCHEDULED) or results (FINISHED), e.g. CL. */
+    @Operation(summary = "A competition's fixtures or results", description = "No calls.", parameters = {@Parameter(name = "code", description = "The competition code", example = "PL"), @Parameter(name = "status", description = "SCHEDULED (fixtures) or FINISHED (results)", example = "FINISHED")})
     @GetMapping("/data/competitions/{code}/matches")
     public ResponseEntity<String> competitionMatches(@PathVariable String code,
                                                      @RequestParam(defaultValue = "SCHEDULED") String status) {
@@ -88,6 +98,7 @@ public class FootballStatsController {
     }
 
     /** League table, e.g. PL, BL1, CL: GOAL API's saved table, else worked out from the saved results (no call). */
+    @Operation(summary = "League table", description = "GOAL API's saved table, else worked out from the saved results. No calls.", parameters = {@Parameter(name = "code", description = "The competition code, e.g. PL, BL1, CL", example = "PL")})
     @GetMapping("/data/competitions/{code}/standings")
     public ResponseEntity<String> standings(@PathVariable String code) {
         checkCode(code);
@@ -95,6 +106,7 @@ public class FootballStatsController {
     }
 
     /** Top scorers in a competition (goals, assists, penalties, games played). */
+    @Operation(summary = "Top scorers", description = "Goals, assists, penalties and games played.", parameters = {@Parameter(name = "code", description = "The competition code", example = "PL")})
     @GetMapping("/data/competitions/{code}/scorers")
     public ResponseEntity<String> scorers(@PathVariable String code) {
         checkCode(code);
@@ -105,6 +117,7 @@ public class FootballStatsController {
      * Previous meetings of the two teams in a saved fixture: 1 GOAL API call the first time,
      * then the saved copy for a week (an old copy is used if the API refuses).
      */
+    @Operation(summary = "Head to head", description = "Previous meetings of the two teams: 1 GOAL API call the first time, then the saved copy for a week.", parameters = {@Parameter(name = "id", description = "The fixture's id", example = "119")})
     @GetMapping("/data/matches/{id}/head2head")
     public ResponseEntity<String> headToHead(@PathVariable long id) {
         Optional<Instant> saved = tables.headToHeadSavedAt(id);
