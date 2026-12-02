@@ -1,6 +1,7 @@
 package io.github.freid001.sportsbettingassistant.football;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -8,7 +9,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -61,23 +61,53 @@ public class FavouritesController {
         this(store, new FavouritesRepository(org.springframework.jdbc.core.simple.JdbcClient.create(store.dataSource())), tables);
     }
 
-    @Operation(summary = "Your favourite teams", description = "Answers {\"teams\": [{name, shortName, tla, crest, type}]}.")
-    @GetMapping
-    public ResponseEntity<String> get() {
-        return Json.ok(Map.of("teams", favourites()));
+    // ---------------------------------------------------------------- what the API takes and answers (Jackson: JSON)
+
+    /** A team: a favourite, or one to choose from. */
+    @Schema(description = "A team: a favourite, or one to choose from")
+    public record Team(
+            @Schema(description = "Our team id (null: a nation with no saved team)", example = "57") Long id,
+            @Schema(example = "Arsenal FC") String name,
+            @Schema(example = "Arsenal") String shortName,
+            @Schema(example = "ARS") String tla,
+            @Schema(description = "Its badge's address", example = "https://crests.football-data.org/57.png") String crest,
+            @Schema(description = "club or international", example = "club") String type) {
     }
 
-    @Operation(summary = "Save your favourite teams", description = "Replaces the list.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "The teams (type: club or national)", content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "application/json", examples = @io.swagger.v3.oas.annotations.media.ExampleObject(value = "{\"teams\": [{\"name\": \"Arsenal FC\", \"shortName\": \"Arsenal\", \"tla\": \"ARS\", \"crest\": \"/crests/57.png\", \"type\": \"club\"}]}"))))
+    /** Your favourites, in order. */
+    public record Teams(List<Team> teams) {
+    }
+
+    /** Teams to choose from, under a heading (a league, or International). */
+    public record Group(@Schema(example = "Premier League") String label, List<Team> teams) {
+    }
+
+    public record Groups(List<Group> groups) {
+    }
+
+    // ---------------------------------------------------------------- the API
+
+    @Operation(summary = "Your favourite teams", description = "In your order, with each team's names and badge.")
+    @GetMapping
+    public Teams get() {
+        return new Teams(favourites());
+    }
+
+    @Operation(summary = "Save your favourite teams", description = "Replaces the list, in this order. A team is kept by its id "
+            + "when we have it saved (its names and badge come from there), else by its name (a nation).")
     @PutMapping
-    public ResponseEntity<String> save(@RequestBody String body) {
+    public Teams save(@RequestBody Teams body) {
         List<FavouritesRepository.NewFavourite> teams = new ArrayList<>();
-        for (Map<String, Object> t : Json.maps(Json.parse(body).get("teams"))) {
-            long id = Json.number(t.get("id"));
-            boolean known = id >= 0 && favourites.teamExists(id);
-            if (known || Json.text(t.get("name")) != null) {
-                teams.add(new FavouritesRepository.NewFavourite(known ? id : null,   // a saved team: by its id
-                        known ? null : Json.text(t.get("name")),                       // a nation with no saved team: by name
-                        Json.text(t.get("type"))));
+        for (Team t : body == null || body.teams() == null ? List.<Team>of() : body.teams()) {
+            if (t == null) {
+                continue;
+            }
+            boolean known = t.id() != null && t.id() >= 0 && favourites.teamExists(t.id());
+            String name = t.name() == null || t.name().isBlank() ? null : t.name();
+            if (known || name != null) {
+                teams.add(new FavouritesRepository.NewFavourite(known ? t.id() : null,   // a saved team: by its id
+                        known ? null : name,                                           // a nation with no saved team: by name
+                        t.type()));
             }
         }
         store.transaction(() -> favourites.replaceAll(teams));
@@ -85,30 +115,30 @@ public class FavouritesController {
     }
 
     /** Teams to choose from, built from the saved results (quick: one query per competition). */
-    @Operation(summary = "Teams to choose from", description = "Clubs from the saved results, and national teams. No API calls.")
+    @Operation(summary = "Teams to choose from", description = "Clubs from the saved results, by league, and national teams. No API calls.")
     @GetMapping("/options")
-    public ResponseEntity<String> options() {
-        Map<String, Map<String, Object>> seen = new LinkedHashMap<>();
-        List<Map<String, Object>> groups = new ArrayList<>();
+    public Groups options() {
+        Map<String, Team> seen = new LinkedHashMap<>();
+        List<Group> groups = new ArrayList<>();
         for (String[] comp : CLUB_COMPS) {
-            List<Map<String, Object>> teams = teamsIn(comp[0], "club", seen);
+            List<Team> teams = teamsIn(comp[0], "club", seen);
             if (!teams.isEmpty()) {
-                groups.add(group(comp[1], teams));
+                groups.add(new Group(comp[1], teams));
             }
         }
-        List<Map<String, Object>> nations = new ArrayList<>();
+        List<Team> nations = new ArrayList<>();
         nations.addAll(teamsIn("EC", "international", seen));
         nations.addAll(teamsIn("WC", "international", seen));
         for (String n : NATIONS) {
             if (!seen.containsKey(key(n))) {
-                Map<String, Object> t = team(null, n, n, null, null, "international");
+                Team t = new Team(null, n, n, null, null, "international");
                 seen.put(key(n), t);
                 nations.add(t);
             }
         }
-        nations.sort((a, b) -> String.valueOf(a.get("name")).compareTo(String.valueOf(b.get("name"))));
-        groups.add(group("International", nations));
-        return Json.ok(Map.of("groups", groups));
+        nations.sort((x, y) -> String.valueOf(x.name()).compareTo(String.valueOf(y.name())));
+        groups.add(new Group("International", nations));
+        return new Groups(groups);
     }
 
     /**
@@ -138,44 +168,25 @@ public class FavouritesController {
         }
     }
 
-    private List<Map<String, Object>> favourites() {
+    private List<Team> favourites() {
         matchNames();
-        return favourites.all().stream()
-                .map(f -> team(f.teamId(), f.name(), f.shortName(), f.tla(), f.crest(), f.type())).toList();
+        return favourites.all().stream().map(f -> new Team(f.teamId(), f.name(), f.shortName(), f.tla(), f.crest(), f.type())).toList();
     }
 
     /** Teams that played in a competition and aren't already listed under another group. */
-    private List<Map<String, Object>> teamsIn(String code, String type, Map<String, Map<String, Object>> seen) {
-        List<Map<String, Object>> out = new ArrayList<>();
+    private List<Team> teamsIn(String code, String type, Map<String, Team> seen) {
+        List<Team> out = new ArrayList<>();
         for (Map<String, Object> t : tables.teamsPlayingIn(code)) {
             String name = Json.text(t.get("name"));
             if (name == null || seen.containsKey(key(name))) {
                 continue;
             }
-            Map<String, Object> team = team((Long) t.get("id"), name, Json.text(t.get("shortName")), Json.text(t.get("tla")),
+            Team team = new Team((Long) t.get("id"), name, Json.text(t.get("shortName")), Json.text(t.get("tla")),
                     Json.text(t.get("crest")), type);
             seen.put(key(name), team);
             out.add(team);
         }
         return out;
-    }
-
-    private static Map<String, Object> team(Long id, String name, String shortName, String tla, String crest, String type) {
-        Map<String, Object> t = new LinkedHashMap<>();
-        t.put("id", id);   // our team id (null: a nation with no saved team)
-        t.put("name", name);
-        t.put("shortName", shortName);
-        t.put("tla", tla);
-        t.put("crest", crest);
-        t.put("type", type);
-        return t;
-    }
-
-    private static Map<String, Object> group(String label, List<Map<String, Object>> teams) {
-        Map<String, Object> g = new LinkedHashMap<>();
-        g.put("label", label);
-        g.put("teams", teams);
-        return g;
     }
 
     private static String key(String name) {

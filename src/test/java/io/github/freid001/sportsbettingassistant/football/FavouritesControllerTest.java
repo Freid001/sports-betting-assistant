@@ -10,7 +10,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.boot.json.BasicJsonParser;
 
 import io.github.freid001.localapp.store.Store;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
@@ -60,27 +59,28 @@ class FavouritesControllerTest {
         return new FavouritesController(store, tables);
     }
 
-    @SuppressWarnings("unchecked")
-    private static Map<String, List<String>> groups(String json) {
+    private static Map<String, List<String>> groups(FavouritesController.Groups groups) {
         Map<String, List<String>> out = new java.util.LinkedHashMap<>();
-        for (Object g : (List<Object>) new BasicJsonParser().parseMap(json).get("groups")) {
-            Map<String, Object> group = (Map<String, Object>) g;
-            out.put((String) group.get("label"), ((List<Map<String, Object>>) group.get("teams")).stream()
-                    .map(t -> (String) t.get("name")).toList());
+        for (FavouritesController.Group g : groups.groups()) {
+            out.put(g.label(), g.teams().stream().map(FavouritesController.Team::name).toList());
         }
         return out;
     }
 
+    private static FavouritesController.Team pick(Long id, String name) {
+        return new FavouritesController.Team(id, name, name, null, null, null);
+    }
+
     @Test
     void clubsAreGroupedByLeagueAndListedOnce() {
-        Map<String, List<String>> g = groups(controller().options().getBody());
+        Map<String, List<String>> g = groups(controller().options());
         assertThat(g.get("Premier League")).containsExactly("Ipswich Town FC", "Tottenham Hotspur FC");
         assertThat(g.get("Other Champions League clubs")).containsExactly("FC Bayern München");
     }
 
     @Test
     void nationalTeamsIncludeOnesNotInAnySavedTournament() {
-        List<String> nations = groups(controller().options().getBody()).get("International");
+        List<String> nations = groups(controller().options()).get("International");
         assertThat(nations).contains("England", "Spain", "Wales", "Scotland");
         assertThat(nations).doesNotHaveDuplicates();
     }
@@ -88,16 +88,16 @@ class FavouritesControllerTest {
     @Test
     void teamListUpdatesWhenRefreshStatsSavesNewResults() {
         FavouritesController c = controller();
-        assertThat(groups(c.options().getBody()).get("Premier League")).doesNotContain("Sunderland AFC");
+        assertThat(groups(c.options()).get("Premier League")).doesNotContain("Sunderland AFC");
         matches("PL", "SCHEDULED", team("Sunderland AFC", "Sunderland", "SUN"), team("Ipswich Town FC", "Ipswich Town", "IPS"));
-        assertThat(groups(c.options().getBody()).get("Premier League")).contains("Sunderland AFC");
+        assertThat(groups(c.options()).get("Premier League")).contains("Sunderland AFC");
     }
 
     @Test
     void favouritesAreSavedAndSurviveARestart() {
         long spurs = Math.abs("Tottenham Hotspur FC".hashCode());
-        controller().save("{\"teams\":[{\"id\":" + spurs + ",\"name\":\"Tottenham Hotspur FC\",\"shortName\":\"Tottenham\",\"tla\":\"TOT\"},"
-                + "{\"name\":\"Wales\",\"shortName\":\"Wales\",\"crest\":null},{\"nameless\":true}]}");
+        controller().save(new FavouritesController.Teams(List.of(pick(spurs, "Tottenham Hotspur FC"), pick(null, "Wales"),
+                pick(null, null))));   // (the last: no id, no name: skipped)
         // a saved team by its id (its name and crest come from teams), a nation with no saved team by its name
         assertThat(store.query("SELECT COALESCE(team_id, name) FROM favourites ORDER BY position", rs -> rs.getString(1)))
                 .containsExactly(String.valueOf(spurs), "Wales");
@@ -105,16 +105,15 @@ class FavouritesControllerTest {
         store.close();                                   // restart: reopen the same database file
         store = TempStore.in(tmp);
         tables = new FootballRepository(store);
-        String after = controller().get().getBody();
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> teams = (List<Map<String, Object>>) new BasicJsonParser().parseMap(after).get("teams");
-        assertThat(teams).extracting(t -> t.get("name")).containsExactly("Tottenham Hotspur FC", "Wales");
-        assertThat(teams.get(0)).containsEntry("crest", "https://crests.example/TOT.png");
+        List<FavouritesController.Team> teams = controller().get().teams();
+        assertThat(teams).extracting(FavouritesController.Team::name).containsExactly("Tottenham Hotspur FC", "Wales");
+        assertThat(teams.get(0).crest()).isEqualTo("https://crests.example/TOT.png");
+        assertThat(teams.get(0).id()).isEqualTo(spurs);
     }
 
     @Test
     void noFavouritesYetIsAnEmptyList() {
-        assertThat(controller().get().getBody()).isEqualTo("{\"teams\":[]}");
+        assertThat(controller().get().teams()).isEmpty();
     }
 
     @Test
@@ -122,15 +121,16 @@ class FavouritesControllerTest {
         saved("ELC", "FINISHED", "{broken");
         saved("BL1", "FINISHED", "{\"matches\":[\"x\",{\"homeTeam\":{\"shortName\":\"No name\"},\"awayTeam\":\"x\"}]}");
         saved("SA", "FINISHED", "{\"matches\":\"none\"}");
-        Map<String, List<String>> g = groups(controller().options().getBody());
+        Map<String, List<String>> g = groups(controller().options());
         assertThat(g).doesNotContainKeys("Championship", "Bundesliga", "Serie A");
         assertThat(g).containsKey("Premier League");
     }
 
     @Test
     void savingWithoutATeamsListSavesNone() {
-        assertThat(controller().save("{}").getBody()).isEqualTo("{\"teams\":[]}");
-        assertThat(controller().get().getBody()).isEqualTo("{\"teams\":[]}");
+        assertThat(controller().save(new FavouritesController.Teams(null)).teams()).isEmpty();
+        assertThat(controller().save(null).teams()).isEmpty();
+        assertThat(controller().get().teams()).isEmpty();
     }
 
 }
