@@ -134,16 +134,23 @@ public class LiveService {
     private String warning;
 
     @org.springframework.beans.factory.annotation.Autowired
-    public LiveService(GoalApiClient api, io.github.freid001.sportsbettingassistant.config.GoalApiProperties props, Store store) {
+    public LiveService(GoalApiClient api, io.github.freid001.sportsbettingassistant.config.GoalApiProperties props, Store store,
+                       GameRepository games, MediaRepository mediaRepository) {
         this.api = api;
         this.store = store;
-        this.games = new GameRepository(store);
+        this.games = games;
         this.leagues = props.leagues();
         this.refreshMinutes = Math.max(1, props.refreshMinutes());
         this.maxGames = props.maxGames();
         this.reserve = props.reserveCalls();
-        this.media = new GoalMedia(api, store, games, this::goalFixture, this::finishedFixture);
+        this.media = new GoalMedia(api, store, mediaRepository, games, this::goalFixture, this::finishedFixture);
         load();
+    }
+
+    /** Tests: the repositories on this Store. */
+    public LiveService(GoalApiClient api, io.github.freid001.sportsbettingassistant.config.GoalApiProperties props, Store store) {
+        this(api, props, store, new GameRepository(store),
+                new MediaRepository(org.springframework.jdbc.core.simple.JdbcClient.create(store.dataSource())));
     }
 
     /** Tests: goal-api's leagues from these settings, the limits as given. */

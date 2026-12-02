@@ -28,15 +28,18 @@ class GoalMedia {
 
     private final GoalApiClient api;
     private final Store store;
+    private final MediaRepository media;
     private final GameRepository games;
     /** Our game's GOAL API fixture id: as linked, else from its day's games (1 call); null if GOAL API hasn't it. */
     private final LongFunction<String> fixtureFor;
     /** Whether a GOAL API fixture is finished (as listed). */
     private final Predicate<String> finished;
 
-    GoalMedia(GoalApiClient api, Store store, GameRepository games, LongFunction<String> fixtureFor, Predicate<String> finished) {
+    GoalMedia(GoalApiClient api, Store store, MediaRepository media, GameRepository games, LongFunction<String> fixtureFor,
+              Predicate<String> finished) {
         this.api = api;
         this.store = store;
+        this.media = media;
         this.games = games;
         this.fixtureFor = fixtureFor;
         this.finished = finished;
@@ -60,8 +63,7 @@ class GoalMedia {
             return out;
         }
         games.get(game).map(g -> GoalData.instant(g.get("kickoffAt"))).ifPresent(k -> out.put("from", k.minus(LINEUPS_FROM).toString()));
-        store.first("SELECT checked_at FROM game_lineup_reads WHERE game_id = ?", rs -> rs.getString(1), game)
-                .ifPresent(c -> out.put("checkedAt", c));
+        media.lineupsCheckedAt(game).ifPresent(c -> out.put("checkedAt", c));
         out.put("calls", games.sourceId(game, GameRepository.GOAL).isPresent() ? 1 : 2);
         return out;
     }
@@ -102,18 +104,7 @@ class GoalMedia {
 
     /** Keeps a game's line-ups (none: not out yet, so only when it was looked). */
     void saveLineups(long game, List<Map<String, Object>> players) {
-        store.transaction(() -> {
-            store.update("INSERT OR REPLACE INTO game_lineup_reads (game_id, checked_at) VALUES (?, ?)", game, Instant.now().toString());
-            if (players.isEmpty()) {
-                return;
-            }
-            store.update("DELETE FROM game_lineups WHERE game_id = ?", game);
-            for (int i = 0; i < players.size(); i++) {
-                Map<String, Object> p = players.get(i);
-                store.update("INSERT INTO game_lineups (game_id, seq, side, role, name, number, position) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                        game, i, p.get("side"), p.get("role"), p.get("name"), p.get("number"), p.get("position"));
-            }
-        });
+        store.transaction(() -> media.saveLineups(game, players, Instant.now().toString()));
     }
 
     /**
@@ -143,15 +134,7 @@ class GoalMedia {
 
     /** A game's saved line-ups, in GOAL API's order (home's first). */
     List<Map<String, Object>> savedLineups(long game) {
-        return store.query("SELECT side, role, name, number, position FROM game_lineups WHERE game_id = ? ORDER BY seq", rs -> {
-            Map<String, Object> p = new LinkedHashMap<>();
-            p.put("side", rs.getString(1));
-            p.put("role", rs.getString(2));
-            p.put("name", rs.getString(3));
-            p.put("number", rs.getString(4));
-            p.put("position", rs.getString(5));
-            return p;
-        }, game);
+        return media.lineups(game);
     }
 
     /**
@@ -161,15 +144,13 @@ class GoalMedia {
     Map<String, Object> highlights(String id, boolean fetch) {
         Map<String, Object> out = new LinkedHashMap<>();
         Long game = games.game(GameRepository.GOAL, id).orElse(null);
-        Optional<String[]> saved = game == null ? Optional.empty()
-                : store.first("SELECT url, title, checked_at FROM game_videos WHERE game_id = ?",
-                        rs -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3)}, game);
-        if (saved.isPresent() && saved.get()[0] != null && !saved.get()[0].isBlank()) {
-            out.put("url", saved.get()[0]);
-            out.put("title", saved.get()[1]);
+        Optional<MediaRepository.Video> saved = game == null ? Optional.empty() : media.video(game);
+        if (saved.isPresent() && saved.get().url() != null && !saved.get().url().isBlank()) {
+            out.put("url", saved.get().url());
+            out.put("title", saved.get().title());
             return out;
         }
-        saved.map(x -> x[2]).ifPresent(c -> out.put("checkedAt", c));
+        saved.map(MediaRepository.Video::checkedAt).ifPresent(c -> out.put("checkedAt", c));
         if (!fetch || !finished.test(id)) {
             return out;
         }
@@ -188,8 +169,7 @@ class GoalMedia {
             return out;
         }
         if (game != null) {
-            store.update("INSERT OR REPLACE INTO game_videos (game_id, url, title, checked_at) VALUES (?, ?, ?, ?)",
-                    game, url, title, Instant.now().toString());
+            media.saveVideo(game, url, title, Instant.now().toString());
         }
         if (url != null) {
             out.put("url", url);
