@@ -12,7 +12,7 @@ import java.util.function.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import io.github.freid001.sportsbettingassistant.football.Games;
+import io.github.freid001.sportsbettingassistant.football.GameRepository;
 import io.github.freid001.localapp.json.Json;
 import io.github.freid001.localapp.store.Store;
 
@@ -28,13 +28,13 @@ class GoalMedia {
 
     private final GoalApiClient api;
     private final Store store;
-    private final Games games;
+    private final GameRepository games;
     /** Our game's GOAL API fixture id: as linked, else from its day's games (1 call); null if GOAL API hasn't it. */
     private final LongFunction<String> fixtureFor;
     /** Whether a GOAL API fixture is finished (as listed). */
     private final Predicate<String> finished;
 
-    GoalMedia(GoalApiClient api, Store store, Games games, LongFunction<String> fixtureFor, Predicate<String> finished) {
+    GoalMedia(GoalApiClient api, Store store, GameRepository games, LongFunction<String> fixtureFor, Predicate<String> finished) {
         this.api = api;
         this.store = store;
         this.games = games;
@@ -62,7 +62,7 @@ class GoalMedia {
         games.get(game).map(g -> GoalData.instant(g.get("kickoffAt"))).ifPresent(k -> out.put("from", k.minus(LINEUPS_FROM).toString()));
         store.first("SELECT checked_at FROM game_lineup_reads WHERE game_id = ?", rs -> rs.getString(1), game)
                 .ifPresent(c -> out.put("checkedAt", c));
-        out.put("calls", games.sourceId(game, Games.GOAL).isPresent() ? 1 : 2);
+        out.put("calls", games.sourceId(game, GameRepository.GOAL).isPresent() ? 1 : 2);
         return out;
     }
 
@@ -121,7 +121,7 @@ class GoalMedia {
      * API's (1 call), whose whole line-ups are kept for the Players card.
      */
     String[] keepersFor(String fixtureId) {
-        Long game = games.game(Games.GOAL, fixtureId).orElse(null);
+        Long game = games.game(GameRepository.GOAL, fixtureId).orElse(null);
         List<Map<String, Object>> saved = game == null ? List.of() : savedLineups(game);
         if (saved.isEmpty()) {
             Map<String, Object> body = api.getJson("/fixtures/" + fixtureId + "/lineups", Map.of());
@@ -160,7 +160,7 @@ class GoalMedia {
      */
     Map<String, Object> highlights(String id, boolean fetch) {
         Map<String, Object> out = new LinkedHashMap<>();
-        Long game = games.game(Games.GOAL, id).orElse(null);
+        Long game = games.game(GameRepository.GOAL, id).orElse(null);
         Optional<String[]> saved = game == null ? Optional.empty()
                 : store.first("SELECT url, title, checked_at FROM game_videos WHERE game_id = ?",
                         rs -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3)}, game);

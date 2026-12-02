@@ -37,10 +37,10 @@ public class GoalStats {
     private static final ZoneId UK = ZoneId.of("Europe/London");
 
     private final GoalApiClient api;
-    private final FootballTables tables;
+    private final FootballRepository tables;
     private final Store store;
 
-    public GoalStats(GoalApiClient api, FootballTables tables, Store store) {
+    public GoalStats(GoalApiClient api, FootballRepository tables, Store store) {
         this.api = api;
         this.tables = tables;
         this.store = store;
@@ -309,7 +309,7 @@ public class GoalStats {
      * only the one with that id is him (never another with his name or initial); none: nobody.
      */
     public boolean findPlayer(long teamId, String teamName, String name, String apiId) {
-        String want = FootballTables.plainName(name), club = FootballTables.plainName(teamName);
+        String want = FootballRepository.plainName(name), club = FootballRepository.plainName(teamName);
         // the search takes plain letters only (no accents: "Z. Tripić" is refused), and an initial ("Z. Tripic")
         // finds nothing, so a name with one is looked up by surname
         String[] parts = want.split(" ");
@@ -329,19 +329,19 @@ public class GoalStats {
                 }
                 continue;
             }
-            if (!sameName(want, FootballTables.plainName(Json.text(p.get("name"))))) {
+            if (!sameName(want, FootballRepository.plainName(Json.text(p.get("name"))))) {
                 continue;
             }
-            String team = FootballTables.plainName(Json.text(Json.map(p.get("team")).get("name")));
+            String team = FootballRepository.plainName(Json.text(Json.map(p.get("team")).get("name")));
             if (best == null || (!club.isEmpty() && (team.contains(club) || club.contains(team)))) {
                 best = p;
             }
         }
         Map<String, Object> player = null;
         Long id = best == null ? null : whole(best.get("apiId"));
-        String bestTeam = best == null ? "" : FootballTables.plainName(Json.text(Json.map(best.get("team")).get("name")));
+        String bestTeam = best == null ? "" : FootballRepository.plainName(Json.text(Json.map(best.get("team")).get("name")));
         boolean bestAtClub = !club.isEmpty() && !bestTeam.isEmpty() && (bestTeam.contains(club) || club.contains(bestTeam));
-        if (id != null && apiId == null && !bestAtClub && !want.equals(FootballTables.plainName(Json.text(best.get("name"))))) {
+        if (id != null && apiId == null && !bestAtClub && !want.equals(FootballRepository.plainName(Json.text(best.get("name"))))) {
             // only his initial matches, and at another club: not him (the scorer table's "D. Ballard" of Leyton Orient,
             // Dom, isn't Daniel Ballard of Northern Ireland), so nobody
             id = null;

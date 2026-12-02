@@ -49,10 +49,10 @@ public class FootballController {
         return "football";
     }
 
-    private Games games;   // our games: an old link (The Odds API's id) goes to its game's page
+    private GameRepository games;   // our games: an old link (The Odds API's id) goes to its game's page
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    public void setGames(Games games) {
+    public void setGames(GameRepository games) {
         this.games = games;
     }
 
@@ -64,7 +64,7 @@ public class FootballController {
     public String match(@PathVariable String id, Model model) {
         OddsApiClient.safeId(id);
         if (games != null && !id.matches("\\d+")) {
-            java.util.Optional<Long> game = games.game(Games.ODDS, id);
+            java.util.Optional<Long> game = games.game(GameRepository.ODDS, id);
             if (game.isPresent()) {
                 return "redirect:/football/match/" + game.get();
             }

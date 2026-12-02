@@ -12,7 +12,7 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 
 import io.github.freid001.sportsbettingassistant.football.Competitions;
-import io.github.freid001.sportsbettingassistant.football.Games;
+import io.github.freid001.sportsbettingassistant.football.GameRepository;
 import io.github.freid001.localapp.json.Json;
 import io.github.freid001.localapp.store.Store;
 
@@ -29,11 +29,11 @@ public class PredictionLog {
     static final Set<String> POINTS = Set.of("PRE", "10", "25", "30", "HT", "60", "80");   // 10, 25: older logs (the windows are 30', HT, 60', 80' now)
 
     private final Store store;
-    private final Games games;
+    private final GameRepository games;
 
     public PredictionLog(Store store) {
         this.store = store;
-        this.games = new Games(store);
+        this.games = new GameRepository(store);
     }
 
     /** The model's numbers a prediction carries, each a {name: number} map (prediction_numbers.kind). */
@@ -64,7 +64,7 @@ public class PredictionLog {
         // matchId: our game id (the pages now) or, from an older page, The Odds API's id (matched to its game)
         Optional<Long> found = matchId.matches("\\d+") && games.get(Long.parseLong(matchId)).isPresent()
                 ? Optional.of(Long.parseLong(matchId))
-                : games.link(Games.ODDS, matchId, competition == null ? null : Competitions.CODES.get(competition),
+                : games.link(GameRepository.ODDS, matchId, competition == null ? null : Competitions.CODES.get(competition),
                         ko.toString(), id(p.get("homeTeamId")), id(p.get("awayTeamId")));
         if (found.isEmpty()) {
             return false;   // its teams aren't known: no game to keep it with

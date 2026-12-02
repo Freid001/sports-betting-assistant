@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import org.springframework.stereotype.Component;
 
 import io.github.freid001.localapp.json.Json;
 import io.github.freid001.localapp.store.Store;
@@ -21,17 +20,17 @@ import io.github.freid001.localapp.store.Store;
  * GoalStats saves GOAL API's answers through here, in the JSON shapes football-data.org used (the app's first
  * stats source); the pages get the same shapes back, built from the tables, so the pages didn't have to change.
  */
-@Component
-public class FootballTables {
+@org.springframework.stereotype.Repository
+public class FootballRepository {
 
     private final Store store;
-    private final Games games;
-    private final Players players;
+    private final GameRepository games;
+    private final PlayerRepository players;
 
-    public FootballTables(Store store) {
+    public FootballRepository(Store store) {
         this.store = store;
-        this.games = new Games(store);
-        this.players = new Players(store);
+        this.games = new GameRepository(store);
+        this.players = new PlayerRepository(store);
     }
 
     // ---------------------------------------------------------------- saving API answers
@@ -52,12 +51,12 @@ public class FootballTables {
                 saveTeam(away, null);
                 // the game: found by GOAL API's apiId, else the same teams near this kick-off (an odds event seen
                 // first), else new
-                Optional<Long> game = games.link(Games.GOAL_NUMBER, String.valueOf(apiId), code, Json.text(m.get("utcDate")),
+                Optional<Long> game = games.link(GameRepository.GOAL_NUMBER, String.valueOf(apiId), code, Json.text(m.get("utcDate")),
                         homeId, awayId);
                 if (game.isEmpty()) {
                     continue;
                 }
-                games.alsoKnownAs(game.get(), Games.GOAL, Json.text(m.get("goalId")));
+                games.alsoKnownAs(game.get(), GameRepository.GOAL, Json.text(m.get("goalId")));
                 Map<String, Object> score = Json.map(m.get("score"));
                 Map<String, Object> ft = Json.map(score.get("fullTime")), ht = Json.map(score.get("halfTime"));
                 store.update("UPDATE games SET competition = ?, kickoff_at = ?, status = ?, stage = ?, grp = ?, matchday = ?, "
@@ -121,7 +120,7 @@ public class FootballTables {
                 if (apiId < 0 || name == null) {
                     continue;
                 }
-                long id = players.link(Players.GOAL, String.valueOf(apiId), teamId, name);
+                long id = players.link(PlayerRepository.GOAL, String.valueOf(apiId), teamId, name);
                 players.saveAtTeam(teamId, id, name, position(p), Json.map(p.get("stats")), false);
             }
             store.markRefreshed("squad/" + teamId, Instant.now());
@@ -178,7 +177,7 @@ public class FootballTables {
     public void addToSquad(long teamId, String scorerName, Map<String, Object> player) {
         store.transaction(() -> {
             if (player != null) {
-                long id = players.link(Players.GOAL, String.valueOf(Json.number(player.get("id"))), teamId, scorerName);
+                long id = players.link(PlayerRepository.GOAL, String.valueOf(Json.number(player.get("id"))), teamId, scorerName);
                 players.saveAtTeam(teamId, id, scorerName, Json.text(player.get("position")), Json.map(player.get("stats")), true);
             }
             store.markRefreshed(lookupName(teamId, scorerName), Instant.now());
@@ -358,8 +357,8 @@ public class FootballTables {
     public Optional<Map<String, Object>> teamByName(String code, String name) {
         String same = "(LOWER(t.short_name) = LOWER(?) OR LOWER(t.name) = LOWER(?))";
         Optional<Map<String, Object>> t = store.first("SELECT t.* FROM teams t JOIN competition_teams c ON c.team_id = t.id "
-                + "WHERE c.competition = ? AND " + same + " LIMIT 1", FootballTables::team, code, name, name);
-        return t.isPresent() ? t : store.first("SELECT t.* FROM teams t WHERE " + same + " LIMIT 1", FootballTables::team, name, name);
+                + "WHERE c.competition = ? AND " + same + " LIMIT 1", FootballRepository::team, code, name, name);
+        return t.isPresent() ? t : store.first("SELECT t.* FROM teams t WHERE " + same + " LIMIT 1", FootballRepository::team, name, name);
     }
 
     /**
@@ -413,7 +412,7 @@ public class FootballTables {
     /** Clubs (or countries) that have played in a competition, for the Favourites list. */
     public List<Map<String, Object>> teamsPlayingIn(String code) {
         return store.query("SELECT * FROM teams WHERE id IN (SELECT home_team_id FROM games WHERE competition = ? "
-                + "UNION SELECT away_team_id FROM games WHERE competition = ?) ORDER BY name", FootballTables::team, code, code);
+                + "UNION SELECT away_team_id FROM games WHERE competition = ?) ORDER BY name", FootballRepository::team, code, code);
     }
 
     /** {"matches":[...]} for a competition and status (FINISHED or SCHEDULED), if they were saved. */
@@ -676,7 +675,7 @@ public class FootballTables {
                 + "a.name AS a_name, a.short_name AS a_short, a.tla AS a_tla, a.crest AS a_crest "
                 + "FROM games m LEFT JOIN competitions c ON c.code = m.competition "
                 + "LEFT JOIN teams h ON h.id = m.home_team_id LEFT JOIN teams a ON a.id = m.away_team_id " + where,
-                FootballTables::match, args);
+                FootballRepository::match, args);
     }
 
     private static Map<String, Object> match(ResultSet rs) throws SQLException {

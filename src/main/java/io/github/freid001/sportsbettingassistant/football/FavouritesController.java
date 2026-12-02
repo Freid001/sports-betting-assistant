@@ -47,17 +47,17 @@ public class FavouritesController {
 
     private final Store store;
     private final FavouritesRepository favourites;
-    private final FootballTables tables;
+    private final FootballRepository tables;
 
     @org.springframework.beans.factory.annotation.Autowired
-    public FavouritesController(Store store, FavouritesRepository favourites, FootballTables tables) {
+    public FavouritesController(Store store, FavouritesRepository favourites, FootballRepository tables) {
         this.store = store;
         this.favourites = favourites;
         this.tables = tables;
     }
 
     /** Tests: on this Store. */
-    public FavouritesController(Store store, FootballTables tables) {
+    public FavouritesController(Store store, FootballRepository tables) {
         this(store, new FavouritesRepository(org.springframework.jdbc.core.simple.JdbcClient.create(store.dataSource())), tables);
     }
 

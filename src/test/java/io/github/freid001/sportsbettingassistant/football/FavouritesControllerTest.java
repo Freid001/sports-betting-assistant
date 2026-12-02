@@ -21,7 +21,7 @@ class FavouritesControllerTest {
     @TempDir
     Path tmp;
     Store store;
-    FootballTables tables;
+    FootballRepository tables;
 
     @AfterEach
     void closeStore() {
@@ -31,7 +31,7 @@ class FavouritesControllerTest {
     @BeforeEach
     void savedResults() {
         store = TempStore.in(tmp);
-        tables = new FootballTables(store);
+        tables = new FootballRepository(store);
         matches("PL", "FINISHED", team("Tottenham Hotspur FC", "Tottenham", "TOT"), team("Ipswich Town FC", "Ipswich Town", "IPS"));
         // Spurs also play in the Champions League: listed once, under the Premier League
         matches("CL", "FINISHED", team("Tottenham Hotspur FC", "Tottenham", "TOT"), team("FC Bayern München", "Bayern", "FCB"));
@@ -104,7 +104,7 @@ class FavouritesControllerTest {
 
         store.close();                                   // restart: reopen the same database file
         store = TempStore.in(tmp);
-        tables = new FootballTables(store);
+        tables = new FootballRepository(store);
         String after = controller().get().getBody();
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> teams = (List<Map<String, Object>>) new BasicJsonParser().parseMap(after).get("teams");

@@ -31,7 +31,7 @@ public class StatsRefreshService {
 
     private final GoalStats goal;
     private final OddsCacheService odds;
-    private final FootballTables tables;
+    private final FootballRepository tables;
     private final Store store;
     private final List<String> leagues;
     private final boolean leagueScorers;
@@ -40,7 +40,7 @@ public class StatsRefreshService {
     private volatile Status status = new Status();
 
     @org.springframework.beans.factory.annotation.Autowired
-    public StatsRefreshService(GoalStats goal, OddsCacheService odds, FootballTables tables, Store store,
+    public StatsRefreshService(GoalStats goal, OddsCacheService odds, FootballRepository tables, Store store,
                                io.github.freid001.sportsbettingassistant.config.StatsProperties stats) {
         this.goal = goal;
         this.odds = odds;
@@ -52,7 +52,7 @@ public class StatsRefreshService {
     }
 
     /** Tests: stats from these settings, league-scorers as given. */
-    public StatsRefreshService(GoalStats goal, OddsCacheService odds, FootballTables tables, Store store,
+    public StatsRefreshService(GoalStats goal, OddsCacheService odds, FootballRepository tables, Store store,
                                boolean leagueScorers, org.springframework.core.env.Environment env) {
         this(goal, odds, tables, store,
                 io.github.freid001.sportsbettingassistant.config.StatsProperties.from(env).withLeagueScorers(leagueScorers));

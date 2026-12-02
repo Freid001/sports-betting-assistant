@@ -11,7 +11,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
-import org.springframework.stereotype.Component;
 
 import io.github.freid001.sportsbettingassistant.football.live.TeamNames;
 import io.github.freid001.localapp.store.Store;
@@ -24,8 +23,8 @@ import io.github.freid001.localapp.store.Store;
  * Teams are GOAL API's (the teams table). The Odds API names them its own way ("Nottingham Forest" for GOAL API's
  * "Nottingham"): each spelling is matched to a team once and kept in team_names.
  */
-@Component
-public class Games {
+@org.springframework.stereotype.Repository
+public class GameRepository {
 
     /** game_sources.source: GOAL API's fixture id ("cmu74igq..."), its numeric apiId, The Odds API's event id. */
     public static final String GOAL = "goal", GOAL_NUMBER = "goal-number", ODDS = "odds";
@@ -33,11 +32,11 @@ public class Games {
     /** Two sources' kick-offs for the same game can differ a little (and a game can be moved by a few hours). */
     static final Duration SAME_GAME = Duration.ofHours(36);
 
-    private static final Logger log = LoggerFactory.getLogger(Games.class);
+    private static final Logger log = LoggerFactory.getLogger(GameRepository.class);
 
     private final Store store;
 
-    public Games(Store store) {
+    public GameRepository(Store store) {
         this.store = store;
     }
 
@@ -51,9 +50,9 @@ public class Games {
         if (name == null || name.isBlank()) {
             return Optional.empty();
         }
-        synchronized (store) {   // (one lock with the store's: any Games instance, any thread)
+        return store.connected(() -> {   // (the connection held for all of it: no other thread in between)
             return findTeam(source, code, name);
-        }
+        });
     }
 
     private Optional<Long> findTeam(String source, String code, String name) {
@@ -132,9 +131,9 @@ public class Games {
      */
     public Optional<Long> link(String source, String sourceId, String code, String kickoff, Long homeTeamId,
             Long awayTeamId) {
-        synchronized (store) {
+        return store.connected(() -> {   // (the connection held for all of it: no other thread in between)
             return linkTeams(source, sourceId, code, kickoff, homeTeamId, awayTeamId);
-        }
+        });
     }
 
     private Optional<Long> linkTeams(String source, String sourceId, String code, String kickoff, Long homeTeamId,

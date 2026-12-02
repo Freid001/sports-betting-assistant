@@ -39,7 +39,7 @@ public class OddsCacheService {
     /** Credits left this month, from The Odds API's last answer (-1 until we've seen one). */
     private volatile long creditsLeft = -1;
 
-    private final io.github.freid001.sportsbettingassistant.football.Games games;
+    private final io.github.freid001.sportsbettingassistant.football.GameRepository games;
 
     private io.github.freid001.sportsbettingassistant.settings.SettingsService settings;   // the Bookmaker's Off: no odds fetched
 
@@ -61,7 +61,7 @@ public class OddsCacheService {
                             io.github.freid001.sportsbettingassistant.config.FootballProperties football) {
         this.client = client;
         this.store = store;
-        this.games = new io.github.freid001.sportsbettingassistant.football.Games(store);
+        this.games = new io.github.freid001.sportsbettingassistant.football.GameRepository(store);
         Map<String, String> books = oddsApi.bookmakers() == null || oddsApi.bookmakers().isEmpty()
                 ? DEFAULT_BOOKMAKERS : oddsApi.bookmakers();
         Map<String, List<String>> markets = new LinkedHashMap<>();
@@ -624,7 +624,7 @@ public class OddsCacheService {
      * Returns {sport, id}, or empty if it isn't in the saved odds.
      */
     public Optional<Map<String, String>> findEvent(String goalFixtureId) {
-        return games.game(io.github.freid001.sportsbettingassistant.football.Games.GOAL, goalFixtureId)
+        return games.game(io.github.freid001.sportsbettingassistant.football.GameRepository.GOAL, goalFixtureId)
                 .flatMap(games::oddsEvent)
                 .flatMap(id -> store.first("SELECT sport FROM odds_events WHERE id = ?", rs -> rs.getString(1), id)
                         .map(sport -> Map.of("sport", sport, "id", id)));

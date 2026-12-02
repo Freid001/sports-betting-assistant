@@ -13,17 +13,17 @@ import io.github.freid001.localapp.store.Store;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 
 /** One identity per game: each API's id for it, and each API's spelling of its teams, found once and kept. */
-class GamesTest {
+class GameRepositoryTest {
 
     @TempDir
     Path tmp;
     Store store;
-    Games games;
+    GameRepository games;
 
     @BeforeEach
     void setUp() {
         store = TempStore.in(tmp);
-        games = new Games(store);
+        games = new GameRepository(store);
         Object[][] teams = {{1, "Nottingham Forest", "Nottingham", "NOT"}, {2, "Chelsea", "Chelsea", "CHE"},
                 {3, "Manchester United", "Man Utd", "MUN"}, {4, "Manchester City", "Man City", "MCI"},
                 {5, "Paris Saint-Germain", "PSG", "PSG"}};
@@ -55,17 +55,17 @@ class GamesTest {
 
     @Test
     void aGameIsFoundByItsTeamsAndKickOffOnceThenByEachApisId() {
-        long game = games.link(Games.GOAL_NUMBER, "812700", "PL", "2026-11-27T20:00:00.000Z", 1L, 2L).orElseThrow();
+        long game = games.link(GameRepository.GOAL_NUMBER, "812700", "PL", "2026-11-27T20:00:00.000Z", 1L, 2L).orElseThrow();
         // The Odds API's event for it: same teams, a slightly different kick-off format
-        assertThat(games.linkByNames(Games.ODDS, "e1", "PL", "2026-11-27T20:00:00Z", "Nottingham Forest", "Chelsea"))
+        assertThat(games.linkByNames(GameRepository.ODDS, "e1", "PL", "2026-11-27T20:00:00Z", "Nottingham Forest", "Chelsea"))
                 .contains(game);
-        assertThat(games.game(Games.ODDS, "e1")).contains(game);
+        assertThat(games.game(GameRepository.ODDS, "e1")).contains(game);
         assertThat(games.oddsEvent(game)).contains("e1");
         assertThat(games.get(game).orElseThrow()).containsEntry("homeTeamId", 1L).containsEntry("competition", "PL");
 
         // the return game (teams the other way round) and a game a week later are other games
-        long back = games.link(Games.ODDS, "e2", "PL", "2026-11-28T20:00:00Z", 2L, 1L).orElseThrow();
-        long later = games.link(Games.ODDS, "e3", "PL", "2026-12-04T20:00:00Z", 1L, 2L).orElseThrow();
+        long back = games.link(GameRepository.ODDS, "e2", "PL", "2026-11-28T20:00:00Z", 2L, 1L).orElseThrow();
+        long later = games.link(GameRepository.ODDS, "e3", "PL", "2026-12-04T20:00:00Z", 1L, 2L).orElseThrow();
         assertThat(back).isNotEqualTo(game);
         assertThat(later).isNotIn(game, back);
         assertThat(store.query("SELECT COUNT(*) FROM games", rs -> rs.getInt(1))).containsExactly(3);
@@ -73,16 +73,16 @@ class GamesTest {
 
     @Test
     void anApisTwoIdsAreTwoGamesEvenWithTheSameTeams() {
-        long a = games.link(Games.GOAL_NUMBER, "1", "PL", "2026-11-27T20:00:00Z", 1L, 2L).orElseThrow();
-        long b = games.link(Games.GOAL_NUMBER, "2", "PL", "2026-11-27T20:00:00Z", 1L, 2L).orElseThrow();
+        long a = games.link(GameRepository.GOAL_NUMBER, "1", "PL", "2026-11-27T20:00:00Z", 1L, 2L).orElseThrow();
+        long b = games.link(GameRepository.GOAL_NUMBER, "2", "PL", "2026-11-27T20:00:00Z", 1L, 2L).orElseThrow();
         assertThat(a).isNotEqualTo(b);
-        assertThat(games.link(Games.GOAL_NUMBER, "1", "PL", "2026-11-27T20:00:00Z", 1L, 2L)).contains(a);   // again: same
+        assertThat(games.link(GameRepository.GOAL_NUMBER, "1", "PL", "2026-11-27T20:00:00Z", 1L, 2L)).contains(a);   // again: same
     }
 
     @Test
     void unknownTeamsOrNoKickOffGiveNoGame() {
-        assertThat(games.linkByNames(Games.ODDS, "e1", "PL", "2026-11-27T20:00:00Z", "Arsenal", "Chelsea")).isEmpty();
-        assertThat(games.link(Games.ODDS, "e1", "PL", "not a time", 1L, 2L)).isEmpty();
+        assertThat(games.linkByNames(GameRepository.ODDS, "e1", "PL", "2026-11-27T20:00:00Z", "Arsenal", "Chelsea")).isEmpty();
+        assertThat(games.link(GameRepository.ODDS, "e1", "PL", "not a time", 1L, 2L)).isEmpty();
         assertThat(store.query("SELECT COUNT(*) FROM games", rs -> rs.getInt(1))).containsExactly(0);
     }
 

@@ -32,7 +32,7 @@ class StatsRefreshServiceTest {
     Path tmp;
     FakeServer api;
     Store store;
-    FootballTables tables;
+    FootballRepository tables;
     OddsCacheService odds;
     StatsRefreshService stats;
 
@@ -40,7 +40,7 @@ class StatsRefreshServiceTest {
     void setUp() {
         api = new FakeServer();
         store = TempStore.in(tmp);
-        tables = new FootballTables(store);
+        tables = new FootballRepository(store);
         odds = new OddsCacheService(new OddsApiClient("k", api.url()),
                 store, new MockEnvironment().withProperty("football.tournaments[0]", "epl"));
         stats = service(true);

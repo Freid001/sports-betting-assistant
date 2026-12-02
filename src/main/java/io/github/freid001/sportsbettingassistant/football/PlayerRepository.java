@@ -17,7 +17,8 @@ import io.github.freid001.localapp.store.Store;
  * His team's details (shirt, captain, injured, the team GOAL API files him under) are in team_players, his season
  * stats one row per stat in player_season_stats.
  */
-public class Players {
+@org.springframework.stereotype.Repository
+public class PlayerRepository {
 
     /**
      * player_sources.source: GOAL API's player id (apiId in a squad; in a scorer table it's the row's playerKey: the
@@ -30,7 +31,7 @@ public class Players {
 
     private final Store store;
 
-    public Players(Store store) {
+    public PlayerRepository(Store store) {
         this.store = store;
     }
 
@@ -52,7 +53,7 @@ public class Players {
      * D. Ballards). Linked by both from then on.
      */
     public long scorer(String playerKey, String name) {
-        synchronized (store) {
+        return store.connected(() -> {   // (the connection held for all of it: no other thread in between)
             long id = player(GOAL, playerKey).or(() -> player(GOAL_SCORER, playerKey)).orElseGet(() -> {
                 store.update("INSERT INTO players (name) VALUES (?)", name);
                 return store.first("SELECT last_insert_rowid()", rs -> rs.getLong(1)).orElseThrow();
@@ -60,7 +61,7 @@ public class Players {
             linkTo(GOAL, playerKey, id);
             linkTo(GOAL_SCORER, playerKey, id);
             return id;
-        }
+        });
     }
 
     /**
@@ -68,20 +69,20 @@ public class Players {
      * source hasn't got another id for (in the team's squad or its scorers), else a new player. Then linked.
      */
     public long link(String source, String sourceId, Long teamId, String name) {
-        synchronized (store) {
+        return store.connected(() -> {   // (the connection held for all of it: no other thread in between)
             Optional<Long> linked = player(source, sourceId);
             if (linked.isPresent()) {
                 return linked.get();
             }
             long[] id = {0};
             store.transaction(() -> {
-                String want = FootballTables.plainName(name);
+                String want = FootballRepository.plainName(name);
                 List<Object[]> team = teamId == null ? List.of() : store.query("SELECT p.id, p.name FROM players p WHERE "
                         + "(EXISTS (SELECT 1 FROM team_players t WHERE t.player_id = p.id AND t.team_id = ?) "
                         + "OR EXISTS (SELECT 1 FROM scorers s WHERE s.player_id = p.id AND s.team_id = ?)) "
                         + "AND NOT EXISTS (SELECT 1 FROM player_sources x WHERE x.player_id = p.id AND x.source = ?)",
                         rs -> new Object[] {rs.getLong(1), rs.getString(2)}, teamId, teamId, source);
-                id[0] = team.stream().filter(p -> GoalStats.sameName(want, FootballTables.plainName((String) p[1])))
+                id[0] = team.stream().filter(p -> GoalStats.sameName(want, FootballRepository.plainName((String) p[1])))
                         .map(p -> (Long) p[0]).findFirst().orElseGet(() -> {
                             store.update("INSERT INTO players (name) VALUES (?)", name);
                             return store.first("SELECT last_insert_rowid()", rs -> rs.getLong(1)).orElseThrow();
@@ -90,7 +91,7 @@ public class Players {
                         source, sourceId, id[0]);
             });
             return id[0];
-        }
+        });
     }
 
     /**

@@ -14,7 +14,7 @@ import io.github.freid001.localapp.store.Store;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 
 /** Answers saved into tables (in football-data.org's shapes, which GoalStats builds) and read back as the pages use them. */
-class FootballTablesTest {
+class FootballRepositoryTest {
 
     private static final String ARSENAL = "{\"id\":57,\"name\":\"Arsenal FC\",\"shortName\":\"Arsenal\",\"tla\":\"ARS\",\"crest\":\"a.png\"}";
     private static final String SPURS = "{\"id\":73,\"name\":\"Tottenham Hotspur FC\",\"shortName\":\"Tottenham\",\"tla\":\"TOT\",\"crest\":\"t.png\"}";
@@ -22,12 +22,12 @@ class FootballTablesTest {
     @TempDir
     Path tmp;
     Store store;
-    FootballTables tables;
+    FootballRepository tables;
 
     @BeforeEach
     void open() {
         store = TempStore.in(tmp);
-        tables = new FootballTables(store);
+        tables = new FootballRepository(store);
     }
 
     @AfterEach
@@ -43,7 +43,7 @@ class FootballTablesTest {
 
     /** Our id for the game GOAL API numbers apiId (games have ids of their own). */
     private long gameId(long apiId) {
-        return new Games(store).game(Games.GOAL_NUMBER, String.valueOf(apiId)).orElseThrow();
+        return new GameRepository(store).game(GameRepository.GOAL_NUMBER, String.valueOf(apiId)).orElseThrow();
     }
 
     @Test

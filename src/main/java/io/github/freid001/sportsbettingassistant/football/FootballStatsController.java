@@ -37,9 +37,9 @@ public class FootballStatsController {
 
     private final GoalStats goal;
     private final StatsRefreshService refresh;
-    private final FootballTables tables;
+    private final FootballRepository tables;
 
-    public FootballStatsController(GoalStats goal, StatsRefreshService refresh, FootballTables tables) {
+    public FootballStatsController(GoalStats goal, StatsRefreshService refresh, FootballRepository tables) {
         this.goal = goal;
         this.refresh = refresh;
         this.tables = tables;

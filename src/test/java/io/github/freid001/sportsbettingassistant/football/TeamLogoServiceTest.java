@@ -24,13 +24,13 @@ class TeamLogoServiceTest {
     Path tmp;
     FakeServer api;
     Store store;
-    FootballTables tables;
+    FootballRepository tables;
 
     @BeforeEach
     void start() {
         api = new FakeServer();
         store = TempStore.in(tmp);
-        tables = new FootballTables(store);
+        tables = new FootballRepository(store);
     }
 
     @AfterEach

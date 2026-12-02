@@ -26,7 +26,7 @@ class FootballStatsControllerTest {
     Path tmp;
     FakeServer api;
     Store store;
-    FootballTables tables;
+    FootballRepository tables;
     FootballStatsController controller;
 
     /** GOAL API's head to head for g65 v g63: two finished meetings and one not played yet. */
@@ -45,14 +45,14 @@ class FootballStatsControllerTest {
                 + "\"homeTeam\":{\"id\":65,\"name\":\"Manchester City\"},\"awayTeam\":{\"id\":63,\"name\":\"Fulham\"}}]}");
         tables.saveGoalId("g65", 65);
         tables.saveGoalId("g63", 63);
-        return new Games(store).game(Games.GOAL_NUMBER, String.valueOf(id)).orElseThrow();
+        return new GameRepository(store).game(GameRepository.GOAL_NUMBER, String.valueOf(id)).orElseThrow();
     }
 
     @BeforeEach
     void setUp() {
         api = new FakeServer();
         store = TempStore.in(tmp);
-        tables = new FootballTables(store);
+        tables = new FootballRepository(store);
         MockEnvironment env = new MockEnvironment();
         GoalStats goal = new GoalStats(new GoalApiClient("k", api.url()), tables, store);
         OddsCacheService odds = new OddsCacheService(new OddsApiClient("k", api.url()), store, env);
@@ -93,15 +93,15 @@ class FootballStatsControllerTest {
                 + ",\"goals\":7,\"assists\":3,\"penalties\":1,\"playedMatches\":11}]}");
 
         String fixtures = controller.competitionMatches("PL", "SCHEDULED").getBody();
-        long game = new Games(store).game(Games.GOAL_NUMBER, "9").orElseThrow();   // our id for GOAL API's game 9
+        long game = new GameRepository(store).game(GameRepository.GOAL_NUMBER, "9").orElseThrow();   // our id for GOAL API's game 9
         assertThat(fixtures).contains("\"id\":" + game + ",").contains("\"status\":\"TIMED\"")
                 .contains("\"homeTeam\":{\"id\":57,\"name\":\"Arsenal FC\",\"shortName\":\"Arsenal\"")
                 .contains("\"competition\":{\"code\":\"PL\",\"name\":\"Premier League\",\"type\":\"LEAGUE\"}");
-        long saka = new Players(store).player(Players.GOAL_SCORER, "1").orElseThrow();   // our id for him
+        long saka = new PlayerRepository(store).player(PlayerRepository.GOAL_SCORER, "1").orElseThrow();   // our id for him
         assertThat(controller.scorers("PL").getBody()).contains("\"player\":{\"id\":" + saka + ",\"name\":\"Saka\",")
                 .contains("\"team\":{\"id\":57,\"name\":\"Arsenal FC\",\"shortName\":\"Arsenal\"}")
                 .contains("\"goals\":7").contains("\"playedMatches\":11");
-        assertThat(controller.teamMatches(57).getBody()).contains("\"id\":" + new Games(store).game(Games.GOAL_NUMBER, "8").orElseThrow())
+        assertThat(controller.teamMatches(57).getBody()).contains("\"id\":" + new GameRepository(store).game(GameRepository.GOAL_NUMBER, "8").orElseThrow())
                 .contains("\"score\":{\"fullTime\":{\"home\":1,\"away\":2},\"halfTime\":{\"home\":0,\"away\":1}}");
         assertThat(controller.standings("PL").getBody()).contains("\"position\":1");
         assertThat(api.requests).isEmpty();

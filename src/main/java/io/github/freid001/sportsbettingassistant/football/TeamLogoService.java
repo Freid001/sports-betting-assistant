@@ -23,7 +23,7 @@ public class TeamLogoService {
     private static final Logger log = LoggerFactory.getLogger(TeamLogoService.class);
 
     private final GoalStats goal;
-    private final FootballTables tables;
+    private final FootballRepository tables;
     private final Set<String> failedToday = ConcurrentHashMap.newKeySet();   // tried once today: not on every page load
 
     /** Clear Data (Settings): crests can be fetched again. */
@@ -32,7 +32,7 @@ public class TeamLogoService {
         failedToday.clear();
     }
 
-    public TeamLogoService(GoalStats goal, FootballTables tables) {
+    public TeamLogoService(GoalStats goal, FootballRepository tables) {
         this.goal = goal;
         this.tables = tables;
     }

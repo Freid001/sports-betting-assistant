@@ -455,9 +455,9 @@ class OddsCacheServiceTest {
 
     /** GOAL API's game g1 seen as the same game as odds event e1 (as Live Stats links it). */
     private void goalGameIsEventE1() {
-        var games = new io.github.freid001.sportsbettingassistant.football.Games(store);
-        games.alsoKnownAs(games.game(io.github.freid001.sportsbettingassistant.football.Games.ODDS, "e1").orElseThrow(),
-                io.github.freid001.sportsbettingassistant.football.Games.GOAL, "g1");
+        var games = new io.github.freid001.sportsbettingassistant.football.GameRepository(store);
+        games.alsoKnownAs(games.game(io.github.freid001.sportsbettingassistant.football.GameRepository.ODDS, "e1").orElseThrow(),
+                io.github.freid001.sportsbettingassistant.football.GameRepository.GOAL, "g1");
     }
 
     @Test

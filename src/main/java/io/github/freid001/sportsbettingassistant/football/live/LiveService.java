@@ -23,7 +23,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import io.github.freid001.sportsbettingassistant.football.Competitions;
-import io.github.freid001.sportsbettingassistant.football.Games;
+import io.github.freid001.sportsbettingassistant.football.GameRepository;
 import io.github.freid001.localapp.json.Json;
 import io.github.freid001.localapp.store.Store;
 
@@ -60,7 +60,7 @@ public class LiveService {
 
     private final GoalApiClient api;
     private final Store store;
-    private final Games games;
+    private final GameRepository games;
     private final GoalMedia media;   // line-ups and highlights
     private final Map<String, String> leagues;   // our tournament key -> GOAL API league id
     private final int refreshMinutes, maxGames, reserve;
@@ -137,7 +137,7 @@ public class LiveService {
     public LiveService(GoalApiClient api, io.github.freid001.sportsbettingassistant.config.GoalApiProperties props, Store store) {
         this.api = api;
         this.store = store;
-        this.games = new Games(store);
+        this.games = new GameRepository(store);
         this.leagues = props.leagues();
         this.refreshMinutes = Math.max(1, props.refreshMinutes());
         this.maxGames = props.maxGames();
@@ -181,7 +181,7 @@ public class LiveService {
             Map<String, Object> copy = new LinkedHashMap<>(f);
             copy.put("saved", snapshots.containsKey(String.valueOf(f.get("id"))));
             copy.put("eventId", eventId(String.valueOf(f.get("id"))));
-            copy.put("gameId", games.game(Games.GOAL, String.valueOf(f.get("id"))).orElse(null));   // our game (the pages' id)
+            copy.put("gameId", games.game(GameRepository.GOAL, String.valueOf(f.get("id"))).orElse(null));   // our game (the pages' id)
             list.add(copy);
         }
         list.sort(Comparator.comparing(f -> String.valueOf(f.get("kickoff"))));
@@ -345,7 +345,7 @@ public class LiveService {
             long g = Long.parseLong(id);
             return games.get(g).map(x -> g);
         }
-        return games.game(Games.ODDS, id);
+        return games.game(GameRepository.ODDS, id);
     }
 
     /** The game (games.id) for our id or an odds event, in a competition GOAL API has; else a message saying why not. */
@@ -366,12 +366,12 @@ public class LiveService {
 
     /** GOAL API's listed game for one of our games, or null if it isn't listed (yet). */
     private String fixtureOf(long game) {
-        return games.sourceId(game, Games.GOAL).filter(fixtures::containsKey).orElse(null);
+        return games.sourceId(game, GameRepository.GOAL).filter(fixtures::containsKey).orElse(null);
     }
 
     /** The Odds API's id for a listed game (through the game both are), or null. */
     private String eventId(String fixtureId) {
-        return games.game(Games.GOAL, fixtureId).flatMap(games::oddsEvent).orElse(null);
+        return games.game(GameRepository.GOAL, fixtureId).flatMap(games::oddsEvent).orElse(null);
     }
 
     /** A followed game as the pop-up lists it: {gameId, eventId, tournament, kickoff, home, away}. */
@@ -405,12 +405,12 @@ public class LiveService {
     private void link(Map<String, Object> f) {
         String id = String.valueOf(f.get("id")), code = Competitions.CODES.get(String.valueOf(f.get("tournament")));
         try {
-            if (code == null || games.game(Games.GOAL, id).isPresent()) {
+            if (code == null || games.game(GameRepository.GOAL, id).isPresent()) {
                 return;
             }
             Optional<Long> home = team(code, f, "home"), away = team(code, f, "away");
             if (home.isPresent() && away.isPresent()) {
-                games.link(Games.GOAL, id, code, GoalData.text(f, "kickoff"), home.get(), away.get());
+                games.link(GameRepository.GOAL, id, code, GoalData.text(f, "kickoff"), home.get(), away.get());
             }
         } catch (RuntimeException e) {
             log.warn("Couldn't link GOAL API game {} to a game: {}", id, e.getMessage());
@@ -421,7 +421,7 @@ public class LiveService {
         String goalId = GoalData.text(f, side + "TeamGoalId");
         Optional<Long> byId = goalId == null ? Optional.empty()
                 : store.first("SELECT team_id FROM goal_teams WHERE goal_id = ?", rs -> rs.getLong(1), goalId);
-        return byId.isPresent() ? byId : games.team(Games.GOAL, code, GoalData.text(f, side));
+        return byId.isPresent() ? byId : games.team(GameRepository.GOAL, code, GoalData.text(f, side));
     }
 
     /** That day's games in a competition (1 call), kept and linked. */
@@ -488,7 +488,7 @@ public class LiveService {
         String tournament = tournamentOf(game);
         Map<String, Object> g = games.get(game).orElseThrow();
         String date = LocalDate.ofInstant(GoalData.instant(g.get("kickoffAt")), UK).toString();
-        String known = games.sourceId(game, Games.GOAL).orElse(null);
+        String known = games.sourceId(game, GameRepository.GOAL).orElse(null);
         if (known != null && !fixtures.containsKey(known) && "FINISHED".equals(g.get("status")) && g.get("homeGoals") != null) {
             put(savedFixture(known, game, g, tournament, date));   // no look-up: the game as Refresh Matches saved it
         }
@@ -569,7 +569,7 @@ public class LiveService {
         if (h == null || a == null) {
             return;
         }
-        games.game(Games.GOAL, id).ifPresent(game -> store.update("UPDATE games SET status = 'FINISHED', home_goals = ?, "
+        games.game(GameRepository.GOAL, id).ifPresent(game -> store.update("UPDATE games SET status = 'FINISHED', home_goals = ?, "
                 + "away_goals = ?, ht_home = COALESCE(?, ht_home), ht_away = COALESCE(?, ht_away) WHERE id = ?",
                 h, a, whole(f.get("htHome")), whole(f.get("htAway")), game));
     }
@@ -1030,7 +1030,7 @@ public class LiveService {
 
     /** Our game's GOAL API fixture id: as linked, else from its day's games (1 call); null if GOAL API hasn't it. */
     private synchronized String goalFixture(long game) {
-        String id = games.sourceId(game, Games.GOAL).orElse(null);
+        String id = games.sourceId(game, GameRepository.GOAL).orElse(null);
         if (id != null) {
             return id;
         }
@@ -1288,7 +1288,7 @@ public class LiveService {
                 }
                 Map<String, Long> ids = new LinkedHashMap<>();
                 for (String id : fixtures.keySet()) {
-                    games.game(Games.GOAL, id).ifPresent(g -> ids.put(id, g));
+                    games.game(GameRepository.GOAL, id).ifPresent(g -> ids.put(id, g));
                 }
                 List<String> ticks = new ArrayList<>(tracked);
                 for (Map<String, Object> f : fixtures.values()) {

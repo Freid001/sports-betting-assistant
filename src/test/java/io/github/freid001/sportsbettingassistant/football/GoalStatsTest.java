@@ -23,14 +23,14 @@ class GoalStatsTest {
     Path tmp;
     FakeServer api;
     Store store;
-    FootballTables tables;
+    FootballRepository tables;
     GoalStats goal;
 
     @BeforeEach
     void setUp() {
         api = new FakeServer();
         store = TempStore.in(tmp);
-        tables = new FootballTables(store);
+        tables = new FootballRepository(store);
         goal = new GoalStats(new GoalApiClient("k", api.url()), tables, store);
     }
 
@@ -118,7 +118,7 @@ class GoalStatsTest {
         assertThat(goal.saveResults("PL")).isEqualTo(1);
         String json = tables.teamResults(3086).orElseThrow();
         assertThat(json).contains("\"id\":" + gameId(900001)).contains("\"id\":" + gameId(900002)).contains("\"id\":" + gameId(900003));
-        assertThat(new Games(store).game(Games.GOAL_NUMBER, "900004")).isEmpty();
+        assertThat(new GameRepository(store).game(GameRepository.GOAL_NUMBER, "900004")).isEmpty();
     }
 
     @Test
@@ -182,7 +182,7 @@ class GoalStatsTest {
 
     /** Our id for the game GOAL API numbers apiId (games have ids of their own). */
     private long gameId(long apiId) {
-        return new Games(store).game(Games.GOAL_NUMBER, String.valueOf(apiId)).orElseThrow();
+        return new GameRepository(store).game(GameRepository.GOAL_NUMBER, String.valueOf(apiId)).orElseThrow();
     }
 
     @Test
@@ -218,7 +218,7 @@ class GoalStatsTest {
                 + "{\"playerKey\":\"1\",\"playerName\":\"Someone\",\"teamName\":\"Elsewhere\",\"goals\":\"3\"}]}");
         goal.saveScorers("PL");
         assertThat(tables.scorersJson("PL").orElseThrow())
-                .contains("\"player\":{\"id\":" + new Players(store).player(Players.GOAL_SCORER, "659972248").orElseThrow()
+                .contains("\"player\":{\"id\":" + new PlayerRepository(store).player(PlayerRepository.GOAL_SCORER, "659972248").orElseThrow()
                         + ",\"name\":\"Bryan Mbeumo\"")   // our id for him (GOAL API's scorer id is kept in player_sources)
                 .contains("\"team\":{\"id\":102,\"name\":\"Manchester United\",\"shortName\":\"Manchester Utd\"}")
                 .contains("\"goals\":9").contains("\"assists\":2").contains("\"penalties\":1")
@@ -254,7 +254,7 @@ class GoalStatsTest {
         api.answer("/teams/g3086/players", 200, "{\"data\":[{\"apiId\":\"3975994970\",\"name\":\"Mark Flekken\",\"type\":\"Goalkeepers\"},"
                 + "{\"name\":\"no id\"}]}");
         assertThat(goal.saveSquad(3086)).isTrue();
-        assertThat(tables.squadJson(3086).orElseThrow()).contains("\"id\":" + new Players(store).player(Players.GOAL, "3975994970")
+        assertThat(tables.squadJson(3086).orElseThrow()).contains("\"id\":" + new PlayerRepository(store).player(PlayerRepository.GOAL, "3975994970")
                 .orElseThrow() + ",\"name\":\"Mark Flekken\",\"position\":\"Goalkeepers\"")
                 .doesNotContain("no id");
         assertThat(goal.saveSquad(999)).isFalse();
@@ -300,7 +300,7 @@ class GoalStatsTest {
         assertThat(GoalStats.sameName("cole palmer", "cole palmer")).isTrue();
         assertThat(GoalStats.sameName("z. tripic", "a. tripic")).isFalse();
         assertThat(GoalStats.sameName("cole palmer", "colin palmer")).isFalse();
-        assertThat(FootballTables.plainName("Z. Tripić")).isEqualTo("z. tripic");
+        assertThat(FootballRepository.plainName("Z. Tripić")).isEqualTo("z. tripic");
     }
 
     @Test

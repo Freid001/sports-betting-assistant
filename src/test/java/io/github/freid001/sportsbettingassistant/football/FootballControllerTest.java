@@ -26,7 +26,7 @@ class FootballControllerTest {
     Path tmp;
     FakeServer api;
     Store store;
-    FootballTables tables;
+    FootballRepository tables;
     OddsCacheService odds;
     FootballController controller;
 
@@ -37,7 +37,7 @@ class FootballControllerTest {
         MockEnvironment env = new MockEnvironment()
                 .withProperty("football.tournaments[0]", "epl")
                 .withProperty("football.tournaments[1]", "fifa_world_cup");
-        tables = new FootballTables(store);
+        tables = new FootballRepository(store);
         odds = new OddsCacheService(new OddsApiClient("k", api.url()), store, env);
         controller = new FootballController(odds, new TeamLogoService(new GoalStats(new GoalApiClient("", api.url()), tables, store), tables));
     }
@@ -67,13 +67,13 @@ class FootballControllerTest {
                 + "\"awayTeam\":{\"id\":61,\"name\":\"Chelsea FC\"}},"
                 + "{\"id\":102,\"utcDate\":\"" + ko2 + "\",\"status\":\"SCHEDULED\",\"homeTeam\":{\"id\":73,\"name\":\"Tottenham Hotspur FC\"},"
                 + "\"awayTeam\":{\"id\":341,\"name\":\"Leeds United FC\"}}]}");
-        Games games = new Games(store);
-        long arsenal = games.game(Games.GOAL_NUMBER, "101").orElseThrow(), spurs = games.game(Games.GOAL_NUMBER, "102").orElseThrow();
+        GameRepository games = new GameRepository(store);
+        long arsenal = games.game(GameRepository.GOAL_NUMBER, "101").orElseThrow(), spurs = games.game(GameRepository.GOAL_NUMBER, "102").orElseThrow();
         api.answer("/sports/soccer_epl/odds", 200, "[{\"id\":\"e1\",\"sport_title\":\"EPL\",\"commence_time\":\"" + ko + "\","
                 + "\"home_team\":\"Arsenal\",\"away_team\":\"Chelsea\",\"bookmakers\":[{\"key\":\"skybet\",\"title\":\"Sky Bet\","
                 + "\"markets\":[{\"key\":\"h2h\",\"outcomes\":[{\"name\":\"Arsenal\",\"price\":1.8}]}]}]}]", java.util.Map.of("x-requests-last", "1"));
         odds.refresh("soccer_epl", "h2h", "skybet", 30);
-        games.alsoKnownAs(arsenal, Games.ODDS, "e1");
+        games.alsoKnownAs(arsenal, GameRepository.ODDS, "e1");
 
         var list = io.github.freid001.localapp.json.Json.maps(io.github.freid001.localapp.json.Json.parse(
                 controller.games("soccer_epl", 30).getBody()).get("events"));

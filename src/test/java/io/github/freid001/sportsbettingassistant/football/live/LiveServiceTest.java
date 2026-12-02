@@ -49,7 +49,7 @@ class LiveServiceTest {
     private void odds(String eventId, Instant kickoff, String home, String away) {
         store.update("INSERT INTO odds_events (id, sport, kickoff_at, home_team, away_team) VALUES (?, 'soccer_epl', ?, ?, ?)",
                 eventId, kickoff.toString(), home, away);
-        new io.github.freid001.sportsbettingassistant.football.Games(store).linkOddsEvents();
+        new io.github.freid001.sportsbettingassistant.football.GameRepository(store).linkOddsEvents();
     }
 
     @org.junit.jupiter.api.AfterEach
@@ -286,8 +286,8 @@ class LiveServiceTest {
     void lineUpsAreOnlyFetchedWhenAskedNotBefore90MinutesThenSavedAndNeverAskedForAgain() {
         FakeApi api = new FakeApi();
         LiveService live = service(api, 5);
-        var games = new io.github.freid001.sportsbettingassistant.football.Games(store);
-        String GOAL = io.github.freid001.sportsbettingassistant.football.Games.GOAL;
+        var games = new io.github.freid001.sportsbettingassistant.football.GameRepository(store);
+        String GOAL = io.github.freid001.sportsbettingassistant.football.GameRepository.GOAL;
         long early = games.link(GOAL, "fxEarly", "PL", Instant.now().plus(Duration.ofHours(3)).toString(), 1L, 2L).orElseThrow();
         long soon = games.link(GOAL, "fxSoon", "PL", Instant.now().plus(Duration.ofMinutes(30)).toString(), 3L, 4L).orElseThrow();
 
@@ -312,8 +312,8 @@ class LiveServiceTest {
     @Test
     void followingAGameSavesItsLineUpsFromTheKeepersCallAtNoExtraCostAndSavedOnesNeedNoCall() {
         FakeApi api = new FakeApi();
-        var games = new io.github.freid001.sportsbettingassistant.football.Games(store);
-        String GOAL = io.github.freid001.sportsbettingassistant.football.Games.GOAL;
+        var games = new io.github.freid001.sportsbettingassistant.football.GameRepository(store);
+        String GOAL = io.github.freid001.sportsbettingassistant.football.GameRepository.GOAL;
         long game = games.link(GOAL, "g1", "PL", Instant.now().minus(Duration.ofMinutes(10)).toString(), 1L, 2L).orElseThrow();
         api.answers.put("/fixtures/g1/lineups", Json.parse("{\"data\":{\"home\":{\"startingLineups\":["
                 + "{\"lineupPlayer\":\"Matz Sels\",\"playerPosition\":\"Goalkeepers\"}]},"
@@ -1127,7 +1127,7 @@ class LiveServiceTest {
         long game = store.first("SELECT game_id FROM game_sources WHERE source = 'odds'", rs -> rs.getLong(1)).orElseThrow();
         // Refresh Matches saved it finished, with GOAL API's id and the scores
         store.update("UPDATE games SET status = 'FINISHED', home_goals = 2, away_goals = 0, ht_home = 1, ht_away = 0 WHERE id = ?", game);
-        new io.github.freid001.sportsbettingassistant.football.Games(store).alsoKnownAs(game, io.github.freid001.sportsbettingassistant.football.Games.GOAL, "g1");
+        new io.github.freid001.sportsbettingassistant.football.GameRepository(store).alsoKnownAs(game, io.github.freid001.sportsbettingassistant.football.GameRepository.GOAL, "g1");
         api.answers.put("/fixtures/g1/statistics", statsWithHalves());
         LiveService live = service(api, 20);
 
@@ -1151,7 +1151,7 @@ class LiveServiceTest {
         odds("e1", ko, "Tottenham Hotspur", "Ipswich Town");
         long game = store.first("SELECT game_id FROM game_sources WHERE source = 'odds'", rs -> rs.getLong(1)).orElseThrow();
         store.update("UPDATE games SET status = 'FINISHED', home_goals = 2, away_goals = 0 WHERE id = ?", game);
-        new io.github.freid001.sportsbettingassistant.football.Games(store).alsoKnownAs(game, io.github.freid001.sportsbettingassistant.football.Games.GOAL, "g1");
+        new io.github.freid001.sportsbettingassistant.football.GameRepository(store).alsoKnownAs(game, io.github.freid001.sportsbettingassistant.football.GameRepository.GOAL, "g1");
         api.answers.put("/fixtures/g1/statistics", statsWithHalves());
         LiveService live = service(api, 20);
         var settings = io.github.freid001.sportsbettingassistant.settings.SettingsService.on(store);
@@ -1169,7 +1169,7 @@ class LiveServiceTest {
         odds("e1", ko, "Tottenham Hotspur", "Ipswich Town");
         long game = store.first("SELECT game_id FROM game_sources WHERE source = 'odds'", rs -> rs.getLong(1)).orElseThrow();
         store.update("UPDATE games SET status = 'FINISHED', home_goals = 2, away_goals = 0 WHERE id = ?", game);
-        new io.github.freid001.sportsbettingassistant.football.Games(store).alsoKnownAs(game, io.github.freid001.sportsbettingassistant.football.Games.GOAL, "g1");
+        new io.github.freid001.sportsbettingassistant.football.GameRepository(store).alsoKnownAs(game, io.github.freid001.sportsbettingassistant.football.GameRepository.GOAL, "g1");
         api.answers.put("/fixtures/g1/statistics", statsWithHalves());
         service(api, 20).replay("e1", false, true);
         assertThat(api.calls).containsExactly("/fixtures/g1/statistics", "/fixtures/g1/commentary");
