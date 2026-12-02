@@ -182,7 +182,15 @@ public class BbcCoverage {
         try {
             HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(15))
                     .header("User-Agent", "Mozilla/5.0 (Sports Betting Assistant; personal use)").GET().build();
-            HttpResponse<String> res = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
+            long t0 = System.nanoTime();
+            HttpResponse<String> res;
+            try {
+                res = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
+            } catch (java.io.IOException e) {
+                io.github.freid001.localapp.debug.ApiCalls.record("BBC", req.uri(), 0, (System.nanoTime() - t0) / 1_000_000);
+                throw e;
+            }
+            io.github.freid001.localapp.debug.ApiCalls.record("BBC", req.uri(), res.statusCode(), (System.nanoTime() - t0) / 1_000_000);   // the API Map
             return res.statusCode() == 200 ? res.body() : null;
         } catch (java.io.IOException e) {
             return null;

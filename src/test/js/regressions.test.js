@@ -410,3 +410,14 @@ test('the match page\'s parts: everything one asks of window.MatchPage (M.x) is 
   const asked = new Set([...all.matchAll(/\bM\.(\w+)/g)].map(m => m[1]));
   assert.deepStrictEqual([...asked].filter(n => !given.has(n)).sort(), [], 'asked for but given by none');
 });
+
+// ---------------------------------------------------------------- the API Map (Settings › Debugging)
+
+test('API Map: the app names its external APIs (GOAL API, The Odds API, BBC) and its background jobs for the map', () => {
+  const java = p => fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'java', 'io', 'github', 'freid001', 'sportsbettingassistant', p), 'utf8');
+  assert.match(java('football/live/GoalApiClient.java'), /requestInterceptor\(io\.github\.freid001\.localapp\.debug\.ApiCalls\.recording\("GOAL API"\)\)/);
+  assert.match(java('odds/OddsApiClient.java'), /requestInterceptor\(io\.github\.freid001\.localapp\.debug\.ApiCalls\.recording\("The Odds API"\)\)/);
+  assert.match(java('football/live/BbcCoverage.java'), /ApiCalls\.record\("BBC", req\.uri\(\), res\.statusCode\(\)/);
+  assert.match(java('football/live/LiveService.java'), /ApiCalls\.job\("Live refresh", this::refresh\)/);
+  assert.match(java('football/StatsRefreshService.java'), /ApiCalls\.job\("Refresh Matches", \(\) -> run\(s, parts\)\)/);
+});

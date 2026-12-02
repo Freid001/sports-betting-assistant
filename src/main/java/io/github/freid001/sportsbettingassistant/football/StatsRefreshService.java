@@ -101,7 +101,8 @@ public class StatsRefreshService {
         s.startedAt = Instant.now().toString();
         s.step = "Starting";
         status = s;
-        Thread t = new Thread(() -> run(s, parts), "stats-refresh");
+        Thread t = new Thread(() -> io.github.freid001.localapp.debug.ApiCalls.job("Refresh Matches", () -> run(s, parts)),
+                "stats-refresh");   // its calls, named on the API Map
         t.setDaemon(true);
         t.start();
         return true;

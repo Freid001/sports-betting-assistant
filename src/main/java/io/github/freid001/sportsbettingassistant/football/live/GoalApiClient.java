@@ -44,7 +44,8 @@ public class GoalApiClient {
 
     public GoalApiClient(String apiKey, String baseUrl) {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
-        this.http = RestClient.create(baseUrl);
+        this.http = RestClient.builder().baseUrl(baseUrl)   // each call noted for the API Map (Settings › Debugging)
+                .requestInterceptor(io.github.freid001.localapp.debug.ApiCalls.recording("GOAL API")).build();
     }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
