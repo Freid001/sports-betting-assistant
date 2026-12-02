@@ -661,7 +661,7 @@ public class LiveService {
 
     @Scheduled(initialDelay = 15_000, fixedDelay = 10_000)   // checks often (free); calls GOAL API only when a refresh is due
     public synchronized void tick() {
-        io.github.freid001.localapp.debug.ApiCalls.job("Live refresh", this::refresh);   // its calls, named on the API Map
+        io.github.freid001.localapp.debug.ApiCalls.job("Live refresh", this::refresh);   // traced under this name (the Request Overlay)
     }
 
     private void refresh() {

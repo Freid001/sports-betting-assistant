@@ -39,7 +39,7 @@ public class OddsApiClient {
 
     public OddsApiClient(String apiKey, String baseUrl) {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
-        this.http = RestClient.builder().baseUrl(baseUrl)   // each call noted for the API Map (Settings › Debugging)
+        this.http = RestClient.builder().baseUrl(baseUrl)   // each call traced for the Request Overlay (Settings › Debugging)
                 .requestInterceptor(io.github.freid001.localapp.debug.ApiCalls.recording("The Odds API")).build();
     }
 
