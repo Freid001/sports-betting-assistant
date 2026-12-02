@@ -176,6 +176,17 @@ class StatsRefreshServiceTest {
     }
 
     @Test
+    void refreshMatchesRunsOnTheTaskExecutorItsGiven() throws Exception {
+        // the app: Spring's task executor (applicationTaskExecutor); here one that runs it at once and counts
+        premierLeagueAnswers(EMPTY);
+        java.util.concurrent.atomic.AtomicInteger ran = new java.util.concurrent.atomic.AtomicInteger();
+        stats.setTasks(r -> { ran.incrementAndGet(); r.run(); });
+        assertThat(stats.start()).isTrue();
+        assertThat(ran.get()).isEqualTo(1);
+        assertThat(stats.status().running).as("done by the time start returns: it ran on the executor given").isFalse();
+    }
+
+    @Test
     void aCompetitionWithNoGamesComingUpCostsJustItsTeamsAndFixtures() throws Exception {
         premierLeagueAnswers(EMPTY);   // GOAL API lists no game in the next 30 days (out of season)
         assertThat(stats.start()).isTrue();

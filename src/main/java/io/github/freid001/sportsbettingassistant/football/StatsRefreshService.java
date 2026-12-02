@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.IntSupplier;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import io.github.freid001.sportsbettingassistant.odds.OddsCacheService;
@@ -40,18 +39,31 @@ public class StatsRefreshService {
 
     private volatile Status status = new Status();
 
+    @org.springframework.beans.factory.annotation.Autowired
     public StatsRefreshService(GoalStats goal, OddsCacheService odds, FootballTables tables, Store store,
-                               @Value("${stats.league-scorers:true}") boolean leagueScorers,
-                               org.springframework.core.env.Environment env) {
+                               io.github.freid001.sportsbettingassistant.config.StatsProperties stats) {
         this.goal = goal;
         this.odds = odds;
         this.tables = tables;
         this.store = store;
-        this.leagueScorers = leagueScorers;
-        this.otherLeagues = env.getProperty("stats.other-leagues", Boolean.class, false);
-        this.leagues = org.springframework.boot.context.properties.bind.Binder.get(env)
-                .bind("stats.leagues", org.springframework.boot.context.properties.bind.Bindable.listOf(String.class))
-                .orElse(DEFAULT_LEAGUES);
+        this.leagueScorers = stats.leagueScorers();
+        this.otherLeagues = stats.otherLeagues();
+        this.leagues = stats.leagues() == null ? DEFAULT_LEAGUES : List.copyOf(stats.leagues());
+    }
+
+    /** Tests: stats from these settings, league-scorers as given. */
+    public StatsRefreshService(GoalStats goal, OddsCacheService odds, FootballTables tables, Store store,
+                               boolean leagueScorers, org.springframework.core.env.Environment env) {
+        this(goal, odds, tables, store,
+                io.github.freid001.sportsbettingassistant.config.StatsProperties.from(env).withLeagueScorers(leagueScorers));
+    }
+
+    // Refresh Matches runs on Spring's task executor; tests, a virtual thread
+    private java.util.concurrent.Executor tasks = Thread::startVirtualThread;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setTasks(@org.springframework.beans.factory.annotation.Qualifier("applicationTaskExecutor") java.util.concurrent.Executor tasks) {
+        this.tasks = tasks;
     }
 
     /** Progress of the current or last refresh. */
@@ -101,10 +113,7 @@ public class StatsRefreshService {
         s.startedAt = Instant.now().toString();
         s.step = "Starting";
         status = s;
-        Thread t = new Thread(() -> io.github.freid001.localapp.debug.ApiCalls.job("Refresh Matches", () -> run(s, parts)),
-                "stats-refresh");   // traced under this name (the template's Tracing)
-        t.setDaemon(true);
-        t.start();
+        tasks.execute(() -> io.github.freid001.localapp.debug.ApiCalls.job("Refresh Matches", () -> run(s, parts)));   // traced under this name
         return true;
     }
 

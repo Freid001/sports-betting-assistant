@@ -6,7 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.json.BasicJsonParser;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -37,14 +36,20 @@ public class GoalApiClient {
     private io.github.freid001.sportsbettingassistant.settings.SettingsService settings;   // the Settings page's key, if saved
     private volatile Map<String, Object> usage = new LinkedHashMap<>();
 
+    /** The app's: Spring's RestClient.Builder (its HTTP settings and observation), the address from application.yaml. */
     @org.springframework.beans.factory.annotation.Autowired
-    public GoalApiClient(@Value("${goal-api.base-url:https://api.goal-api.com/v1}") String baseUrl) {
-        this("", baseUrl);
+    public GoalApiClient(RestClient.Builder builder, io.github.freid001.sportsbettingassistant.config.GoalApiProperties props) {
+        this("", builder, props.baseUrl());
     }
 
+    /** Tests: a key of their own and a stand-in server. */
     public GoalApiClient(String apiKey, String baseUrl) {
+        this(apiKey, RestClient.builder(), baseUrl);
+    }
+
+    private GoalApiClient(String apiKey, RestClient.Builder builder, String baseUrl) {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
-        this.http = RestClient.builder().baseUrl(baseUrl)   // each call traced (the template's Tracing: DevTools Server-Timing, log)
+        this.http = builder.baseUrl(baseUrl)   // each call traced (the template's Tracing: DevTools Server-Timing, log)
                 .requestInterceptor(io.github.freid001.localapp.debug.ApiCalls.recording("GOAL API")).build();
     }
 

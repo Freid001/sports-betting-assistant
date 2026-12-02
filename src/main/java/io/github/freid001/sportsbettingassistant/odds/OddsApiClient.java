@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -32,14 +31,20 @@ public class OddsApiClient {
     private final String apiKey;          // tests only: the app uses the Settings page's key
     private io.github.freid001.sportsbettingassistant.settings.SettingsService settings;   // the Settings page's key, if saved
 
+    /** The app's: Spring's RestClient.Builder (its HTTP settings and observation), the address from application.yaml. */
     @org.springframework.beans.factory.annotation.Autowired
-    public OddsApiClient(@Value("${odds-api.base-url:https://api.the-odds-api.com/v4}") String baseUrl) {
-        this("", baseUrl);
+    public OddsApiClient(RestClient.Builder builder, io.github.freid001.sportsbettingassistant.config.OddsApiProperties props) {
+        this("", builder, props.baseUrl());
     }
 
+    /** Tests: a key of their own and a stand-in server. */
     public OddsApiClient(String apiKey, String baseUrl) {
+        this(apiKey, RestClient.builder(), baseUrl);
+    }
+
+    private OddsApiClient(String apiKey, RestClient.Builder builder, String baseUrl) {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
-        this.http = RestClient.builder().baseUrl(baseUrl)   // each call traced (the template's Tracing: DevTools Server-Timing, log)
+        this.http = builder.baseUrl(baseUrl)   // each call traced (the template's Tracing: DevTools Server-Timing, log)
                 .requestInterceptor(io.github.freid001.localapp.debug.ApiCalls.recording("The Odds API")).build();
     }
 

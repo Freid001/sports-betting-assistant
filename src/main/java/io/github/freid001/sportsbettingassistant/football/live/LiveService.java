@@ -18,8 +18,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.boot.context.properties.bind.Bindable;
-import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.core.env.Environment;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -135,21 +133,31 @@ public class LiveService {
     }
     private String warning;
 
-    public LiveService(GoalApiClient api, Environment env,
-                       Store store,
-                       @Value("${goal-api.refresh-minutes:5}") int refreshMinutes,
-                       @Value("${goal-api.max-games:20}") int maxGames,
-                       @Value("${goal-api.reserve-calls:50}") int reserve) {
+    @org.springframework.beans.factory.annotation.Autowired
+    public LiveService(GoalApiClient api, io.github.freid001.sportsbettingassistant.config.GoalApiProperties props, Store store) {
         this.api = api;
         this.store = store;
         this.games = new Games(store);
-        this.leagues = Binder.get(env).bind("goal-api.leagues", Bindable.mapOf(String.class, String.class))
-                .orElse(Map.of());
-        this.refreshMinutes = Math.max(1, refreshMinutes);
-        this.maxGames = maxGames;
-        this.reserve = reserve;
+        this.leagues = props.leagues();
+        this.refreshMinutes = Math.max(1, props.refreshMinutes());
+        this.maxGames = props.maxGames();
+        this.reserve = props.reserveCalls();
         this.media = new GoalMedia(api, store, games, this::goalFixture, this::finishedFixture);
         load();
+    }
+
+    /** Tests: goal-api's leagues from these settings, the limits as given. */
+    public LiveService(GoalApiClient api, Environment env, Store store, int refreshMinutes, int maxGames, int reserve) {
+        this(api, io.github.freid001.sportsbettingassistant.config.GoalApiProperties.from(env)
+                .with(refreshMinutes, maxGames, reserve), store);
+    }
+
+    // background work (a refresh straight away): Spring's task executor; tests, a virtual thread
+    private java.util.concurrent.Executor tasks = Thread::startVirtualThread;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setTasks(@org.springframework.beans.factory.annotation.Qualifier("applicationTaskExecutor") java.util.concurrent.Executor tasks) {
+        this.tasks = tasks;
     }
 
     // ---------------------------------------------------------------- what the pages read
@@ -253,7 +261,7 @@ public class LiveService {
             save();
         }
         if (refreshNow) {
-            Thread.startVirtualThread(this::tick);
+            tasks.execute(this::tick);
         }
         return state();
     }
@@ -283,7 +291,7 @@ public class LiveService {
             save();
         }
         if (refreshNow) {
-            Thread.startVirtualThread(this::tick);
+            tasks.execute(this::tick);
         }
         return state();
     }

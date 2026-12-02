@@ -6,6 +6,11 @@ spring:
     name: sports-betting-assistant
   main:
     banner-mode: off
+  # background work (Refresh Matches, live refreshes, live odds retries that wait a minute) on Spring's task
+  # executor, with virtual threads: cheap to have many waiting
+  threads:
+    virtual:
+      enabled: true
 
 # Who the app is, for the Java Local App Template it's built on (io.github.freid001:java-local-app-template): its
 # name, where its data and log go (Documents\Sports Betting Assistant\sports-betting-assistant.db, the registry's

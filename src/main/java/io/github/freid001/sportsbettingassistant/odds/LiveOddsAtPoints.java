@@ -24,6 +24,14 @@ public class LiveOddsAtPoints {
         this.odds = odds;
     }
 
+    // the retries wait a minute at a time: Spring's task executor (virtual threads: application.yaml); tests, a virtual thread
+    private java.util.concurrent.Executor tasks = Thread::startVirtualThread;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setTasks(@org.springframework.beans.factory.annotation.Qualifier("applicationTaskExecutor") java.util.concurrent.Executor tasks) {
+        this.tasks = tasks;
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setSettings(io.github.freid001.sportsbettingassistant.settings.SettingsService settings) {
         this.settings = settings;
@@ -34,7 +42,7 @@ public class LiveOddsAtPoints {
         if (settings != null && (!settings.oddsOn() || !settings.liveOdds() || !settings.betWindows().contains(p.point()))) {
             return;   // switched off, or not one of the bet windows picked in Settings: no credits spent
         }
-        Thread.startVirtualThread(() -> fetchWithRetries(p, RETRIES, RETRY_EVERY));   // not inside the Live Stats refresh (it holds its lock)
+        tasks.execute(() -> fetchWithRetries(p, RETRIES, RETRY_EVERY));   // not inside the Live Stats refresh (it holds its lock)
     }
 
     /** Bookmakers suspend their in-play markets for a minute or two (after a goal, a card, VAR): try again a few times. */

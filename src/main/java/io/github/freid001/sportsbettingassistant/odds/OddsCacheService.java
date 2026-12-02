@@ -9,8 +9,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
-import org.springframework.boot.context.properties.bind.Bindable;
-import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.core.env.Environment;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -57,20 +55,26 @@ public class OddsCacheService {
         }
     }
 
-    public OddsCacheService(OddsApiClient client, Store store, Environment env) {
+    @org.springframework.beans.factory.annotation.Autowired
+    public OddsCacheService(OddsApiClient client, Store store,
+                            io.github.freid001.sportsbettingassistant.config.OddsApiProperties oddsApi,
+                            io.github.freid001.sportsbettingassistant.config.FootballProperties football) {
         this.client = client;
         this.store = store;
         this.games = new io.github.freid001.sportsbettingassistant.football.Games(store);
-        Map<String, String> books = Binder.get(env).bind("odds-api.bookmakers", Bindable.mapOf(String.class, String.class))
-                .orElse(DEFAULT_BOOKMAKERS);
+        Map<String, String> books = oddsApi.bookmakers() == null || oddsApi.bookmakers().isEmpty()
+                ? DEFAULT_BOOKMAKERS : oddsApi.bookmakers();
         Map<String, List<String>> markets = new LinkedHashMap<>();
         books.forEach((book, list) -> markets.put(OddsApiClient.safeId(book), List.of(checkList(list, "extra markets").split(","))));
         this.bookmakerMarkets = java.util.Collections.unmodifiableMap(markets);
-        // football.tournaments is a YAML list in application.yaml
-        List<String> footballTournaments = Binder.get(env)
-                .bind("football.tournaments", Bindable.listOf(String.class)).orElse(List.of());
-        this.tournaments = footballTournaments.stream().map(String::trim).filter(t -> !t.isEmpty())
+        this.tournaments = football.tournaments().stream().map(String::trim).filter(t -> !t.isEmpty())
                 .map(t -> FOOTBALL_API_PREFIX + OddsApiClient.safeId(t)).toList();
+    }
+
+    /** Tests: odds-api and football from these settings. */
+    public OddsCacheService(OddsApiClient client, Store store, Environment env) {
+        this(client, store, io.github.freid001.sportsbettingassistant.config.OddsApiProperties.from(env),
+                io.github.freid001.sportsbettingassistant.config.FootballProperties.from(env));
     }
 
     /** The Odds API calls football "soccer"; we only use that word when talking to the API. */
