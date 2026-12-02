@@ -65,7 +65,7 @@ class OddsCacheControllerTest {
     @Test
     void quotaReadsTheCreditHeaders() {
         api.answer("/sports", 200, "[]", Map.of("x-requests-remaining", "481", "x-requests-used", "19"));
-        assertThat(controller.quota()).containsEntry("remaining", "481").containsEntry("used", "19").containsEntry("ok", true);
+        assertThat(controller.quota()).isEqualTo(new OddsCacheController.Quota("481", "19", true));
     }
 
     @Test

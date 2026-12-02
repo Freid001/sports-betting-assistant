@@ -1,6 +1,7 @@
 package io.github.freid001.sportsbettingassistant.odds;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
@@ -24,6 +25,22 @@ public class OddsCacheController {
 
     private final OddsCacheService cache;
 
+    /** Credits left this month on The Odds API. */
+    public record Quota(@Schema(example = "481") String remaining, @Schema(example = "19") String used,
+                        @Schema(description = "The Odds API answered") boolean ok) {
+    }
+
+    /** The bookmaker picked for the whole app (pages and live odds). */
+    public record Bookmaker(@Schema(example = "skybet") String bookmaker) {
+    }
+
+    /** One of the configured tournaments. */
+    public record Tournament(@Schema(description = "The Odds API's sport key", example = "soccer_epl") String key,
+                             @Schema(example = "Premier League") String name,
+                             @Schema(description = "On in Settings' Competitions") boolean on,
+                             @Schema(description = "How many teams it has (0: not known)", example = "20") int teams) {
+    }
+
     public OddsCacheController(OddsCacheService cache) {
         this.cache = cache;
     }
@@ -34,27 +51,24 @@ public class OddsCacheController {
      */
     @Operation(summary = "Credits left this month", description = "From The Odds API's free /sports call.")
     @GetMapping("/quota")
-    public java.util.Map<String, Object> quota() {
+    public Quota quota() {
         ResponseEntity<String> res = cache.quota();
-        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
-        out.put("remaining", res.getHeaders().getFirst("x-requests-remaining"));
-        out.put("used", res.getHeaders().getFirst("x-requests-used"));
-        out.put("ok", res.getStatusCode().is2xxSuccessful());
-        return out;
+        return new Quota(res.getHeaders().getFirst("x-requests-remaining"), res.getHeaders().getFirst("x-requests-used"),
+                res.getStatusCode().is2xxSuccessful());
     }
 
     /** The bookmaker picked in Refresh Odds: {"bookmaker": "skybet"}. */
     @Operation(summary = "The bookmaker picked", description = "Answers e.g. {\"bookmaker\": \"skybet\"}.")
     @GetMapping("/bookmaker")
-    public Map<String, String> bookmaker() {
-        return Map.of("bookmaker", cache.bookmaker());
+    public Bookmaker bookmaker() {
+        return new Bookmaker(cache.bookmaker());
     }
 
     /** Picks the bookmaker for the whole app (pages and live odds); 400 for one not configured. */
     @Operation(summary = "Pick the bookmaker", description = "For the whole app: pages and live odds. 400 for one not configured.", parameters = {@Parameter(name = "key", description = "The bookmaker", example = "skybet")})
     @PostMapping("/bookmaker")
-    public Map<String, String> setBookmaker(@RequestParam String key) {
-        return Map.of("bookmaker", cache.setBookmaker(key));
+    public Bookmaker setBookmaker(@RequestParam String key) {
+        return new Bookmaker(cache.setBookmaker(key));
     }
 
     /** The bookmakers you can pick in Refresh Odds and the extra markets each offers (for the pop-up). */
@@ -116,13 +130,13 @@ public class OddsCacheController {
     /** Every configured tournament, whether it's on (Settings' Competitions) and how many teams it has (0: not known). */
     @Operation(summary = "Every configured tournament", description = "Whether it's on (Settings' Competitions) and how many teams it has (0: not known).")
     @GetMapping("/tournaments/all")
-    public List<java.util.Map<String, Object>> allTournaments() {
+    public List<Tournament> allTournaments() {
         List<String> on = cache.tournaments();
         return cache.allTournaments().stream().map(k -> {
             String name = OddsCacheService.footballName(k);
             String code = io.github.freid001.sportsbettingassistant.football.Competitions.CODES.get(name);
             int teams = code == null ? 0 : io.github.freid001.sportsbettingassistant.football.Competitions.CLUBS.getOrDefault(code, 0);
-            return java.util.Map.<String, Object>of("key", k, "name", name, "on", on.contains(k), "teams", teams);
+            return new Tournament(k, name, on.contains(k), teams);
         }).toList();
     }
 
