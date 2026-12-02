@@ -1,4 +1,4 @@
-// The Football page (templates/football.html): the match list by day, filters, Refresh Odds / Refresh Matches,
+// The Football page (templates/betting/football.html): the match list by day, filters, Refresh Odds / Refresh Matches,
 // LIVE / FT badges from the followed games (followed and loaded on match pages). Built from the template's kit (UI):
 // the page's title and buttons, the filters, a card per day with its table, the pop-ups. Needs football-data.js,
 // live.js, favourites.js and guide.js loaded first.

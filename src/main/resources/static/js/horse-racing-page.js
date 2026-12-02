@@ -1,4 +1,4 @@
-// The Horse Racing page (templates/horse-racing.html), from the template's kit: its title, and a card saying what's
+// The Horse Racing page (templates/betting/horse-racing.html), from the template's kit: its title, and a card saying what's
 // coming. Needs football-data.js loaded first.
 (function () {
   document.getElementById('page').append(UI.page('Horse Racing'), UI.card({ title: 'Races', body: UI.empty('Coming Soon',

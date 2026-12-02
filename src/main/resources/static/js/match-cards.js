@@ -1,4 +1,4 @@
-// The match page's cards (templates/football-match.html), from the template's kit (UI.card): built first, before the
+// The match page's cards (templates/betting/football-match.html), from the template's kit (UI.card): built first, before the
 // page's other scripts, which fill them in by id. Left: Prediction, then Bets; right: Highlights, Live, Team Profile and
 // Players. Each card: its title (and tabs) in the header, "Source: ..." on the footer's right, and a note on its left
 // that the page keeps up to date (predictionNote, marketsNote, liveNote...).

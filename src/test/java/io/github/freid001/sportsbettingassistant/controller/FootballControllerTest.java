@@ -54,9 +54,9 @@ class FootballControllerTest {
 
     @Test
     void pagesAndTheMatchIdGoToTheTemplate() {
-        assertThat(controller.page()).isEqualTo("football");
+        assertThat(controller.page()).isEqualTo("betting/football");
         ExtendedModelMap model = new ExtendedModelMap();
-        assertThat(controller.match("abc123", model)).isEqualTo("football-match");
+        assertThat(controller.match("abc123", model)).isEqualTo("betting/football-match");
         assertThat(model.get("matchId")).isEqualTo("abc123");
         assertThatThrownBy(() -> controller.match("../x", new ExtendedModelMap())).isInstanceOf(IllegalArgumentException.class);
     }
@@ -92,7 +92,7 @@ class FootballControllerTest {
         controller.setGames(games);
         assertThat(controller.match("e1", new ExtendedModelMap())).isEqualTo("redirect:/football/match/" + arsenal);   // an old link
         ExtendedModelMap model = new ExtendedModelMap();
-        assertThat(controller.match(String.valueOf(arsenal), model)).isEqualTo("football-match");
+        assertThat(controller.match(String.valueOf(arsenal), model)).isEqualTo("betting/football-match");
         assertThat(model.get("matchId")).isEqualTo(String.valueOf(arsenal));
     }
 

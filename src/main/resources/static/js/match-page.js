@@ -1,4 +1,4 @@
-// The match page (templates/football-match.html): the header, Prediction, Bets (Recommended / Markets), the
+// The match page (templates/betting/football-match.html): the header, Prediction, Bets (Recommended / Markets), the
 // live timeline and bet windows, Team Profile, Players (line-ups and top 5s) and the player pop-up. Needs football-data.js,
 // value-check.js, match-stats.js, live.js, in-play.js and goal-alert.js loaded first, then its parts, each a card or
 // two: match-players.js (Players, the player pop-up, Discipline), match-bets.js (Bets), match-prediction.js

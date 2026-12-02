@@ -1,4 +1,4 @@
-// The Bets page (templates/bets.html): Recommended Bets across matches, Suggested Stake, Model Accuracy. Built from the
+// The Bets page (templates/betting/bets.html): Recommended Bets across matches, Suggested Stake, Model Accuracy. Built from the
 // template's kit (UI): the page's title, the filters, a card per day with its table, the Model Accuracy card.
 // Needs football-data.js, value-check.js, match-stats.js and favourites.js loaded first.
 (function () {

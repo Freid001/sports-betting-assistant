@@ -13,11 +13,11 @@ public class HomeController {
     /** Bets: every recommended bet across the upcoming games. */
     @GetMapping("/bets")
     public String bets() {
-        return "bets";
+        return "betting/bets";
     }
 
     @GetMapping("/horse-racing")
     public String horseRacing() {
-        return "horse-racing";
+        return "betting/horse-racing";
     }
 }

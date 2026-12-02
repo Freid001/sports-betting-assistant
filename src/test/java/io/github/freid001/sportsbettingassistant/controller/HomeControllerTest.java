@@ -16,8 +16,8 @@ class HomeControllerTest {
     @Test
     void theAppsPagesAreBetsFootballAndHorseRacingAndItOpensAtFootball() {
         HomeController home = new HomeController();
-        assertThat(home.bets()).isEqualTo("bets");
-        assertThat(home.horseRacing()).isEqualTo("horse-racing");
+        assertThat(home.bets()).isEqualTo("betting/bets");
+        assertThat(home.horseRacing()).isEqualTo("betting/horse-racing");
         BettingUi ui = new BettingUi();
         assertThat(List.of(ui.betsLink(), ui.footballLink(), ui.horseRacingLink()).stream().map(NavItem::label))
                 .containsExactly("Bets", "Football", "Horse Racing");

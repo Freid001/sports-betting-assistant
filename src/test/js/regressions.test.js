@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { load } = require('./load-scripts');
 
-const TEMPLATES = path.join(__dirname, '..', '..', 'main', 'resources', 'templates');
+const TEMPLATES = path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting');
 const template = name => fs.readFileSync(path.join(TEMPLATES, name), 'utf8');
 const OPTS = { team: s => (s === 'home' ? 'Arsenal' : 'Man City'), photo: () => null };
 
@@ -354,7 +354,7 @@ test('Settings: the Live Odds note is short like the others ("· 5 credits per b
 });
 
 test('Settings: the cards go General, then Storage, then APIs (the template\'s, with the app\'s APIs card for its keys)', () => {
-  const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'java', 'io', 'github', 'freid001', 'sportsbettingassistant', 'BettingUi.java'), 'utf8');
+  const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'java', 'io', 'github', 'freid001', 'sportsbettingassistant', 'config', 'BettingUi.java'), 'utf8');
   assert.match(ui, /new UiSlot\("keysCard", "betting\/settings", "apisCard", 10\)/);
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'settings.html'), 'utf8');
   assert.match(html, /<div id="apisCard"><\/div>/, 'the kit\'s card, built by settings-page.js (settings-page.test.js)');
@@ -395,7 +395,7 @@ test('the app\'s scripts stay small enough to change safely: none over 900 lines
   const big = fs.readdirSync(dir).filter(f => f.endsWith('.js'))
     .map(f => [f, fs.readFileSync(path.join(dir, f), 'utf8').split('\n').length]).filter(x => x[1] > 900);
   assert.deepStrictEqual(big, []);
-  const page = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'football-match.html'), 'utf8');
+  const page = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'templates', 'betting', 'football-match.html'), 'utf8');
   const order = ['match-players', 'match-explain', 'match-media', 'match-bets', 'match-prediction', 'match-page'].map(n => page.indexOf('/js/' + n + '.js'));
   assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), 'each part, then match-page.js');
 });
@@ -415,9 +415,9 @@ test('the match page\'s parts: everything one asks of window.MatchPage (M.x) is 
 
 test('Trace: the app traces its external APIs (GOAL API, The Odds API, BBC) and names its background jobs', () => {
   const java = p => fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'java', 'io', 'github', 'freid001', 'sportsbettingassistant', p), 'utf8');
-  assert.match(java('football/live/GoalApiClient.java'), /requestInterceptor\(io\.github\.freid001\.localapp\.debug\.ApiCalls\.recording\("GOAL API"\)\)/);
-  assert.match(java('odds/OddsApiClient.java'), /requestInterceptor\(io\.github\.freid001\.localapp\.debug\.ApiCalls\.recording\("The Odds API"\)\)/);
-  assert.match(java('football/live/BbcCoverage.java'), /ApiCalls\.record\("BBC", req\.uri\(\), res\.statusCode\(\)/);
-  assert.match(java('football/live/LiveService.java'), /ApiCalls\.job\("Live refresh", this::refresh\)/);
-  assert.match(java('football/StatsRefreshService.java'), /ApiCalls\.job\("Refresh Matches", \(\) -> run\(s, parts\)\)/);
+  assert.match(java('vendor/goalapi/GoalApiClient.java'), /requestInterceptor\(io\.github\.freid001\.localapp\.debug\.ApiCalls\.recording\("GOAL API"\)\)/);
+  assert.match(java('vendor/theoddsapi/OddsApiClient.java'), /requestInterceptor\(io\.github\.freid001\.localapp\.debug\.ApiCalls\.recording\("The Odds API"\)\)/);
+  assert.match(java('vendor/bbc/BbcCoverage.java'), /ApiCalls\.record\("BBC", req\.uri\(\), res\.statusCode\(\)/);
+  assert.match(java('service/LiveService.java'), /ApiCalls\.job\("Live refresh", this::refresh\)/);
+  assert.match(java('service/StatsRefreshService.java'), /ApiCalls\.job\("Refresh Matches", \(\) -> run\(s, parts\)\)/);
 });

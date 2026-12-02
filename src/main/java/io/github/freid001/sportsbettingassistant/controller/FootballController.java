@@ -48,7 +48,7 @@ public class FootballController {
 
     @GetMapping("/football")
     public String page() {
-        return "football";
+        return "betting/football";
     }
 
     private GameRepository games;   // our games: an old link (The Odds API's id) goes to its game's page
@@ -72,7 +72,7 @@ public class FootballController {
             }
         }
         model.addAttribute("matchId", id);
-        return "football-match";
+        return "betting/football-match";
     }
 
     /**
