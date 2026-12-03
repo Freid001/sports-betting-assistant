@@ -83,6 +83,8 @@ public class LiveService {
     private final LiveState kept;
     /** The commentary: read, kept, its moments (LiveCommentary). */
     private final LiveCommentary comments;
+    /** GOAL API's games, linked to ours, and the id look-ups (LiveFixtures). */
+    private final LiveFixtures fixturesPart;
 
     /** How long after a bet window's minute it's still saved (a refresh can come a few minutes late). */
     static final int WINDOW_GRACE = 5;
@@ -137,6 +139,7 @@ public class LiveService {
         this.reserve = props.reserveCalls();
         this.kept = new LiveState(api, store, saved, games);
         this.comments = new LiveCommentary(api, kept, reserve, this::commentaryEvery);
+        this.fixturesPart = new LiveFixtures(api, kept, games, saved, leagues);
         this.media = new GoalMedia(api, store, mediaRepository, games, this::goalFixture, this::finishedFixture);
         lastRefresh = kept.load();
     }
@@ -176,12 +179,12 @@ public class LiveService {
         out.put("watching", !active(Instant.now()).isEmpty());
         out.put("warning", kept.warning);
         out.put("tracked", new ArrayList<>(kept.tracked));
-        out.put("following", kept.following.stream().map(this::followed).flatMap(Optional::stream).toList());
+        out.put("following", kept.following.stream().map(fixturesPart::followed).flatMap(Optional::stream).toList());
         List<Map<String, Object>> list = new ArrayList<>();
         for (Map<String, Object> f : kept.fixtures.values()) {
             Map<String, Object> copy = new LinkedHashMap<>(f);
             copy.put("saved", kept.snapshots.containsKey(String.valueOf(f.get("id"))));
-            copy.put("eventId", eventId(String.valueOf(f.get("id"))));
+            copy.put("eventId", fixturesPart.eventId(String.valueOf(f.get("id"))));
             copy.put("gameId", games.game(GameRepository.GOAL, String.valueOf(f.get("id"))).orElse(null));   // our game (the pages' id)
             list.add(copy);
         }
@@ -226,7 +229,7 @@ public class LiveService {
             for (Map.Entry<String, String> l : leagues.entrySet()) {
                 try {
                     for (Map<String, Object> f : GoalData.list(api.getJson("/leagues/" + l.getValue() + "/fixtures", params))) {
-                        put(GoalData.summary(f, l.getKey()));
+                        fixturesPart.put(GoalData.summary(f, l.getKey()));
                     }
                 } catch (RuntimeException e) {
                     failed.add(l.getKey());
@@ -275,8 +278,8 @@ public class LiveService {
     public Map<String, Object> follow(String id) {
         boolean refreshNow;
         synchronized (this) {
-            long game = gameOf(id);
-            String known = fixtureOf(game);
+            long game = fixturesPart.gameOf(id);
+            String known = fixturesPart.fixtureOf(game);
             if (known != null) {
                 addTracked(known);
             } else if (kept.following.add(game)) {
@@ -284,7 +287,7 @@ public class LiveService {
             }
             // a game that's already on (▶ pressed after kick-off): refreshed now, not at the next 2-minute refresh,
             // so the Live card shows in seconds (the saved game still said "not started" until then)
-            String now = fixtureOf(game);
+            String now = fixturesPart.fixtureOf(game);
             refreshNow = now != null && active(Instant.now()).stream().anyMatch(f -> now.equals(String.valueOf(f.get("id"))));
             if (refreshNow) {
                 lastRefresh = null;
@@ -299,9 +302,9 @@ public class LiveService {
 
     /** Stops following a game (from the match page): unticks it, or forgets it if it isn't listed yet. */
     public synchronized Map<String, Object> unfollow(String id) {
-        gameByAny(id).ifPresent(game -> {
+        fixturesPart.gameByAny(id).ifPresent(game -> {
             kept.following.remove(game);
-            String known = fixtureOf(game);
+            String known = fixturesPart.fixtureOf(game);
             if (known != null) {
                 kept.tracked.remove(known);
             }
@@ -340,97 +343,6 @@ public class LiveService {
         return kept.followedFrom.getOrDefault(id, 0) <= window + WINDOW_GRACE;
     }
 
-    /** A game by our id (digits: games.id) or by The Odds API's id for it. */
-    Optional<Long> gameByAny(String id) {
-        if (id != null && id.matches("\\d+")) {
-            long g = Long.parseLong(id);
-            return games.get(g).map(x -> g);
-        }
-        return games.game(GameRepository.ODDS, id);
-    }
-
-    /** The game (games.id) for our id or an odds event, in a competition GOAL API has; else a message saying why not. */
-    private long gameOf(String id) {
-        long game = gameByAny(id).orElseThrow(() -> new IllegalArgumentException(
-                "This game isn't matched to GOAL API's teams yet (Refresh Odds, then try again)."));
-        String tournament = tournamentOf(game);
-        if (tournament == null || !leagues.containsKey(tournament)) {
-            throw new IllegalArgumentException("No GOAL API league for this game's competition.");
-        }
-        return game;
-    }
-
-    /** Our tournament name ("epl") for a game's competition. */
-    private String tournamentOf(long game) {
-        return games.get(game).map(g -> Competitions.tournament(String.valueOf(g.get("competition")))).orElse(null);
-    }
-
-    /** GOAL API's listed game for one of our games, or null if it isn't listed (yet). */
-    private String fixtureOf(long game) {
-        return games.sourceId(game, GameRepository.GOAL).filter(kept.fixtures::containsKey).orElse(null);
-    }
-
-    /** The Odds API's id for a listed game (through the game both are), or null. */
-    private String eventId(String fixtureId) {
-        return games.game(GameRepository.GOAL, fixtureId).flatMap(games::oddsEvent).orElse(null);
-    }
-
-    /** A followed game as the pop-up lists it: {gameId, eventId, tournament, kickoff, home, away}. */
-    private Optional<Map<String, Object>> followed(long game) {
-        return saved.game(game).map(g -> {
-            Map<String, Object> w = new LinkedHashMap<>();
-            w.put("gameId", game);
-            w.put("eventId", games.oddsEvent(game).orElse(null));
-            w.put("tournament", Competitions.tournament(g[0]));
-            w.put("kickoff", g[1]);
-            w.put("home", g[2]);
-            w.put("away", g[3]);
-            return w;
-        });
-    }
-
-    /**
-     * Keeps a GOAL API game's summary and links it to its game (once: by its teams' GOAL API ids, else their names),
-     * so the odds and the match page find it by id.
-     */
-    private void put(Map<String, Object> f) {
-        String id = String.valueOf(f.get("id"));
-        kept.fixtures.put(id, f);
-        link(f);
-        if (GoalData.isFinished(f)) {
-            saveResult(id, f);   // finished in GOAL API's list: its score is the game's result (followed or not, no call)
-        }
-    }
-
-    private void link(Map<String, Object> f) {
-        String id = String.valueOf(f.get("id")), code = Competitions.CODES.get(String.valueOf(f.get("tournament")));
-        try {
-            if (code == null || games.game(GameRepository.GOAL, id).isPresent()) {
-                return;
-            }
-            Optional<Long> home = team(code, f, "home"), away = team(code, f, "away");
-            if (home.isPresent() && away.isPresent()) {
-                games.link(GameRepository.GOAL, id, code, GoalData.text(f, "kickoff"), home.get(), away.get());
-            }
-        } catch (RuntimeException e) {
-            log.warn("Couldn't link GOAL API game {} to a game: {}", id, e.getMessage());
-        }
-    }
-
-    private Optional<Long> team(String code, Map<String, Object> f, String side) {
-        String goalId = GoalData.text(f, side + "TeamGoalId");
-        Optional<Long> byId = goalId == null ? Optional.empty()
-                : saved.teamByGoalId(goalId);
-        return byId.isPresent() ? byId : games.team(GameRepository.GOAL, code, GoalData.text(f, side));
-    }
-
-    /** That day's games in a competition (1 call), kept and linked. */
-    private void loadDay(String tournament, String league, String date) {
-        for (Map<String, Object> g : GoalData.list(api.getJson("/fixtures/date/" + date, Map.of("leagueId", league)))) {
-            put(GoalData.summary(g, tournament));
-        }
-    }
-
     /**
      * Ticks followed games that are on today (UK): their competition's games for the day are looked up once
      * (1 call each). Followed games more than a day past kick-off are dropped.
@@ -443,7 +355,7 @@ public class LiveService {
         LocalDate today = LocalDate.ofInstant(now, UK);
         for (Long game : new ArrayList<>(kept.following)) {
             Map<String, Object> g = games.get(game).orElse(null);
-            String tournament = tournamentOf(game);
+            String tournament = fixturesPart.tournamentOf(game);
             if (g == null || tournament == null) {
                 continue;
             }
@@ -454,14 +366,14 @@ public class LiveService {
             String league = leagues.get(tournament);
             if (league != null && kept.lookedUp.add(league + "|" + date)) {
                 try {
-                    loadDay(tournament, league, date);
+                    fixturesPart.loadDay(tournament, league, date);
                 } catch (RuntimeException e) {
                     kept.lookedUp.remove(league + "|" + date);   // try again at the next refresh
                     log.warn("GOAL API games for followed {} failed: {}", tournament, e.getMessage());
                     continue;
                 }
             }
-            String id = fixtureOf(game);
+            String id = fixturesPart.fixtureOf(game);
             if (id != null) {
                 addTracked(id);
                 kept.following.remove(game);
@@ -484,18 +396,18 @@ public class LiveService {
      * look-up (its GOAL API id and scores are saved); otherwise its day's games are read first (1 call).
      */
     public synchronized Map<String, Object> replay(String eventId, boolean events, boolean withCommentary) {
-        long game = gameOf(eventId);
-        String tournament = tournamentOf(game);
+        long game = fixturesPart.gameOf(eventId);
+        String tournament = fixturesPart.tournamentOf(game);
         Map<String, Object> g = games.get(game).orElseThrow();
         String date = LocalDate.ofInstant(GoalData.instant(g.get("kickoffAt")), UK).toString();
         String known = games.sourceId(game, GameRepository.GOAL).orElse(null);
         if (known != null && !kept.fixtures.containsKey(known) && "FINISHED".equals(g.get("status")) && g.get("homeGoals") != null) {
-            put(savedFixture(known, game, g, tournament, date));   // no look-up: the game as Refresh Matches saved it
+            fixturesPart.put(fixturesPart.savedFixture(known, game, g, tournament, date));   // no look-up: the game as Refresh Matches saved it
         }
-        String id = fixtureOf(game);
+        String id = fixturesPart.fixtureOf(game);
         if (id == null) {
-            loadDay(tournament, leagues.get(tournament), date);
-            id = fixtureOf(game);
+            fixturesPart.loadDay(tournament, leagues.get(tournament), date);
+            id = fixturesPart.fixtureOf(game);
         }
         if (id == null) {
             throw new IllegalArgumentException("Couldn't find this game on " + date + " in GOAL API.");
@@ -510,33 +422,6 @@ public class LiveService {
         }
         save();
         return match(id);
-    }
-
-    /** A finished game as GOAL API's day list would give it, from what Refresh Matches saved (no call). */
-    private Map<String, Object> savedFixture(String id, long game, Map<String, Object> g, String tournament, String date) {
-        Map<String, Object> f = new LinkedHashMap<>();
-        f.put("id", id);
-        f.put("tournament", tournament);
-        f.put("leagueId", leagues.get(tournament));
-        f.put("date", date);
-        f.put("kickoff", g.get("kickoffAt"));
-        f.put("home", teamName((Long) g.get("homeTeamId")));
-        f.put("away", teamName((Long) g.get("awayTeamId")));
-        f.put("homeScore", text((Long) g.get("homeGoals")));
-        f.put("awayScore", text((Long) g.get("awayGoals")));
-        f.put("status", "FINISHED");
-        f.put("live", false);
-        f.put("minute", "FT");
-        f.put("period", "FULL_TIME");
-        f.put("htHome", text((Long) g.get("htHome")));
-        f.put("htAway", text((Long) g.get("htAway")));
-        f.put("updatedAt", Instant.now().toString());
-        return f;
-    }
-
-    /** A team's short name (GOAL API's naming, as the live cards show it), else its name. */
-    private String teamName(Long teamId) {
-        return teamId == null ? null : saved.teamName(teamId).orElse(null);
     }
 
     /** One game's stats (1 call), saved as its latest stats plus HT and FT points where it's got that far. */
@@ -555,24 +440,8 @@ public class LiveService {
         }
         if (GoalData.isFinished(f)) {
             putSnapshot(id, "FT", f.get("homeScore"), f.get("awayScore"), GoalData.statsFromRows(Json.maps(match.get("fullTime"))));
-            saveResult(id, f);
+            fixturesPart.saveResult(id, f);
         }
-    }
-
-    /**
-     * A finished game's score in games, the one place scores are kept (the Football list, the match page, form and the
-     * prediction log all read it), as soon as GOAL API's list says it's finished: before Refresh Matches brings it.
-     */
-    private void saveResult(String id, Map<String, Object> f) {
-        Long h = whole(f.get("homeScore")), a = whole(f.get("awayScore"));
-        if (h == null || a == null) {
-            return;
-        }
-        games.game(GameRepository.GOAL, id).ifPresent(game -> saved.finished(game, h, a, whole(f.get("htHome")), whole(f.get("htAway"))));
-    }
-
-    private static String text(Long n) {
-        return n == null ? null : String.valueOf(n);
     }
 
     public static Long whole(Object o) {
@@ -595,8 +464,8 @@ public class LiveService {
         Set<String> days = new LinkedHashSet<>();
         for (Map<String, Object> g : list) {
             String name = Json.text(g.get("home")) + " v " + Json.text(g.get("away"));
-            Optional<Long> game = gameByAny(Json.text(g.get("gameId") != null ? g.get("gameId") : g.get("eventId")));
-            String tournament = game.map(this::tournamentOf).orElse(null);
+            Optional<Long> game = fixturesPart.gameByAny(Json.text(g.get("gameId") != null ? g.get("gameId") : g.get("eventId")));
+            String tournament = game.map(fixturesPart::tournamentOf).orElse(null);
             String league = tournament == null ? null : leagues.get(tournament);
             Instant ko = game.flatMap(games::get).map(x -> GoalData.instant(x.get("kickoffAt"))).orElse(null);
             if (league == null || ko == null) {
@@ -604,15 +473,15 @@ public class LiveService {
                 continue;
             }
             String date = LocalDate.ofInstant(ko, UK).toString();
-            if (fixtureOf(game.get()) == null && days.add(league + "|" + date)) {
+            if (fixturesPart.fixtureOf(game.get()) == null && days.add(league + "|" + date)) {
                 try {
                     calls++;
-                    loadDay(tournament, league, date);
+                    fixturesPart.loadDay(tournament, league, date);
                 } catch (RuntimeException e) {
                     log.warn("GOAL API games for {} on {} failed: {}", tournament, date, e.getMessage());
                 }
             }
-            String id = fixtureOf(game.get());
+            String id = fixturesPart.fixtureOf(game.get());
             if (id == null || !GoalData.isFinished(kept.fixtures.get(id))) {
                 missing.add(name);
                 continue;
@@ -710,7 +579,7 @@ public class LiveService {
             if (done.add(league + "|" + date)) {
                 try {
                     String tournament = String.valueOf(f.get("tournament"));
-                    loadDay(tournament, league, date);
+                    fixturesPart.loadDay(tournament, league, date);
                 } catch (RuntimeException e) {
                     kept.warning = "Last refresh had errors: " + e.getMessage();
                     log.warn("GOAL API scores failed: {}", e.getMessage());
@@ -796,7 +665,7 @@ public class LiveService {
         }
         if (finished && !have.containsKey("FT")) {
             putSnapshot(id, "FT", f.get("homeScore"), f.get("awayScore"), GoalData.statsFromRows(Json.maps(match.get("fullTime"))));
-            saveResult(id, f);
+            fixturesPart.saveResult(id, f);
         }
         String point = MatchTimeline.pointFor(f);
         if (point != null && !kept.snapshots.getOrDefault(id, Map.of()).containsKey(point) && followedBy(id, point)) {
@@ -1028,12 +897,12 @@ public class LiveService {
             return id;
         }
         Instant kickoff = games.get(game).map(g -> GoalData.instant(g.get("kickoffAt"))).orElse(null);
-        String tournament = tournamentOf(game);
+        String tournament = fixturesPart.tournamentOf(game);
         if (kickoff == null || tournament == null || !leagues.containsKey(tournament)) {
             throw new IllegalArgumentException("No GOAL API league for this game's competition.");
         }
-        loadDay(tournament, leagues.get(tournament), LocalDate.ofInstant(kickoff, UK).toString());
-        return fixtureOf(game);
+        fixturesPart.loadDay(tournament, leagues.get(tournament), LocalDate.ofInstant(kickoff, UK).toString());
+        return fixturesPart.fixtureOf(game);
     }
 
     /** Whether a GOAL API fixture is finished, as listed. */
