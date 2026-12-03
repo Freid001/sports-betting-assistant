@@ -143,3 +143,11 @@ the rows instead of written as JSON. The field names are the ones the match page
 `utcDate`, `homeTeam`, `score.fullTime`, `playedGames`...), kept rather than renamed to the odds names (`kickoffAt`,
 `homeName`), so the page scripts barely changed: a list is now in `data.items`, and nothing saved is a 404 Problem
 Detail. **Why:** typed, documented answers now at low risk; renaming can follow one field at a time.
+
+### B21. Live Stats in the format now, its records later (3 Dec 2026)
+**Decided:** part 3 of `api-answers` is split. Now: the 14 Live Stats endpoints answer `{"data": ...}`, take typed
+bodies (`Track`, `PostMatch`) and give Problem Details (404 unknown game, 409 line-ups too early, 503 GOAL API down),
+so every `/api` URL is in the format and `ApiDocsTest`'s still-to-move list is empty. The data is still
+`LiveService`'s maps (around 2,000 lines of live code build them); making them records is its own change
+(`live-records`), done a family of endpoints at a time with the live page's scripts. **Why:** one format everywhere
+straight away, without a risky rewrite of the live code in one go.

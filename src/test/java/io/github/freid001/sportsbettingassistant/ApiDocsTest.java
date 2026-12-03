@@ -21,19 +21,13 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * The API docs (Swagger UI): every /api/... URL has a summary, is in a named group (not "xyz-controller"), and answers
- * Quartermaster's format, {"data": ..., "meta": ...} (ApiAnswer, D21): never JSON put together by hand. The Live Stats
- * ones still to move (the api-answers change, part 3) are listed: the list only shrinks, and one
- * that has moved must come off it.
+ * Quartermaster's format, {"data": ..., "meta": ...} (ApiAnswer, D21): never JSON put together by hand. Any still to
+ * move would be listed (none are): the list only shrinks.
  */
 class ApiDocsTest {
 
-    /** Part 3 (Live Stats): still hand-built JSON. */
-    private static final Set<String> STILL_TO_MOVE = Set.of(
-            "LiveStatsController.state", "LiveStatsController.fixtures", "LiveStatsController.track",
-            "LiveStatsController.follow", "LiveStatsController.postMatch", "LiveStatsController.replay",
-            "LiveStatsController.match", "LiveStatsController.refreshEvents", "LiveStatsController.commentary",
-            "LiveStatsController.lineups", "LiveStatsController.fetchLineups", "LiveStatsController.highlights",
-            "LiveStatsController.fetchHighlights", "LiveStatsController.bbc");
+    /** Hand-built JSON still to move: none since the api-answers change (B21). Adding one needs a decision entry. */
+    private static final Set<String> STILL_TO_MOVE = Set.of();
 
     @Test
     void everyApiUrlIsDescribedAndGrouped() throws Exception {

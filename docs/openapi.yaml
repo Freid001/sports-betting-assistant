@@ -330,7 +330,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerMapStringObject"
           description: OK
       summary: Games being followed
       tags:
@@ -353,7 +353,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerMapStringObject"
           description: OK
       summary: Load today's games
       tags:
@@ -384,7 +384,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerMapStringObject"
           description: OK
       summary: Follow or stop following a game
       tags:
@@ -407,7 +407,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerMapStringObject"
           description: OK
       summary: A game's line-ups
       tags:
@@ -430,7 +430,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerMapStringObject"
           description: OK
       summary: Fetch a game's line-ups now
       tags:
@@ -453,7 +453,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerMapStringObject"
           description: OK
       summary: A game's live stats
       tags:
@@ -476,7 +476,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerMapStringObject"
           description: OK
       summary: Is the game on the BBC?
       tags:
@@ -498,7 +498,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerMapStringObject"
           description: OK
       summary: A game's commentary
       tags:
@@ -521,7 +521,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerMapStringObject"
           description: OK
       summary: Read a game's events again
       tags:
@@ -544,7 +544,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerMapStringObject"
           description: OK
       summary: A finished game's highlights
       tags:
@@ -565,7 +565,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerMapStringObject"
           description: OK
       summary: Look for highlights now
       tags:
@@ -583,7 +583,7 @@ paths:
                 home: Arsenal
                 away: Chelsea
             schema:
-              type: string
+              $ref: "#/components/schemas/PostMatch"
         description: The games
         required: true
       responses:
@@ -591,7 +591,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerMapStringObject"
           description: OK
       summary: Post-match stats for finished games
       tags:
@@ -630,7 +630,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerMapStringObject"
           description: OK
       summary: Read a finished game again
       tags:
@@ -647,7 +647,7 @@ paths:
               - cmr8a1
               - cmr8a2
             schema:
-              type: string
+              $ref: "#/components/schemas/Track"
         description: GOAL API fixture ids
         required: true
       responses:
@@ -655,7 +655,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerMapStringObject"
           description: OK
       summary: Tick games to follow
       tags:
@@ -2339,6 +2339,18 @@ components:
           description: The drives
           items:
             type: string
+    Game:
+      type: object
+      properties:
+        away:
+          type: string
+          example: Chelsea
+        eventId:
+          type: string
+          example: 60
+        home:
+          type: string
+          example: Arsenal
     GameOdds:
       type: object
       description: A game with its saved odds
@@ -3011,6 +3023,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Place"
+    PostMatch:
+      type: object
+      properties:
+        games:
+          type: array
+          items:
+            $ref: "#/components/schemas/Game"
     Price:
       type: object
       description: One price in a market
@@ -3395,6 +3414,17 @@ components:
           format: int32
           description: "How many teams it has (0: not known)"
           example: 20
+    Track:
+      type: object
+      properties:
+        ids:
+          type: array
+          description: GOAL API fixture ids
+          example:
+          - cmr8a1
+          - cmr8a2
+          items:
+            type: string
     Tried:
       type: object
       properties:

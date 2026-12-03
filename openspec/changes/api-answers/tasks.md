@@ -11,11 +11,12 @@
 - [x] 2.1 Records in `model/stats/` (match, table row, scorer, squad player, head to head) with `@Schema`; invariant tests
 - [x] 2.2 FootballRepository reads them (no column moved: no migration; saving GOAL API's answers is unchanged)
 - [x] 2.3 FootballStatsController's endpoints answer them (lists in `data.items`; the names the pages read are kept, B20)
-- [ ] 2.4 Green; commit
+- [x] 2.4 Green; commit
 
 ## 3. Live Stats in our own records
 
-- [ ] 3.1 Records for a live game, its stats, events and commentary; LiveStatsController's 14 endpoints answer them
+- [x] 3.0 LiveStatsController's 14 endpoints answer `ApiAnswer` (LiveService's maps as data), typed request bodies, Problem Detail errors (B21)
+- [ ] 3.1 Records for a live game, its stats, events and commentary; LiveStatsController's 14 endpoints answer them (its own change: `live-records`)
 - [ ] 3.2 Page scripts read our names; `VendorBoundaryTest` covers GOAL API's names (Live Stats still reads them); green; commit
 
 ## 4. Finish

@@ -28,7 +28,7 @@ Checked by: `regressions.test.js`
 - **THEN** the regression test fails naming it and its size
 
 ### Requirement: One answer format
-Every `/api` URL SHALL answer Quartermaster's format, `{"data": ..., "meta": ...}` (`ApiAnswer`, its D21) in camelCase, with a list in `data.items`, except the Live Stats ones listed in the test as still to move, and that list SHALL only shrink.
+Every `/api` URL SHALL answer Quartermaster's format, `{"data": ..., "meta": ...}` (`ApiAnswer`, its D21) in camelCase, with a list in `data.items`; none is left to move, and the test's still-to-move list SHALL stay empty unless a decision says otherwise.
 
 Checked by: `ApiDocsTest`
 
@@ -36,9 +36,9 @@ Checked by: `ApiDocsTest`
 - **WHEN** a new endpoint answers `ResponseEntity<String>` or a `List`
 - **THEN** `ApiDocsTest` fails naming it
 
-#### Scenario: One moved
-- **WHEN** `LiveStatsController.state` answers `ApiAnswer<LiveState>`
-- **THEN** the test fails until it's taken off the still-to-move list
+#### Scenario: Errors
+- **WHEN** a Live Stats game isn't known
+- **THEN** it's a 404 Problem Detail (`detail` says why), not a hand-built `{"message"}`
 
 ### Requirement: SQL only in repositories, through JdbcClient
 All SQL SHALL be in `@Repository` classes using Spring's `JdbcClient`, and no other class SHALL call `store.update`, `store.query` or `store.first`.

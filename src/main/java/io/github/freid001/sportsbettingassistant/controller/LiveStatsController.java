@@ -1,11 +1,14 @@
 package io.github.freid001.sportsbettingassistant.controller;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -14,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.github.clockworkcastle.quartermaster.api.ApiAnswer;
 import io.github.clockworkcastle.quartermaster.json.Json;
 import io.github.freid001.sportsbettingassistant.service.LiveService;
 import io.github.freid001.sportsbettingassistant.vendor.bbc.BbcScraper;
@@ -22,10 +26,11 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
- * Live Stats (GOAL API).
+ * Live Stats (GOAL API). Each answers {"data": ...} (D21); the data is still LiveService's maps (B21).
  * GET  /api/football/live              ticked games, scores, calls left (no API calls)
  * POST /api/football/live/fixtures     load today's games (1 call per competition, reused 3 hours)
  * POST /api/football/live/track        {"ids":[...]} save the ticked games
@@ -49,62 +54,65 @@ public class LiveStatsController {
 
     @Operation(summary = "Games being followed", description = "The followed games, their scores, and the GOAL API calls left. No calls.")
     @GetMapping
-    public ResponseEntity<String> state() {
-        return Json.ok(live.state());
+    public ApiAnswer<Map<String, Object>> state() {
+        return ApiAnswer.of(live.state());
     }
 
     @Operation(summary = "Load today's games", description = "1 GOAL API call per competition, reused for 3 hours.", parameters = {@Parameter(name = "force", description = "Load again even if loaded recently", example = "false")})
     @PostMapping("/fixtures")
-    public ResponseEntity<String> fixtures(@RequestParam(defaultValue = "false") boolean force) {
-        return Json.ok(live.loadFixtures(force));
+    public ApiAnswer<Map<String, Object>> fixtures(@RequestParam(defaultValue = "false") boolean force) {
+        return ApiAnswer.of(live.loadFixtures(force));
     }
 
-    @Operation(summary = "Tick games to follow", description = "Saves the list of followed games.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "GOAL API fixture ids", content = @Content(mediaType = "application/json", examples = @ExampleObject(value = "{\"ids\": [\"cmr8a1\", \"cmr8a2\"]}"))))
+    @Operation(summary = "Tick games to follow", description = "Saves the list of followed games.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "GOAL API fixture ids", content = @Content(mediaType = "application/json", schema = @Schema(implementation = Track.class), examples = @ExampleObject(value = "{\"ids\": [\"cmr8a1\", \"cmr8a2\"]}"))))
     @PostMapping("/track")
-    public ResponseEntity<String> track(@RequestBody String body) {
-        List<String> ids = new ArrayList<>();
-        if (Json.parse(body).get("ids") instanceof List<?> l) {
-            l.forEach(o -> ids.add(String.valueOf(o)));
-        }
-        return Json.ok(live.track(ids));
+    public ApiAnswer<Map<String, Object>> track(@RequestBody Track body) {
+        return ApiAnswer.of(live.track(body == null || body.ids() == null ? List.of() : body.ids()));
     }
 
     /** Follow (on=true) or stop following a game from the match page (eventId: its Odds API id); ticked on match day. */
     @Operation(summary = "Follow or stop following a game", description = "The match page's play button: followed on match day, refreshed straight away if it has kicked off. 404 for a game we don't know.", parameters = {@Parameter(name = "eventId", description = "Our game id, or The Odds API's", example = "60"), @Parameter(name = "on", description = "true: follow; false: stop", example = "true")})
     @PostMapping("/follow")
-    public ResponseEntity<String> follow(@RequestParam String eventId, @RequestParam(defaultValue = "true") boolean on) {
+    public ApiAnswer<Map<String, Object>> follow(@RequestParam String eventId, @RequestParam(defaultValue = "true") boolean on) {
         try {
-            return Json.ok(on ? live.follow(eventId) : live.unfollow(eventId));
+            return ApiAnswer.of(on ? live.follow(eventId) : live.unfollow(eventId));
         } catch (IllegalArgumentException e) {
-            return Json.message(404, e.getMessage());
+            throw problem(HttpStatus.NOT_FOUND, e);
         }
     }
 
     /** Post-Match for many finished games at once: body {"games": [{eventId, home, away}]}. */
-    @Operation(summary = "Post-match stats for finished games", description = "Many games at once.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "The games", content = @Content(mediaType = "application/json", examples = @ExampleObject(value = "{\"games\": [{\"eventId\": \"60\", \"home\": \"Arsenal\", \"away\": \"Chelsea\"}]}"))))
+    @Operation(summary = "Post-match stats for finished games", description = "Many games at once.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "The games", content = @Content(mediaType = "application/json", schema = @Schema(implementation = PostMatch.class), examples = @ExampleObject(value = "{\"games\": [{\"eventId\": \"60\", \"home\": \"Arsenal\", \"away\": \"Chelsea\"}]}"))))
     @PostMapping("/post-match")
-    public ResponseEntity<String> postMatch(@RequestBody String body) {
-        List<Map<String, Object>> games = Json.maps(Json.parse(body).get("games"));
-        return Json.ok(live.postMatch(games));
+    public ApiAnswer<Map<String, Object>> postMatch(@RequestBody PostMatch body) {
+        List<Map<String, Object>> games = new ArrayList<>();
+        for (PostMatch.Game g : body == null || body.games() == null ? List.<PostMatch.Game>of() : body.games()) {
+            Map<String, Object> game = new LinkedHashMap<>();
+            game.put("eventId", g.eventId());
+            game.put("home", g.home());
+            game.put("away", g.away());
+            games.add(game);
+        }
+        return ApiAnswer.of(live.postMatch(games));
     }
 
     @Operation(summary = "Read a finished game again", description = "Its events and commentary again from GOAL API. 404 for a game we don't know; 503 if GOAL API is down.", parameters = {@Parameter(name = "eventId", description = "Our game id, or The Odds API's", example = "60"), @Parameter(name = "events", description = "Goals, cards, substitutions", example = "true"), @Parameter(name = "commentary", description = "The commentary", example = "true")})
     @PostMapping("/replay")
-    public ResponseEntity<String> replay(@RequestParam String eventId, @RequestParam(defaultValue = "true") boolean events,
-                                         @RequestParam(defaultValue = "true") boolean commentary) {
+    public ApiAnswer<Map<String, Object>> replay(@RequestParam String eventId, @RequestParam(defaultValue = "true") boolean events,
+                                                 @RequestParam(defaultValue = "true") boolean commentary) {
         try {
-            return Json.ok(live.replay(eventId, events, commentary));
+            return ApiAnswer.of(live.replay(eventId, events, commentary));
         } catch (IllegalArgumentException e) {
-            return Json.message(404, e.getMessage());
+            throw problem(HttpStatus.NOT_FOUND, e);
         } catch (RuntimeException e) {
-            return Json.message(503, e.getMessage());
+            throw problem(HttpStatus.SERVICE_UNAVAILABLE, e);
         }
     }
 
     @Operation(summary = "A game's live stats", description = "Its latest stats and the saved snapshots (30', HT, 60', 80', FT). No calls.", parameters = {@Parameter(name = "id", description = "Our game id", example = "60")})
     @GetMapping("/match/{id}")
-    public ResponseEntity<String> match(@PathVariable String id) {
-        return Json.ok(live.match(id));
+    public ApiAnswer<Map<String, Object>> match(@PathVariable String id) {
+        return ApiAnswer.of(live.match(id));
     }
 
     /**
@@ -113,22 +121,22 @@ public class LiveStatsController {
      */
     @Operation(summary = "Read a game's events again", description = "Goals, cards, substitutions, commentary and the keepers: 4-5 GOAL API calls. Answers as GET /match/{id}.", parameters = {@Parameter(name = "id", description = "Our game id", example = "60")})
     @PostMapping("/match/{id}/events")
-    public ResponseEntity<String> refreshEvents(@PathVariable String id) {
-        return Json.ok(live.refreshEvents(id));
+    public ApiAnswer<Map<String, Object>> refreshEvents(@PathVariable String id) {
+        return ApiAnswer.of(live.refreshEvents(id));
     }
 
     /** The game's commentary as last read (every minute while it's live): no API call. */
     @Operation(summary = "A game's commentary", description = "As last read (every minute while it's live). No calls.", parameters = {@Parameter(name = "id", description = "Our game id", example = "60")})
     @GetMapping("/match/{id}/commentary")
-    public ResponseEntity<String> commentary(@PathVariable String id) {
-        return Json.ok(live.commentary(id));
+    public ApiAnswer<Map<String, Object>> commentary(@PathVariable String id) {
+        return ApiAnswer.of(live.commentary(id));
     }
 
     /** One of our games' line-ups as saved (its id as the match page's): no API call. */
     @Operation(summary = "A game's line-ups", description = "As saved. No calls.", parameters = {@Parameter(name = "game", description = "Our game id", example = "60")})
     @GetMapping("/game/{game}/lineups")
-    public ResponseEntity<String> lineups(@PathVariable long game) {
-        return Json.ok(live.lineups(game));
+    public ApiAnswer<Map<String, Object>> lineups(@PathVariable long game) {
+        return ApiAnswer.of(live.lineups(game));
     }
 
     /**
@@ -137,30 +145,30 @@ public class LiveStatsController {
      */
     @Operation(summary = "Fetch a game's line-ups now", description = "1 GOAL API call (2 if its GOAL API id isn't known yet). 409 more than 90 minutes before kick-off.", parameters = {@Parameter(name = "game", description = "Our game id", example = "60")})
     @PostMapping("/game/{game}/lineups")
-    public ResponseEntity<String> fetchLineups(@PathVariable long game) {
+    public ApiAnswer<Map<String, Object>> fetchLineups(@PathVariable long game) {
         try {
-            return Json.ok(live.fetchLineups(game));
+            return ApiAnswer.of(live.fetchLineups(game));
         } catch (IllegalStateException e) {
-            return Json.message(409, e.getMessage());
+            throw problem(HttpStatus.CONFLICT, e);
         } catch (IllegalArgumentException e) {
-            return Json.message(404, e.getMessage());
+            throw problem(HttpStatus.NOT_FOUND, e);
         } catch (RuntimeException e) {
-            return Json.message(503, e.getMessage());
+            throw problem(HttpStatus.SERVICE_UNAVAILABLE, e);
         }
     }
 
     /** A finished game's highlights video as saved: {url, title}, or {checkedAt} if none came (no API call). */
     @Operation(summary = "A finished game's highlights", description = "As saved: {url, title}, or {checkedAt} if none were found. No calls.", parameters = {@Parameter(name = "id", description = "Our game id", example = "60")})
     @GetMapping("/match/{id}/highlights")
-    public ResponseEntity<String> highlights(@PathVariable String id) {
-        return Json.ok(live.highlights(id, false));
+    public ApiAnswer<Map<String, Object>> highlights(@PathVariable String id) {
+        return ApiAnswer.of(live.highlights(id, false));
     }
 
     /** Looks for a finished game's highlights video now (the match page's button, after its usage pop-up): 1 call. */
     @Operation(summary = "Look for highlights now", description = "1 GOAL API call.", parameters = {@Parameter(name = "id", description = "Our game id", example = "60")})
     @PostMapping("/match/{id}/highlights")
-    public ResponseEntity<String> fetchHighlights(@PathVariable String id) {
-        return Json.ok(live.highlights(id, true));
+    public ApiAnswer<Map<String, Object>> fetchHighlights(@PathVariable String id) {
+        return ApiAnswer.of(live.highlights(id, true));
     }
 
     private BbcScraper bbc;
@@ -176,12 +184,30 @@ public class LiveStatsController {
      */
     @Operation(summary = "Is the game on the BBC?", description = "Radio or TV: {url, station, kind}, or {}. Reads bbc.co.uk only while the game is live.", parameters = {@Parameter(name = "id", description = "Our game id", example = "60")})
     @GetMapping("/match/{id}/bbc")
-    public ResponseEntity<String> bbc(@PathVariable String id) {
+    public ApiAnswer<Map<String, Object>> bbc(@PathVariable String id) {
         if (bbc == null) {
-            return Json.ok(Map.of());
+            return ApiAnswer.of(Map.of());
         }
         Map<String, Object> f = Json.map(live.match(id).get("fixture"));
         boolean on = Json.yes(f.get("live")) && !GoalData.isFinished(f);
-        return Json.ok(bbc.coverage(id, Json.text(f.get("home")), Json.text(f.get("away")), Json.text(f.get("kickoff")), on));
+        return ApiAnswer.of(bbc.coverage(id, Json.text(f.get("home")), Json.text(f.get("away")), Json.text(f.get("kickoff")), on));
+    }
+
+    /** The games to follow, by GOAL API's fixture id. */
+    public record Track(@Schema(description = "GOAL API fixture ids", example = "[\"cmr8a1\", \"cmr8a2\"]") List<String> ids) {
+    }
+
+    /** Finished games to read the post-match stats of. */
+    public record PostMatch(List<Game> games) {
+
+        /** A finished game: its id (ours, or The Odds API's) and the teams as the page names them. */
+        public record Game(@Schema(example = "60") String eventId, @Schema(example = "Arsenal") String home,
+                           @Schema(example = "Chelsea") String away) {
+        }
+    }
+
+    /** An error answer (a Problem Detail) with this status, saying why. */
+    private static ErrorResponseException problem(HttpStatus status, RuntimeException e) {
+        return new ErrorResponseException(status, ProblemDetail.forStatusAndDetail(status, e.getMessage()), e);
     }
 }
