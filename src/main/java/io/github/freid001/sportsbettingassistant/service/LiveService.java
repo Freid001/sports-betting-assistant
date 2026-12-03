@@ -71,8 +71,6 @@ public class LiveService {
     static final Duration KICK_OFF_WINDOW = Duration.ofMinutes(10); // ... for this long after the kick-off time at most
     /** Timeline order of snapshots. */
     static final List<String> PERIODS = List.of("30", "HT", "60", "80", "FT");
-    /** How long games with snapshots are kept (other games: 1 day after kick-off). */
-    private static final Duration KEEP_SNAPSHOTS = Duration.ofDays(14);
 
     private final GoalApiClient api;
     private final Store store;
@@ -81,22 +79,11 @@ public class LiveService {
     private final GoalMedia media;   // line-ups and highlights
     private final Map<String, String> leagues;   // our tournament key -> GOAL API league id
     private final int refreshMinutes, maxGames, reserve;
+    /** Everything held in memory, and its saved copy (LiveState). */
+    private final LiveState kept;
 
-    private final Map<String, Map<String, Object>> fixtures = new LinkedHashMap<>();  // id -> game summary
-    private final Set<String> tracked = new LinkedHashSet<>();
-    private final Map<String, Map<String, Object>> stats = new LinkedHashMap<>();     // id -> latest stats
-    private final Map<String, Map<String, Map<String, Object>>> snapshots = new LinkedHashMap<>();  // id -> period -> snapshot
-    /** What happened in each followed game, worked out refresh by refresh (goals, cards, shots on target...). */
-    private final Map<String, List<Map<String, Object>>> timeline = new LinkedHashMap<>();
-    private final Map<String, Instant> lastOfficial = new HashMap<>();   // when a game's official feeds were last read
-    /**
-     * The match minute a game was picked up at, if it was already being played (0: before kick-off). A bet window
-     * it had already passed isn't saved: its stats and odds would be from now, not from then.
-     */
-    private final Map<String, Integer> followedFrom = new HashMap<>();
     /** How long after a bet window's minute it's still saved (a refresh can come a few minutes late). */
     static final int WINDOW_GRACE = 5;
-    private final Map<String, String[]> keepers = new HashMap<>();       // each game's goalkeepers [home, away]
     /** GOAL API's commentary of each live followed game is read this often (1 call each time), without Settings. */
     static final Duration COMMENTARY_EVERY = Duration.ofMinutes(1);
 
@@ -108,20 +95,6 @@ public class LiveService {
         int m = refreshMinutes();
         return !settings.liveCommentary() || m <= 0 ? null : Duration.ofMinutes(m);
     }
-    private final Map<String, Instant> lastCommentary = new HashMap<>();
-    private final Set<String> keepersTried = new LinkedHashSet<>();   // line-ups read once a game (for the keepers)
-    /** When each game was first seen at half time: one read of its stats and commentary then, none until the restart. */
-    private final Map<String, Instant> halfTimeFrom = new HashMap<>();
-    /** Each game's commentary as last read: every line, for the Commentary card (kept in memory only). */
-    private final Map<String, List<Map<String, Object>>> commentary = new HashMap<>();
-    private final Map<String, Instant> commentaryAt = new HashMap<>();
-    /** Every player with a shot in the last refresh (side -> players), to see who scored or hit the target since. */
-    private final Map<String, Map<String, List<Map<String, Object>>>> lastPlayers = new LinkedHashMap<>();
-    /** Games (games.id) picked to follow before GOAL API lists them. Ticked on match day. */
-    private final Set<Long> following = new LinkedHashSet<>();
-    /** Competition and day already looked up for followed games (so a game GOAL API doesn't list costs 1 call a day). */
-    private final Set<String> lookedUp = new LinkedHashSet<>();
-    private Instant lastList;
     Instant lastRefresh;   // package-private: the kick-off refresh test sets it
     private ApplicationEventPublisher events;   // tells others (the live odds) when a timeline point is saved
 
@@ -148,7 +121,6 @@ public class LiveService {
     int refreshMinutes() {
         return settings != null ? settings.liveRefreshMinutes() : refreshMinutes;
     }
-    private String warning;
 
     @Autowired
     public LiveService(GoalApiClient api, GoalApiProperties props, Store store,
@@ -161,8 +133,9 @@ public class LiveService {
         this.refreshMinutes = Math.max(1, props.refreshMinutes());
         this.maxGames = props.maxGames();
         this.reserve = props.reserveCalls();
+        this.kept = new LiveState(api, store, saved, games);
         this.media = new GoalMedia(api, store, mediaRepository, games, this::goalFixture, this::finishedFixture);
-        load();
+        lastRefresh = kept.load();
     }
 
     /** Tests: the repositories on this Store. */
@@ -196,15 +169,15 @@ public class LiveService {
         out.put("reserveCalls", reserve);
         out.put("usage", api.usage());
         out.put("lastRefresh", Json.text(lastRefresh));
-        out.put("listedAt", Json.text(lastList));
+        out.put("listedAt", Json.text(kept.lastList));
         out.put("watching", !active(Instant.now()).isEmpty());
-        out.put("warning", warning);
-        out.put("tracked", new ArrayList<>(tracked));
-        out.put("following", following.stream().map(this::followed).flatMap(Optional::stream).toList());
+        out.put("warning", kept.warning);
+        out.put("tracked", new ArrayList<>(kept.tracked));
+        out.put("following", kept.following.stream().map(this::followed).flatMap(Optional::stream).toList());
         List<Map<String, Object>> list = new ArrayList<>();
-        for (Map<String, Object> f : fixtures.values()) {
+        for (Map<String, Object> f : kept.fixtures.values()) {
             Map<String, Object> copy = new LinkedHashMap<>(f);
-            copy.put("saved", snapshots.containsKey(String.valueOf(f.get("id"))));
+            copy.put("saved", kept.snapshots.containsKey(String.valueOf(f.get("id"))));
             copy.put("eventId", eventId(String.valueOf(f.get("id"))));
             copy.put("gameId", games.game(GameRepository.GOAL, String.valueOf(f.get("id"))).orElse(null));   // our game (the pages' id)
             list.add(copy);
@@ -216,11 +189,11 @@ public class LiveService {
 
     /** Reads a game's official events again (see refreshOfficial) and saves them; then the game as match() gives it. */
     public synchronized Map<String, Object> refreshEvents(String id) {
-        if (!fixtures.containsKey(id)) {
+        if (!kept.fixtures.containsKey(id)) {
             throw new IllegalArgumentException("No such game: " + id);
         }
         if (refreshOfficial(id)) {
-            lastOfficial.put(id, Instant.now());
+            kept.lastOfficial.put(id, Instant.now());
             save();
         }
         return match(id);
@@ -229,11 +202,11 @@ public class LiveService {
     /** One game's summary and its latest stats (null if none yet). */
     public synchronized Map<String, Object> match(String id) {
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("fixture", fixtures.get(id));
-        out.put("tracked", tracked.contains(id));
-        out.put("stats", stats.get(id));
+        out.put("fixture", kept.fixtures.get(id));
+        out.put("tracked", kept.tracked.contains(id));
+        out.put("stats", kept.stats.get(id));
         out.put("snapshots", snapshotList(id));
-        out.put("events", timeline.getOrDefault(id, List.of()));
+        out.put("events", kept.timeline.getOrDefault(id, List.of()));
         out.put("lastRefresh", Json.text(lastRefresh));
         out.put("refreshMinutes", refreshMinutes());
         return out;
@@ -243,7 +216,7 @@ public class LiveService {
 
     /** Today's games in our competitions: 1 call per competition, reused for 3 hours. */
     public synchronized Map<String, Object> loadFixtures(boolean force) {
-        if (force || lastList == null || lastList.plus(LIST_TTL).isBefore(Instant.now())) {
+        if (force || kept.lastList == null || kept.lastList.plus(LIST_TTL).isBefore(Instant.now())) {
             LocalDate today = LocalDate.now(UK);
             Map<String, String> params = Map.of("from", today.toString(), "to", today.toString());
             List<String> failed = new ArrayList<>();
@@ -257,9 +230,9 @@ public class LiveService {
                     log.warn("GOAL API fixtures for {} failed: {}", l.getKey(), e.getMessage());
                 }
             }
-            prune();
-            lastList = Instant.now();
-            warning = failed.isEmpty() ? null : "Couldn't load games for: " + String.join(", ", failed);
+            kept.prune();
+            kept.lastList = Instant.now();
+            kept.warning = failed.isEmpty() ? null : "Couldn't load games for: " + String.join(", ", failed);
             save();
         }
         return state();
@@ -269,11 +242,11 @@ public class LiveService {
     public Map<String, Object> track(List<String> ids) {
         boolean refreshNow;
         synchronized (this) {
-            List<String> before = new ArrayList<>(tracked);
-            tracked.clear();
+            List<String> before = new ArrayList<>(kept.tracked);
+            kept.tracked.clear();
             for (String id : ids) {
-                if (fixtures.containsKey(id) && tracked.size() < maxGames) {
-                    tracked.add(id);
+                if (kept.fixtures.containsKey(id) && kept.tracked.size() < maxGames) {
+                    kept.tracked.add(id);
                     if (!before.contains(id)) {
                         pickedUp(id);
                     }
@@ -303,7 +276,7 @@ public class LiveService {
             String known = fixtureOf(game);
             if (known != null) {
                 addTracked(known);
-            } else if (following.add(game)) {
+            } else if (kept.following.add(game)) {
                 resolveFollowing(Instant.now());
             }
             // a game that's already on (▶ pressed after kick-off): refreshed now, not at the next 2-minute refresh,
@@ -324,10 +297,10 @@ public class LiveService {
     /** Stops following a game (from the match page): unticks it, or forgets it if it isn't listed yet. */
     public synchronized Map<String, Object> unfollow(String id) {
         gameByAny(id).ifPresent(game -> {
-            following.remove(game);
+            kept.following.remove(game);
             String known = fixtureOf(game);
             if (known != null) {
-                tracked.remove(known);
+                kept.tracked.remove(known);
             }
         });
         save();
@@ -335,15 +308,15 @@ public class LiveService {
     }
 
     private void addTracked(String id) {
-        if (tracked.size() < maxGames && tracked.add(id)) {
+        if (kept.tracked.size() < maxGames && kept.tracked.add(id)) {
             pickedUp(id);
         }
     }
 
     /** Notes the minute a game is picked up at (0 if it hasn't kicked off). */
     private void pickedUp(String id) {
-        Map<String, Object> f = fixtures.get(id);
-        followedFrom.put(id, f == null || !Json.yes(f.get("live")) ? 0 : matchMinute(f));
+        Map<String, Object> f = kept.fixtures.get(id);
+        kept.followedFrom.put(id, f == null || !Json.yes(f.get("live")) ? 0 : matchMinute(f));
     }
 
     /** The match minute: elapsed (45 at the break), 0 if unknown. */
@@ -361,7 +334,7 @@ public class LiveService {
     /** Whether a bet window ("30", "HT", "60", "80") was reached while the game was followed (with some grace). */
     boolean followedBy(String id, String point) {
         int window = "HT".equals(point) ? 45 : Integer.parseInt(point);
-        return followedFrom.getOrDefault(id, 0) <= window + WINDOW_GRACE;
+        return kept.followedFrom.getOrDefault(id, 0) <= window + WINDOW_GRACE;
     }
 
     /** A game by our id (digits: games.id) or by The Odds API's id for it. */
@@ -391,7 +364,7 @@ public class LiveService {
 
     /** GOAL API's listed game for one of our games, or null if it isn't listed (yet). */
     private String fixtureOf(long game) {
-        return games.sourceId(game, GameRepository.GOAL).filter(fixtures::containsKey).orElse(null);
+        return games.sourceId(game, GameRepository.GOAL).filter(kept.fixtures::containsKey).orElse(null);
     }
 
     /** The Odds API's id for a listed game (through the game both are), or null. */
@@ -419,7 +392,7 @@ public class LiveService {
      */
     private void put(Map<String, Object> f) {
         String id = String.valueOf(f.get("id"));
-        fixtures.put(id, f);
+        kept.fixtures.put(id, f);
         link(f);
         if (GoalData.isFinished(f)) {
             saveResult(id, f);   // finished in GOAL API's list: its score is the game's result (followed or not, no call)
@@ -460,12 +433,12 @@ public class LiveService {
      * (1 call each). Followed games more than a day past kick-off are dropped.
      */
     void resolveFollowing(Instant now) {
-        following.removeIf(game -> {
+        kept.following.removeIf(game -> {
             Instant ko = games.get(game).map(g -> GoalData.instant(g.get("kickoffAt"))).orElse(null);
             return ko == null || ko.isBefore(now.minus(Duration.ofDays(1)));
         });
         LocalDate today = LocalDate.ofInstant(now, UK);
-        for (Long game : new ArrayList<>(following)) {
+        for (Long game : new ArrayList<>(kept.following)) {
             Map<String, Object> g = games.get(game).orElse(null);
             String tournament = tournamentOf(game);
             if (g == null || tournament == null) {
@@ -476,11 +449,11 @@ public class LiveService {
                 continue;
             }
             String league = leagues.get(tournament);
-            if (league != null && lookedUp.add(league + "|" + date)) {
+            if (league != null && kept.lookedUp.add(league + "|" + date)) {
                 try {
                     loadDay(tournament, league, date);
                 } catch (RuntimeException e) {
-                    lookedUp.remove(league + "|" + date);   // try again at the next refresh
+                    kept.lookedUp.remove(league + "|" + date);   // try again at the next refresh
                     log.warn("GOAL API games for followed {} failed: {}", tournament, e.getMessage());
                     continue;
                 }
@@ -488,7 +461,7 @@ public class LiveService {
             String id = fixtureOf(game);
             if (id != null) {
                 addTracked(id);
-                following.remove(game);
+                kept.following.remove(game);
             }
         }
     }
@@ -513,7 +486,7 @@ public class LiveService {
         Map<String, Object> g = games.get(game).orElseThrow();
         String date = LocalDate.ofInstant(GoalData.instant(g.get("kickoffAt")), UK).toString();
         String known = games.sourceId(game, GameRepository.GOAL).orElse(null);
-        if (known != null && !fixtures.containsKey(known) && "FINISHED".equals(g.get("status")) && g.get("homeGoals") != null) {
+        if (known != null && !kept.fixtures.containsKey(known) && "FINISHED".equals(g.get("status")) && g.get("homeGoals") != null) {
             put(savedFixture(known, game, g, tournament, date));   // no look-up: the game as Refresh Matches saved it
         }
         String id = fixtureOf(game);
@@ -524,12 +497,12 @@ public class LiveService {
         if (id == null) {
             throw new IllegalArgumentException("Couldn't find this game on " + date + " in GOAL API.");
         }
-        loadStats(id, fixtures.get(id));
-        tracked.add(id);
+        loadStats(id, kept.fixtures.get(id));
+        kept.tracked.add(id);
         withCommentary = withCommentary && (settings == null || settings.liveCommentary());   // Live Commentary off: not read
         if (events || withCommentary) {
             if (refreshOfficial(id, events ? new LinkedHashSet<>(PARTS) : new LinkedHashSet<>(), withCommentary)) {
-                lastOfficial.put(id, Instant.now());
+                kept.lastOfficial.put(id, Instant.now());
             }
         }
         save();
@@ -569,7 +542,7 @@ public class LiveService {
         Map<String, Object> s = GoalData.computeStats(body);
         s.put("minute", f.get("minute"));
         s.put("final", GoalData.isFinished(f));
-        stats.put(id, s);
+        kept.stats.put(id, s);
         Map<String, Object> match = Json.map(Json.map(body.get("data")).get("match"));
         List<Map<String, Object>> firstHalf = Json.maps(match.get("firstHalf"));
         boolean pastHalfTime = GoalData.isFinished(f)
@@ -637,17 +610,17 @@ public class LiveService {
                 }
             }
             String id = fixtureOf(game.get());
-            if (id == null || !GoalData.isFinished(fixtures.get(id))) {
+            if (id == null || !GoalData.isFinished(kept.fixtures.get(id))) {
                 missing.add(name);
                 continue;
             }
-            if (snapshots.getOrDefault(id, Map.of()).containsKey("FT")) {
+            if (kept.snapshots.getOrDefault(id, Map.of()).containsKey("FT")) {
                 skipped++;
                 continue;
             }
             try {
                 calls++;
-                loadStats(id, fixtures.get(id));
+                loadStats(id, kept.fixtures.get(id));
                 loaded++;
             } catch (RuntimeException e) {
                 log.warn("GOAL API stats for {} failed: {}", name, e.getMessage());
@@ -671,12 +644,12 @@ public class LiveService {
         snap.put("xg", st.get("xg"));
         snap.put("rows", st.get("rows"));
         snap.put("savedAt", Instant.now().toString());
-        snapshots.computeIfAbsent(id, k -> new LinkedHashMap<>()).put(period, snap);
+        kept.snapshots.computeIfAbsent(id, k -> new LinkedHashMap<>()).put(period, snap);
     }
 
     /** A game's snapshots in timeline order. */
     private List<Map<String, Object>> snapshotList(String id) {
-        Map<String, Map<String, Object>> byPeriod = snapshots.getOrDefault(id, Map.of());
+        Map<String, Map<String, Object>> byPeriod = kept.snapshots.getOrDefault(id, Map.of());
         List<Map<String, Object>> out = new ArrayList<>();
         for (String p : PERIODS) {
             if (byPeriod.containsKey(p)) {
@@ -695,10 +668,10 @@ public class LiveService {
 
     private void refresh() {
         Instant now = Instant.now();
-        if (!following.isEmpty()) {
-            int before = following.size();
+        if (!kept.following.isEmpty()) {
+            int before = kept.following.size();
             resolveFollowing(now);
-            if (following.size() != before) {
+            if (kept.following.size() != before) {
                 save();
             }
         }
@@ -717,16 +690,16 @@ public class LiveService {
         long left = api.remaining();
         int needed = (int) on.stream().map(f -> f.get("leagueId")).distinct().count() + on.size();
         if (left >= 0 && left - needed < reserve) {
-            warning = "Paused: only " + left + " GOAL API calls left today (keeping " + reserve + " spare).";
+            kept.warning = "Paused: only " + left + " GOAL API calls left today (keeping " + reserve + " spare).";
             lastRefresh = now;
             save();
             return;
         }
-        warning = null;
+        kept.warning = null;
         // 1) Scores, minutes and status: one call per competition and day.
         Map<String, Map<String, Object>> before = new LinkedHashMap<>();   // each game as it was, for the timeline
         for (Map<String, Object> f : on) {
-            before.put(String.valueOf(f.get("id")), fixtures.get(String.valueOf(f.get("id"))));
+            before.put(String.valueOf(f.get("id")), kept.fixtures.get(String.valueOf(f.get("id"))));
         }
         Set<String> done = new LinkedHashSet<>();
         for (Map<String, Object> f : on) {
@@ -736,7 +709,7 @@ public class LiveService {
                     String tournament = String.valueOf(f.get("tournament"));
                     loadDay(tournament, league, date);
                 } catch (RuntimeException e) {
-                    warning = "Last refresh had errors: " + e.getMessage();
+                    kept.warning = "Last refresh had errors: " + e.getMessage();
                     log.warn("GOAL API scores failed: {}", e.getMessage());
                 }
             }
@@ -744,13 +717,13 @@ public class LiveService {
         // 2) Match stats for each ticked game that is live, plus once more when it has just finished.
         for (Map<String, Object> f0 : on) {
             String id = String.valueOf(f0.get("id"));
-            Map<String, Object> f = fixtures.getOrDefault(id, f0);
+            Map<String, Object> f = kept.fixtures.getOrDefault(id, f0);
             boolean live = Json.yes(f.get("live")) && !GoalData.isOff(f);   // suspended: only the scores call, to see it restart
-            boolean finishedNeedsFinal = GoalData.isFinished(f) && !(stats.get(id) != null && Json.yes(stats.get(id).get("final")));
+            boolean finishedNeedsFinal = GoalData.isFinished(f) && !(kept.stats.get(id) != null && Json.yes(kept.stats.get(id).get("final")));
             if (!live && !finishedNeedsFinal) {
                 continue;
             }
-            Map<String, Object> had = stats.get(id);
+            Map<String, Object> had = kept.stats.get(id);
             if (quietHalfTime(id, f, had == null ? null : Store.instant(Json.text(had.get("updatedAt"))), now)) {
                 continue;   // half time: the HT window's stats are in; the scores call above sees the restart
             }
@@ -761,7 +734,7 @@ public class LiveService {
                 s.put("final", GoalData.isFinished(f));
                 // GOAL API sometimes answers a live game with no stats at all for a refresh or two: keep the last
                 // good ones (so the page doesn't go blank, and the next shots on target are counted from them)
-                Map<String, Object> prev = stats.get(id);
+                Map<String, Object> prev = kept.stats.get(id);
                 if (GoalData.rowCount(s) == 0 && GoalData.rowCount(prev) > 0) {
                     s.put("rows", prev.get("rows"));
                     s.put("xg", prev.get("xg"));
@@ -770,11 +743,11 @@ public class LiveService {
                 }
                 @SuppressWarnings("unchecked")
                 Map<String, List<Map<String, Object>>> all = (Map<String, List<Map<String, Object>>>) s.remove("allPlayers");
-                addEvents(id, before.get(id), f, stats.get(id), s, all);
-                stats.put(id, s);
+                addEvents(id, before.get(id), f, kept.stats.get(id), s, all);
+                kept.stats.put(id, s);
                 saveTimelinePoints(id, f, body, s);
             } catch (RuntimeException e) {
-                warning = "Last refresh had errors: " + e.getMessage();
+                kept.warning = "Last refresh had errors: " + e.getMessage();
                 log.warn("GOAL API stats for {} failed: {}", id, e.getMessage());
             }
         }
@@ -783,9 +756,9 @@ public class LiveService {
         // from then on both come together (same interval: no extra calls once they're in step)
         for (Map<String, Object> f0 : on) {
             String id = String.valueOf(f0.get("id"));
-            Map<String, Object> f = fixtures.getOrDefault(id, f0);
-            if (!now.equals(lastCommentary.get(id)) && !GoalData.isHalfTime(f)) {
-                lastCommentary.remove(id);
+            Map<String, Object> f = kept.fixtures.getOrDefault(id, f0);
+            if (!now.equals(kept.lastCommentary.get(id)) && !GoalData.isHalfTime(f)) {
+                kept.lastCommentary.remove(id);
             }
         }
         commentaryDue(on, now);
@@ -798,7 +771,7 @@ public class LiveService {
      * HT from the first-half stats once it's past half-time, FT from the full-time stats when it's finished.
      */
     void saveTimelinePoints(String id, Map<String, Object> f, Map<String, Object> body, Map<String, Object> s) {
-        Map<String, Map<String, Object>> have = snapshots.getOrDefault(id, Map.of());
+        Map<String, Map<String, Object>> have = kept.snapshots.getOrDefault(id, Map.of());
         Map<String, Object> match = Json.map(Json.map(body.get("data")).get("match"));
         boolean finished = GoalData.isFinished(f);
         boolean pastHalfTime = finished || String.valueOf(f.get("period")).toUpperCase().matches(".*(HALF_TIME|SECOND|2ND).*");
@@ -823,7 +796,7 @@ public class LiveService {
             saveResult(id, f);
         }
         String point = MatchTimeline.pointFor(f);
-        if (point != null && !snapshots.getOrDefault(id, Map.of()).containsKey(point) && followedBy(id, point)) {
+        if (point != null && !kept.snapshots.getOrDefault(id, Map.of()).containsKey(point) && followedBy(id, point)) {
             putSnapshot(id, point, f.get("homeScore"), f.get("awayScore"), s);
             announce(id, point, f);
         }
@@ -859,8 +832,8 @@ public class LiveService {
     /** Ticked games that are about to start or being played (and not finished with final stats). */
     private List<Map<String, Object>> active(Instant now) {
         List<Map<String, Object>> out = new ArrayList<>();
-        for (String id : tracked) {
-            Map<String, Object> f = fixtures.get(id);
+        for (String id : kept.tracked) {
+            Map<String, Object> f = kept.fixtures.get(id);
             if (f == null) {
                 continue;
             }
@@ -874,7 +847,7 @@ public class LiveService {
             if (GoalData.isStuck(f, now)) {
                 continue;   // GOAL API never marked it finished: still "90+" over 2¼ hours after kick-off
             }
-            Map<String, Object> s = stats.get(id);
+            Map<String, Object> s = kept.stats.get(id);
             if (GoalData.isFinished(f) && s != null && Json.yes(s.get("final"))) {
                 continue;
             }
@@ -893,19 +866,19 @@ public class LiveService {
      */
     void addEvents(String id, Map<String, Object> before, Map<String, Object> f, Map<String, Object> prevStats,
                    Map<String, Object> s, Map<String, List<Map<String, Object>>> players) {
-        List<Map<String, Object>> list = timeline.computeIfAbsent(id, k -> new ArrayList<>());
-        Map<String, List<Map<String, Object>>> prevPlayers = lastPlayers.get(id);
+        List<Map<String, Object>> list = kept.timeline.computeIfAbsent(id, k -> new ArrayList<>());
+        Map<String, List<Map<String, Object>>> prevPlayers = kept.lastPlayers.get(id);
         if (prevPlayers == null && prevStats != null) {   // after a restart: the saved top shooters
             prevPlayers = new LinkedHashMap<>();
             prevPlayers.put("home", Json.maps(prevStats.get("homePlayers")));
             prevPlayers.put("away", Json.maps(prevStats.get("awayPlayers")));
         }
         if (players != null) {
-            lastPlayers.put(id, players);
+            kept.lastPlayers.put(id, players);
         }
         List<Map<String, Object>> found = MatchTimeline.events(before, f, prevStats, s, prevPlayers, players, list);
         found.forEach(e -> e.put("source", "seen"));
-        String[] gk = keepers.get(id);   // a save: that side's keeper (from the line-ups)
+        String[] gk = kept.keepers.get(id);   // a save: that side's keeper (from the line-ups)
         if (gk != null) {
             found.stream().filter(e -> "save".equals(e.get("kind")) && e.get("player") == null)
                     .forEach(e -> e.put("player", "home".equals(e.get("side")) ? gk[0] : gk[1]));
@@ -922,7 +895,7 @@ public class LiveService {
         }
         if (!parts.isEmpty()) {
             refreshOfficial(id, parts, false);
-            lastOfficial.put(id, Instant.now());
+            kept.lastOfficial.put(id, Instant.now());
         }
     }
 
@@ -935,10 +908,6 @@ public class LiveService {
      * that, so GOAL API has a few minutes to name a goal, card or sub. (Full time reads all three again anyway.)
      */
     static final Duration[] RETRY_AFTER = {Duration.ZERO, Duration.ZERO, Duration.ofMinutes(5)};
-    /** Reads made per game, feed and count it was behind ("g1|goals|3" -> 2), so a missing name is retried twice. */
-    private final Map<String, Integer> tries = new HashMap<>();
-    /** When each of those was last read. */
-    private final Map<String, Instant> triedAt = new HashMap<>();
     /** The time now (tests move it on). */
     Supplier<Instant> clock = Instant::now;
 
@@ -949,7 +918,7 @@ public class LiveService {
      * same count.
      */
     Set<String> behind(String id, Map<String, Object> f, Map<String, Object> s) {
-        List<Map<String, Object>> list = timeline.getOrDefault(id, List.of());
+        List<Map<String, Object>> list = kept.timeline.getOrDefault(id, List.of());
         Predicate<Map<String, Object>> named = e -> "api".equals(e.get("source")) && e.get("player") != null;
         int goals = GoalData.num(Json.text(f.get("homeScore"))) + GoalData.num(Json.text(f.get("awayScore")));
         int cards = statTotal(s, "Yellow cards") + statTotal(s, "Red cards");
@@ -969,11 +938,11 @@ public class LiveService {
         want.forEach((part, v) -> {
             if (v[0] > v[1]) {
                 String k = id + "|" + part + "|" + v[0];
-                int n = tries.getOrDefault(k, 0);
-                Instant now = clock.get(), last = triedAt.get(k);
+                int n = kept.tries.getOrDefault(k, 0);
+                Instant now = clock.get(), last = kept.triedAt.get(k);
                 if (n < TRIES && (last == null || !now.isBefore(last.plus(RETRY_AFTER[n])))) {
-                    tries.put(k, n + 1);
-                    triedAt.put(k, now);
+                    kept.tries.put(k, n + 1);
+                    kept.triedAt.put(k, now);
                     out.add(part);
                 }
             }
@@ -988,7 +957,7 @@ public class LiveService {
     private int unmatched(String id, List<String> kinds, List<Map<String, Object>> list,
                           Predicate<Map<String, Object>> named) {
         int n = 0;
-        for (Map<String, Object> l : commentary.getOrDefault(id, List.of())) {
+        for (Map<String, Object> l : kept.commentary.getOrDefault(id, List.of())) {
             if (!kinds.contains(l.get("kind")) || l.get("side") == null || !(l.get("sec") instanceof Number num)) {
                 continue;
             }
@@ -1007,7 +976,7 @@ public class LiveService {
 
     /** Tests: the commentary as if just read (lines in MatchTimeline.commentaryLines' shape). */
     void useCommentary(String id, List<Map<String, Object>> lines) {
-        commentary.put(id, lines);
+        kept.commentary.put(id, lines);
     }
 
     private static int statTotal(Map<String, Object> s, String label) {
@@ -1066,12 +1035,12 @@ public class LiveService {
 
     /** Whether a GOAL API fixture is finished, as listed. */
     private synchronized boolean finishedFixture(String id) {
-        Map<String, Object> f = fixtures.get(id);
+        Map<String, Object> f = kept.fixtures.get(id);
         return f != null && GoalData.isFinished(f);
     }
 
     private boolean hasOfficial(String id) {
-        return timeline.getOrDefault(id, List.of()).stream().anyMatch(e -> "api".equals(e.get("source")));
+        return kept.timeline.getOrDefault(id, List.of()).stream().anyMatch(e -> "api".equals(e.get("source")));
     }
 
     /**
@@ -1103,15 +1072,15 @@ public class LiveService {
                 official.addAll(MatchTimeline.officialSubs(api.getJson("/fixtures/" + id + "/substitutions", Map.of())));
                 kinds.add("sub");
             }
-            Map<String, Object> fx = fixtures.get(id);
+            Map<String, Object> fx = kept.fixtures.get(id);
             boolean over = fx != null && GoalData.isFinished(fx);
             // the line-ups, once, while it's played: each side's goalkeeper, to name him on the saves the refreshes spot
             // (a finished game loaded by Post-Match has none of those, so no call). Already saved (fetched on the match
             // page): no call; else the whole line-ups from this call are saved too (the Players card's: no extra call)
-            if (!over && !keepers.containsKey(id) && keepersTried.add(id)) {
+            if (!over && !kept.keepers.containsKey(id) && kept.keepersTried.add(id)) {
                 String[] gk = keepersFor(id);
                 if (gk[0] != null || gk[1] != null) {
-                    keepers.put(id, gk);
+                    kept.keepers.put(id, gk);
                 }
             }
             if (withCommentary) {
@@ -1123,7 +1092,7 @@ public class LiveService {
             log.warn("GOAL API events for {} failed: {}", id, e.getMessage());
             return false;
         }
-        List<Map<String, Object>> list = timeline.computeIfAbsent(id, k -> new ArrayList<>());
+        List<Map<String, Object>> list = kept.timeline.computeIfAbsent(id, k -> new ArrayList<>());
         boolean haveOfficial = !official.isEmpty();
         // what was read replaces what we had of it; the commentary's moments stay until the commentary is read again
         list.removeIf(e -> "api".equals(e.get("source")) && ("commentary".equals(e.get("info")) ? withCommentary : kinds.contains(e.get("kind"))));
@@ -1156,11 +1125,11 @@ public class LiveService {
     void commentaryDue(List<Map<String, Object>> on, Instant now) {
         for (Map<String, Object> f0 : on) {
             String id = String.valueOf(f0.get("id"));
-            Map<String, Object> f = fixtures.getOrDefault(id, f0);
+            Map<String, Object> f = kept.fixtures.getOrDefault(id, f0);
             if (!Json.yes(f.get("live"))) {
                 continue;
             }
-            Instant last = lastCommentary.get(id);
+            Instant last = kept.lastCommentary.get(id);
             Duration every = commentaryEvery();
             if (every == null) {
                 return;   // Live Commentary: Off
@@ -1175,12 +1144,12 @@ public class LiveService {
             if (left >= 0 && left - 1 < reserve) {
                 return;   // the stats refresh says so in its warning
             }
-            lastCommentary.put(id, now);
+            kept.lastCommentary.put(id, now);
             try {
                 Map<String, Object> body = api.getJson("/fixtures/" + id + "/commentary", Map.of());
                 keepCommentary(id, body);
                 List<Map<String, Object>> moments = commentaryMoments(id, body);
-                List<Map<String, Object>> list = timeline.computeIfAbsent(id, k -> new ArrayList<>());
+                List<Map<String, Object>> list = kept.timeline.computeIfAbsent(id, k -> new ArrayList<>());
                 list.removeIf(e -> "commentary".equals(e.get("info")));
                 list.addAll(moments);
                 list.sort(Comparator.comparingInt(e -> GoalData.num(Json.text(e.get("order")))));
@@ -1196,20 +1165,18 @@ public class LiveService {
      */
     boolean quietHalfTime(String id, Map<String, Object> f, Instant last, Instant now) {
         if (!GoalData.isHalfTime(f)) {
-            halfTimeFrom.remove(id);
+            kept.halfTimeFrom.remove(id);
             return false;
         }
-        Instant from = halfTimeFrom.computeIfAbsent(id, k -> now);
+        Instant from = kept.halfTimeFrom.computeIfAbsent(id, k -> now);
         return last != null && !last.isBefore(from);
     }
 
     private List<Map<String, Object>> commentaryMoments(String id, Map<String, Object> body) {
-        Map<String, Object> fx = fixtures.get(id);
+        Map<String, Object> fx = kept.fixtures.get(id);
         return MatchTimeline.commentary(body, fx == null ? null : Json.text(fx.get("home")), fx == null ? null : Json.text(fx.get("away")));
     }
 
-    /** Each game's commentary lines seen so far and their half (see MatchTimeline.commentaryLines). */
-    private final Map<String, Map<String, Integer>> commentaryHalves = new HashMap<>();
 
     /** 1 while the first half is being played or it's half time, else 2 (for the lines read now). */
     static int phase(Map<String, Object> f) {
@@ -1228,21 +1195,21 @@ public class LiveService {
     }
 
     private void keepCommentary(String id, Map<String, Object> body) {
-        Map<String, Object> fx = fixtures.get(id);
+        Map<String, Object> fx = kept.fixtures.get(id);
         List<Map<String, Object>> lines = MatchTimeline.commentaryLines(body,
                 fx == null ? null : Json.text(fx.get("home")), fx == null ? null : Json.text(fx.get("away")),
-                phase(fx), commentaryHalves.computeIfAbsent(id, k -> new HashMap<>()));
-        if (!lines.isEmpty() || !commentary.containsKey(id)) {   // an empty answer mid-game: keep what we had
-            commentary.put(id, lines);
-            commentaryAt.put(id, Instant.now());
+                phase(fx), kept.commentaryHalves.computeIfAbsent(id, k -> new HashMap<>()));
+        if (!lines.isEmpty() || !kept.commentary.containsKey(id)) {   // an empty answer mid-game: keep what we had
+            kept.commentary.put(id, lines);
+            kept.commentaryAt.put(id, Instant.now());
         }
     }
 
     /** The Commentary card: {lines (oldest first), updatedAt, everySeconds}. No API call. */
     public synchronized Map<String, Object> commentary(String id) {
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("lines", commentary.getOrDefault(id, List.of()));
-        Instant at = commentaryAt.get(id);
+        out.put("lines", kept.commentary.getOrDefault(id, List.of()));
+        Instant at = kept.commentaryAt.get(id);
         out.put("updatedAt", at == null ? null : at.toString());
         Duration every = commentaryEvery();
         out.put("everySeconds", every == null ? 0 : every.toSeconds());
@@ -1250,130 +1217,22 @@ public class LiveService {
         return out;
     }
 
-    /** Forget games that kicked off more than a day ago (14 days for games with snapshots). */
-    private void prune() {
-        Instant now = Instant.now();
-        fixtures.values().removeIf(f -> {
-            Instant ko = GoalData.instant(f.get("kickoff"));
-            Duration keep = snapshots.containsKey(String.valueOf(f.get("id"))) ? KEEP_SNAPSHOTS : Duration.ofDays(1);
-            return ko != null && ko.isBefore(now.minus(keep));
-        });
-        tracked.retainAll(fixtures.keySet());
-        stats.keySet().retainAll(fixtures.keySet());
-        snapshots.keySet().retainAll(fixtures.keySet());
-        timeline.keySet().retainAll(fixtures.keySet());
-        lastPlayers.keySet().retainAll(fixtures.keySet());
-        commentary.keySet().retainAll(fixtures.keySet());   // kept as long as the game's other live data
-        commentaryAt.keySet().retainAll(fixtures.keySet());
-    }
 
     // ---------------------------------------------------------------- saved copy
 
-    /**
-     * Writes the games, ticks, latest stats, saved points, timelines and calls left to the live tables (small:
-     * rewritten each time), by game (games.id). A GOAL API game not linked to a game isn't saved.
-     */
     /** Clear Data (Settings): forget every game and its live data held here, then save that (nothing). */
+    /** Writes what's held to the live tables (LiveState.save), with the last refresh's time. */
+    private void save() {
+        kept.save(lastRefresh);
+    }
+
     @EventListener
     public synchronized void onCleared(Store.DataCleared e) {
-        fixtures.clear();
-        tracked.clear();
-        stats.clear();
-        snapshots.clear();
-        timeline.clear();
-        lastOfficial.clear();
-        followedFrom.clear();
-        keepers.clear();
-        keepersTried.clear();
-        lastCommentary.clear();
-        halfTimeFrom.clear();
-        commentary.clear();
-        commentaryAt.clear();
-        commentaryHalves.clear();
-        lastPlayers.clear();
-        following.clear();
-        lookedUp.clear();
-        tries.clear();
+        kept.clear();
         lastRefresh = null;
-        lastList = null;
-        warning = null;
         save();
     }
 
-    private void save() {
-        try {
-            store.transaction(() -> {
-                saved.clear();
-                Map<String, Long> ids = new LinkedHashMap<>();
-                for (String id : fixtures.keySet()) {
-                    games.game(GameRepository.GOAL, id).ifPresent(g -> ids.put(id, g));
-                }
-                List<String> ticks = new ArrayList<>(tracked);
-                for (Map<String, Object> f : fixtures.values()) {
-                    String id = String.valueOf(f.get("id"));
-                    if (!ids.containsKey(id)) {
-                        continue;
-                    }
-                    int tick = ticks.indexOf(id);
-                    saved.saveState(ids.get(id), f, tick < 0 ? null : tick + 1);
-                }
-                stats.forEach((id, st) -> {
-                    Long game = ids.get(id);
-                    if (game == null) {
-                        return;
-                    }
-                    saved.savePoint(game, "LIVE", GoalData.text(st, "minute"), null, null, st.get("xg"), Json.yes(st.get("final")),
-                            GoalData.text(st, "updatedAt"), st.get("rows"));
-                    for (String side : new String[] {"home", "away"}) {
-                        int n = 0;
-                        for (Map<String, Object> pl : Json.maps(st.get(side + "Players"))) {
-                            saved.saveShooter(game, side, n++, pl);
-                        }
-                    }
-                });
-                snapshots.forEach((id, byPeriod) -> byPeriod.forEach((period, snap) -> {
-                    Long game = ids.get(id);
-                    if (game != null) {
-                        saved.savePoint(game, period, null, whole(snap.get("homeScore")), whole(snap.get("awayScore")), snap.get("xg"),
-                                null, GoalData.text(snap, "savedAt"), snap.get("rows"));
-                    }
-                }));
-                timeline.forEach((id, list) -> {
-                    Long game = ids.get(id);
-                    if (game == null) {
-                        return;
-                    }
-                    int seq = 0;
-                    for (Map<String, Object> e : list) {
-                        saved.saveEvent(game, seq++, e);
-                    }
-                });
-                // the commentary: its lines, and when it was last read
-                commentary.forEach((id, lines) -> {
-                    Long game = ids.get(id);
-                    if (game == null) {
-                        return;
-                    }
-                    int seq = 0;
-                    for (Map<String, Object> l : lines) {
-                        saved.saveCommentaryLine(game, seq++, l);
-                    }
-                    Instant read = commentaryAt.get(id);
-                    if (read != null) {
-                        saved.saveCommentaryRead(game, read);
-                    }
-                });
-                saved.replaceFollowing(following);
-                remember("live", lastRefresh);
-                remember("live-list", lastList);
-                if (!api.usage().isEmpty()) {
-                    store.saveUsage("goal-api", api.usage());
-                }
-            });
-        } catch (RuntimeException e) {
-            log.warn("Couldn't save Live Stats: {}", e.getMessage());
-        }
-    }
 
     public static Double statNumber(String v) {
         try {
@@ -1393,80 +1252,6 @@ public class LiveService {
         return unit == null ? n : n + unit;
     }
 
-    private void remember(String name, Instant when) {
-        if (when == null) {
-            saved.forgetRefresh(name);
-        } else {
-            store.markRefreshed(name, when);
-        }
-    }
 
-    /** Reads the live tables back (after a restart). */
-    private void load() {
-        Map<Long, String> fixtureOf = new LinkedHashMap<>();   // games.id -> GOAL API's id
-        for (Map<String, Object> f : saved.states()) {
-            fixtureOf.put((Long) f.remove("gameId"), String.valueOf(f.get("id")));
-            fixtures.put(String.valueOf(f.get("id")), f);
-        }
-        fixtures.values().stream().filter(f -> f.get("ticked") != null)
-                .sorted(Comparator.comparingLong(f -> (Long) f.get("ticked")))
-                .forEach(f -> tracked.add(String.valueOf(f.get("id"))));
-        fixtures.values().forEach(f -> f.remove("ticked"));
-        for (Map<String, Object> p : saved.points()) {
-            long game = (Long) p.get("game");
-            String id = fixtureOf.get(game), point = String.valueOf(p.get("point"));
-            if (id == null) {
-                continue;
-            }
-            List<Map<String, Object>> rows = saved.pointStats(game, point);
-            if ("LIVE".equals(point)) {
-                Map<String, Object> st = new LinkedHashMap<>();
-                if (p.get("xg") != null) {
-                    st.put("xg", p.get("xg"));
-                }
-                st.put("minute", p.get("minute"));
-                st.put("final", p.get("final"));
-                st.put("updatedAt", p.get("savedAt"));
-                st.put("rows", rows);
-                for (String side : new String[] {"home", "away"}) {
-                    st.put(side + "Players", saved.shooters(game, side));
-                }
-                stats.put(id, st);
-            } else {
-                Map<String, Object> snap = new LinkedHashMap<>();
-                snap.put("period", point);
-                snap.put("homeScore", p.get("homeScore"));
-                snap.put("awayScore", p.get("awayScore"));
-                snap.put("xg", p.get("xg"));
-                snap.put("rows", rows);
-                snap.put("savedAt", p.get("savedAt"));
-                snapshots.computeIfAbsent(id, k -> new LinkedHashMap<>()).put(point, snap);
-            }
-        }
-        for (Map<String, Object> e : saved.events()) {
-            String id = fixtureOf.get((Long) e.remove("game"));
-            if (id != null) {
-                timeline.computeIfAbsent(id, k -> new ArrayList<>()).add(e);
-            }
-        }
-        for (Map<String, Object> l : saved.commentary()) {
-            String id = fixtureOf.get((Long) l.remove("game"));
-            if (id != null) {
-                commentary.computeIfAbsent(id, k -> new ArrayList<>()).add(l);
-            }
-        }
-        commentary.values().forEach(MatchTimeline::stoppageMarks);   // (lines saved before: Full time as "FT")
-        saved.commentaryReads().forEach((game, at) -> {
-            String id = fixtureOf.get(game);
-            if (id != null) {
-                commentaryAt.put(id, at);
-            }
-        });
-        following.addAll(saved.following());
-        lastRefresh = store.refreshedAt("live").orElse(null);
-        lastList = store.refreshedAt("live-list").orElse(null);
-        store.usage("goal-api").ifPresent(api::restoreUsage);
-        prune();
-    }
 
 }

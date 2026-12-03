@@ -1,11 +1,11 @@
 ## 1. Safety net
 
-- [ ] 1.1 Run `.\run test` on the current code: green (after model v3's fixes)
+- [x] 1.1 Run `.\run test` on the current code: green (after model v3's fixes; 3 Dec)
 - [ ] 1.2 Add `ClassSizeTest` (no main class over 600 lines), with `LiveService`, `OddsCacheService`, `FootballRepository` and `GoalStats` listed as known exceptions
 
 ## 2. Move one job at a time (each step: move, `.\run test` green, commit)
 
-- [ ] 2.1 `LiveState`: the in-memory maps, `save()`, `load()`, `prune()`, `onCleared`
+- [ ] 2.1 `LiveState`: the in-memory maps, `save()`, `load()`, `prune()`, `onCleared` (in `service/`, package-private, beside `LiveService`: the parts use its package-private members, and `LiveServiceTest` stays unchanged; `lastRefresh` and `clock` stay on `LiveService`, which the test sets)
 - [ ] 2.2 `LiveCommentary`: `commentary`, `keepCommentary`, `commentaryMoments`, `phase`
 - [ ] 2.3 `LiveLineups`: `lineups`, `fetchLineups`, `highlights`, `keepersFor`
 - [ ] 2.4 `LiveFixtures`: `loadFixtures`, `loadDay`, `link`, `team`, `savedFixture`
