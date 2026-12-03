@@ -417,7 +417,7 @@ test('Trace: the app traces its external APIs (GOAL API, The Odds API, BBC) and 
   const java = p => fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'java', 'io', 'github', 'freid001', 'sportsbettingassistant', p), 'utf8');
   assert.match(java('vendor/goalapi/GoalApiClient.java'), /requestInterceptor\(io\.github\.freid001\.localapp\.debug\.ApiCalls\.recording\("GOAL API"\)\)/);
   assert.match(java('vendor/theoddsapi/OddsApiClient.java'), /requestInterceptor\(io\.github\.freid001\.localapp\.debug\.ApiCalls\.recording\("The Odds API"\)\)/);
-  assert.match(java('vendor/bbc/BbcCoverage.java'), /ApiCalls\.record\("BBC", req\.uri\(\), res\.statusCode\(\)/);
+  assert.match(java('vendor/bbc/BbcScraper.java'), /ApiCalls\.record\("BBC", req\.uri\(\), res\.statusCode\(\)/);
   assert.match(java('service/LiveService.java'), /ApiCalls\.job\("Live refresh", this::refresh\)/);
   assert.match(java('service/StatsRefreshService.java'), /ApiCalls\.job\("Refresh Matches", \(\) -> run\(s, parts\)\)/);
 });

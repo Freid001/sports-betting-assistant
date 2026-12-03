@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import io.github.freid001.localapp.json.Json;
 import io.github.freid001.sportsbettingassistant.service.LiveService;
-import io.github.freid001.sportsbettingassistant.vendor.bbc.BbcCoverage;
+import io.github.freid001.sportsbettingassistant.vendor.bbc.BbcScraper;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
 
 /**
@@ -159,16 +159,16 @@ public class LiveStatsController {
         return Json.ok(live.highlights(id, true));
     }
 
-    private BbcCoverage bbc;
+    private BbcScraper bbc;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    public void setBbc(BbcCoverage bbc) {
+    public void setBbc(BbcScraper bbc) {
         this.bbc = bbc;
     }
 
     /**
      * Whether BBC has the game on the radio or TV: {url, station, kind} or {}. No API calls; reads bbc.co.uk only
-     * while the game is live (a few times at most), see BbcCoverage.
+     * while the game is live (a few times at most), see BbcScraper.
      */
     @Operation(summary = "Is the game on the BBC?", description = "Radio or TV: {url, station, kind}, or {}. Reads bbc.co.uk only while the game is live.", parameters = {@Parameter(name = "id", description = "Our game id", example = "60")})
     @GetMapping("/match/{id}/bbc")

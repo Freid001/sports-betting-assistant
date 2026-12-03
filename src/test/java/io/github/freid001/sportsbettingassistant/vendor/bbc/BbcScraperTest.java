@@ -12,7 +12,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /** BBC radio / TV coverage for the match page's Listen / Watch button. */
-class BbcCoverageTest {
+class BbcScraperTest {
 
     /** BBC's fixtures page, as it sends it (the parts that matter). */
     private static final String FIXTURES = "<ul>"
@@ -27,22 +27,22 @@ class BbcCoverageTest {
 
     @Test
     void theGamesLivePageIsFoundByBothTeamsNames() {
-        assertThat(BbcCoverage.liveLink(FIXTURES, "Arsenal Fc", "Manchester City")).isEqualTo("/sport/football/live/cjr4gwnw4674t");
-        assertThat(BbcCoverage.liveLink(FIXTURES, "Arsenal", "Manchester United")).as("not City").isEqualTo("/sport/football/live/c111manutd");
-        assertThat(BbcCoverage.liveLink(FIXTURES, "Wolverhampton Wanderers", "Brighton & Hove Albion")).as("BBC's names")
+        assertThat(BbcScraper.liveLink(FIXTURES, "Arsenal Fc", "Manchester City")).isEqualTo("/sport/football/live/cjr4gwnw4674t");
+        assertThat(BbcScraper.liveLink(FIXTURES, "Arsenal", "Manchester United")).as("not City").isEqualTo("/sport/football/live/c111manutd");
+        assertThat(BbcScraper.liveLink(FIXTURES, "Wolverhampton Wanderers", "Brighton & Hove Albion")).as("BBC's names")
                 .isEqualTo("/sport/football/live/cwolves1");
-        assertThat(BbcCoverage.liveLink(FIXTURES, "Chelsea", "Fulham")).isNull();
-        assertThat(BbcCoverage.liveLink(null, "Arsenal", "Fulham")).isNull();
+        assertThat(BbcScraper.liveLink(FIXTURES, "Chelsea", "Fulham")).isNull();
+        assertThat(BbcScraper.liveLink(null, "Arsenal", "Fulham")).isNull();
     }
 
     @Test
     void theStationIsReadFromTheMediaPlayerAndSaysRadioOrTv() {
-        assertThat(BbcCoverage.station(RADIO_PAGE)).isEqualTo("BBC Radio 5 Live");
-        assertThat(BbcCoverage.station("<p>Live text only</p>")).isNull();
-        assertThat(BbcCoverage.kind("BBC Radio 5 Live")).isEqualTo("radio");
-        assertThat(BbcCoverage.kind("BBC Radio 5 Sports Extra")).isEqualTo("radio");
-        assertThat(BbcCoverage.kind("BBC One")).isEqualTo("tv");
-        assertThat(BbcCoverage.kind("BBC iPlayer")).isEqualTo("tv");
+        assertThat(BbcScraper.station(RADIO_PAGE)).isEqualTo("BBC Radio 5 Live");
+        assertThat(BbcScraper.station("<p>Live text only</p>")).isNull();
+        assertThat(BbcScraper.kind("BBC Radio 5 Live")).isEqualTo("radio");
+        assertThat(BbcScraper.kind("BBC Radio 5 Sports Extra")).isEqualTo("radio");
+        assertThat(BbcScraper.kind("BBC One")).isEqualTo("tv");
+        assertThat(BbcScraper.kind("BBC iPlayer")).isEqualTo("tv");
     }
 
     @Test
@@ -51,7 +51,7 @@ class BbcCoverageTest {
         Map<String, String> pages = new HashMap<>();
         pages.put("https://www.bbc.co.uk/sport/football/scores-fixtures/2026-11-29", FIXTURES);
         pages.put("https://www.bbc.co.uk/sport/football/live/cjr4gwnw4674t", "<p>no player yet</p>");
-        BbcCoverage bbc = new BbcCoverage(url -> { asked.add(url); return pages.get(url); });
+        BbcScraper bbc = new BbcScraper(url -> { asked.add(url); return pages.get(url); });
         Instant[] now = {Instant.parse("2026-11-29T16:35:00Z")};
         bbc.clock = () -> now[0];
 
@@ -79,7 +79,7 @@ class BbcCoverageTest {
     @Test
     void aGameBbcDoesntCoverIsGivenUpOnAfter4Checks() {
         List<String> asked = new ArrayList<>();
-        BbcCoverage bbc = new BbcCoverage(url -> { asked.add(url); return url.contains("scores-fixtures") ? FIXTURES : "<p>live text only</p>"; });
+        BbcScraper bbc = new BbcScraper(url -> { asked.add(url); return url.contains("scores-fixtures") ? FIXTURES : "<p>live text only</p>"; });
         Instant[] now = {Instant.parse("2026-11-29T16:35:00Z")};
         bbc.clock = () -> now[0];
         Map<String, Object> last = null;

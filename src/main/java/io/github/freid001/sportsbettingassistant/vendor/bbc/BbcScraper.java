@@ -25,6 +25,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
+ * A scraper, not an API: it reads BBC Sport's public web pages, so it can break whenever the BBC changes them (then
+ * nothing is found and no button shows). Read gently: only while a game is live, a few requests at most.
+ * <p>
  * Whether BBC has a game on the radio or TV, for a "Listen on BBC Radio 5 Live" / "Watch on BBC One" button on the match
  * page. Only while the game is live and being watched: BBC Sport's fixtures page for the day gives the game's own live
  * page (found by the two team names), and that page names the station of its media player ("BBC Radio 5 Live"). Checked
@@ -33,9 +36,9 @@ import org.springframework.stereotype.Component;
  * button shows; nothing else depends on it.
  */
 @Component
-public class BbcCoverage {
+public class BbcScraper {
 
-    private static final Logger log = LoggerFactory.getLogger(BbcCoverage.class);
+    private static final Logger log = LoggerFactory.getLogger(BbcScraper.class);
     private static final ZoneId UK = ZoneId.of("Europe/London");
     static final String SITE = "https://www.bbc.co.uk";
     static final Duration RECHECK = Duration.ofMinutes(5);
@@ -50,11 +53,11 @@ public class BbcCoverage {
     /** The time now (tests move it on). */
     Supplier<Instant> clock = Instant::now;
 
-    public BbcCoverage() {
-        this(BbcCoverage::get);
+    public BbcScraper() {
+        this(BbcScraper::get);
     }
 
-    BbcCoverage(Function<String, String> fetch) {
+    BbcScraper(Function<String, String> fetch) {
         this.fetch = fetch;
     }
 
