@@ -362,8 +362,8 @@ window.MatchStats = (function () {
       keyPlayers(kpHome, homeTeam, comps(hl), 'home');
       keyPlayers(kpAway, awayTeam, comps(al), 'away');
 
-      // Head to head: this game's previous meetings (the server linked the odds to the game: ev.game_id)
-      (ev.game_id != null ? getJson('/api/football/data/matches/' + ev.game_id + '/head2head')
+      // Head to head: this game's previous meetings (the server linked the odds to the game: ev.gameId)
+      (ev.gameId != null ? getJson('/api/football/data/matches/' + ev.gameId + '/head2head')
                           : Promise.reject(new Error('game not matched'))).then(function (h) {
         h2hBox.replaceChildren();
         var past = (h.matches || []).filter(function (m) { return m.status === 'FINISHED'; })

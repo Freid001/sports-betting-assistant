@@ -9,8 +9,6 @@ import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.json.BasicJsonParser;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -139,22 +137,31 @@ public class GoalApiClient {
                 });
     }
 
-    /** One GET to GOAL API as asked (a debug tool), answering its JSON and the calls-left headers. */
-    public ResponseEntity<String> test(String path, Map<String, String> all) {
+    /** A debug call's answer: GOAL API's status, its body as sent, and its calls-left headers. */
+    public record Tried(int status, String body, Map<String, String> rateLimit) {
+    }
+
+    /**
+     * One GET to GOAL API as asked (a debug tool): its status, JSON and calls-left headers. A bad path is an
+     * IllegalArgumentException (400); no key or no answer an IllegalStateException (503).
+     */
+    public Tried test(String path, Map<String, String> all) {
         all.remove("path");
+        Raw raw;
         try {
-            Raw raw = fetch(path, all);
-            HttpHeaders h = new HttpHeaders();
-            for (String n : RATE_HEADERS) {
-                String v = raw.rate.getFirst(n);
-                if (v != null) {
-                    h.set(n, v);
-                }
-            }
-            h.setContentType(MediaType.APPLICATION_JSON);
-            return ResponseEntity.status(raw.status).headers(h).body(raw.body);
+            raw = fetch(path, all);
+        } catch (IllegalArgumentException e) {
+            throw e;
         } catch (RuntimeException e) {
-            return Json.message(e instanceof IllegalArgumentException ? 400 : 503, e.getMessage());
+            throw new IllegalStateException(e.getMessage(), e);
         }
+        Map<String, String> rate = new LinkedHashMap<>();
+        for (String n : RATE_HEADERS) {
+            String v = raw.rate.getFirst(n);
+            if (v != null) {
+                rate.put(n, v);
+            }
+        }
+        return new Tried(raw.status, raw.body, rate);
     }
 }

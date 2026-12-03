@@ -15,6 +15,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 
+import io.github.clockworkcastle.quartermaster.api.Meta;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.config.FootballProperties;
 import io.github.freid001.sportsbettingassistant.config.OddsApiProperties;
@@ -141,6 +142,17 @@ public class OddsCacheService {
         }
         odds.saveBookmaker(key);
         return key;
+    }
+
+    /** Who the odds come from: the provider's name, for an answer's meta. */
+    public String source() {
+        return provider.name();
+    }
+
+    /** An answer's usage: the credits it spent, those left (as the provider last said; null: not known) and when they reset. */
+    public Meta.Usage usage(int spent) {
+        long left = credits.left();
+        return Meta.Usage.of(spent, left < 0 ? null : left, provider.resetsAt());
     }
 
     /** Odds credits left this month, as of the last call (-1 if unknown). */

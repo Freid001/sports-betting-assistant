@@ -73,19 +73,18 @@ class GoalApiClientTest {
         api.answer("/leagues", 200, "{\"data\":[]}", RATE);
         Map<String, String> params = new HashMap<>(Map.of("path", "/leagues", "page", "2"));
         var res = new GoalApiClient("k", api.url()).test("/leagues", params);
-        assertThat(res.getStatusCode().value()).isEqualTo(200);
-        assertThat(res.getBody()).isEqualTo("{\"data\":[]}");
-        assertThat(res.getHeaders().getFirst("X-RateLimit-Remaining")).isEqualTo("973");
+        assertThat(res.status()).isEqualTo(200);
+        assertThat(res.body()).isEqualTo("{\"data\":[]}");
+        assertThat(res.rateLimit()).containsEntry("X-RateLimit-Remaining", "973");
         assertThat(api.last().query()).isEqualTo("page=2");
     }
 
     @Test
     void testRouteRefusesBadPathsAndExplainsAMissingKey() {
-        var bad = new GoalApiClient("k", api.url()).test("x/../y", new HashMap<>());
-        assertThat(bad.getStatusCode().value()).isEqualTo(400);
-        var noKey = new GoalApiClient("", api.url()).test("/leagues", new HashMap<>());
-        assertThat(noKey.getStatusCode().value()).isEqualTo(503);
-        assertThat(noKey.getBody()).contains("Settings page");
+        assertThatThrownBy(() -> new GoalApiClient("k", api.url()).test("x/../y", new HashMap<>()))
+                .isInstanceOf(IllegalArgumentException.class);                               // 400
+        assertThatThrownBy(() -> new GoalApiClient("", api.url()).test("/leagues", new HashMap<>()))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("Settings page");   // 503
     }
 
     @Test

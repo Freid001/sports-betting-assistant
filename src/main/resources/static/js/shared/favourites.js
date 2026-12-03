@@ -15,8 +15,8 @@ window.Favourites = (function () {
    * team's id), else by name (a nation with no saved team).
    */
   function find(favs, name, id) { return favs && favs.length ? F.findTeam(favs, name, id) : null; }
-  /** Is a favourite team playing in this game (homeName / home_team_id, awayName / away_team_id)? */
-  function playing(favs, m) { return !!(find(favs, m.homeName, m.home_team_id) || find(favs, m.awayName, m.away_team_id)); }
+  /** Is a favourite team playing in this game (homeName / homeTeamId, awayName / awayTeamId)? */
+  function playing(favs, m) { return !!(find(favs, m.homeName, m.homeTeamId) || find(favs, m.awayName, m.awayTeamId)); }
 
   function crestOrFlag(t, size) {
     return F.logo(t.crest ? [t] : [], t.name, size);

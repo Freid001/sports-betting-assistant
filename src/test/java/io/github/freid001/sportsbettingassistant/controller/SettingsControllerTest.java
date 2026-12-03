@@ -48,7 +48,7 @@ class SettingsControllerTest {
     void competitionsSwitchedOffAreSavedAndCanAllBeSwitchedOnAgain() {
         controller.competitions("soccer_epl,soccer_fifa_world_cup");
         assertThat(settings.competitionsOff()).containsExactly("soccer_epl", "soccer_fifa_world_cup");
-        controller.competitions("");
+        assertThat(controller.competitions("").data().off()).isEmpty();
         assertThat(settings.competitionsOff()).isEmpty();
     }
 
@@ -63,8 +63,9 @@ class SettingsControllerTest {
         settings.app().change("live-commentary", "off");
         settings.app().change("live-odds", "off");
         settings.app().change("bet-windows", "HT,30");
-        controller.odds(false);
-        controller.refresh("{\"matchResult\":true,\"scope\":\"favs\",\"markets\":[\"btts\"]}");
+        assertThat(controller.odds(false).data().odds()).isFalse();
+        assertThat(controller.refresh(new SettingsController.NewRefreshOptions(true, "favs", List.of("btts"))).data().markets())
+                .containsExactly("btts");
         assertThat(settings.stakeBar()).isFalse();
         assertThat(settings.animations()).isFalse();
         assertThat(settings.sounds()).isTrue();
@@ -75,7 +76,7 @@ class SettingsControllerTest {
         Map<String, Object> out = new LinkedHashMap<>();
         new SettingsController.BettingValues(settings).addTo(out);
         assertThat(out).containsEntry("odds", false);
-        assertThat((Map<String, Object>) out.get("refresh")).containsEntry("scope", "favs").containsEntry("markets", List.of("btts"));
+        assertThat(out.get("refresh")).isEqualTo(new SettingsService.RefreshOptions(true, true, "favs", List.of("btts")));
         settings.app().addTo(out);
         assertThat((List<Map<String, Object>>) out.get("appSettings")).extracting(m -> m.get("key"))
                 .containsExactly("stake-bar", "match-animations", "match-sounds", "live-refresh", "bet-windows", "live-odds", "live-commentary");
@@ -91,7 +92,8 @@ class SettingsControllerTest {
         assertThat(settings.apiKey("goal-api")).isEqualTo("pasted-key-abcd");
         assertThat(settings.liveRefreshMinutes()).isEqualTo(2);
         assertThat(settings.betWindows()).containsExactly("HT", "60", "80");
-        assertThat(settings.refreshOptions()).containsEntry("scope", "off").containsEntry("markets", List.of());
+        assertThat(settings.refreshOptions().scope()).isEqualTo("off");
+        assertThat(settings.refreshOptions().markets()).isEmpty();
     }
 
     @Test

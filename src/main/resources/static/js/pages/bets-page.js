@@ -127,7 +127,7 @@
     var todo = matches.filter(function (m) { return results[m.id] === undefined && teamsByComp[m.compKey]; });
     return Promise.all(todo.map(function (m) {
       var teams = teamsByComp[m.compKey];
-      var ht = F.findTeam(teams, m.homeName, m.home_team_id), at = F.findTeam(teams, m.awayName, m.away_team_id);
+      var ht = F.findTeam(teams, m.homeName, m.homeTeamId), at = F.findTeam(teams, m.awayName, m.awayTeamId);
       if (!ht || !at || ht.id == null || at.id == null) { results[m.id] = 'none'; return null; }   // badge only: no results
       return MatchStats.loadViews(ht, at, m.kickoffAt).then(function (v) {
         results[m.id] = ValueCheck.analyse(m, v.homeVenue, v.awayVenue, F.stake() || ValueCheck.DEFAULT_STAKE) || 'none';
@@ -146,7 +146,7 @@
    * (when we said ~X%, how often it happened) and the Recommended Bets' profit at £1 each.
    */
   function accuracy() {
-    var got = F.getJson('/api/predictions').then(function (d) { return ValueCheck.report(d.predictions || []); });
+    var got = F.allItems('/api/predictions').then(function (predictions) { return ValueCheck.report(predictions); });
     var pc = function (x) { return x === null ? '–' : Math.round(x * 100) + '%'; };
     var NAMES = { PRE: 'Pre-Match', HT: 'Half time' };
     var end = function (key, label, format) { return { key: key, label: label, align: 'end', sort: false, format: format }; };

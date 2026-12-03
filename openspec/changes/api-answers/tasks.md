@@ -1,12 +1,13 @@
 ## 1. The quick ones (needs Quartermaster 0.3.0)
 
-- [ ] 1.1 Odds, football, settings, predictions, debug endpoints answer `ApiAnswer`; `meta` asOf / source / usage / warnings
-- [ ] 1.2 The prediction log pages (`pageIndex`, `itemsPerPage`)
-- [ ] 1.3 `gameId`, `homeTeamId`, `awayTeamId`; page scripts and tests updated
+- [x] 1.1 Odds, football, settings, predictions, debug endpoints answer `ApiAnswer`; `meta` asOf / source / usage / warnings
+- [x] 1.2 The prediction log pages (`pageIndex`, `itemsPerPage`)
+- [x] 1.3 `gameId`, `homeTeamId`, `awayTeamId`; page scripts and tests updated
 - [ ] 1.4 `docs/openapi.yaml` regenerated; green; commit
 
 ## 2. Stats in our own records (was own-data-model-stats)
 
+- [ ] 2.0 `/api/football/teams` (crests, GOAL API's shape for now) and `/stats/estimate` (a Map) become records
 - [ ] 2.1 Records in `model/stats/` (match, table row, scorer, squad player, head to head) with `@Schema`; invariant tests
 - [ ] 2.2 GOAL API's adapter fills them; FootballRepository stores and reads them (Flyway `V2__` if a column moves)
 - [ ] 2.3 FootballStatsController's 8 endpoints answer them; page scripts read our names; `VendorBoundaryTest` covers GOAL API's names

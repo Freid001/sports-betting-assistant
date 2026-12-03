@@ -109,7 +109,7 @@
                  F.loadAll().then(function (d) { return d.matches; }).catch(function () { return []; }),
                  Favourites.load().catch(function () { return []; }),
                  F.getJson('/api/settings').catch(function () { return {}; }),
-                 F.getJson('/api/odds/cache/tournaments/all').catch(function () { return []; })]).then(function (r) {
+                 F.getJson('/api/odds/cache/tournaments/all').then(function (t) { return t.items; }).catch(function () { return []; })]).then(function (r) {
       var book = r[0], offered = r[1] || {}, opts = r[2], matches = r[3], favs = r[4], compList = Array.isArray(r[6]) ? r[6] : [];   // (an older server: no list)
       matchesRefresh();   // Refresh Matches' calls follow the competitions on
       if (compList.length) competitions = compList.filter(function (c) { return c.on; }).length;   // Before kick-off: 2 credits each
@@ -295,7 +295,7 @@
   var preMatchFavGames = 0;  // favourite teams' upcoming matches (Refresh Odds fetches their extra markets)
   var competitions = null;   // how many competitions Refresh Odds covers (null until known)
   F.getJson('/api/odds/cache/tournaments').then(function (t) {
-    competitions = (t || []).length; if (typeof liveUsage === 'function') liveUsage();
+    competitions = ((t && t.items) || []).length; if (typeof liveUsage === 'function') liveUsage();
   }).catch(function () {});
   /**
    * The Live Data card's footer: what one followed live game costs with these settings.

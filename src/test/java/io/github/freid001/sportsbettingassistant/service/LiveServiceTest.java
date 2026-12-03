@@ -64,8 +64,14 @@ public class LiveServiceTest {
         new GameRepository(store).linkOddsEvents();
     }
 
+    /** The background refreshes the tests' services started: finished before the store closes (Windows can't delete an open file). */
+    private final List<Thread> refreshes = new CopyOnWriteArrayList<>();
+
     @AfterEach
-    void closeStore() {
+    void closeStore() throws InterruptedException {
+        for (Thread t : refreshes) {
+            t.join(5_000);
+        }
         store.close();
     }
 
@@ -95,7 +101,9 @@ public class LiveServiceTest {
 
     private LiveService service(FakeApi api, int maxGames) {
         MockEnvironment env = new MockEnvironment().withProperty("goal-api.leagues.epl", LEAGUE);
-        return new LiveService(api, env, store, 5, maxGames, 50);
+        LiveService live = new LiveService(api, env, store, 5, maxGames, 50);
+        live.setTasks(r -> refreshes.add(Thread.startVirtualThread(r)));
+        return live;
     }
 
     /** A fixture as GOAL API sends it (numbers and flags as text). */

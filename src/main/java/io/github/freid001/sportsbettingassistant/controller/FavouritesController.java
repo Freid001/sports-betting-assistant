@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.clockworkcastle.quartermaster.api.ApiAnswer;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.model.TeamNames;
 import io.github.freid001.sportsbettingassistant.repository.FavouritesRepository;
@@ -94,14 +94,14 @@ public class FavouritesController {
 
     @Operation(summary = "Your favourite teams", description = "In your order, with each team's names and badge.")
     @GetMapping
-    public Teams get() {
-        return new Teams(favourites());
+    public ApiAnswer<Teams> get() {
+        return ApiAnswer.of(new Teams(favourites()));
     }
 
     @Operation(summary = "Save your favourite teams", description = "Replaces the list, in this order. A team is kept by its id "
             + "when we have it saved (its names and badge come from there), else by its name (a nation).")
     @PutMapping
-    public Teams save(@RequestBody Teams body) {
+    public ApiAnswer<Teams> save(@RequestBody Teams body) {
         List<FavouritesRepository.NewFavourite> teams = new ArrayList<>();
         for (Team t : body == null || body.teams() == null ? List.<Team>of() : body.teams()) {
             if (t == null) {
@@ -122,7 +122,7 @@ public class FavouritesController {
     /** Teams to choose from, built from the saved results (quick: one query per competition). */
     @Operation(summary = "Teams to choose from", description = "Clubs from the saved results, by league, and national teams. No API calls.")
     @GetMapping("/options")
-    public Groups options() {
+    public ApiAnswer<Groups> options() {
         Map<String, Team> seen = new LinkedHashMap<>();
         List<Group> groups = new ArrayList<>();
         for (String[] comp : CLUB_COMPS) {
@@ -143,7 +143,7 @@ public class FavouritesController {
         }
         nations.sort((x, y) -> String.valueOf(x.name()).compareTo(String.valueOf(y.name())));
         groups.add(new Group("International", nations));
-        return new Groups(groups);
+        return ApiAnswer.of(new Groups(groups));
     }
 
     /**
@@ -182,16 +182,20 @@ public class FavouritesController {
     private List<Team> teamsIn(String code, String type, Map<String, Team> seen) {
         List<Team> out = new ArrayList<>();
         for (Map<String, Object> t : tables.teamsPlayingIn(code)) {
-            String name = Json.text(t.get("name"));
+            String name = text(t.get("name"));
             if (name == null || seen.containsKey(key(name))) {
                 continue;
             }
-            Team team = new Team((Long) t.get("id"), name, Json.text(t.get("shortName")), Json.text(t.get("tla")),
-                    Json.text(t.get("crest")), type);
+            Team team = new Team((Long) t.get("id"), name, text(t.get("shortName")), text(t.get("tla")),
+                    text(t.get("crest")), type);
             seen.put(key(name), team);
             out.add(team);
         }
         return out;
+    }
+
+    private static String text(Object value) {
+        return value == null ? null : String.valueOf(value);
     }
 
     private static String key(String name) {

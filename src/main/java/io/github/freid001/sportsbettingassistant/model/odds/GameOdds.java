@@ -3,8 +3,6 @@ package io.github.freid001.sportsbettingassistant.model.odds;
 import java.util.List;
 import java.util.Map;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
@@ -16,9 +14,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public record GameOdds(
         @Schema(description = "Our game id (the provider's id if no game is matched)", example = "191") String id,
         @Schema(description = "The odds provider's id for it, null if it isn't matched to one") String oddsId,
-        @JsonProperty("game_id") @Schema(example = "191") Long gameId,
-        @JsonProperty("home_team_id") Long homeTeamId,
-        @JsonProperty("away_team_id") Long awayTeamId,
+        @Schema(description = "Our game id (null: no game matched)", example = "191") Long gameId,
+        @Schema(description = "Our home team's id", example = "57") Long homeTeamId,
+        @Schema(description = "Our away team's id", example = "61") Long awayTeamId,
         @Schema(description = "Our tournament key", example = "soccer_epl") String sportKey,
         @Schema(example = "EPL") String competitionName,
         @Schema(description = "ISO-8601 UTC", example = "2026-11-21T15:00:00Z") String kickoffAt,

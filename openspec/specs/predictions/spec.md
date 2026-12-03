@@ -14,6 +14,19 @@ Checked by: `PredictionRepositoryTest`
 - **WHEN** a pre-match prediction is sent after kick-off
 - **THEN** the one sent before kick-off is kept
 
+### Requirement: A page at a time
+`GET /api/predictions` SHALL answer the log newest first a page at a time (`?pageIndex=` from 1, `&itemsPerPage=` 1 to 500, 500 by default) with `totalItems` and `totalPages`; the pages read every page.
+
+Checked by: `PredictionControllerTest`, `football-data.test.js`
+
+#### Scenario: Two pages
+- **WHEN** the log has 3 predictions and the page asks 500 at a time but the server says 2 pages
+- **THEN** the page reads page 1 and page 2 and has all 3
+
+#### Scenario: Out of range
+- **WHEN** a page asks for `itemsPerPage=501`
+- **THEN** it gets a 400
+
 ### Requirement: Settled and scored
 Logged bets SHALL settle from the score, and the report SHALL score our chances against the bookmaker's.
 

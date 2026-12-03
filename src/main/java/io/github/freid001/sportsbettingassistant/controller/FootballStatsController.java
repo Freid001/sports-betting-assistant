@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.github.clockworkcastle.quartermaster.api.ApiAnswer;
 import io.github.clockworkcastle.quartermaster.json.Json;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.service.StatsRefreshService;
@@ -53,25 +54,25 @@ public class FootballStatsController {
 
     @Operation(summary = "Start Refresh Matches", description = "Runs in the background: GET /api/football/stats/refresh for its progress. Uses GOAL API calls (see /stats/estimate first).", parameters = {@Parameter(name = "results", description = "Results, fixtures and tables", example = "true"), @Parameter(name = "squads", description = "Squads of teams playing soon", example = "true"), @Parameter(name = "players", description = "Top scorers", example = "true"), @Parameter(name = "history", description = "Also last season's results and any missing ones (see historyCalls in /stats/estimate)", example = "false")})
     @PostMapping("/stats/refresh")
-    public StatsRefreshService.Status startRefresh(@RequestParam(defaultValue = "true") boolean results,
+    public ApiAnswer<StatsRefreshService.Status> startRefresh(@RequestParam(defaultValue = "true") boolean results,
                                                    @RequestParam(defaultValue = "true") boolean squads,
                                                    @RequestParam(defaultValue = "true") boolean players,
                                                    @RequestParam(defaultValue = "false") boolean history) {
         refresh.start(new StatsRefreshService.Parts(results, squads, players, history));
-        return refresh.status();
+        return ApiAnswer.of(refresh.status());
     }
 
     @Operation(summary = "Refresh Matches progress", description = "Running or not, steps done of total, the current step, when it started and finished, and any errors.")
     @GetMapping("/stats/refresh")
-    public StatsRefreshService.Status refreshStatus() {
-        return refresh.status();
+    public ApiAnswer<StatsRefreshService.Status> refreshStatus() {
+        return ApiAnswer.of(refresh.status());
     }
 
     /** What Refresh Matches would cost now (no calls): competitions, those with games, squads due. */
     @Operation(summary = "What Refresh Matches would cost", description = "Competitions, those with games coming up, and squads due. No calls.")
     @GetMapping("/stats/estimate")
-    public Map<String, Object> refreshEstimate() {
-        return refresh.estimate();
+    public ApiAnswer<Map<String, Object>> refreshEstimate() {
+        return ApiAnswer.of(refresh.estimate());   // a record in part 2 (stats)
     }
 
     // ---- Data for the match page ----

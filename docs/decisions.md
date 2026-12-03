@@ -103,7 +103,7 @@ deprecated helpers. **Left for later:** rows as records, with the vendor-model c
 out). `vendor/theoddsapi/TheOddsApiOdds` is the only code that knows The Odds API's paths, field names and quota
 headers; a refusal is an `OddsRefused` (an `IllegalStateException`, so a page gets a 503 saying why). The pages read
 our names (`kickoffAt`, `homeName`, `awayName`, `sportKey`, `competitionName`, `prices`, `updatedAt`,
-`extrasFetchedAt`); `game_id` and the team ids keep their names. `VendorBoundaryTest` keeps the vendor's names out
+`extrasFetchedAt`); `game_id` and the team ids kept their names (until B19). `VendorBoundaryTest` keeps the vendor's names out
 of the rest of the Java and the page scripts. `OddsCacheService` became a small front with four parts (refresh,
 extra markets, live, reads), like LiveService (B14). The odds tables keep their columns, so no migration.
 **Why:** B9 and the template's D14 (our own model, vendors as adapters); odds first as the smallest model.
@@ -124,3 +124,14 @@ to `ValueCheck`; `live.js` (884, now 557) gave `live-reading.js` (checklist, bet
 `live-post-match.js` (Post-Match Analysis) and `live-events.js` (the game's events); `match-prediction.js` (627,
 now 592) gave `match-windows.js` (bet-window predictions). Also: a test for Settings' Odds API key check, which B16
 changed without one.
+
+### B19. Answers in Quartermaster's format (3 Dec 2026)
+**Decided:** the app's API answers like Quartermaster's (its D21): `{"data": ..., "meta": ...}` in camelCase, a list
+in `data.items`, errors as Problem Details. Part 1 of the `api-answers` change moved the odds, football, settings,
+favourites, predictions, capabilities and debug endpoints: odds answers carry `meta.source`, `meta.asOf` (when
+fetched) and `meta.usage` (credits spent, left and when they reset on the 1st), and extra markets that stopped
+early say why in `meta.warnings`. `game_id`, `home_team_id` and `away_team_id` are now `gameId`, `homeTeamId` and
+`awayTeamId`. The prediction log comes a page at a time (`pageIndex` from 1, up to 500 a page); the pages read every
+page (`Football.allItems`). Settings' Refresh Odds options are a record (`RefreshOptions`). `ApiDocsTest` fails any
+`/api` URL not answering `ApiAnswer`, except the Stats and Live Stats ones still to move (parts 2 and 3), a list that
+only shrinks. **Why:** one shape for every answer, documented in the API file; vendor shapes go with parts 2 and 3.

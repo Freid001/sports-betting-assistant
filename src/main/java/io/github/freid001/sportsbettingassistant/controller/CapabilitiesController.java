@@ -5,6 +5,8 @@ import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.github.clockworkcastle.quartermaster.api.ApiAnswer;
+import io.github.clockworkcastle.quartermaster.api.Items;
 import io.github.freid001.sportsbettingassistant.model.odds.OddsProvider;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -29,7 +31,7 @@ public class CapabilitiesController {
 
     @Operation(summary = "Where each capability comes from", description = "Today: odds. No calls are made.")
     @GetMapping("/api/capabilities")
-    public List<Capability> capabilities() {
-        return List.of(new Capability("odds", odds.name(), odds.ready()));
+    public ApiAnswer<Items<Capability>> capabilities() {
+        return ApiAnswer.of(Items.of(List.of(new Capability("odds", odds.name(), odds.ready()))));
     }
 }

@@ -34,4 +34,9 @@ public interface OddsProvider {
 
     /** The allowance now. Free. */
     Quota quota();
+
+    /** When the allowance starts again (null: not known). */
+    default Instant resetsAt() {
+        return null;
+    }
 }

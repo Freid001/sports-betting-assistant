@@ -286,7 +286,7 @@
   var commentaryOpts = {};   // the Commentary card's (crests, faces, player links): the player pop-up draws his lines with them
   var commentarySeenAt = null;   // the server's last commentary read, as last seen here
   function startCommentary() {
-    var names = [ev.homeName, ev.awayName], ids = [ev.home_team_id, ev.away_team_id];
+    var names = [ev.homeName, ev.awayName], ids = [ev.homeTeamId, ev.awayTeamId];
     var squadOf = function (side) { var ts = window.TopScorers || {}; return ((ts[side] || {}).squad) || []; };
     commentaryOpts = {
         events: function () { return (liveMatch && liveMatch.events) || []; },   // the goals (who scored), cards and subs
@@ -379,9 +379,9 @@
     if (window.GoalAlert && new Date(ev.kickoffAt) > new Date()) GoalAlert.checkStatus(null);   // open before kick-off: KICK-OFF will show
     F.loadTeams(ev.compKey).then(function (teams) {
       teamsCache = teams;
-      $('homeLogo').replaceChildren(F.logo(teams, ev.homeName, 56, ev.home_team_id));
-      $('awayLogo').replaceChildren(F.logo(teams, ev.awayName, 56, ev.away_team_id));
-      var ht = F.findTeam(teams, ev.homeName, ev.home_team_id), at = F.findTeam(teams, ev.awayName, ev.away_team_id);
+      $('homeLogo').replaceChildren(F.logo(teams, ev.homeName, 56, ev.homeTeamId));
+      $('awayLogo').replaceChildren(F.logo(teams, ev.awayName, 56, ev.awayTeamId));
+      var ht = F.findTeam(teams, ev.homeName, ev.homeTeamId), at = F.findTeam(teams, ev.awayName, ev.awayTeamId);
       teamIds = [ht && ht.id, at && at.id];   // for the prediction log
       noStats = !ht || !at || ht.id == null || at.id == null;
       MatchStats.render($('stats'), ev, ht, at);

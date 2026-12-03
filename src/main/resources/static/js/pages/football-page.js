@@ -178,10 +178,10 @@
     var over = !!m.result || clock === 'FT' || (listedFx && Live.finished(listedFx));
     var teams = teamsByComp[m.compKey] || [];
     var line = el('span', 'd-inline-flex align-items-center gap-1');
-    line.appendChild(F.logo(teams, m.homeName, 20, m.home_team_id));
+    line.appendChild(F.logo(teams, m.homeName, 20, m.homeTeamId));
     line.appendChild(el('span', null, m.homeName));
     line.appendChild(el('span', 'text-muted fw-normal mx-1', 'v'));
-    line.appendChild(F.logo(teams, m.awayName, 20, m.away_team_id));
+    line.appendChild(F.logo(teams, m.awayName, 20, m.awayTeamId));
     line.appendChild(el('span', null, m.awayName));
     if (watchTag) line.appendChild(watchTag);
     var chances = (ph && pd && pa) ? F.fairChances([ph, pd, pa]).chances : [null, null, null];
@@ -309,7 +309,7 @@
     var first = !extra.matchResult ? Promise.resolve() : (function () {
       progress('odds', 'Refreshing ' + name + ' match result odds from The Odds API…');
       return F.sendJson('/api/football/refresh?bookmakers=' + encodeURIComponent(book)).then(function (res) {
-        var credits = res.reduce(function (t, x) { return t + (x.credits || 0); }, 0);
+        var credits = res.items.reduce(function (t, x) { return t + (x.credits || 0); }, 0);
         notify(name + ' match result odds refreshed. Used ' + credits + ' credit(s).', 'success');
       });
     })();
@@ -326,7 +326,8 @@
       progress('odds', 'Fetching ' + markets.length + ' extra market(s), one request per match. This can take a minute…');
       return F.sendJson('/api/football/refresh-markets?bookmaker=' + encodeURIComponent(book) +
         '&markets=' + encodeURIComponent(markets.join(',')) +
-        (favIds ? '&ids=' + encodeURIComponent(favIds.join(',')) : '')).then(function (list) {
+        (favIds ? '&ids=' + encodeURIComponent(favIds.join(',')) : '')).then(function (res) {
+        var list = res.items;
         notify(allMarketsSummary(list, name), list.some(function (x) { return x.stopped || x.errors; }) ? 'warning' : 'success');
         return load();
       });

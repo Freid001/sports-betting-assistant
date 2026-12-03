@@ -378,7 +378,7 @@ class StatsRefreshServiceTest {
         stats.start();
         waitUntilDone(stats);
         assertThat(odds.hasGames("soccer_epl")).isTrue();
-        assertThat(json(odds.readGames("soccer_epl", 30).orElseThrow())).contains("\"game_id\":").contains("\"oddsId\":null");
+        assertThat(json(odds.readGames("soccer_epl", 30).orElseThrow())).contains("\"gameId\":").contains("\"oddsId\":null");
     }
 
     @Test

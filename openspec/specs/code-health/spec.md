@@ -27,6 +27,19 @@ Checked by: `regressions.test.js`
 - **WHEN** a change makes `match-page.js` 640 lines
 - **THEN** the regression test fails naming it and its size
 
+### Requirement: One answer format
+Every `/api` URL SHALL answer Quartermaster's format, `{"data": ..., "meta": ...}` (`ApiAnswer`, its D21) in camelCase, with a list in `data.items`, except the Stats and Live Stats ones listed in the test as still to move, and that list SHALL only shrink.
+
+Checked by: `ApiDocsTest`
+
+#### Scenario: Hand-built JSON
+- **WHEN** a new endpoint answers `ResponseEntity<String>` or a `List`
+- **THEN** `ApiDocsTest` fails naming it
+
+#### Scenario: One moved
+- **WHEN** `LiveStatsController.state` answers `ApiAnswer<LiveState>`
+- **THEN** the test fails until it's taken off the still-to-move list
+
 ### Requirement: SQL only in repositories, through JdbcClient
 All SQL SHALL be in `@Repository` classes using Spring's `JdbcClient`, and no other class SHALL call `store.update`, `store.query` or `store.first`.
 

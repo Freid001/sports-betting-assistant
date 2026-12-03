@@ -29,7 +29,7 @@ function page(routes, ev, home, away) {
   return { w, box, $ };
 }
 
-const event = (compKey, comp, gameId) => ({ compKey, comp, game_id: gameId, homeName: 'Tottenham Hotspur', awayName: 'Ipswich Town',
+const event = (compKey, comp, gameId) => ({ compKey, comp, gameId: gameId, homeName: 'Tottenham Hotspur', awayName: 'Ipswich Town',
   bookmakers: [{ key: 'skybet', markets: [{ key: 'h2h', prices: [
     { name: 'Tottenham Hotspur', price: 1.6 }, { name: 'Draw', price: 4.2 }, { name: 'Ipswich Town', price: 5.5 }] }] }] });
 

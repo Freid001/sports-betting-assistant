@@ -13,6 +13,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.github.clockworkcastle.quartermaster.api.ApiAnswer;
+import io.github.clockworkcastle.quartermaster.api.Items;
+import io.github.clockworkcastle.quartermaster.api.Meta;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.model.odds.OddsAnswers;
 import io.github.freid001.sportsbettingassistant.model.odds.OddsRefused;
@@ -51,58 +54,68 @@ public class OddsCacheController {
         this.cache = cache;
     }
 
+    private Meta source() {
+        return OddsMeta.source(cache);
+    }
+
+    private Meta spent(int credits) {
+        return OddsMeta.spent(cache, credits);
+    }
+
     /**
      * Credits left this month on The Odds API. Uses the /sports call, which costs nothing,
      * and reads the quota headers it returns.
      */
     @Operation(summary = "Credits left this month", description = "From The Odds API's free /sports call.")
     @GetMapping("/quota")
-    public Quota quota() {
+    public ApiAnswer<Quota> quota() {
         try {
             var q = cache.quota();
-            return new Quota(q.remaining() == null ? null : String.valueOf(q.remaining()),
-                    q.used() == null ? null : String.valueOf(q.used()), true);
+            return ApiAnswer.of(new Quota(q.remaining() == null ? null : String.valueOf(q.remaining()),
+                    q.used() == null ? null : String.valueOf(q.used()), true), spent(0));
         } catch (OddsRefused e) {
-            return new Quota(null, null, false);
+            return ApiAnswer.of(new Quota(null, null, false), source().warn(e.getMessage()));
         }
     }
 
     /** The bookmaker picked in Refresh Odds: {"bookmaker": "skybet"}. */
     @Operation(summary = "The bookmaker picked", description = "Answers e.g. {\"bookmaker\": \"skybet\"}.")
     @GetMapping("/bookmaker")
-    public Bookmaker bookmaker() {
-        return new Bookmaker(cache.bookmaker());
+    public ApiAnswer<Bookmaker> bookmaker() {
+        return ApiAnswer.of(new Bookmaker(cache.bookmaker()));
     }
 
     /** Picks the bookmaker for the whole app (pages and live odds); 400 for one not configured. */
     @Operation(summary = "Pick the bookmaker", description = "For the whole app: pages and live odds. 400 for one not configured.", parameters = {@Parameter(name = "key", description = "The bookmaker", example = "skybet")})
     @PostMapping("/bookmaker")
-    public Bookmaker setBookmaker(@RequestParam String key) {
-        return new Bookmaker(cache.setBookmaker(key));
+    public ApiAnswer<Bookmaker> setBookmaker(@RequestParam String key) {
+        return ApiAnswer.of(new Bookmaker(cache.setBookmaker(key)));
     }
 
     /** The bookmakers you can pick in Refresh Odds and the extra markets each offers (for the pop-up). */
     @Operation(summary = "Bookmakers and their extra markets", description = "The bookmakers you can pick and the extra markets each offers.")
     @GetMapping("/extra-markets")
-    public Map<String, List<String>> extraMarkets() {
-        return cache.extraMarkets();
+    public ApiAnswer<Map<String, List<String>>> extraMarkets() {
+        return ApiAnswer.of(cache.extraMarkets());
     }
 
     /** Test: which markets each UK bookmaker has for one match (1 credit). */
     @Operation(summary = "Which markets each bookmaker has for a match", description = "For building the app. 1 credit.", parameters = {@Parameter(name = "sport", description = "The sport key", example = "soccer_epl"), @Parameter(name = "eventId", description = "The Odds API's event id")})
     @PostMapping("/{sport}/events/{eventId}/markets")
-    public OddsAnswers.MarketsOffered availableMarkets(@PathVariable String sport, @PathVariable String eventId,
+    public ApiAnswer<OddsAnswers.MarketsOffered> availableMarkets(@PathVariable String sport, @PathVariable String eventId,
                                                 @RequestParam(defaultValue = "uk") String regions) {
-        return cache.availableMarkets(sport, eventId, regions);
+        var offered = cache.availableMarkets(sport, eventId, regions);
+        return ApiAnswer.of(offered, spent(offered.credits()));
     }
 
     /** In-play prices for one match now (1 credit per market returned), saved under the point in the match. */
     @Operation(summary = "In-play prices now", description = "Saved under the point in the match. 1 credit per market returned.", parameters = {@Parameter(name = "sport", description = "The sport key", example = "soccer_epl"), @Parameter(name = "eventId", description = "The Odds API's event id")})
     @PostMapping("/{sport}/events/{eventId}/live")
-    public OddsAnswers.Live refreshLive(@PathVariable String sport, @PathVariable String eventId,
+    public ApiAnswer<OddsAnswers.Live> refreshLive(@PathVariable String sport, @PathVariable String eventId,
                                            @RequestParam(defaultValue = "skybet") String bookmaker,
                                            @RequestParam String point) {
-        return cache.refreshLive(sport, eventId, bookmaker, point);
+        var live = cache.refreshLive(sport, eventId, bookmaker, point);
+        return ApiAnswer.of(live, spent(live.credits()));
     }
 
     /**
@@ -111,52 +124,54 @@ public class OddsCacheController {
      */
     @Operation(summary = "Try in-play prices", description = "For building the app: not saved. 1 credit per market returned.", parameters = {@Parameter(name = "sport", description = "The sport key", example = "soccer_epl"), @Parameter(name = "eventId", description = "The Odds API's event id"), @Parameter(name = "markets", description = "Comma-separated", example = "h2h,btts")})
     @PostMapping("/{sport}/events/{eventId}/live-test")
-    public OddsAnswers.Live testLive(@PathVariable String sport, @PathVariable String eventId,
+    public ApiAnswer<OddsAnswers.Live> testLive(@PathVariable String sport, @PathVariable String eventId,
                                         @RequestParam(defaultValue = "skybet") String bookmaker,
                                         @RequestParam String markets) {
-        return cache.testLive(sport, eventId, bookmaker, List.of(markets.split(",")));
+        var live = cache.testLive(sport, eventId, bookmaker, List.of(markets.split(",")));
+        return ApiAnswer.of(live, spent(live.credits()));
     }
 
     /** The in-play prices saved for a match, by point in the match (no API call). */
     @Operation(summary = "Saved in-play prices for a match", description = "By point in the match. No calls.", parameters = {@Parameter(name = "eventId", description = "The Odds API's event id"), @Parameter(name = "bookmaker", description = "The bookmaker", example = "skybet")})
     @GetMapping("/events/{eventId}/live")
-    public OddsAnswers.LivePoints live(@PathVariable String eventId, @RequestParam(defaultValue = "skybet") String bookmaker) {
-        return cache.live(eventId, bookmaker);
+    public ApiAnswer<OddsAnswers.LivePoints> live(@PathVariable String eventId, @RequestParam(defaultValue = "skybet") String bookmaker) {
+        return ApiAnswer.of(cache.live(eventId, bookmaker), source());
     }
 
     @Operation(summary = "Tournaments with saved odds", description = "Their sport keys.")
     @GetMapping
-    public List<String> list() {
-        return cache.cachedSports();
+    public ApiAnswer<Items<String>> list() {
+        return ApiAnswer.of(Items.of(cache.cachedSports()));
     }
 
     /** My tournament list (the configured ones less those switched off in Settings). */
     @Operation(summary = "My tournaments", description = "The configured ones less those switched off in Settings.")
     @GetMapping("/tournaments")
-    public List<String> tournaments() {
-        return cache.tournaments();
+    public ApiAnswer<Items<String>> tournaments() {
+        return ApiAnswer.of(Items.of(cache.tournaments()));
     }
 
     /** Every configured tournament, whether it's on (Settings' Competitions) and how many teams it has (0: not known). */
     @Operation(summary = "Every configured tournament", description = "Whether it's on (Settings' Competitions) and how many teams it has (0: not known).")
     @GetMapping("/tournaments/all")
-    public List<Tournament> allTournaments() {
+    public ApiAnswer<Items<Tournament>> allTournaments() {
         List<String> on = cache.tournaments();
-        return cache.allTournaments().stream().map(k -> {
+        return ApiAnswer.of(Items.of(cache.allTournaments().stream().map(k -> {
             String name = OddsCacheService.footballName(k);
             String code = Competitions.CODES.get(name);
             int teams = code == null ? 0 : Competitions.CLUBS.getOrDefault(code, 0);
             return new Tournament(k, name, on.contains(k), teams);
-        }).toList();
+        }).toList()));
     }
 
     /** Refresh every configured tournament that has fixtures. Costs markets x 1 credit per active tournament. */
     @Operation(summary = "Refresh odds for every tournament", description = "Those with games coming up. Costs markets x 1 credit per tournament.", parameters = {@Parameter(name = "markets", description = "Comma-separated", example = "h2h,totals"), @Parameter(name = "bookmakers", description = "Comma-separated", example = "skybet"), @Parameter(name = "days", description = "Games within this many days", example = "30")})
     @PostMapping("/refresh-all")
-    public List<OddsAnswers.Refreshed> refreshAll(@RequestParam(defaultValue = "h2h,totals") String markets,
+    public ApiAnswer<Items<OddsAnswers.Refreshed>> refreshAll(@RequestParam(defaultValue = "h2h,totals") String markets,
                                                   @RequestParam(defaultValue = "skybet") String bookmakers,
                                                   @RequestParam(defaultValue = "30") int days) {
-        return cache.refreshAll(markets, bookmakers, days);
+        var done = cache.refreshAll(markets, bookmakers, days);
+        return ApiAnswer.of(Items.of(done), spent(done.stream().mapToInt(OddsAnswers.Refreshed::credits).sum()));
     }
 
     /**
@@ -165,25 +180,27 @@ public class OddsCacheController {
      */
     @Operation(summary = "List the matches coming up", description = "The Odds API's events list: free. Saved without odds. At most every 30 minutes unless force.", parameters = {@Parameter(name = "days", description = "Within this many days", example = "30"), @Parameter(name = "force", description = "Even if listed recently", example = "false")})
     @PostMapping("/list-matches")
-    public List<OddsAnswers.Listed> listMatches(@RequestParam(defaultValue = "30") int days,
+    public ApiAnswer<Items<OddsAnswers.Listed>> listMatches(@RequestParam(defaultValue = "30") int days,
                                                 @RequestParam(defaultValue = "false") boolean force) {
-        return cache.listMatches(days, force);
+        return ApiAnswer.of(Items.of(cache.listMatches(days, force)), source());
     }
 
     @Operation(summary = "A tournament's saved odds", description = "404 if nothing's saved yet.", parameters = {@Parameter(name = "sport", description = "The sport key", example = "soccer_epl")})
     @GetMapping("/{sport}")
-    public SavedOdds read(@PathVariable String sport) {
-        return cache.read(sport).orElseThrow(() -> new ErrorResponseException(HttpStatus.NOT_FOUND,
+    public ApiAnswer<SavedOdds> read(@PathVariable String sport) {
+        SavedOdds saved = cache.read(sport).orElseThrow(() -> new ErrorResponseException(HttpStatus.NOT_FOUND,
                 ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Nothing cached for " + sport + " yet. Refresh it first."), null));
+        return ApiAnswer.of(saved, OddsMeta.saved(cache, saved, false));
     }
 
     /** Costs markets x 1 credit (bookmakers up to 10 = one region). */
     @Operation(summary = "Refresh a tournament's odds", description = "Costs markets x 1 credit (up to 10 bookmakers are one region).", parameters = {@Parameter(name = "sport", description = "The sport key", example = "soccer_epl")})
     @PostMapping("/{sport}/refresh")
-    public SavedOdds refresh(@PathVariable String sport,
-                             @RequestParam(defaultValue = "h2h,totals") String markets,
-                             @RequestParam(defaultValue = "skybet") String bookmakers,
-                             @RequestParam(defaultValue = "30") int days) {
-        return cache.refresh(sport, markets, bookmakers, days);
+    public ApiAnswer<SavedOdds> refresh(@PathVariable String sport,
+                                                   @RequestParam(defaultValue = "h2h,totals") String markets,
+                                        @RequestParam(defaultValue = "skybet") String bookmakers,
+                                        @RequestParam(defaultValue = "30") int days) {
+        SavedOdds saved = cache.refresh(sport, markets, bookmakers, days);
+        return ApiAnswer.of(saved, OddsMeta.saved(cache, saved, true));
     }
 }

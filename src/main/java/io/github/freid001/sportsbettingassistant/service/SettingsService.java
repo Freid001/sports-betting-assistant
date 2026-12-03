@@ -23,6 +23,7 @@ import io.github.clockworkcastle.quartermaster.service.AppSettings;
 import io.github.clockworkcastle.quartermaster.service.Settings;
 import io.github.clockworkcastle.quartermaster.service.SetupState;
 import io.github.freid001.sportsbettingassistant.config.BettingApis;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * The Sports Betting Assistant's settings, on the template's (io.github.clockworkcastle.quartermaster.settings): its two API keys,
@@ -186,14 +187,22 @@ public class SettingsService {
      * What Refresh Odds fetches (the bookmaker is a setting of its own, shared with live odds):
      * {saved, matchResult, scope, markets}. saved is false until they're first saved.
      */
-    public Map<String, Object> refreshOptions() {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("saved", saved("refresh-scope").isPresent());
-        out.put("matchResult", true);   // always: the match odds everything else builds on (Bookmaker Off fetches none)
-        out.put("scope", saved("refresh-scope").filter(SCOPES::contains).map(x -> "all".equals(x) ? "favs" : x)
-                .orElse(defaultOf("refresh-scope")));
-        out.put("markets", values("refresh-markets"));
-        return out;
+    public RefreshOptions refreshOptions() {
+        return new RefreshOptions(saved("refresh-scope").isPresent(),
+                true,   // always: the match odds everything else builds on (Bookmaker Off fetches none)
+                saved("refresh-scope").filter(SCOPES::contains).map(x -> "all".equals(x) ? "favs" : x)
+                        .orElse(defaultOf("refresh-scope")),
+                values("refresh-markets"));
+    }
+
+    /** What Refresh Odds fetches. saved: false until they're first saved; scope: off or favs. */
+    public record RefreshOptions(@Schema(description = "Saved at least once") boolean saved,
+                                 @Schema(example = "true") boolean matchResult,
+                                 @Schema(description = "off or favs", example = "favs") String scope,
+                                 @Schema(example = "[\"btts\"]") List<String> markets) {
+        public RefreshOptions {
+            markets = markets == null ? List.of() : List.copyOf(markets);
+        }
     }
 
     public void setRefreshOptions(boolean matchResult, String scope, List<String> markets) {

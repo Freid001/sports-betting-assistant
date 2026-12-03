@@ -59,9 +59,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Capability"
+                $ref: "#/components/schemas/ApiAnswerItemsCapability"
           description: OK
       summary: Where each capability comes from
       tags:
@@ -221,7 +219,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Teams"
+                $ref: "#/components/schemas/ApiAnswerTeams"
           description: OK
       summary: Your favourite teams
       tags:
@@ -242,7 +240,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Teams"
+                $ref: "#/components/schemas/ApiAnswerTeams"
           description: OK
       summary: Save your favourite teams
       tags:
@@ -257,7 +255,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Groups"
+                $ref: "#/components/schemas/ApiAnswerGroups"
           description: OK
       summary: Teams to choose from
       tags:
@@ -287,7 +285,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/SavedOdds"
+                $ref: "#/components/schemas/ApiAnswerSavedOdds"
           description: OK
       summary: A tournament's games
       tags:
@@ -295,7 +293,7 @@ paths:
   /api/football/goal-api:
     get:
       description: "For building the app: one GET to GOAL API with your key, answering\
-        \ its JSON and the calls-left headers. Uses 1 call."
+        \ its status, JSON and calls-left headers. Uses 1 call."
       operationId: test
       parameters:
       - description: A GOAL API path
@@ -317,7 +315,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerTried"
           description: OK
       summary: Try a GOAL API call
       tags:
@@ -692,9 +690,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Refreshed"
+                $ref: "#/components/schemas/ApiAnswerItemsRefreshed"
           description: OK
       summary: Refresh Odds for all my tournaments
       tags:
@@ -739,9 +735,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Extras"
+                $ref: "#/components/schemas/ApiAnswerItemsExtras"
           description: OK
       summary: Refresh the extra markets
       tags:
@@ -755,8 +749,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: object
-                additionalProperties: {}
+                $ref: "#/components/schemas/ApiAnswerMapStringObject"
           description: OK
       summary: What Refresh Matches would cost
       tags:
@@ -771,7 +764,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Status"
+                $ref: "#/components/schemas/ApiAnswerStatus"
           description: OK
       summary: Refresh Matches progress
       tags:
@@ -819,7 +812,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Status"
+                $ref: "#/components/schemas/ApiAnswerStatus"
           description: OK
       summary: Start Refresh Matches
       tags:
@@ -847,7 +840,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerJsonNode"
           description: OK
       summary: Team crests for a tournament
       tags:
@@ -862,10 +855,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: array
-                items:
-                  type: object
-                  additionalProperties: {}
+                $ref: "#/components/schemas/ApiAnswerItemsTournament"
           description: OK
       summary: My tournaments
       tags:
@@ -879,9 +869,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: array
-                items:
-                  type: string
+                $ref: "#/components/schemas/ApiAnswerItemsString"
           description: OK
       summary: Tournaments with saved odds
       tags:
@@ -895,7 +883,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Bookmaker"
+                $ref: "#/components/schemas/ApiAnswerBookmaker"
           description: OK
       summary: The bookmaker picked
       tags:
@@ -916,7 +904,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Bookmaker"
+                $ref: "#/components/schemas/ApiAnswerBookmaker"
           description: OK
       summary: Pick the bookmaker
       tags:
@@ -945,7 +933,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/LivePoints"
+                $ref: "#/components/schemas/ApiAnswerLivePoints"
           description: OK
       summary: Saved in-play prices for a match
       tags:
@@ -959,11 +947,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: object
-                additionalProperties:
-                  type: array
-                  items:
-                    type: string
+                $ref: "#/components/schemas/ApiAnswerMapStringListString"
           description: OK
       summary: Bookmakers and their extra markets
       tags:
@@ -996,9 +980,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Listed"
+                $ref: "#/components/schemas/ApiAnswerItemsListed"
           description: OK
       summary: List the matches coming up
       tags:
@@ -1012,7 +994,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Quota"
+                $ref: "#/components/schemas/ApiAnswerQuota"
           description: OK
       summary: Credits left this month
       tags:
@@ -1052,9 +1034,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Refreshed"
+                $ref: "#/components/schemas/ApiAnswerItemsRefreshed"
           description: OK
       summary: Refresh odds for every tournament
       tags:
@@ -1068,9 +1048,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: array
-                items:
-                  type: string
+                $ref: "#/components/schemas/ApiAnswerItemsString"
           description: OK
       summary: My tournaments
       tags:
@@ -1085,9 +1063,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Tournament"
+                $ref: "#/components/schemas/ApiAnswerItemsTournament"
           description: OK
       summary: Every configured tournament
       tags:
@@ -1109,7 +1085,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/SavedOdds"
+                $ref: "#/components/schemas/ApiAnswerSavedOdds"
           description: OK
       summary: A tournament's saved odds
       tags:
@@ -1148,7 +1124,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Live"
+                $ref: "#/components/schemas/ApiAnswerLive"
           description: OK
       summary: In-play prices now
       tags:
@@ -1189,7 +1165,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Live"
+                $ref: "#/components/schemas/ApiAnswerLive"
           description: OK
       summary: Try in-play prices
       tags:
@@ -1223,7 +1199,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/MarketsOffered"
+                $ref: "#/components/schemas/ApiAnswerMarketsOffered"
           description: OK
       summary: Which markets each bookmaker has for a match
       tags:
@@ -1264,22 +1240,42 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/SavedOdds"
+                $ref: "#/components/schemas/ApiAnswerSavedOdds"
           description: OK
       summary: Refresh a tournament's odds
       tags:
       - Odds
   /api/predictions:
     get:
+      description: "Newest first, each with the game's result once it's finished."
       operationId: all
+      parameters:
+      - description: From 1
+        example: 1
+        in: query
+        name: pageIndex
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - description: 1 to 500
+        example: 500
+        in: query
+        name: itemsPerPage
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 500
       responses:
         "200":
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Predictions"
+                $ref: "#/components/schemas/ApiAnswerPageMapStringObject"
           description: OK
-      summary: All saved predictions
+      summary: "Saved predictions, a page at a time"
       tags:
       - Predictions
     post:
@@ -1296,7 +1292,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Saved"
+                $ref: "#/components/schemas/ApiAnswerSaved"
           description: OK
       summary: Save a prediction
       tags:
@@ -1365,7 +1361,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerCompetitionsOff"
           description: OK
       summary: Switch competitions off
       tags:
@@ -1465,7 +1461,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerOddsOn"
           description: OK
       summary: Bookmaker on or off
       tags:
@@ -1484,7 +1480,7 @@ paths:
               markets:
               - btts
             schema:
-              type: string
+              $ref: "#/components/schemas/NewRefreshOptions"
         description: "The options (scope: off, favs or all)"
         required: true
       responses:
@@ -1492,7 +1488,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerRefreshOptions"
           description: OK
       summary: Refresh Odds options
       tags:
@@ -1675,6 +1671,28 @@ components:
           $ref: "#/components/schemas/Meta"
           description: "When the data was fetched, where from, calls spent, warnings:\
             \ only what applies"
+    ApiAnswerBookmaker:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/Bookmaker"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerCompetitionsOff:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/CompetitionsOff"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
     ApiAnswerDeleted:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
@@ -1692,6 +1710,94 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/Folders"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerGroups:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/Groups"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerItemsCapability:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/ItemsCapability"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerItemsExtras:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/ItemsExtras"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerItemsListed:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/ItemsListed"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerItemsRefreshed:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/ItemsRefreshed"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerItemsString:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/ItemsString"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerItemsTournament:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/ItemsTournament"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerJsonNode:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/JsonNode"
           description: "The answer: always an object (a list is in data.items)"
         meta:
           $ref: "#/components/schemas/Meta"
@@ -1719,6 +1825,43 @@ components:
           $ref: "#/components/schemas/Meta"
           description: "When the data was fetched, where from, calls spent, warnings:\
             \ only what applies"
+    ApiAnswerLive:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/Live"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerLivePoints:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/LivePoints"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerMapStringListString:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
     ApiAnswerMapStringObject:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
@@ -1726,6 +1869,17 @@ components:
         data:
           type: object
           additionalProperties: {}
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerMarketsOffered:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/MarketsOffered"
           description: "The answer: always an object (a list is in data.items)"
         meta:
           $ref: "#/components/schemas/Meta"
@@ -1764,6 +1918,28 @@ components:
           $ref: "#/components/schemas/Meta"
           description: "When the data was fetched, where from, calls spent, warnings:\
             \ only what applies"
+    ApiAnswerOddsOn:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/OddsOn"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerPageMapStringObject:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/PageMapStringObject"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
     ApiAnswerPlaces:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
@@ -1775,12 +1951,56 @@ components:
           $ref: "#/components/schemas/Meta"
           description: "When the data was fetched, where from, calls spent, warnings:\
             \ only what applies"
+    ApiAnswerQuota:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/Quota"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerRefreshOptions:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/RefreshOptions"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
     ApiAnswerReset:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
       properties:
         data:
           $ref: "#/components/schemas/Reset"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerSaved:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/Saved"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerSavedOdds:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/SavedOdds"
           description: "The answer: always an object (a list is in data.items)"
         meta:
           $ref: "#/components/schemas/Meta"
@@ -1808,12 +2028,34 @@ components:
           $ref: "#/components/schemas/Meta"
           description: "When the data was fetched, where from, calls spent, warnings:\
             \ only what applies"
+    ApiAnswerTeams:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/Teams"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
     ApiAnswerThemePicked:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
       properties:
         data:
           $ref: "#/components/schemas/ThemePicked"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerTried:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/Tried"
           description: "The answer: always an object (a list is in data.items)"
         meta:
           $ref: "#/components/schemas/Meta"
@@ -1856,6 +2098,16 @@ components:
         ready:
           type: boolean
           description: "Its key is saved, so it can be asked"
+    CompetitionsOff:
+      type: object
+      properties:
+        "off":
+          type: array
+          description: Sport keys
+          example:
+          - soccer_uefa_nations_league
+          items:
+            type: string
     Deleted:
       type: object
       description: "Everything deleted: where it's kept now (in memory), and Setup\
@@ -1956,9 +2208,11 @@ components:
         awayName:
           type: string
           example: Chelsea
-        away_team_id:
+        awayTeamId:
           type: integer
           format: int64
+          description: Our away team's id
+          example: 61
         bookmakers:
           type: array
           items:
@@ -1971,16 +2225,19 @@ components:
           additionalProperties:
             type: string
           description: Bookmaker -> when its extra markets were fetched
-        game_id:
+        gameId:
           type: integer
           format: int64
+          description: "Our game id (null: no game matched)"
           example: 191
         homeName:
           type: string
           example: Arsenal
-        home_team_id:
+        homeTeamId:
           type: integer
           format: int64
+          description: Our home team's id
+          example: 57
         id:
           type: string
           description: Our game id (the provider's id if no game is matched)
@@ -2018,6 +2275,116 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Group"
+    ItemsCapability:
+      type: object
+      description: A list
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Capability"
+    ItemsExtras:
+      type: object
+      description: A list
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Extras"
+    ItemsListed:
+      type: object
+      description: A list
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Listed"
+    ItemsRefreshed:
+      type: object
+      description: A list
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Refreshed"
+    ItemsString:
+      type: object
+      description: A list
+      properties:
+        items:
+          type: array
+          items:
+            type: string
+    ItemsTournament:
+      type: object
+      description: A list
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tournament"
+    JsonNode:
+      type: object
+      properties:
+        array:
+          type: boolean
+        bigDecimal:
+          type: boolean
+        bigInteger:
+          type: boolean
+        binary:
+          type: boolean
+        boolean:
+          type: boolean
+        container:
+          type: boolean
+        double:
+          type: boolean
+        embeddedValue:
+          type: boolean
+        empty:
+          type: boolean
+        float:
+          type: boolean
+        floatingPointNumber:
+          type: boolean
+        int:
+          type: boolean
+        integralNumber:
+          type: boolean
+        long:
+          type: boolean
+        missingNode:
+          type: boolean
+        nodeType:
+          type: string
+          enum:
+          - ARRAY
+          - BINARY
+          - BOOLEAN
+          - MISSING
+          - "NULL"
+          - NUMBER
+          - OBJECT
+          - POJO
+          - STRING
+        "null":
+          type: boolean
+        number:
+          type: boolean
+        object:
+          type: boolean
+        pojo:
+          type: boolean
+        short:
+          type: boolean
+        string:
+          type: boolean
+        textual:
+          type: boolean
+          deprecated: true
+        valueNode:
+          type: boolean
     KeyCheck:
       type: object
       description: Whether a saved key works
@@ -2286,6 +2653,55 @@ components:
         path:
           type: string
           example: C:\Users\me\Documents\My App\my-app.db
+    NewRefreshOptions:
+      type: object
+      properties:
+        markets:
+          type: array
+          example:
+          - btts
+          items:
+            type: string
+        matchResult:
+          type: boolean
+          example: true
+        scope:
+          type: string
+          description: "off, favs or all"
+          example: favs
+    OddsOn:
+      type: object
+      properties:
+        odds:
+          type: boolean
+          description: "Off: no odds fetched"
+          example: true
+    PageMapStringObject:
+      type: object
+      description: One page of a list
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        itemsPerPage:
+          type: integer
+          format: int32
+          example: 50
+        pageIndex:
+          type: integer
+          format: int32
+          description: From 1
+          example: 2
+        totalItems:
+          type: integer
+          format: int64
+          example: 240
+        totalPages:
+          type: integer
+          format: int32
+          example: 5
     Place:
       type: object
       description: A suggested place for the data
@@ -2305,14 +2721,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Place"
-    Predictions:
-      type: object
-      properties:
-        predictions:
-          type: array
-          items:
-            type: object
-            additionalProperties: {}
     Price:
       type: object
       description: One price in a market
@@ -2347,6 +2755,25 @@ components:
         used:
           type: string
           example: 19
+    RefreshOptions:
+      type: object
+      properties:
+        markets:
+          type: array
+          example:
+          - btts
+          items:
+            type: string
+        matchResult:
+          type: boolean
+          example: true
+        saved:
+          type: boolean
+          description: Saved at least once
+        scope:
+          type: string
+          description: off or favs
+          example: favs
     Refreshed:
       type: object
       description: One tournament in a Refresh Odds
@@ -2511,6 +2938,21 @@ components:
           format: int32
           description: "How many teams it has (0: not known)"
           example: 20
+    Tried:
+      type: object
+      properties:
+        body:
+          $ref: "#/components/schemas/JsonNode"
+          description: "GOAL API's JSON, as it sent it"
+        rateLimit:
+          type: object
+          additionalProperties:
+            type: string
+          description: Its X-RateLimit headers
+        status:
+          type: integer
+          format: int32
+          example: 200
     Usage:
       type: object
       description: Calls spent and left

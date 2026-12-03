@@ -16,12 +16,12 @@ const HOUR = 3600000;
 function game(extra) {
   return Object.assign({ id: '191', sportKey: 'soccer_england_league1', kickoffAt: new Date(Date.now() - 8 * HOUR).toISOString(),
     homeName: 'Milton Keynes Dons', awayName: 'Notts County', bookmakers: [], extrasFetchedAt: {},
-    home_team_id: 1, away_team_id: 2 }, extra || {});
+    homeTeamId: 1, awayTeamId: 2 }, extra || {});
 }
 function page(ev, fetchedAt) {
   return load(['match-cards.js', 'football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'match-stats.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'commentary.js', 'in-play.js',
     'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-windows.js', 'match-page.js'], { html: html(ev.id), routes: {
-      '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
+      '/api/football/tournaments': { data: { items: [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }] } },
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: fetchedAt || null },
       '/api/football/teams/england_league1': { teams: [] },
       '/api/football/live': { usage: {}, tracked: [], fixtures: [] }
@@ -61,7 +61,7 @@ test('a game not played yet shows no score', async () => {
 test('an unknown match id says not found', async () => {
   const w = load(['match-cards.js', 'football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'match-stats.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'commentary.js', 'in-play.js',
     'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-windows.js', 'match-page.js'], { html: html('999'), routes: {
-      '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
+      '/api/football/tournaments': { data: { items: [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }] } },
       '/api/football/games/soccer_england_league1': { events: [game()], fetchedAt: null } } });
   await settle();
   assert.ok(!$(w, 'notFound').classList.contains('d-none'));
@@ -83,7 +83,7 @@ function withHistory(n, noOdds, extra) {
     markets: [{ key: 'h2h', prices: [{ name: 'Milton Keynes Dons', price: 2.5 }, { name: 'Draw', price: 3.2 }, { name: 'Notts County', price: 2.9 }] }] }] });
   return load(['match-cards.js', 'football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'match-stats.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'commentary.js', 'in-play.js',
     'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-windows.js', 'match-page.js'], { html: html(ev.id), routes: {
-      '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
+      '/api/football/tournaments': { data: { items: [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }] } },
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
       '/api/football/teams/england_league1': { teams: [{ id: 1, name: 'Milton Keynes Dons' }, { id: 2, name: 'Notts County' }] },
       '/api/football/data/teams/1/matches': results(1, n), '/api/football/data/teams/2/matches': results(2, n, noOdds),
@@ -219,7 +219,7 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   ];
   const w = load(['match-cards.js', 'football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'match-stats.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'commentary.js', 'in-play.js',
     'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-windows.js', 'match-page.js'], { html: html(ev.id), routes: {
-      '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
+      '/api/football/tournaments': { data: { items: [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }] } },
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
       '/api/football/teams/england_league1': { teams: [] },
       '/api/football/live': { usage: {}, tracked: ['g1'], fixtures: [fixture] },
@@ -433,7 +433,7 @@ test('header score: a game not followed shows the same score as the Football lis
     kickoff, status: 'FINISHED', live: false, homeScore: '0', awayScore: '1' };
   const open = fx => load(['match-cards.js', 'football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'match-stats.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'commentary.js', 'in-play.js',
     'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-windows.js', 'match-page.js'], { html: html(ev.id), routes: {
-      '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
+      '/api/football/tournaments': { data: { items: [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }] } },
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
       '/api/football/teams/england_league1': { teams: [] },
       '/api/football/live': { usage: {}, tracked: [], fixtures: [fx] }   // not followed
@@ -527,7 +527,7 @@ function withLineups(lineups) {
   const ev = game({ kickoffAt: new Date(Date.now() + HOUR / 2).toISOString() });
   return load(['match-cards.js', 'football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'match-stats.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'commentary.js', 'in-play.js',
     'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-windows.js', 'match-page.js'], { html: html(ev.id), routes: {
-      '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
+      '/api/football/tournaments': { data: { items: [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }] } },
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
       '/api/football/teams/england_league1': { teams: [] },
       '/api/football/live': { usage: {}, tracked: [], fixtures: [] },

@@ -83,12 +83,10 @@ class SettingsServiceTest {
 
     @Test
     void refreshOddsChoicesAreKept() {
-        assertThat(settings.refreshOptions()).containsEntry("saved", true).containsEntry("matchResult", true)
-                .containsEntry("scope", "off").containsEntry("markets", List.of());
+        assertThat(settings.refreshOptions()).isEqualTo(new SettingsService.RefreshOptions(true, true, "off", List.of()));
         settings.setRefreshOptions(false, "favs", List.of("btts", "alternate_totals"));
-        assertThat(SettingsService.on(store).refreshOptions()).containsEntry("saved", true)
-                .as("Home / Draw / Away can't be turned off").containsEntry("matchResult", true).containsEntry("scope", "favs")
-                .containsEntry("markets", List.of("btts", "alternate_totals"));
+        assertThat(SettingsService.on(store).refreshOptions()).as("Home / Draw / Away can't be turned off")
+                .isEqualTo(new SettingsService.RefreshOptions(true, true, "favs", List.of("btts", "alternate_totals")));
         assertThatThrownBy(() -> settings.setRefreshOptions(true, "some", List.of())).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> settings.setRefreshOptions(true, "all", List.of("x;y"))).isInstanceOf(IllegalArgumentException.class);
     }
@@ -143,7 +141,8 @@ class SettingsServiceTest {
         assertThat(settings.liveOdds()).isTrue();
         assertThat(settings.liveCommentary()).isTrue();
         assertThat(settings.competitionsOff()).isEmpty();
-        assertThat(settings.refreshOptions()).containsEntry("scope", "off").containsEntry("markets", List.of());
+        assertThat(settings.refreshOptions().scope()).isEqualTo("off");
+        assertThat(settings.refreshOptions().markets()).isEmpty();
         assertThat(settings.oddsOn()).isTrue();
     }
 

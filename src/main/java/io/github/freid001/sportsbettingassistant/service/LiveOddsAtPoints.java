@@ -91,14 +91,15 @@ public class LiveOddsAtPoints {
         if (settings == null) {
             return null;
         }
-        Map<String, Object> opts = settings.refreshOptions();
+        SettingsService.RefreshOptions opts = settings.refreshOptions();
         List<String> out = new ArrayList<>();
-        if (!Boolean.FALSE.equals(opts.get("matchResult"))) {
+        if (opts.matchResult()) {
             out.add("h2h");
         }
         // the extra markets only with Extra Markets On (Off: just the match result)
-        if (!"off".equals(opts.get("scope")) && opts.get("markets") instanceof List<?> ticked) {
-            ticked.forEach(m -> out.add(String.valueOf(m)));
+        if (!"off".equals(opts.scope())) {
+            List<String> ticked = opts.markets();
+            out.addAll(ticked);
             // in-play, bookmakers often drop the full set of goal lines but keep the main one: ask for that too
             if (ticked.contains("alternate_totals")) {
                 out.add("totals");

@@ -351,8 +351,8 @@
   function loadFrozenBets() {
     if (M.frozenAsked || !M.ev) return;
     M.frozenAsked = true;
-    F.getJson('/api/predictions').then(function (body) {
-      ((body && body.predictions) || []).forEach(function (p) {
+    F.allItems('/api/predictions').then(function (predictions) {
+      predictions.forEach(function (p) {
         if (p.matchId !== M.ev.id) return;
         if (p.point !== 'PRE' && Array.isArray(p.recommended)) M.frozenBets[p.point] = p.recommended;
         if (Array.isArray(p.predictionRows)) M.frozenPred[p.point] = p.predictionRows;

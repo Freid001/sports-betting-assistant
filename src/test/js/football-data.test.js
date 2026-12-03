@@ -84,7 +84,7 @@ test('clockStatus: the minute, HT and FT from the time since kick-off', () => {
 test('the bookmaker comes from the server, and picking one saves it there', async () => {
   const { load, settle } = require('./load-scripts');
   const w = load(['football-data.js'], { routes: { '/api/odds/cache/bookmaker': { bookmaker: 'betway' },
-    '/api/football/tournaments': [], 'POST /api/odds/cache/bookmaker?key=skybet': { bookmaker: 'skybet' } } });
+    '/api/football/tournaments': { data: { items: [] } }, 'POST /api/odds/cache/bookmaker?key=skybet': { bookmaker: 'skybet' } } });
   await w.Football.loadAll();
   assert.equal(w.Football.bookmaker(), 'betway', 'from the server');
   w.Football.setBookmaker('skybet');
@@ -92,4 +92,19 @@ test('the bookmaker comes from the server, and picking one saves it there', asyn
   const call = w.calls.find(c => c.method === 'POST');
   assert.equal(call.url, '/api/odds/cache/bookmaker?key=skybet');
   assert.equal(w.Football.bookmaker(), 'skybet');
+});
+
+test('a paged list is read page after page, and lists come in data.items (D21)', async () => {
+  const { load } = require('./load-scripts');
+  const page = (items, pageIndex) => ({ data: { items, totalItems: 3, itemsPerPage: 500, pageIndex, totalPages: 2 } });
+  const w = load(['football-data.js'], { routes: {
+    '/api/predictions?pageIndex=1&itemsPerPage=500': page([{ matchId: '1' }, { matchId: '2' }], 1),
+    '/api/predictions?pageIndex=2&itemsPerPage=500': page([{ matchId: '3' }], 2),
+    '/api/odds/cache/bookmaker': { data: { bookmaker: 'skybet' } },
+    '/api/football/tournaments': { data: { items: [{ name: 'epl', key: 'soccer_epl', cached: false }] } } } });
+  const all = await w.Football.allItems('/api/predictions');
+  assert.deepEqual(Array.from(all, p => p.matchId), ['1', '2', '3'], 'both pages');
+  const loaded = await w.Football.loadAll();
+  assert.equal(loaded.tournaments.length, 1);
+  assert.deepEqual(Array.from(loaded.notes), ['Premier League: no data yet']);
 });

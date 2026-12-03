@@ -13,13 +13,13 @@ const at = (hours) => new Date(Date.now() + hours * HOUR).toISOString();
 
 function game(id, hours, home, away, extra) {
   return Object.assign({ id: String(id), sportKey: 'soccer_epl', kickoffAt: at(hours), homeName: home, awayName: away,
-    bookmakers: [], extrasFetchedAt: {}, home_team_id: id * 10, away_team_id: id * 10 + 1 }, extra || {});
+    bookmakers: [], extrasFetchedAt: {}, homeTeamId: id * 10, awayTeamId: id * 10 + 1 }, extra || {});
 }
 
 /** The page with these games saved for the Premier League (none: nothing saved yet), plus any routes. */
 function page(games, routes, storage) {
   const w = load(['football-data.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'favourites.js', 'guide.js', 'football-page.js'], { html: HTML, routes: Object.assign({
-    '/api/football/tournaments': [{ name: 'epl', key: 'soccer_epl', cached: games.length > 0 }],
+    '/api/football/tournaments': { data: { items: [{ name: 'epl', key: 'soccer_epl', cached: games.length > 0 }] } },
     '/api/football/games/soccer_epl': { events: games, fetchedAt: null },
     '/api/football/teams/epl': { teams: [] },
     '/api/football/live': { usage: { limit: '1000', remaining: '583', reset: '1795910400' }, tracked: [], fixtures: [] },

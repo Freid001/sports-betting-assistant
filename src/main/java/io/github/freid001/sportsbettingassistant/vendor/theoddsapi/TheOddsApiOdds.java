@@ -1,6 +1,8 @@
 package io.github.freid001.sportsbettingassistant.vendor.theoddsapi;
 
 import java.time.Instant;
+import java.time.YearMonth;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -44,6 +46,12 @@ public class TheOddsApiOdds implements OddsProvider {
     @Override
     public boolean ready() {
         return client.hasKey();
+    }
+
+    /** Credits start again on the 1st of each month (UTC). */
+    @Override
+    public Instant resetsAt() {
+        return YearMonth.now(ZoneOffset.UTC).plusMonths(1).atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant();
     }
 
     @Override

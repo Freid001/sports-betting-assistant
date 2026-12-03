@@ -274,6 +274,8 @@ node --test --experimental-test-coverage "src/test/js/*.test.js"   # page script
 ```
 
 - Java coverage report: `target/site/jacoco/index.html` (open it after `mvn test`).
+- Every API answer is `{"data": ..., "meta": ...}` (Quartermaster's format, B19): a list in `data.items`, the
+  prediction log a page at a time, and odds answers saying where from, when, and the credits spent and left.
 - `docs/openapi.yaml` is the app's API as built: `OpenApiFileTest` starts the app and fails if the API has changed,
   rewriting the file so the change is committed with the code (the first run after an API change fails once).
 - API clients are tested against a small fake web server, so tests never call the real APIs or use credits.

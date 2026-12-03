@@ -157,19 +157,19 @@ class FootballStatsControllerTest {
 
     @Test
     void theRefreshEstimateIsServedWithoutCalls() {
-        assertThat(controller.refreshEstimate()).containsKeys("competitions", "active", "statsCalls", "squads", "players",
+        assertThat(controller.refreshEstimate().data()).containsKeys("competitions", "active", "statsCalls", "squads", "players",
                 "gamesKnown", "calls");
         assertThat(api.total()).as("no GOAL API calls").isZero();
     }
 
     @Test
     void refreshStatusIsReported() throws InterruptedException {
-        assertThat(controller.refreshStatus().running).isFalse();
+        assertThat(controller.refreshStatus().data().running).isFalse();
         assertThat(controller.startRefresh(true, true, true, false)).isNotNull();   // results, squads, players; no history
         long end = System.currentTimeMillis() + 5_000;   // let it finish before the temp folder is removed
-        while (controller.refreshStatus().running && System.currentTimeMillis() < end) {
+        while (controller.refreshStatus().data().running && System.currentTimeMillis() < end) {
             Thread.sleep(20);
         }
-        assertThat(controller.refreshStatus().step).isEqualTo("Done");
+        assertThat(controller.refreshStatus().data().step).isEqualTo("Done");
     }
 }

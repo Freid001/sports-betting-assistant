@@ -497,8 +497,8 @@ class OddsCacheServiceTest {
         assertThat(cache.findEvent("g1")).contains(new OddsAnswers.EventRef("soccer_epl", "e1"));
         assertThat(cache.findEvent("g2")).isEmpty();
         String saved = saved("soccer_epl");                // for the pages: the teams' ids
-        assertThat(saved).contains("\"id\":\"e1\",\"oddsId\":null,\"game_id\":1,\"home_team_id\":1,\"away_team_id\":2")
-                .contains("\"id\":\"e2\",\"oddsId\":null,\"game_id\":null");                    // Chelsea, Leeds: not saved teams
+        assertThat(saved).contains("\"id\":\"e1\",\"oddsId\":null,\"gameId\":1,\"homeTeamId\":1,\"awayTeamId\":2")
+                .contains("\"id\":\"e2\",\"oddsId\":null,\"gameId\":null");                    // Chelsea, Leeds: not saved teams
     }
 
     @Test
@@ -530,7 +530,7 @@ class OddsCacheServiceTest {
         assertThat(atPoints.marketsFor(at60)).containsExactly("h2h", "btts", "player_goal_scorer_anytime");
         settings.setRefreshOptions(true, "all", List.of("alternate_totals"));   // all goal lines: the main one too
         assertThat(atPoints.marketsFor(at60)).containsExactly("h2h", "alternate_totals", "totals");
-        assertThat(settings.refreshOptions()).as("\"all\" (from before) is On: favourites").containsEntry("scope", "favs");
+        assertThat(settings.refreshOptions().scope()).as("\"all\" (from before) is On: favourites").isEqualTo("favs");
         settings.setRefreshOptions(true, "off", List.of("btts"));
         assertThat(atPoints.marketsFor(at60)).as("Extra Markets Off: just the match result at the bet windows too").containsExactly("h2h");
         settings.setRefreshOptions(false, "off", List.of());

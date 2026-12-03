@@ -55,23 +55,27 @@ class OddsCacheControllerTest {
         var settings = SettingsService.on(store);
         cache.setSettings(settings);
         OddsCacheController c = new OddsCacheController(cache);
-        assertThat(c.tournaments()).containsExactly("soccer_epl", "soccer_fifa_world_cup");   // all on to start with
+        assertThat(c.tournaments().data().items()).containsExactly("soccer_epl", "soccer_fifa_world_cup");   // all on to start with
 
         settings.setCompetitionsOff(List.of("soccer_fifa_world_cup"));
-        assertThat(c.tournaments()).containsExactly("soccer_epl");
-        assertThat(c.allTournaments()).hasSize(2);
-        assertThat(c.allTournaments().get(1)).isEqualTo(new OddsCacheController.Tournament("soccer_fifa_world_cup", "fifa_world_cup", false, 48));
-        assertThat(c.allTournaments().get(0).teams()).isEqualTo(20);   // the Premier League
-        assertThat(c.allTournaments().get(0).on()).isTrue();
+        assertThat(c.tournaments().data().items()).containsExactly("soccer_epl");
+        assertThat(c.allTournaments().data().items()).hasSize(2);
+        assertThat(c.allTournaments().data().items().get(1)).isEqualTo(new OddsCacheController.Tournament("soccer_fifa_world_cup", "fifa_world_cup", false, 48));
+        assertThat(c.allTournaments().data().items().get(0).teams()).isEqualTo(20);   // the Premier League
+        assertThat(c.allTournaments().data().items().get(0).on()).isTrue();
 
         settings.setCompetitionsOff(List.of());
-        assertThat(c.tournaments()).hasSize(2);
+        assertThat(c.tournaments().data().items()).hasSize(2);
     }
 
     @Test
     void quotaReadsTheCreditHeaders() {
         api.answer("/sports", 200, "[]", Map.of("x-requests-remaining", "481", "x-requests-used", "19"));
-        assertThat(controller.quota()).isEqualTo(new OddsCacheController.Quota("481", "19", true));
+        var answer = controller.quota();
+        assertThat(answer.data()).isEqualTo(new OddsCacheController.Quota("481", "19", true));
+        assertThat(answer.meta().source()).isEqualTo("The Odds API");
+        assertThat(answer.meta().usage().left()).isEqualTo(481L);                         // meta: the credits left
+        assertThat(answer.meta().usage().resetsAt()).endsWith("-01T00:00:00Z");           // on the 1st (UTC)
     }
 
     @Test
@@ -86,16 +90,16 @@ class OddsCacheControllerTest {
     @Test
     void refreshThenReadAndList() {
         api.answer("/sports/soccer_epl/odds", 200, "[]");
-        assertThat(controller.refresh("soccer_epl", "h2h", "skybet", 30).sport()).isEqualTo("soccer_epl");
-        assertThat(controller.read("soccer_epl").events()).isEmpty();
-        assertThat(controller.list()).containsExactly("soccer_epl");
-        assertThat(controller.tournaments()).containsExactly("soccer_epl");
+        assertThat(controller.refresh("soccer_epl", "h2h", "skybet", 30).data().sport()).isEqualTo("soccer_epl");
+        assertThat(controller.read("soccer_epl").data().events()).isEmpty();
+        assertThat(controller.list().data().items()).containsExactly("soccer_epl");
+        assertThat(controller.tournaments().data().items()).containsExactly("soccer_epl");
     }
 
     @Test
     void refreshAllReturnsTheSummary() {
         api.answer("/sports", 200, "[]");
-        assertThat(controller.refreshAll("h2h", "skybet", 30)).extracting(OddsAnswers.Refreshed::status).contains("inactive");
+        assertThat(controller.refreshAll("h2h", "skybet", 30).data().items()).extracting(OddsAnswers.Refreshed::status).contains("inactive");
     }
 
     @Test
@@ -105,7 +109,7 @@ class OddsCacheControllerTest {
 
     @Test
     void theExtraMarketsAreListedForThePopUp() {
-        assertThat(controller.extraMarkets().get("skybet")).contains("btts", "alternate_totals");
-        assertThat(controller.extraMarkets().get("betway")).contains("alternate_totals_corners", "alternate_totals_cards");
+        assertThat(controller.extraMarkets().data().get("skybet")).contains("btts", "alternate_totals");
+        assertThat(controller.extraMarkets().data().get("betway")).contains("alternate_totals_corners", "alternate_totals_cards");
     }
 }
