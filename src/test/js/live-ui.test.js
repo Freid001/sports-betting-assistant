@@ -486,6 +486,132 @@ test('match card: kicked off with no stats from GOAL API yet still shows the liv
   assert.match(c.box.textContent, /no stats from GOAL API yet/);
 });
 
+test('match card: ▶ pressed after kick-off shows the Live card loading at once, not the pre-match cards', async () => {
+  // Coventry v Ipswich: followed at 18', the saved game still said SCHEDULED until the next refresh, so no Live card
+  const ko = new Date(Date.now() - 5 * 60000).toISOString();   // (5' here: past 10' it's a late kick-off, below)
+  const saved = fx('g1', { kickoff: ko });
+  const c = card({ '/api/football/live/match/g1': { fixture: saved, tracked: true, refreshMinutes: 2, stats: null, snapshots: [] } },
+    state({ tracked: ['g1'], fixtures: [saved] }));
+  const shown = [];
+  c.w.onLiveCards = x => shown.push(x);
+  await c.run();
+  assert.deepEqual(shown, [true]);
+  assert.match(c.box.textContent, /Loading the live stats/);
+  assert.doesNotMatch(c.box.textContent, /Match Not Started/);
+});
+
+test('match card: 10 minutes past kick-off and still not started says it may be a late kick-off', async () => {
+  const saved = fx('g1', { kickoff: new Date(Date.now() - 25 * 60000).toISOString() });
+  const c = card({ '/api/football/live/match/g1': { fixture: saved, tracked: true, refreshMinutes: 2, stats: null, snapshots: [] } },
+    state({ tracked: ['g1'], fixtures: [saved] }));
+  await c.run();
+  assert.match(c.box.textContent, /late kick-off/);
+  assert.doesNotMatch(c.box.textContent, /Loading/);
+});
+
+test('match card: a game abandoned part way says so (not loading), keeps its stats, and its badge says ABANDONED', async () => {
+  const off = fx('g1', { kickoff: new Date(Date.now() - 70 * 60000).toISOString(), status: 'ABANDONED', live: false,
+    elapsed: '63', homeScore: '1', awayScore: '0' });
+  const c = card({ '/api/football/live/match/g1': { fixture: off, tracked: true, refreshMinutes: 2,
+    stats: { updatedAt: NOW, rows: [{ label: 'Shots', home: '5', away: '2' }] }, snapshots: [{ period: '30', homeScore: '1', awayScore: '0', rows: [{ label: 'Shots', home: '3', away: '1' }] }] } },
+    state({ tracked: ['g1'], fixtures: [off] }));
+  await c.run();
+  assert.match(c.box.textContent, /Abandoned at 63' \(1–0\): no more refreshes/);
+  assert.doesNotMatch(c.box.textContent, /Loading|late kick-off/);
+  assert.match(c.w.Live.badge(off).textContent, /ABANDONED1–0/);
+  const sus = Object.assign({}, off, { status: 'SUSPENDED' });
+  assert.equal(c.w.Live.offWord(sus), 'Suspended');
+});
+
+test('match card: a game being played but not followed shows the pre-match cards with Pre-Match and ▶', async () => {
+  const c = card({}, state({ fixtures: [fx('a', { live: true, status: 'LIVE', elapsed: '30' })] }));
+  const host = c.w.document.createElement('div');
+  c.w.Live.setTimelineHost(host);
+  const shown = [];
+  c.w.onLiveCards = x => shown.push(x);
+  const ev = { id: 'e1', sport_key: 'soccer_epl', home_team: 'Tottenham Hotspur', away_team: 'Ipswich Town',
+    commence_time: new Date(Date.now() - 30 * 60000).toISOString() };
+  await c.w.Live.renderCard(c.box, c.foot, state({ fixtures: [fx('a', { live: true, status: 'LIVE', elapsed: '30' })] }), ev);
+  assert.equal(shown[shown.length - 1], false, 'only Pre-Match can be picked: its cards');
+  assert.ok(host.querySelector('button[data-follow="on"]'));
+});
+
+test('match card: a followed game being played has ■ to stop following it', async () => {
+  const live = fx('g1', { live: true, status: 'LIVE', elapsed: '30', homeScore: '0', awayScore: '0' });
+  const c = card({ '/api/football/live/match/g1': { fixture: live, tracked: true, refreshMinutes: 2, stats: null, snapshots: [] } },
+    state({ tracked: ['g1'], fixtures: [live] }));
+  await c.run();
+  assert.ok(c.box.querySelector('button[data-follow="off"]'), 'stop button while live');
+  const done = fx('g1', { status: 'FINISHED', homeScore: '1', awayScore: '0' });
+  const d = card({ '/api/football/live/match/g1': { fixture: done, tracked: true, refreshMinutes: 2, stats: null, snapshots: [] } },
+    state({ tracked: ['g1'], fixtures: [done] }));
+  await d.run();
+  assert.equal(d.box.querySelector('button[data-follow="off"]'), null, 'finished: nothing to stop');
+});
+
+test('match card: after ■ during the game, no LIVE button (not refreshed any more) and ▶ to follow again', async () => {
+  const live = fx('g1', { live: true, status: 'LIVE', elapsed: '40', homeScore: '1', awayScore: '0', saved: true });
+  const c = card({ '/api/football/live/match/g1': { fixture: live, tracked: false, refreshMinutes: 2,
+    stats: { updatedAt: NOW, rows: [{ label: 'Shots', home: '4', away: '1' }] },
+    snapshots: [{ period: '30', homeScore: '1', awayScore: '0', rows: [{ label: 'Shots', home: '3', away: '1' }] }] } },
+    state({ tracked: [], fixtures: [live] }));
+  await c.run();
+  assert.equal(c.box.querySelector('.live-timeline button[data-period="LIVE"]'), null);
+  assert.ok(c.box.querySelector('button[data-follow="on"]'), '▶ to follow it again');
+  assert.equal(c.box.querySelector('button[data-follow="off"]'), null);
+});
+
+test('match card: stopped following before full time, now finished: FT is offered to load its full-time stats', async () => {
+  const done = fx('g1', { status: 'FINISHED', live: true, homeScore: '2', awayScore: '1', saved: true });
+  const c = card({ '/api/football/live/match/g1': { fixture: done, tracked: false, refreshMinutes: 2, stats: null,
+    snapshots: ['30', 'HT', '60', '80'].map(p => ({ period: p, homeScore: '1', awayScore: '0', rows: [{ label: 'Shots', home: '3', away: '1' }] })) } },
+    state({ tracked: [], fixtures: [done] }));
+  c.w.document.body.appendChild(c.box);
+  await c.w.Live.renderCard(c.box, c.foot, state({ tracked: [], fixtures: [done] }),
+    { id: 'e1', sport_key: 'soccer_epl', home_team: 'Tottenham Hotspur', away_team: 'Ipswich Town', commence_time: new Date(Date.now() - 2 * 3600000).toISOString() });
+  const ft = c.box.querySelector('button[data-post-match]');
+  assert.ok(ft, 'FT to load');
+  assert.equal(ft.textContent, 'FT');
+  assert.match(ft.title, /stopped following before full time/);
+});
+
+test('match card: the LIVE timeline button is the theme colour like the other points', async () => {
+  const live = fx('g1', { live: true, status: 'LIVE', elapsed: '55', homeScore: '0', awayScore: '0' });
+  const c = card({ '/api/football/live/match/g1': { fixture: live, tracked: true, refreshMinutes: 2, stats: null, snapshots: [] } },
+    state({ tracked: ['g1'], fixtures: [live] }));
+  await c.run();
+  const b = c.box.querySelector('button[data-period="LIVE"]');
+  assert.ok(b.classList.contains('btn-outline-theme'));
+  assert.ok(!b.classList.contains('btn-outline-live'));
+});
+
+test('match card: stopped following at HT, a while ago: ▶ to follow again and the last score said as such', async () => {
+  // Coventry v Ipswich: ■ at half time; 20 minutes on, its saved copy (HT 1–0) is stale: no score, no ▶
+  const ko = new Date(Date.now() - 75 * 60000).toISOString();
+  const stale = fx('g1', { kickoff: ko, status: 'HALF_TIME', live: true, minute: 'Half Time', elapsed: 45, period: 'HALF_TIME',
+    homeScore: '1', awayScore: '0', updatedAt: new Date(Date.now() - 25 * 60000).toISOString(), saved: true });
+  const c = card({ '/api/football/live/match/g1': { fixture: stale, tracked: false, refreshMinutes: 2, stats: null,
+    snapshots: [{ period: '30', homeScore: '1', awayScore: '0', rows: [{ label: 'Shots', home: '3', away: '1' }] }] } },
+    state({ tracked: [], fixtures: [stale] }));
+  const said = [];
+  c.w.onLiveLastScore = (sc, label) => said.push([sc, label]);
+  await c.run();
+  assert.ok(c.box.querySelector('button[data-follow="on"]'), '▶ to follow again');
+  assert.deepEqual(said, [['1–0', 'score at HT, when you stopped following']]);
+});
+
+test('GOAL API stuck at 90+ over 2¼ hours after kick-off: not live (its last score as FT); extra time and 80\' still live', () => {
+  const { Live } = load(['football-data.js', 'live.js']);
+  const ko = new Date(Date.now() - 150 * 60000).toISOString();
+  const s = fx('a', { kickoff: ko, live: true, status: 'LIVE', elapsed: '90', minute: '90+', period: 'SECOND_HALF',
+    homeScore: '2', awayScore: '2', updatedAt: new Date().toISOString() });
+  assert.equal(Live.stuck(s), true);
+  assert.equal(Live.isLive(s), false);
+  assert.equal(Live.stuck(Object.assign({}, s, { period: 'EXTRA_TIME_SECOND_HALF' })), false);
+  assert.equal(Live.stuck(Object.assign({}, s, { elapsed: '80' })), false);
+  assert.equal(Live.stuck(Object.assign({}, s, { kickoff: new Date(Date.now() - 115 * 60000).toISOString() })), false, 'normal stoppage time');
+});
+
 test('Timeline: in-possession lines are left out (older games saved them)', () => {
   const w = load(['football-data.js', 'live.js']);
   const ev = { home_team: 'Ipswich', away_team: 'Aston Villa' };

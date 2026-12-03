@@ -6,18 +6,18 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import io.github.freid001.sportsbettingassistant.BettingUi;
+import io.github.freid001.sportsbettingassistant.config.BettingUi;
 
 import io.github.freid001.localapp.AppInfo;
-import io.github.freid001.localapp.web.NavItem;
+import io.github.freid001.localapp.model.NavItem;
 
 class HomeControllerTest {
 
     @Test
     void theAppsPagesAreBetsFootballAndHorseRacingAndItOpensAtFootball() {
         HomeController home = new HomeController();
-        assertThat(home.bets()).isEqualTo("bets");
-        assertThat(home.horseRacing()).isEqualTo("horse-racing");
+        assertThat(home.bets()).isEqualTo("betting/bets");
+        assertThat(home.horseRacing()).isEqualTo("betting/horse-racing");
         BettingUi ui = new BettingUi();
         assertThat(List.of(ui.betsLink(), ui.footballLink(), ui.horseRacingLink()).stream().map(NavItem::label))
                 .containsExactly("Bets", "Football", "Horse Racing");

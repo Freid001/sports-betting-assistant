@@ -1,0 +1,71 @@
+# Decisions
+
+Why the Sports Betting Assistant is the way it is. The template's decisions (D1–D18) are in its own
+`docs/decisions.md` and apply here too. Add an entry when something is decided. If a decision changes, add a new
+entry and mark the old one **Replaced by**.
+
+---
+
+### B1. Read-only, bets placed by hand (Nov 2026)
+**Decided:** the app never signs in to a bookmaker or places a bet.
+**Why:** it's a research aid. Placing bets stays a deliberate human act, inside the Framework's limits.
+
+### B2. The app follows the Betting Framework Spec (Nov 2026)
+**Decided:** value means +5% or better on average. Small-cost bets (35%+ chance, slightly short) are listed apart.
+The Framework's avoided markets are never recommended. The Framework is the source, and the app follows it.
+**Why:** one set of rules for analysing by hand and in the app.
+
+### B3. Free plans, with every cost shown first (Nov 2026)
+**Decided:** The Odds API (500 credits a month) and GOAL API (1,000 calls a day) on free plans. Every refresh shows
+what it will spend before it's run. Everything fetched is saved.
+**Why:** to stay free, and so the user is never surprised by an empty allowance.
+
+### B4. GOAL API for stats and live, The Odds API for odds (Nov 2026)
+**Decided:** GOAL API replaced the earlier stats source (football-data.org) and covers results, tables, squads, head
+to head, live stats, commentary and line-ups. The Odds API covers prices.
+**Why:** one stats vendor with live data on the free plan.
+**Note:** a database from the old source is cleared of its stats once (`BettingSchema` cleanup).
+
+### B5. One bookmaker at a time, prices kept per bookmaker (Nov 2026)
+**Decided:** Sky Bet, Betway, Paddy Power or William Hill, picked in Refresh Odds and kept on the server. Each
+bookmaker's prices are stored separately. Extra markets are fetched per match, only those ticked and offered.
+**Why:** credits are scarce, and asking for a market a bookmaker doesn't offer can empty the whole answer.
+
+### B6. The value check: a cautious blend (Nov 2026, home advantage revised 25 Nov 2026)
+**Decided:** the bookmaker's fair chance moved half-way towards a Poisson goals model, capped at 5 points and at a
+fifth of the bookmaker's chance. Goalscorers are blended with a position rate worth 10 games. A 25 Nov backtest
+added home advantage back when recent games at any venue are used.
+**Why:** bookmakers usually know more than a simple model. The cap stops long shots looking like big value.
+**Check:** the prediction log and Model Accuracy compare our chances with the bookmaker's over time.
+
+### B7. Work out what we can from saved data (Nov 2026)
+**Decided:** league tables (and form) are worked out from saved results, not fetched. Squads only for teams playing
+within 2 weeks. Head to head kept a week.
+**Why:** fewer calls, and the same answer whatever the vendor sends.
+
+### B8. Live: estimated xG, refresh only what changed (Nov 2026)
+**Decided:** xG is estimated from shot counts (0.12 inside the box, 0.035 outside, 0.76 per penalty), because GOAL API
+has none. Live refreshing pauses below 50 calls left. Only the feed behind a change is read again. Line-ups are
+fetched once, when asked.
+**Why:** a full matchday must fit in 1,000 calls.
+
+### B9. Our own data model, vendors as adapters (2 Dec 2026)
+**Decided:** see the template's D14. In this app: our football records, capability ports, and adapters for The Odds
+API and GOAL API. Order: Odds, then Stats, then Live with `LiveService` split.
+**Status:** planned.
+
+### B10. Built on the template, laid out by role (30 Nov – 3 Dec 2026)
+**Decided:** Setup, Settings, storage, keys, themes, the UI kit and desktop start come from the template. This repo
+holds only the betting parts, in `config`, `controller`, `service`, `repository`, `model` and `vendor/<name>`. The
+BBC is a scraper (`vendor/bbc/BbcScraper`), kept under `vendor/` because it's an outside source like an API.
+**Why:** one base for every app, and the same shape everywhere.
+
+### B11. Specs per feature, written as built (3 Dec 2026)
+**Decided:** the specs hold one capability each, with checkable requirements and the tests that check them.
+`CLAUDE.md` holds the working rules. The Betting Framework Spec stays the source of the betting rules.
+**Why:** an AI writes much of the code, so the rules and requirements must be where every session reads them.
+
+### B12. OpenSpec for specs (3 Dec 2026)
+**Decided:** as the template's D19: live specs in `openspec/specs/`, changes in `openspec/changes/`. Model v3 is the first
+change (`value-check-model-v3`), archived once `.\run test` is green and the backtest is done.
+**Replaces:** the Spec Kit set-up and the flat `specs/*.md` files from earlier the same day.

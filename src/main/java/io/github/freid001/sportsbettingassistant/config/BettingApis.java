@@ -1,0 +1,112 @@
+package io.github.freid001.sportsbettingassistant.config;
+
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
+
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
+import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
+
+import io.github.freid001.localapp.json.Json;
+import io.github.freid001.localapp.model.ApiKey;
+
+/**
+ * The two APIs the app needs keys for, as the template's ApiKey beans: The Odds API (bookmaker odds) and GOAL API
+ * (stats, badges, live scores). Each gets the template's API Keys step in Setup, its row on Settings (in the APIs
+ * card) and its ⓘ pop-up; Save tries the key first.
+ */
+public final class BettingApis {
+
+    private BettingApis() {
+    }
+
+    /** One API: what the pages say about it, and how its key is tried. */
+    record Described(String name, String label, String getKeyUrl, List<String> uses, List<String> plans, String plansUrl,
+            String checkCost, java.util.function.Supplier<Check> checker) implements ApiKey {
+        @Override
+        public Check check() {
+            return checker == null ? Check.fails("Not checked here.") : checker.get();
+        }
+    }
+
+    public static Described odds(java.util.function.Supplier<ApiKey.Check> checker) {
+        return new Described("odds-api", "The Odds API", "https://dash.the-odds-api.com/api-subscriptions",
+                List.of("Bookmaker odds for every match", "Recommended Bets", "In-play odds during followed games"),
+                List.of("Free: 500 credits a month", "Paid: from $30 a month (20,000 credits) up to $249 (15 million)"),
+                "https://the-odds-api.com/#get-access", "free: no credits used", checker);
+    }
+
+    static Described goal(java.util.function.Supplier<ApiKey.Check> checker) {
+        return new Described("goal-api", "GOAL API", "https://goal-api.com/dashboard/api-keys",
+                List.of("Results, form and league tables", "Top scorers and head to head", "Team badges",
+                        "Live scores and match stats"),
+                List.of("Free: 1,000 calls a day", "Paid plans available"), "https://goal-api.com/pricing", "1 GOAL API call",
+                checker);
+    }
+
+    /** An API as described, with no check (tests). */
+    public static ApiKey described(String name) {
+        return "odds-api".equals(name) ? odds(null) : goal(null);
+    }
+
+    /** The Odds API: its key tried on the sports list (free: no credits used). */
+    @Component
+    @Order(1)
+    public static class OddsApiKey implements ApiKey {
+        private final ObjectProvider<OddsApiClient> odds;
+        private final Described d = odds(null);
+
+        public OddsApiKey(ObjectProvider<OddsApiClient> odds) {
+            this.odds = odds;
+        }
+
+        public String name() { return d.name(); }
+        public String label() { return d.label(); }
+        public String getKeyUrl() { return d.getKeyUrl(); }
+        public List<String> uses() { return d.uses(); }
+        public List<String> plans() { return d.plans(); }
+        public String plansUrl() { return d.plansUrl(); }
+        public String checkCost() { return d.checkCost(); }
+
+        @Override
+        public Check check() {
+            ResponseEntity<String> res = odds.getObject().get("/sports", Map.of());
+            if (res.getStatusCode().is2xxSuccessful()) {
+                return Check.works(res.getHeaders().getFirst("x-requests-remaining"));
+            }
+            String m = res.getBody() == null ? null : Json.text(Json.parse(res.getBody()).get("message"));
+            return Check.fails(m != null ? m : "The API refused the key.");
+        }
+    }
+
+    /** GOAL API: its key tried with one call (the leagues list, 1 result). */
+    @Component
+    @Order(2)
+    public static class GoalApiKey implements ApiKey {
+        private final ObjectProvider<GoalApiClient> goal;
+        private final Described d = goal(null);
+
+        public GoalApiKey(ObjectProvider<GoalApiClient> goal) {
+            this.goal = goal;
+        }
+
+        public String name() { return d.name(); }
+        public String label() { return d.label(); }
+        public String getKeyUrl() { return d.getKeyUrl(); }
+        public List<String> uses() { return d.uses(); }
+        public List<String> plans() { return d.plans(); }
+        public String plansUrl() { return d.plansUrl(); }
+        public String checkCost() { return d.checkCost(); }
+
+        @Override
+        public Check check() {
+            GoalApiClient c = goal.getObject();
+            c.getJson("/leagues", Map.of("limit", "1"));
+            return Check.works(java.util.Objects.toString(c.usage().get("remaining"), null));
+        }
+    }
+}

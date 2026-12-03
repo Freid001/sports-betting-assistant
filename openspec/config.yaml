@@ -1,0 +1,25 @@
+schema: spec-driven
+
+# Rules every artifact follows; the working rules are in CLAUDE.md.
+context: |
+  Sports Betting Assistant: a read-only betting research app on java-local-app-template. It never places bets.
+  The Betting Framework Spec (Claude project "Gambling") is the source of the betting rules: value is +5% or better.
+  No API call is spent without its cost shown first; tests never call a real API; keys only via Settings.
+  Model changes need worked examples, a test, a model version bump and a decision entry.
+rules:
+  specs:
+    - One page per capability. Requirements are short SHALL statements a test (or a look) can check.
+    - Every scenario uses concrete values (odds, counts, dates), never "some" or "valid".
+    - After each requirement, a line "Checked by:" naming the test(s), or "no test yet".
+    - How-to and explanations belong in README/docs, the reasons in docs/decisions.md, not in specs.
+  proposal:
+    - Under one page. Say what is out of scope.
+  tasks:
+    - Tests first in each group. Small steps, each ending green.
+operations:
+  apply:
+    guidance:
+      - Run the tests after each task; commit locally as freid001 <freid001@users.noreply.github.com>; push only when asked.
+  archive:
+    guidance:
+      - Archive only once the person's .\run test is green; add a decision entry if the change decided something.

@@ -4,7 +4,9 @@ A personal web app for betting research. It compares **Sky Bet's odds** with cha
 **team stats**, shows which prices look like value, and follows **live match stats** during games.
 
 It is **read-only**: it never logs into a bookmaker and never places bets. Bets are placed by hand.
-It follows the "Betting Framework Spec" (kept in the Claude project *Gambling*).
+It follows the "Betting Framework Spec" (kept in the Claude project *Gambling*). What it must do is in
+[`openspec/specs`](openspec/specs), one folder per capability (work in progress in [`openspec/changes`](openspec/changes)); why it's built this way is in [`docs/decisions.md`](docs/decisions.md); the
+rules for working on it (people or AI) are in [`CLAUDE.md`](CLAUDE.md).
 
 Built on the **[Java Local App Template](https://github.com/Freid001/java-local-app-template)**, which gives it its
 Setup and Settings pages, storage (one SQLite file you choose), API keys, themes, UI kit and desktop start. This repo
@@ -204,11 +206,11 @@ Every page is a Thymeleaf template with plain JavaScript; there is no front-end 
 styles, UI kit (`UI.block`, `UI.box`, `UI.toggle`...), Setup and Settings are the template's: see
 [its README](https://github.com/Freid001/java-local-app-template#how-the-ui-is-built). This app adds its pieces to them:
 
-- **Its pages** in the top bar, and **its pieces** of the template's pages: `BettingUi.java` (`NavItem`s and `UiSlot`s).
+- **Its pages** in the top bar, and **its pieces** of the template's pages: `config/BettingUi.java` (`NavItem`s and `UiSlot`s).
 - **Its additions to every page's head and top bar** (its styles, the Stake bar): `templates/betting/page.html`.
 - **Its parts of Setup and Settings** (General's Stake Bar / Animations / Sounds rows, the APIs card, Setup's API
   Keys words, the Clear / Reset / Delete pop-ups' boxes): `templates/betting/settings.html`, with
-  `static/js/settings-page.js` (it uses the template's `window.Settings`).
+  `static/js/pages/settings-page.js` (it uses the template's `window.Settings`).
 - **Its own styles** (odds badges, match pages): `static/css/app.css`, on top of the template's.
 
 Wording conventions:
@@ -220,20 +222,22 @@ Wording conventions:
 ## Project layout
 
 ```
-src/main/java/io/github/freid001/sportsbettingassistant/
+src/main/java/io/github/freid001/sportsbettingassistant/   (laid out by role)
   SportsBettingAssistantApplication.java   starts the app (LocalApp.run: the template's)
-  BettingUi.java   its pages in the top bar, and its pieces of the template's pages
-  controller/   the Bets and Horse Racing pages
-  odds/         The Odds API client, saved odds and Refresh Odds
-  football/     GOAL API stats (GoalStats), Refresh Matches, tables, badges, Favourites, Competitions
-  football/live GOAL API client and Live Stats (refresh, xG estimate)
-  settings/     its settings (SettingsService), its two API keys (BettingApis), its Settings endpoints
-  store/        its tables in the template's database (BettingSchema.java)
+  config/       application.yaml's settings as records, its two API keys (BettingApis), its pieces of the
+                template's pages (BettingUi)
+  controller/   the pages and /api endpoints (Football, match stats, Live, Odds, Favourites, Predictions, Settings)
+  service/      the work: Refresh Matches, Live Stats, Refresh Odds, live odds at each bet window, settings
+  repository/   all the SQL: one repository per area (games, players, stats, favourites, live, media, odds,
+                predictions), and BettingSchema (databases from before Flyway)
+  model/        football reference data (Competitions, TeamNames); our own data model grows here
+  vendor/       the outside APIs: goalapi/ (GOAL API client and its answers), theoddsapi/, bbc/
 src/main/resources/
   application.yaml
-  templates/    football.html, football-match.html, bets.html, horse-racing.html,
-                betting/ (its pieces of the template's pages)
-  static/js/    football-data.js (shared helpers), value-check.js, match-stats.js, live.js, favourites.js, guide.js
+  db/migration/ the tables (Flyway: V1__tables.sql, then V2__..., never editing one that has run)
+  templates/betting/   the pages (football, football-match, bets, horse-racing) and its pieces of the template's
+  static/js/    shared/ (helpers, value check, favourites, guide), pages/ (each page's script), match/ (the match
+                page's cards), live/ (Live Stats, commentary, in-play, goal alerts)
                 (pages are built from the template's kit: UI, Cards and Footers, and its notify / progress pop-ups)
 src/test/java/  JUnit tests (support/FakeServer.java stands in for the APIs)
 src/test/js/    Node tests (on the template's loader and small fake browser)

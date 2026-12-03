@@ -1,0 +1,79 @@
+# value-check Specification
+
+## Purpose
+For every priced outcome: our chance of it, and a verdict on whether the price is worth it. It starts from the
+bookmaker's own chance and lets a simple goals model move it only a little. Model version 2026-11-27.
+
+## Requirements
+
+### Requirement: Fair chance
+The bookmaker's fair chance SHALL be its implied chances (1/odds) scaled evenly to 100%, and the margin SHALL be their total minus 100%.
+
+Checked by: `value-check.test.js`, `football-data.test.js`
+
+#### Scenario: Match result
+- **WHEN** odds are 2.0 / 3.5 / 4.0
+- **THEN** the fair chances are 48.3% / 27.6% / 24.1% and the margin is 3.6%
+
+### Requirement: Goals model
+Expected goals SHALL come from a Poisson model of the home side's last 10 home games and the away side's last 10 away games, or the last 10 at any venue (home ×1.15, away ÷1.15) when either has fewer than 5. With the squad's shots covering 80%+ of a side's goals, scoring SHALL be half recent goals, half season shots × 0.105.
+
+Checked by: `value-check.test.js`
+
+#### Scenario: Evenly matched
+- **WHEN** both sides scored and conceded 1.5 a game over 10 games
+- **THEN** home and away win are equally likely and the three add up to 100%
+
+### Requirement: Our chance, capped
+Our chance SHALL be the fair chance moved half-way towards the model, kept within ± min(cap, a fifth of the fair chance), then re-scaled to 100% without breaking the caps. The cap SHALL be 2 points at Very Low confidence, 3 at Low, and 5 from Medium.
+
+Checked by: `value-check.test.js`
+
+#### Scenario: Modest edge
+- **WHEN** odds 2.0 / 3.5 / 4.0, model 60% / 22% / 18%, Medium confidence
+- **THEN** home is 53.3% (capped at +5 points), returning +6.6%: Good Value
+
+### Requirement: Confidence
+Confidence SHALL come from the fewer of the two sides' games used: 20+ Very High, 12+ High, 8+ Medium, 4+ Low, else Very Low.
+
+Checked by: `value-check.test.js`
+
+#### Scenario: Thin
+- **WHEN** the home side has 6 games and the away side 10
+- **THEN** confidence is Low
+
+### Requirement: Verdicts and tags
+Return per £1 SHALL be our chance × decimal odds − 1. At Low or Very Low confidence, +5% or more SHALL be Possible Value. Otherwise +15% Great Value, +5% Good Value, above −5% Fair Price, then 35%+ chance and −20% or better Small Cost, else Poor Price. Chance tags SHALL be 75%+ Very Likely, 50%+ Likely, 35%+ Coin Flip, 20%+ Outsider, 10%+ Long Shot, else Moonshot.
+
+Checked by: `value-check.test.js`
+
+#### Scenario: Thin data
+- **WHEN** an outcome returns +8% at Low confidence
+- **THEN** it reads Possible Value, not Good Value
+
+### Requirement: Recommendations and stakes
+Best Bets SHALL keep outcomes returning +5% or more, priced 1/3 or bigger, not avoided, at most 5, best verdict first. Stakes SHALL be £10 for Great Value at High confidence, £5 other Great/Good, £2 Possible Value, Fair Price £2 at 35%+ else £1, £1 under 20%, and at most £2 on a player market.
+
+Checked by: `value-check.test.js`
+
+#### Scenario: Long shot
+- **WHEN** an outcome is Good Value at a 15% chance
+- **THEN** the suggested stake is £1
+
+### Requirement: Other markets and goalscorers
+Goals lines, BTTS, first half (45% of goals), HT/FT (all 9, adding to 100%) and correct score SHALL use the same expected goals. A goalscorer's rate SHALL be (non-penalty goals + 10 × position rate) ÷ (games + 10), with forward 0.35, midfielder 0.12, defender 0.04. Unpriced markets SHALL show "–".
+
+Checked by: `value-check.test.js`, `value-check-ui.test.js`
+
+#### Scenario: Early-season defender
+- **WHEN** a defender has 2 goals in 3 games
+- **THEN** his rate is (2 + 0.4) ÷ 13 = 0.18 a game, not 0.67
+
+### Requirement: In-play
+In-play, the goals still to come SHALL blend the pre-match model with live xG, bets SHALL fit the Framework's time window, and without live odds for the point it SHALL say No Bet.
+
+Checked by: `in-play.test.js`
+
+#### Scenario: No live odds
+- **WHEN** it's the 60' window and no live odds were fetched for it
+- **THEN** the in-play card says No Bet

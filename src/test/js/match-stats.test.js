@@ -10,7 +10,7 @@ const OTHER = { id: 9, name: 'Other FC', shortName: 'Other' };
 
 let day = 1;
 function game(home, away, hg, ag, comp, ht) {
-  return { id: day, status: 'FINISHED', utcDate: '2026-10-' + String(day++).padStart(2, '0') + 'T15:00:00Z', competition: comp || PL,
+  return { id: day, status: 'FINISHED', utcDate: new Date(Date.UTC(2026, 9, 1, 15) + (day++ - 1) * 86400000).toISOString(), competition: comp || PL,   // from 1 Oct 2026, a day apart
            homeTeam: home, awayTeam: away, score: { fullTime: { home: hg, away: ag }, halfTime: ht || { home: 0, away: 0 } } };
 }
 const homeGames = n => Array.from({ length: n }, (_, i) => game(SPURS, OTHER, 2, i % 2, PL, { home: 1, away: 0 }));
@@ -64,7 +64,7 @@ test('league match: form, one league row, goals profile from home/away games, ke
   assert.deepEqual(plain(rows), [['Kane', '9', '2'], ['Son', '4', '0'], ['Delap', '6', '0']]);
   assert.deepEqual(plain($('keyPlayers').querySelectorAll('thead th').map(th => th.textContent)), ['', 'Goals', 'Assists', '', 'Goals', 'Assists']);
   assert.equal($('keyPlayers').querySelectorAll('[data-bs-toggle]').length, 0);
-  assert.match($('h2h').textContent, /4 previous meetings, 10 goals \(2\.5 per game\)/);
+  assert.match($('h2h').textContent, /4 previous meetings.*10 goals \(2\.5 per game\)/);
   assert.match($('valueCheck').textContent, /Match Result/);
   // GOAL API's scorer lists have no games played: the team's games from the league table (12) stand in
   const ts = w.TopScorers;
@@ -108,12 +108,12 @@ test('cup match with few home/away games: any-venue note, a cup row, and individ
   assert.match($('form').textContent, /n\/a|–/);   // Ipswich: no CL table row
   // Goals and assists are added up across the cup and the league
   assert.deepEqual(plain($('keyPlayers').querySelectorAll('tbody tr')[0].children.map(c => c.textContent)), ['Kane', '12', '2']);
-  assert.equal($('h2h').querySelectorAll('tr').length, 2);
+  assert.equal($('h2h').querySelectorAll('tbody tr').length, 2, 'the template\'s Table, no heading row shown');
   assert.match($('h2h').textContent, /3–1/);
   // the winner in bold, like Goals and Discipline; a draw: neither
-  const rowOf = (score) => $('h2h').querySelectorAll('tr').find(r => r.textContent.includes(score));
+  const rowOf = (score) => $('h2h').querySelectorAll('tbody tr').find(r => r.textContent.includes(score));
   assert.equal(rowOf('3–1').querySelectorAll('.fw-bold').length, 1, 'the 3–1 winner');
-  assert.equal(rowOf('3–1').querySelector('.fw-bold').className.includes('text-end'), true, 'the home side won');
+  assert.equal(rowOf('3–1').querySelector('.fw-bold').textContent, rowOf('3–1').children[1].textContent, 'the home side won');
   assert.equal(rowOf('0–0').querySelectorAll('.fw-bold').length, 0, 'a draw: neither');
 });
 
@@ -163,24 +163,24 @@ test('head to head: fixture not found, not saved, or no meetings; and no scorers
   };
   const noFixture = page(base, event('epl', 'Premier League'), SPURS, IPSWICH);   // the odds not matched to a game
   await settle();
-  assert.equal(noFixture.$('h2h').textContent, 'No head-to-head data found.');
+  assert.equal(noFixture.$('h2h').textContent, 'No head-to-head data found');
   assert.match(noFixture.$('keyPlayers').textContent, /No players in the scorer tables yet/);
   assert.match(noFixture.$('form').textContent, /n\/a/);
 
   const notSaved = page(Object.assign({ '/api/football/data/matches/6/head2head': { status: 404, body: {} } }, base),
     event('epl', 'Premier League', 6), SPURS, IPSWICH);
   await settle();
-  assert.equal(notSaved.$('h2h').textContent, 'Refresh Matches');
+  assert.match(notSaved.$('h2h').textContent, /Refresh Matches/);
 
   const none = page(Object.assign({
     '/api/football/data/matches/5/head2head': { aggregates: { numberOfMatches: 0 } } }, base),
     event('epl', 'Premier League', 5), SPURS, IPSWICH);
   await settle();
-  assert.equal(none.$('h2h').textContent, 'No previous meetings found.');
+  assert.equal(none.$('h2h').textContent, 'No previous meetings found');
 
   const otherComp = page(base, event('some_other_cup', 'Some Other Cup'), SPURS, IPSWICH);   // not one of our competitions
   await settle();
-  assert.equal(otherComp.$('h2h').textContent, 'No head-to-head data found.');
+  assert.equal(otherComp.$('h2h').textContent, 'No head-to-head data found');
 });
 
 test('loadViews gives home games at home and away games away, or any venue when there are too few', async () => {
@@ -196,6 +196,50 @@ test('loadViews gives home games at home and away games away, or any venue when 
   assert.ok(v.awayVenue.every(x => !x.home));
 
   routes['/api/football/data/teams/2/matches'] = { matches: awayGames(2) };
-  const few = await w.MatchStats.loadViews(SPURS, IPSWICH);
+  const again = load(['football-data.js', 'match-stats.js'], { routes });   // (a new page: the saved games are asked for once a page)
+  const few = await again.MatchStats.loadViews(SPURS, IPSWICH);
   assert.equal(few.anyVenue, true);
+});
+
+test('a scorer whose own club season (the squad) says otherwise: the squad\'s goals win (GOAL API\'s scorer table can name the wrong player); filed under another team: the scorer table stays', async () => {
+  const { w } = page({
+    '/api/football/data/teams/1/matches': { matches: homeGames(6) },
+    '/api/football/data/teams/2/matches': { matches: awayGames(6) },
+    '/api/football/data/competitions/PL/standings': table([
+      { position: 1, points: 28, playedGames: 12, goalDifference: 15, team: { id: 1 } },
+      { position: 18, points: 9, playedGames: 12, goalDifference: -10, team: { id: 2 } }]),
+    '/api/football/data/competitions/PL/scorers': { competition: { name: 'Premier League' }, scorers: [
+      { player: { id: 28, name: 'Aaron Connolly' }, team: { id: 1 }, goals: 8 },
+      { player: { id: 34, name: 'D. Ballard' }, team: { id: 1 }, goals: 15, assists: 4 }] },
+    '/api/football/data/teams/1/squad': { squad: [
+      { id: 28, name: 'Aaron Connolly', position: 'Forward', games: 6, goals: 1, assists: 0, stats: { matchPlayed: '6', goals: '1', shotsTotal: '8' } },
+      { id: 34, name: 'D. Ballard', position: 'Defender', games: 15, goals: 15, stats: { filedUnder: 'Northern Ireland' } }] },
+    '/api/football/data/matches/77/head2head': { aggregates: { numberOfMatches: 0, totalGoals: 0 }, matches: [] }
+  }, event('epl', 'Premier League', 77), SPURS, IPSWICH);
+  await settle(); await settle();
+  const home = w.TopScorers.home.scorers;
+  const connolly = home.find(p => p.name === 'Aaron Connolly'), ballard = home.find(p => p.name === 'D. Ballard');
+  assert.equal(connolly.goals, 1, 'his own season: as his pop-up says');
+  assert.equal(ballard.goals, 15, 'no club season of his own: the scorer table\'s');
+});
+
+test('a scorer table GOAL API last updated over 60 days ago is last season\'s: its goals aren\'t used (Dom Ballard\'s for Leyton Orient after he\'d left)', async () => {
+  const old = new Date(Date.now() - 200 * 24 * 3600000).toISOString(), fresh = new Date(Date.now() - 2 * 24 * 3600000).toISOString();
+  const run = async (updatedAt) => {
+    const { w } = page({
+      '/api/football/data/teams/1/matches': { matches: homeGames(6) },
+      '/api/football/data/teams/2/matches': { matches: awayGames(6) },
+      '/api/football/data/competitions/PL/standings': table([
+        { position: 1, points: 28, playedGames: 12, goalDifference: 15, team: { id: 1 } },
+        { position: 18, points: 9, playedGames: 12, goalDifference: -10, team: { id: 2 } }]),
+      '/api/football/data/competitions/PL/scorers': { competition: { name: 'Premier League' }, updatedAt, scorers: [
+        { player: { id: 34, name: 'D. Ballard' }, team: { id: 1 }, goals: 15, assists: 4 }] },
+      '/api/football/data/matches/77/head2head': { aggregates: { numberOfMatches: 0, totalGoals: 0 }, matches: [] }
+    }, event('epl', 'Premier League', 77), SPURS, IPSWICH);
+    await settle(); await settle();
+    return w.TopScorers.home.scorers.map(p => p.name);
+  };
+  assert.deepEqual(await run(old), [], 'last season\'s table: not used');
+  assert.deepEqual(await run(fresh), ['D. Ballard'], 'this season\'s: used');
+  assert.deepEqual(await run(undefined), ['D. Ballard'], 'not said: used');
 });

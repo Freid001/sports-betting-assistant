@@ -16,10 +16,6 @@
 .status-pre  { background-color:var(--bs-body-bg); color:var(--bs-body-color); border:1px solid #adb5bd; }   /* (white on light pages, dark on dark) */
 /* Green text in the app's green: the side that leads a Checklist item (tick and number) */
 .text-good { color:#2fa05a !important; }
-/* The LIVE timeline button: red outline in the app's red, filled when picked */
-.btn-outline-live { --bs-btn-color:#e0533d; --bs-btn-bg:transparent; --bs-btn-border-color:#e0533d;
-             --bs-btn-hover-color:#fff; --bs-btn-hover-bg:#e0533d; --bs-btn-hover-border-color:#e0533d;
-             --bs-btn-active-color:#fff; --bs-btn-active-bg:#e0533d; --bs-btn-active-border-color:#e0533d; }
 .momentum-home { background-color:var(--theme); }
 .momentum-away { background-color:#adb5bd; }
 /* Live Stats: red dot on the button while ticked games are monitored */
@@ -53,3 +49,6 @@
 .section-label { font-weight:700; text-align:center; color:var(--bs-body-color); margin:0 0 .25rem; }
 .section-label:not(:first-child) { margin-top:1rem; }
 .odds-tip .tooltip-inner { white-space:pre-line; text-align:left; max-width:260px; }
+/* Football list: Watching / Watched beside the status (a game followed live), outlined like the theme's buttons */
+.watch-badge { color:var(--theme-ink, var(--theme)); border:1px solid var(--theme); background:transparent; }
+[data-bs-theme=dark] .watch-badge { color:color-mix(in srgb, var(--theme) 25%, #adb5bd); border-color:color-mix(in srgb, var(--theme) 50%, #fff); }

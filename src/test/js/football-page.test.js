@@ -84,6 +84,41 @@ test('GOAL API stuck "live" hours after a game: the list shows FT and its last s
   assert.match(status.querySelectorAll('span').find(x => x.title).title, /hasn't marked this game finished/);
 });
 
+test('the list labels a followed game Watching only while it\'s being played (not before kick-off, not after)', async () => {
+  const fx = { id: 'g1', gameId: '1', home: 'Coventry', away: 'Ipswich', kickoff: at(-0.3), status: 'LIVE', live: true,
+    elapsed: '18', minute: '18', homeScore: '0', awayScore: '0', updatedAt: new Date().toISOString() };
+  const w = page([game(1, -0.3, 'Coventry City', 'Ipswich Town'), game(2, 2, 'Arsenal', 'Leeds'), game(3, 48, 'Spurs', 'Fulham')],
+    { '/api/football/live': { usage: {}, tracked: ['g1'], fixtures: [fx], following: [{ gameId: '3' }] } });
+  await settle();
+  const names = rows(w).map(tr => tr.textContent);
+  const tagOf = name => { const t = rows(w)[names.findIndex(x => x.includes(name))].querySelector('.following-live'); return t && t.textContent; };
+  assert.equal(tagOf('Coventry'), 'Watching', 'followed and being played');
+  assert.equal(tagOf('Spurs'), null, 'followed, not kicked off yet: no label');
+  assert.equal(tagOf('Arsenal'), null);
+  // followed, now finished: no label
+  const done = Object.assign({}, fx, { status: 'FINISHED', homeScore: '2', awayScore: '1' });
+  const w2 = page([game(1, -2.5, 'Coventry City', 'Ipswich Town')], { '/api/football/live': { usage: {}, tracked: ['g1'], fixtures: [done] } });
+  await settle();
+  assert.equal(rows(w2)[0].querySelector('.following-live'), null);
+});
+
+test('the Watching button beside ★ Favourites lists only the games followed live (remembered)', async () => {
+  const fx = { id: 'g1', gameId: '1', home: 'Coventry', away: 'Ipswich', kickoff: at(-0.3), status: 'LIVE', live: true,
+    elapsed: '18', minute: '18', homeScore: '0', awayScore: '0', updatedAt: new Date().toISOString() };
+  const w = page([game(1, -0.3, 'Coventry City', 'Ipswich Town'), game(2, 2, 'Arsenal', 'Leeds'), game(3, 48, 'Spurs', 'Fulham')],
+    { '/api/football/live': { usage: {}, tracked: ['g1'], fixtures: [fx], following: [{ gameId: '3' }] } },
+    { 'ui.footballWatching': '["watch"]', 'ui.footballPhases': '["pre","live","post"]' });
+  await settle();
+  const names = rows(w).map(tr => tr.textContent);
+  assert.equal(names.length, 2, 'only the two followed');
+  assert.ok(names.some(t => t.includes('Coventry')) && names.some(t => t.includes('Spurs')));
+  assert.ok(w.document.getElementById('filters').querySelectorAll('label').some(l => l.textContent === 'Watching'));
+  // none followed: says how to follow one
+  const none = page([game(2, 2, 'Arsenal', 'Leeds')], {}, { 'ui.footballWatching': '["watch"]', 'ui.footballPhases': '["pre","live","post"]' });
+  await settle();
+  assert.match($(none, 'list').querySelector('.ui-empty').textContent, /^Not Watching Any GamesOpen a match and press ▶ on its Live card/);
+});
+
 test('a finished game without a saved score yet shows FT from the clock, with no score', async () => {
   const w = page([game(1, -5, 'Arsenal', 'Chelsea')]);
   await settle();
@@ -119,6 +154,66 @@ test('Refresh Matches pop-up: the GOAL API usage box and each box\'s calls, adde
     'Results | Fetches match results, league tables and top scorers.']);
   assert.equal(w.popUp().querySelectorAll('input[type=checkbox]').length, 0, 'everything is needed: no tick boxes');
   assert.equal(foot(w), '', 'no note by the buttons');
+});
+
+test('spec 001: Refresh Matches offers History (last season), with its calls per league; off unless ticked', async () => {
+  const history = { historyLeagues: [{ code: 'PL', name: 'Premier League', calls: 4, done: false },
+                                     { code: 'EL1', name: 'League One', calls: 7, done: false },
+                                     { code: 'CL', name: 'UEFA Champions League', calls: 0, done: true }],
+                    historyCalls: 11, reserveCalls: 50 };
+  const est = Object.assign({ competitions: 3, active: 3, statsCalls: 9, squads: 0, players: 0, gamesKnown: true, calls: 15 }, history);
+  const w = page([game(1, 20, 'Everton', 'Liverpool')], {
+    '/api/football/stats/refresh': { running: false, done: 0, total: 0 }, '/api/football/stats/estimate': est });
+  await settle();
+  $(w, 'refreshStats').click();
+  await settle();
+  const tick = w.popUp().querySelector('#historyTick');
+  assert.ok(tick, 'a History tick box');
+  assert.equal(tick.checked, false, 'off unless ticked');
+  const tile = tick.closest('label').textContent;
+  assert.match(tile, /^HistoryAbout 11 calls/);
+  assert.match(tile, /Premier League \(4 calls\), League One \(7 calls\)\. Once a season\./);
+  assert.doesNotMatch(tile, /Champions League/, 'a league already fetched isn\'t listed');
+  assert.equal(boxTexts(w).length, 4, 'the four boxes are as before');
+  // untouched: a normal refresh
+  okBtn(w).click();
+  await settle();
+  assert.ok(w.calls.some(c => c.method === 'POST' && c.url === '/api/football/stats/refresh'), 'no history asked for');
+
+  // ticked: asked for
+  const w2 = page([game(1, 20, 'Everton', 'Liverpool')], {
+    '/api/football/stats/refresh': { running: false, done: 0, total: 0 }, '/api/football/stats/estimate': est });
+  await settle();
+  $(w2, 'refreshStats').click();
+  await settle();
+  const t2 = w2.popUp().querySelector('#historyTick');
+  t2.checked = true;
+  t2.dispatchEvent(new w2.Event('change'));
+  okBtn(w2).click();
+  await settle();
+  assert.ok(w2.calls.some(c => c.method === 'POST' && c.url === '/api/football/stats/refresh?history=true'));
+});
+
+test('spec 001: History is greyed out when the calls left would eat into the live reserve, and gone once fetched', async () => {
+  const est = { competitions: 1, active: 1, statsCalls: 3, squads: 0, players: 0, gamesKnown: true, calls: 5,
+                historyLeagues: [{ code: 'PL', name: 'Premier League', calls: 4, done: false }], historyCalls: 4, reserveCalls: 50 };
+  const w = page([game(1, 20, 'Everton', 'Liverpool')], {
+    '/api/football/stats/refresh': { running: false, done: 0, total: 0 }, '/api/football/stats/estimate': est,
+    '/api/football/live': { usage: { limit: '1000', remaining: '52' }, tracked: [], fixtures: [] } });
+  await settle();
+  $(w, 'refreshStats').click();
+  await settle();
+  const tick = w.popUp().querySelector('#historyTick');
+  assert.equal(tick.disabled, true);
+  assert.match(tick.closest('label').textContent, /Not enough calls left today: 52 left, 50 kept for live games/);
+
+  const done = Object.assign({}, est, { historyLeagues: [{ code: 'PL', name: 'Premier League', calls: 0, done: true }], historyCalls: 0 });
+  const w2 = page([game(1, 20, 'Everton', 'Liverpool')], {
+    '/api/football/stats/refresh': { running: false, done: 0, total: 0 }, '/api/football/stats/estimate': done });
+  await settle();
+  $(w2, 'refreshStats').click();
+  await settle();
+  assert.equal(w2.popUp().querySelector('#historyTick'), null, 'nothing left to fetch: no tick box');
 });
 
 test('Refresh Matches pop-up after Clear Data: squads and players are estimated', async () => {
@@ -254,21 +349,26 @@ test('no Watch Live button: following a game and Post-Match are on its match pag
 
 // ---------------------------------------------------------------- built from the template's kit
 
-test('the page: its title with Guide, Favourites, Refresh Matches and Refresh Odds; then the filters', async () => {
+test('the page: its title, then the filters with Guide, Favourites, Refresh Matches and Refresh Odds on the right of their line', async () => {
   const w = page([game(1, 20, 'Everton', 'Liverpool')]);
   await settle();
   const head = w.document.querySelector('.page-head');
   assert.equal(head.querySelector('h1').textContent, 'Football Matches');
-  assert.deepEqual(head.querySelectorAll('button').map(b => b.textContent), ['Guide', 'Favourites', 'Refresh Matches', 'Refresh Odds']);
+  assert.equal(head.querySelectorAll('button').length, 0, 'no buttons beside the title');
   const filters = $(w, 'filters');
+  const right = $(w, 'guideBtn').parentNode;
+  assert.equal(right.parentNode, $(w, 'filterComp').parentNode, 'the same line as the competitions drop-down');
+  assert.ok(right.classList.contains('ms-auto'), 'on the right');
+  assert.deepEqual(right.querySelectorAll('button').map(b => b.textContent), ['Guide', 'Favourites', 'Refresh Matches', 'Refresh Odds']);
   assert.deepEqual($(w, 'filterComp').querySelectorAll('option').map(o => o.textContent), ['All competitions', 'Premier League']);
-  assert.deepEqual(filters.querySelectorAll('label').map(l => l.textContent), ['★ Favourites', 'Pre-Match', 'Live', 'Post-Match']);
+  assert.deepEqual(filters.querySelectorAll('label').map(l => l.textContent), ['★ Favourites', 'Watching', 'Pre-Match', 'Live', 'Post-Match']);
 });
 
 test('a card per day: the day as its title, its matches in a table with the same column widths, a row opens the match', async () => {
   const w = page([game(1, 20, 'Everton', 'Liverpool'), game(2, 50, 'Arsenal', 'Chelsea')]);
   await settle();
   const cards = $(w, 'list').querySelectorAll('.card');
+  assert.ok(cards.every(c => c.getAttribute('data-ui') === 'Card Table'), 'each a Card Table (the template), not a Card with a table put in it');
   assert.equal(cards.length, 2, 'two days');
   assert.match(cards[0].querySelector('.card-header').textContent, /^[A-Z][a-z]+day \d+ [A-Z]/);
   const widths = c => c.querySelectorAll('col').map(x => x.style.width || 'auto');

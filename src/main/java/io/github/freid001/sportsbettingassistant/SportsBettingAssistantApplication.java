@@ -1,6 +1,7 @@
 package io.github.freid001.sportsbettingassistant;
 
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 import io.github.freid001.localapp.LocalApp;
@@ -12,6 +13,7 @@ import io.github.freid001.localapp.LocalApp;
  */
 @SpringBootApplication
 @EnableScheduling
+@ConfigurationPropertiesScan   // application.yaml's settings, typed (the config package)
 public class SportsBettingAssistantApplication {
 
     /** Starts the app. From its jar (double-clicked, or the .exe made from it) it runs as a desktop program. */

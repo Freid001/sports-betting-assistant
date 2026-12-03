@@ -20,7 +20,7 @@ function game(extra) {
 }
 function page(ev, fetchedAt) {
   return load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
-    'goal-alert.js', 'match-page.js'], { html: html(ev.id), routes: {
+    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-page.js'], { html: html(ev.id), routes: {
       '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: fetchedAt || null },
       '/api/football/teams/england_league1': { teams: [] },
@@ -28,15 +28,15 @@ function page(ev, fetchedAt) {
     } });
 }
 
-test('no odds: before Refresh Odds it says how to get them; after, when none came, just "No odds found."', async () => {
+test('no odds: before Refresh Odds it says how to get them; after, when none came, just "No odds found" (the template\'s Empty)', async () => {
   const before = page(game({ commence_time: new Date(Date.now() + 20 * HOUR).toISOString() }));
   await settle();
-  assert.equal($(before, 'bestBets').textContent, 'No odds to check yet.');
+  assert.equal($(before, 'bestBets').textContent, 'No odds to check yetRefresh Odds on the Football page.', 'how to get them');
   assert.match($(before, 'markets').textContent, /Refresh Odds/);
   const after = page(game({ commence_time: new Date(Date.now() + 20 * HOUR).toISOString() }), new Date().toISOString());
   await settle();
-  assert.equal($(after, 'bestBets').textContent, 'No odds found.');
-  assert.match($(after, 'markets').textContent, /^No .* odds found\.$/);
+  assert.match($(after, 'bestBets').textContent, /^No odds found/);
+  assert.match($(after, 'markets').textContent, /^No .* odds found$/);
   assert.equal($(after, 'marketsNote').textContent, 'Updated just now', 'when Refresh Odds last looked');
   assert.equal($(before, 'marketsNote').textContent, '');
 });
@@ -60,7 +60,7 @@ test('a game not played yet shows no score', async () => {
 
 test('an unknown match id says not found', async () => {
   const w = load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
-    'goal-alert.js', 'match-page.js'], { html: html('999'), routes: {
+    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-page.js'], { html: html('999'), routes: {
       '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
       '/api/football/games/soccer_england_league1': { events: [game()], fetchedAt: null } } });
   await settle();
@@ -82,7 +82,7 @@ function withHistory(n, noOdds, extra) {
   const ev = noOdds ? game({ commence_time: new Date(Date.now() + 20 * HOUR).toISOString() }) : game({ commence_time: new Date(Date.now() + 20 * HOUR).toISOString(), bookmakers: [{ key: 'skybet', title: 'Sky Bet',
     markets: [{ key: 'h2h', outcomes: [{ name: 'Milton Keynes Dons', price: 2.5 }, { name: 'Draw', price: 3.2 }, { name: 'Notts County', price: 2.9 }] }] }] });
   return load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
-    'goal-alert.js', 'match-page.js'], { html: html(ev.id), routes: {
+    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-page.js'], { html: html(ev.id), routes: {
       '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
       '/api/football/teams/england_league1': { teams: [{ id: 1, name: 'Milton Keynes Dons' }, { id: 2, name: 'Notts County' }] },
@@ -96,7 +96,7 @@ test('little history (e.g. a Champions League club\'s few games): Recommended Be
   await settle(); await settle();
   const note = $(w, 'bestBets').querySelector('.alert');
   assert.ok(note, 'the note is shown');
-  assert.match(note.textContent, /^Little history: 3 games each \(confidence Very Low\), so our stats move the bookmaker's chances by at most 2 points/);
+  assert.match(note.textContent, /^Little history3 games each \(confidence Very Low\), so our stats move the bookmaker's chances by at most 2 points/);
 });
 
 test('enough history (8 home games for the home side, 8 away for the away side): no note', async () => {
@@ -112,7 +112,7 @@ test('no odds saved yet: Team Profile\'s Goals tab still has Predicted Goals, wi
   const predicted = rows.find(r => /Predicted Goals/.test(r.textContent));
   assert.ok(predicted, 'the Predicted Goals row');
   assert.ok(rows.some(r => r.querySelector('.fw-bold')), 'the better side of a row in bold');
-  assert.equal($(w, 'bestBets').textContent, 'No odds to check yet.');
+  assert.match($(w, 'bestBets').textContent, /^No odds to check yet/);
 });
 
 // ---- Consistency: these rules hold on every match page (keep them when changing the cards) ----
@@ -159,21 +159,17 @@ test('Prediction: a settled call is coloured all through, percentages and player
       assert.equal(a.style.color, 'inherit', d.textContent + ': its links take the line\'s colour');
     });
   });
-  // grouped in a reading order, each group a tab in the card's header: Score | Goals | Cards (in-play lines with their kind)
-  const tabs = $(w, 'predictionTabs').querySelectorAll('[data-tab]');
-  const names = tabs.map(t => t.textContent);
-  assert.deepEqual(names, ['Score', 'Goals', 'Cards'].filter(n => names.includes(n)), 'these, in this order (no card stats here: no Cards)');
-  assert.ok(names.length >= 2);
-  assert.ok(!$(w, 'predictionTabs').classList.contains('d-none'));
-  // (each group the kit's table)
-  const shown = () => $(w, 'prediction').querySelectorAll('.ui-table').filter(b => !b.classList.contains('d-none')).map(b => b.getAttribute('data-group'));
-  assert.deepEqual(shown(), ['Score'], 'one group at a time, Score first');
+  // grouped in a reading order, each group a tab of the Card Table (the template's tabs): Score | Goals | Cards
+  const card = $(w, 'prediction').closest('.card');
+  assert.equal(card.getAttribute('data-ui'), 'Card Table', 'the template, not a Card with tables put in it');
+  const tabs = card.querySelectorAll('.card-header .nav-link');
+  assert.deepEqual(tabs.map(t => t.textContent), ['Score', 'Goals', 'Cards']);
+  const groups = id => $(w, id).querySelectorAll('.ui-table').map(b => b.getAttribute('data-group'));
+  assert.deepEqual(groups('predScore'), ['Score']);
+  assert.deepEqual(groups('predGoals'), ['Goals']);
   assert.ok($(w, 'prediction').querySelector('thead').classList.contains('d-none'), 'no heading row: each line says what it is');
   tabs[1].click();
-  assert.deepEqual(shown(), ['Goals']);
-  assert.ok(tabs[1].classList.contains('active') && !tabs[0].classList.contains('active'));
   assert.equal(w.store.predictionTab, 'Goals', 'remembered for next time');
-  tabs[0].click();
   // the 30' window's in-play lines sit in their group, not at the end; each group in its reading order
   const ORDER = ['HT Score', 'FT Score', 'Result', 'Goals', 'Both teams to score', 'Another goal', 'Next goal', 'Likely scorers',
     'Most fouls', 'Most cards', 'Another yellow card', 'Likely booked'];
@@ -222,7 +218,7 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
     at(60, { kind: 'attack', side: 'away', player: 'A Smith', info: 'commentary' })   // their A Smith: not him
   ];
   const w = load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
-    'goal-alert.js', 'match-page.js'], { html: html(ev.id), routes: {
+    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-page.js'], { html: html(ev.id), routes: {
       '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
       '/api/football/teams/england_league1': { teams: [] },
@@ -289,6 +285,60 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   assert.deepEqual(body.querySelectorAll('[data-stat]').map(r => r.textContent),
     ['0Goals', '1Assists', '–Shots', '–On target', '–Off target', '0Yellow cards', '0Red cards'],
     'not listed, but his side\'s listed shots don\'t add up to its total: not known, not 0');
+});
+
+test('Live card: ■ during the game stops its refresh bar at once and the LIVE button goes, ▶ comes back', async () => {
+  const kickoff = new Date(Date.now() - 1 * HOUR).toISOString();
+  const fixture = { id: 'g1', gameId: '191', eventId: null, home: 'Coventry', away: 'Ipswich', tournament: 'england_league1',
+    kickoff, status: 'LIVE', live: true, elapsed: '45', minute: '45', period: 'FIRST_HALF', homeScore: '1', awayScore: '0',
+    updatedAt: new Date().toISOString() };
+  let followed = true;
+  const state = () => ({ usage: {}, refreshMinutes: 2, lastRefresh: new Date().toISOString(), tracked: followed ? ['g1'] : [], fixtures: [fixture] });
+  const routes = {
+    '/api/football/live': () => state(),
+    '/api/football/live/match/g1': () => ({ fixture, tracked: followed, refreshMinutes: 2, events: [], snapshots: [],
+      stats: { updatedAt: kickoff, final: false, rows: [{ label: 'Shots', home: '4', away: '1' }], homePlayers: [], awayPlayers: [] } }),
+    '/api/football/live/match/g1/commentary': { lines: [], updatedAt: null },
+    '/api/football/live/follow*': () => { followed = false; return state(); }
+  };
+  const w = withHistory(16, false, routes);
+  await settle(); await settle(); await settle();
+  const bar = () => w.document.getElementById('liveCard').querySelector('.card-refresh-bar[data-for="liveStats"]');
+  const btn = (sel) => $(w, 'timeline').querySelector(sel);
+  assert.ok(bar() && !bar().classList.contains('d-none'), 'followed and live: the refresh bar runs');
+  assert.ok(btn('button[data-period="LIVE"]'));
+  btn('button[data-follow="off"]').click();
+  await settle(); await settle(); await settle();
+  assert.ok(bar().classList.contains('d-none'), 'stopped: no refresh bar, at once');
+  assert.equal(btn('button[data-period="LIVE"]'), null, 'no LIVE: not refreshed any more');
+  assert.ok(btn('button[data-follow="on"]'), '▶ to follow again');
+});
+
+test('Live card: a new commentary read re-reads the stats and timeline at once, so the tabs move together', async () => {
+  const kickoff = new Date(Date.now() - 1 * HOUR).toISOString();
+  const fixture = { id: 'g1', gameId: '191', eventId: null, home: 'Coventry', away: 'Ipswich', tournament: 'england_league1',
+    kickoff, status: 'LIVE', live: true, elapsed: '50', minute: '50', period: 'SECOND_HALF', homeScore: '0', awayScore: '0',
+    updatedAt: new Date().toISOString() };
+  let readAt = '2026-12-01T20:00:00Z';
+  const routes = {
+    '/api/football/live': { usage: {}, refreshMinutes: 2, lastRefresh: new Date().toISOString(), tracked: ['g1'], fixtures: [fixture] },
+    '/api/football/live/match/g1': { fixture, tracked: true, refreshMinutes: 2, events: [], snapshots: [],
+      stats: { updatedAt: kickoff, final: false, rows: [{ label: 'Shots', home: '4', away: '1' }], homePlayers: [], awayPlayers: [] } },
+    '/api/football/live/match/g1/commentary': () => ({ lines: [], updatedAt: readAt, everySeconds: 120 })
+  };
+  const w = withHistory(16, false, routes);
+  await settle(); await settle(); await settle();
+  const matchReads = () => w.calls.filter(c => /\/live\/match\/g1$/.test(c.url)).length;
+  const before = matchReads();
+  await w.Commentary.start(w.document.getElementById('commentary'), w.document.getElementById('commentaryNote'),
+    () => 'g1', () => true, w.MatchPage.commentaryOpts);
+  await settle();
+  assert.equal(matchReads(), before, 'the same commentary read: no extra stats read');
+  readAt = '2026-12-01T20:02:00Z';   // the server's next refresh (commentary and stats together)
+  await w.Commentary.start(w.document.getElementById('commentary'), w.document.getElementById('commentaryNote'),
+    () => 'g1', () => true, w.MatchPage.commentaryOpts);
+  await settle(); await settle();
+  assert.equal(matchReads(), before + 1, 'a new commentary read: the stats and timeline re-read at once');
 });
 
 test('Live card: the BBC tab has the radio (or TV) button while the game is live and BBC has it; says so when not', async () => {
@@ -382,7 +432,7 @@ test('header score: a game not followed shows the same score as the Football lis
   const fixture = { id: 'g1', gameId: '191', eventId: null, home: 'Milton Keynes Dons', away: 'Notts County', tournament: 'england_league1',
     kickoff, status: 'FINISHED', live: false, homeScore: '0', awayScore: '1' };
   const open = fx => load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
-    'goal-alert.js', 'match-page.js'], { html: html(ev.id), routes: {
+    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-page.js'], { html: html(ev.id), routes: {
       '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
       '/api/football/teams/england_league1': { teams: [] },
@@ -410,35 +460,38 @@ test('header score: a game not followed shows the same score as the Football lis
   assert.match($(w3, 'score').title, /hasn't marked this game finished/);
 });
 
-test('the cards are the kit\'s: left Prediction and Bets, right Highlights (hidden), Live, Team Profile, Top Players', () => {
+test('the cards are the kit\'s: left Prediction and Bets, right Highlights (hidden), Live, Team Profile, Players', () => {
   const w = load(['match-cards.js'], { html: html('1') });
   const titles = id => Array.from(w.document.getElementById(id).children).filter(c => c.classList.contains('card'))
     .map(c => c.querySelector('.card-header .ui-title').textContent);
   assert.deepEqual(titles('leftCards'), ['Prediction', 'Bets']);
-  assert.deepEqual(titles('rightCards'), ['Highlights', 'Live', 'Team Profile', 'Top Players']);
-  assert.ok(w.document.getElementById('highlightsCard').classList.contains('d-none'), 'only shown with a video');
-  // table cards: their tables edge to edge, like Card Table
+  assert.deepEqual(titles('rightCards'), ['Highlights', 'Live', 'Team Profile', 'Players']);
+  assert.ok(w.document.getElementById('highlightsCard').classList.contains('d-none'), 'only for a finished game (its video, or a button to look for one)');
+  // their tables in the card's body, in its padding, as the template's Card Table's (not edge to edge)
   for (const id of ['prediction', 'bestBets', 'markets', 'form', 'stats', 'discipline', 'topScorers']) {
-    assert.ok(w.document.getElementById(id).classList.contains('ui-flush'), id + ': edge to edge');
+    assert.ok(!w.document.getElementById(id).classList.contains('ui-flush'), id + ': in the card\'s body');
   }
-  assert.ok(!w.document.getElementById('liveStats').classList.contains('ui-flush'), 'Live: not a table card');
   const tabs = id => w.document.getElementById(id).closest('.card').querySelectorAll('.card-header .nav-link').map(t => t.textContent);
   assert.deepEqual(tabs('bestBets'), ['Recommended', 'Markets']);
   assert.deepEqual(tabs('liveStats'), ['Stats', 'Timeline', 'TV & Radio']);
   assert.deepEqual(tabs('form'), ['Form', 'H2H', 'Goals', 'Discipline']);
-  assert.deepEqual(tabs('topScorers'), ['Scorers', 'Foulers', 'Defenders']);
+  assert.deepEqual(tabs('topScorers'), ['Line-ups', 'Top Scorers', 'Top Foulers', 'Top Defenders']);
+  const made = id => w.document.getElementById(id).closest('.card').getAttribute('data-ui');
+  assert.equal(made('bestBets'), 'Card Table', 'Bets: the template, not a Card with tables put in it');
+  assert.equal(made('topScorers'), 'Card Table', 'Top Players too');
+  assert.equal(made('form'), 'Card Table', 'Team Profile too (tables and comparisons)');
   // each footer: the page's note on the left, the source on the right
   const foot = id => w.document.getElementById(id).closest('.card').querySelector('.card-footer').textContent;
   assert.equal(foot('bestBets'), 'Test: Fetch Live OddsSource: the-odds-api.com');
   assert.equal(foot('liveStats'), 'Source: goal-api.com');
   assert.equal(foot('prediction'), 'Source: our model · goal-api.com');
-  for (const id of ['predictionTitle', 'predictionTabs', 'predictionNote', 'marketsTitle', 'marketsNote', 'testLiveOdds',
+  for (const id of ['predictionTitle', 'predScore', 'predGoals', 'predCards', 'predictionNote', 'marketsTitle', 'marketsNote', 'testLiveOdds',
     'liveCard', 'liveNote', 'commentaryNote', 'highlights', 'h2h', 'stats', 'discipline', 'topFoulers', 'topDefenders']) {
     assert.ok(w.document.getElementById(id), id + ': the page fills it in');
   }
 });
 
-test('Top Players is the kit\'s table (a top 10, click a number to rank by it); Discipline is the kit\'s comparison', async () => {
+test('Top Players is the kit\'s table (a top 5, click a number to rank by it); Discipline is the kit\'s comparison', async () => {
   const w = page(game());
   await settle();
   const pl = (id, name, st) => ({ id, name, position: 'Attacker', stats: Object.assign({ matchPlayed: '10' }, st) });
@@ -451,19 +504,119 @@ test('Top Players is the kit\'s table (a top 10, click a number to rank by it); 
   w.onTopScorers();
   const scorers = $(w, 'topScorers');
   assert.ok(scorers.querySelector('.ui-table'), 'the kit\'s table');
-  assert.deepEqual(scorers.querySelectorAll('th').map(th => th.textContent), ['Player', 'Team', 'Pos', 'Goals', 'Assists', 'Shots', 'Per game', 'Conv.']);
-  const names = () => scorers.querySelectorAll('tbody tr').map(tr => tr.children[0].textContent);
+  assert.deepEqual(scorers.querySelectorAll('th').map(th => th.textContent), ['Player', 'Goals', 'Assists', 'Shots', 'Per game', 'Conv.'], 'team and position under the name (it fits the card)');
+  const names = () => scorers.querySelectorAll('tbody tr').map(tr => tr.children[0].children[0].childNodes[0].textContent);
+  assert.match(scorers.querySelector('tbody tr').children[0].textContent, /^Alex Smith.+/, 'his team under his name');
   assert.deepEqual(names(), ['Alex Smith', 'Carl Brown', 'Ben Jones'], 'most goals first');
-  scorers.querySelectorAll('th')[4].click();   // Assists: highest first
+  scorers.querySelectorAll('th')[2].click();   // Assists: highest first
   assert.deepEqual(names(), ['Carl Brown', 'Alex Smith', 'Ben Jones']);
-  assert.match(scorers.querySelectorAll('th')[7].title, /^Conversion/);
+  assert.match(scorers.querySelectorAll('th')[5].title, /^Conversion/);
   // Discipline: home | a game | away, the higher in bold, Predicted Cards in bold
   const d = $(w, 'discipline').querySelector('.ui-compare');
   assert.ok(d, 'the kit\'s comparison');
+  assert.strictEqual(d.querySelectorAll('thead th')[1].textContent, '', 'no "A game" heading in the middle');
   const fouls = d.querySelectorAll('tbody tr')[0].children;
   assert.deepEqual(fouls.map(td => td.textContent), ['3.2', 'Fouls', '0.5']);
   assert.ok(fouls[0].classList.contains('fw-bold'));
   const last = d.querySelectorAll('tbody tr').pop();
   assert.equal(last.children[1].textContent, 'Predicted Cards');
   assert.ok(last.classList.contains('fw-bold'));
+});
+
+function withLineups(lineups) {
+  const ev = game({ commence_time: new Date(Date.now() + HOUR / 2).toISOString() });
+  return load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
+    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-page.js'], { html: html(ev.id), routes: {
+      '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
+      '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
+      '/api/football/teams/england_league1': { teams: [] },
+      '/api/football/live': { usage: {}, tracked: [], fixtures: [] },
+      ['/api/football/live/game/' + ev.id + '/lineups']: lineups
+    } });
+}
+
+test('Players › Line-ups: not out yet says so; once in, each side\'s starting XI, subs and missing side by side', async () => {
+  const before = withLineups({ announced: false, from: new Date(Date.now() + HOUR).toISOString() });
+  await settle(); await settle();
+  const empty = $(before, 'lineups').querySelector('.ui-empty');
+  assert.match(empty.textContent, /^No Line-ups Yet.*about an hour before kick-off.*Follow the game \(▶ on the Live card\)/, 'says how to get them');
+  const fetch = empty.querySelectorAll('button').find(b => b.textContent === 'Fetch Line-ups');
+  assert.ok(fetch && fetch.disabled, 'Fetch Line-ups: off until 90 minutes before kick-off');
+  assert.ok(!before.calls.some(c => /lineups/.test(c.url || c) && /POST/i.test(c.method || '')), 'opening the page fetches nothing');
+  const w = withLineups({ announced: true, players: [
+    { side: 'home', role: 'start', name: 'Matz Sels', number: '26', position: 'Goalkeepers' },
+    { side: 'home', role: 'start', name: 'Jair', number: null, position: null },
+    { side: 'away', role: 'start', name: 'R. Sanchez', number: '1', position: 'Goalkeepers' },
+    { side: 'away', role: 'sub', name: 'Ben Jones', number: '12', position: null }] });
+  await settle(); await settle();
+  const box = $(w, 'lineups');
+  assert.equal(box.closest('.card').querySelector('.card-header .ui-title').textContent, 'Players');
+  assert.deepEqual(box.querySelectorAll('.ui-heading').map(h => h.textContent), ['Starting XI', 'Subs'], 'no Missing: none listed');
+  const first = box.querySelector('tbody tr').children.map(td => td.textContent);
+  assert.deepEqual(first, ['Matz Sels#26 · Goalkeepers', 'R. Sanchez#1 · Goalkeepers'], 'home | away, his number and position under his name');
+  assert.equal(box.querySelectorAll('table')[0].querySelectorAll('tbody tr')[1].children[1].textContent, '', 'one side shorter: blank');
+});
+
+test('Players › Line-ups: once the squads load, each player is a link to his pop-up (the line-ups may come first)', async () => {
+  const w = withLineups({ announced: true, players: [
+    { side: 'home', role: 'start', name: 'Bobby Thomas', number: '4', position: 'Defenders' },
+    { side: 'away', role: 'start', name: 'Nobody Known', number: '1', position: 'Goalkeepers' }] });
+  await settle(); await settle();
+  assert.equal($(w, 'lineups').querySelectorAll('a').length, 0, 'no squads yet: plain names');
+  w.TopScorers = { home: { team: 'Coventry', squad: [{ id: 1, name: 'Bobby Thomas', position: 'Defender', stats: { matchPlayed: '12' } }] },
+                   away: { team: 'Ipswich', squad: [] } };
+  w.onTopScorers();
+  await settle();
+  const links = $(w, 'lineups').querySelectorAll('a');
+  assert.deepEqual(links.map(a => a.textContent), ['Bobby Thomas'], 'a link once his season stats are in; unknown players stay plain');
+  links[0].click();
+  await settle();
+  assert.match(w.popUp().textContent, /Bobby Thomas/, 'opens his pop-up');
+});
+
+test('Players › Fetch Line-ups: asks first (GOAL API usage, 1 call), then fetches once and shows them', async () => {
+  const w = withLineups({ announced: false, from: new Date(Date.now() - HOUR).toISOString(), calls: 1 });
+  await settle(); await settle();
+  const btn = $(w, 'lineups').querySelectorAll('button').find(b => b.textContent === 'Fetch Line-ups');
+  assert.ok(!btn.disabled, 'on from 90 minutes before kick-off');
+  btn.click();
+  await settle();
+  const pop = w.popUp();
+  assert.equal(pop.querySelector('.modal-title').textContent, 'Fetch Line-ups');
+  assert.ok(!w.calls.some(c => c.method === 'POST' && /lineups/.test(c.url)), 'nothing fetched before OK');
+  pop.querySelectorAll('.modal-footer button').find(b => b.textContent === 'Fetch Line-ups').click();
+  await settle(); await settle();
+  assert.equal(w.calls.filter(c => c.method === 'POST' && /lineups/.test(c.url)).length, 1, 'one fetch');
+});
+
+test('opening a match page asks no API for anything: every call is the user\'s (no POST, no fetch of line-ups or highlights)', async () => {
+  const w = withLineups({ announced: false, from: new Date(Date.now() - HOUR).toISOString(), calls: 1 });
+  await settle(); await settle(); await settle();
+  assert.deepEqual(w.calls.filter(c => c.method && c.method !== 'GET').map(c => c.method + ' ' + c.url), [], 'only reads of what\'s saved');
+});
+
+test('empty spots say how to get their data: the teams not saved: run Refresh Matches; TV & Radio: follow the game', async () => {
+  const w = withLineups({ announced: false });
+  await settle(); await settle();
+  for (const id of ['topScorers', 'topFoulers', 'topDefenders', 'discipline', 'predScore']) {
+    assert.match($(w, id).textContent, /run Refresh Matches on the Football page/, id);
+  }
+  assert.match($(w, 'bbc').textContent, /followed \(▶/);
+});
+
+test('a match page asks the server for each thing once (the cards share the tables, squads and games)', async () => {
+  const w = withLineups({ announced: false });
+  await settle(); await settle(); await settle();
+  const gets = w.calls.filter(c => !c.method || c.method === 'GET').map(c => c.url);
+  const twice = gets.filter((u, i) => gets.indexOf(u) !== i);
+  assert.deepEqual([...new Set(twice)], [], 'asked for more than once');
+});
+
+test('the match page does its sums once as it opens (not once per piece of data that arrives)', async () => {
+  const w = withHistory(8);
+  let sums = 0;
+  const analyse = w.ValueCheck.analyse;
+  w.ValueCheck.analyse = function () { sums++; return analyse.apply(this, arguments); };
+  await settle(); await settle(); await settle();
+  assert.ok(sums <= 2, 'worked out ' + sums + ' times (once as it opens, once when the stats are in: was 3+)');
 });
