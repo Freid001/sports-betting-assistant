@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('./load-scripts');
 
-const Live = load(['football-data.js', 'live.js']).Live;
+const Live = load(['football-data.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js']).Live;
 
 const KO = '2026-11-21T15:00:00.000Z';
 const state = {

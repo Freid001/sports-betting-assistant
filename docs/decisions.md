@@ -115,3 +115,12 @@ package-private parts. `FootballRepository` (768 lines, now 526): `SquadTables`,
 `StandingsTables`. `GoalStats` (655, now 458): `GoalShapes` (reading GOAL API's answers) and `GoalPlayers` (squads,
 players found by name). `ClassSizeTest`'s still-to-split list is empty, so any class over 600 lines now fails the
 build. **Why:** small classes are easier to read and change, for people and for Claude.
+
+### B18. Page scripts under 600 lines too (3 Dec 2026)
+**Done:** a regression test fails any page script over 600 lines, as `ClassSizeTest` does for Java. Split without
+changing behaviour, each new part loaded just before the script that uses it: `value-check.js` (768 lines, now 507)
+gave `value-check-card.js` (the card and badges) and `prediction-log.js` (the log and accuracy report), both adding
+to `ValueCheck`; `live.js` (884, now 557) gave `live-reading.js` (checklist, bet windows, momentum),
+`live-post-match.js` (Post-Match Analysis) and `live-events.js` (the game's events); `match-prediction.js` (627,
+now 592) gave `match-windows.js` (bet-window predictions). Also: a test for Settings' Odds API key check, which B16
+changed without one.

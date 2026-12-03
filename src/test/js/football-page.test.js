@@ -18,7 +18,7 @@ function game(id, hours, home, away, extra) {
 
 /** The page with these games saved for the Premier League (none: nothing saved yet), plus any routes. */
 function page(games, routes, storage) {
-  const w = load(['football-data.js', 'live.js', 'favourites.js', 'guide.js', 'football-page.js'], { html: HTML, routes: Object.assign({
+  const w = load(['football-data.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'favourites.js', 'guide.js', 'football-page.js'], { html: HTML, routes: Object.assign({
     '/api/football/tournaments': [{ name: 'epl', key: 'soccer_epl', cached: games.length > 0 }],
     '/api/football/games/soccer_epl': { events: games, fetchedAt: null },
     '/api/football/teams/epl': { teams: [] },

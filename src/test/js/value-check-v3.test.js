@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('./load-scripts');
 
-const w = load(['football-data.js', 'value-check.js', 'match-stats.js'], { routes: {} });
+const w = load(['football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'match-stats.js'], { routes: {} });
 const F = w.Football, VC = w.ValueCheck, MS = w.MatchStats;
 
 const near = (actual, expected, tol, what) =>

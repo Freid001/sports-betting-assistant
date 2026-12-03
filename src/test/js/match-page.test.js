@@ -19,8 +19,8 @@ function game(extra) {
     home_team_id: 1, away_team_id: 2 }, extra || {});
 }
 function page(ev, fetchedAt) {
-  return load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
-    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-page.js'], { html: html(ev.id), routes: {
+  return load(['match-cards.js', 'football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'match-stats.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'commentary.js', 'in-play.js',
+    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-windows.js', 'match-page.js'], { html: html(ev.id), routes: {
       '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: fetchedAt || null },
       '/api/football/teams/england_league1': { teams: [] },
@@ -59,8 +59,8 @@ test('a game not played yet shows no score', async () => {
 });
 
 test('an unknown match id says not found', async () => {
-  const w = load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
-    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-page.js'], { html: html('999'), routes: {
+  const w = load(['match-cards.js', 'football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'match-stats.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'commentary.js', 'in-play.js',
+    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-windows.js', 'match-page.js'], { html: html('999'), routes: {
       '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
       '/api/football/games/soccer_england_league1': { events: [game()], fetchedAt: null } } });
   await settle();
@@ -81,8 +81,8 @@ function results(id, n, lose) {
 function withHistory(n, noOdds, extra) {
   const ev = noOdds ? game({ kickoffAt: new Date(Date.now() + 20 * HOUR).toISOString() }) : game({ kickoffAt: new Date(Date.now() + 20 * HOUR).toISOString(), bookmakers: [{ key: 'skybet', title: 'Sky Bet',
     markets: [{ key: 'h2h', prices: [{ name: 'Milton Keynes Dons', price: 2.5 }, { name: 'Draw', price: 3.2 }, { name: 'Notts County', price: 2.9 }] }] }] });
-  return load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
-    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-page.js'], { html: html(ev.id), routes: {
+  return load(['match-cards.js', 'football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'match-stats.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'commentary.js', 'in-play.js',
+    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-windows.js', 'match-page.js'], { html: html(ev.id), routes: {
       '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
       '/api/football/teams/england_league1': { teams: [{ id: 1, name: 'Milton Keynes Dons' }, { id: 2, name: 'Notts County' }] },
@@ -217,8 +217,8 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
     at(70, { kind: 'sub', side: 'home', player: 'C Brown', info: 'for Alex Smith' }),
     at(60, { kind: 'attack', side: 'away', player: 'A Smith', info: 'commentary' })   // their A Smith: not him
   ];
-  const w = load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
-    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-page.js'], { html: html(ev.id), routes: {
+  const w = load(['match-cards.js', 'football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'match-stats.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'commentary.js', 'in-play.js',
+    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-windows.js', 'match-page.js'], { html: html(ev.id), routes: {
       '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
       '/api/football/teams/england_league1': { teams: [] },
@@ -431,8 +431,8 @@ test('header score: a game not followed shows the same score as the Football lis
   const ev = game({ kickoffAt: kickoff });   // no saved result
   const fixture = { id: 'g1', gameId: '191', eventId: null, home: 'Milton Keynes Dons', away: 'Notts County', tournament: 'england_league1',
     kickoff, status: 'FINISHED', live: false, homeScore: '0', awayScore: '1' };
-  const open = fx => load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
-    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-page.js'], { html: html(ev.id), routes: {
+  const open = fx => load(['match-cards.js', 'football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'match-stats.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'commentary.js', 'in-play.js',
+    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-windows.js', 'match-page.js'], { html: html(ev.id), routes: {
       '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
       '/api/football/teams/england_league1': { teams: [] },
@@ -525,8 +525,8 @@ test('Top Players is the kit\'s table (a top 5, click a number to rank by it); D
 
 function withLineups(lineups) {
   const ev = game({ kickoffAt: new Date(Date.now() + HOUR / 2).toISOString() });
-  return load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
-    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-page.js'], { html: html(ev.id), routes: {
+  return load(['match-cards.js', 'football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'match-stats.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'commentary.js', 'in-play.js',
+    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-windows.js', 'match-page.js'], { html: html(ev.id), routes: {
       '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
       '/api/football/teams/england_league1': { teams: [] },

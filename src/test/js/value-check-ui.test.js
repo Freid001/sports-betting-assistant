@@ -10,7 +10,7 @@ const event = (prices) => ({
 });
 
 test('the card shows a verdict per outcome, the goals markets and expected goals', () => {
-  const w = load(['football-data.js', 'value-check.js']);
+  const w = load(['football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js']);
   const box = w.document.createElement('div');
   w.ValueCheck.render(box, event([2.1, 3.4, 3.6]), games(1.8, 1, 12), games(1.2, 1.4, 12));
   const labels = box.querySelectorAll('.section-label').map(l => l.textContent);
@@ -24,7 +24,7 @@ test('the card shows a verdict per outcome, the goals markets and expected goals
 });
 
 test('every priced market gets reviewed; corners, scorers and correct score are listed as not checked', () => {
-  const w = load(['football-data.js', 'value-check.js']);
+  const w = load(['football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js']);
   const box = w.document.createElement('div');
   const ev = event([2.1, 3.4, 3.6]);
   const line = (p, over, under) => [{ name: 'Over', point: p, price: over }, { name: 'Under', point: p, price: under }];
@@ -50,7 +50,7 @@ test('every priced market gets reviewed; corners, scorers and correct score are 
 });
 
 test('without results or without Sky Bet odds the card says so', () => {
-  const w = load(['football-data.js', 'value-check.js']);
+  const w = load(['football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js']);
   const box = w.document.createElement('div');
   w.ValueCheck.render(box, event([2, 3, 4]), [], []);
   assert.match(box.textContent, /Not enough results yet/);
@@ -59,7 +59,7 @@ test('without results or without Sky Bet odds the card says so', () => {
 });
 
 test('changing the stake redraws the card', () => {
-  const w = load(['football-data.js', 'value-check.js']);
+  const w = load(['football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js']);
   w.ValueCheck.rerender();   // nothing drawn yet: does nothing
   const box = w.document.createElement('div');
   w.ValueCheck.render(box, event([2.1, 3.4, 3.6]), games(1.8, 1, 12), games(1.2, 1.4, 12));
@@ -69,7 +69,7 @@ test('changing the stake redraws the card', () => {
 });
 
 test('pick badges and the confidence badge', () => {
-  const w = load(['football-data.js', 'value-check.js']);
+  const w = load(['football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js']);
   const a = w.ValueCheck.analyse(event([2.1, 3.4, 3.6]), games(1.8, 1, 12), games(1.2, 1.4, 12), 5);
   const pair = w.ValueCheck.pair(a.rows[0], true);
   assert.match(pair.textContent, /^Home/);
@@ -80,7 +80,7 @@ test('pick badges and the confidence badge', () => {
 });
 
 test('verdicts cover every band', () => {
-  const w = load(['football-data.js', 'value-check.js']);
+  const w = load(['football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js']);
   const seen = new Set();
   // Sweep prices against a fixed model so each verdict appears at least once
   for (let p = 1.2; p < 15; p += 0.1) {

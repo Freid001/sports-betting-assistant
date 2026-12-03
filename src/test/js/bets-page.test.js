@@ -14,7 +14,7 @@ const game = (id, hours, home, away) => ({ id: String(id), sportKey: 'soccer_epl
 /** The page with these games, each with one recommended bet (a Draw at 7/2), unless worth = false. */
 function page(games, opts) {
   opts = opts || {};
-  const w = load(['football-data.js', 'value-check.js', 'match-stats.js', 'favourites.js', 'bets-page.js'], { html: HTML, routes: {
+  const w = load(['football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'match-stats.js', 'favourites.js', 'bets-page.js'], { html: HTML, routes: {
     '/api/football/tournaments': [{ name: 'epl', key: 'soccer_epl', cached: true }],
     '/api/football/games/soccer_epl': { events: games, fetchedAt: null },
     '/api/football/teams/epl': { teams: games.flatMap(g => [{ id: g.home_team_id, name: g.homeName }, { id: g.away_team_id, name: g.awayName }]) },

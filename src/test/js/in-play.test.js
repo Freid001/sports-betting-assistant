@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('./load-scripts');
 
-const w = load(['football-data.js', 'value-check.js', 'live.js', 'in-play.js']);
+const w = load(['football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'in-play.js']);
 const { InPlay, Live } = w;
 const MODEL = { lh: 2.0, la: 1.5 };
 const NAMES = ['Tottenham Hotspur', 'Ipswich Town'];

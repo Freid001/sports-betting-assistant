@@ -18,7 +18,7 @@ const awayGames = n => Array.from({ length: n }, () => game(OTHER, IPSWICH, 1, 1
 const table = (rows) => ({ competition: { name: 'Premier League' }, standings: [{ type: 'TOTAL', table: rows }] });
 
 function page(routes, ev, home, away) {
-  const w = load(['football-data.js', 'value-check.js', 'match-stats.js'], { routes });
+  const w = load(['football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'match-stats.js'], { routes });
   ['form', 'h2h', 'keyPlayers', 'valueCheck', 'goalsNote'].forEach(id => {
     const d = w.document.createElement('div'); d.id = id; w.document.body.appendChild(d);
   });

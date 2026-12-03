@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('./load-scripts');
 
-const VC = load(['football-data.js', 'value-check.js']).ValueCheck;
+const VC = load(['football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js']).ValueCheck;
 
 const games = (gf, ga, n) => Array.from({ length: n }, () => ({ gf, ga }));
 const event = (home, draw, away) => ({
@@ -79,7 +79,7 @@ test('half-time/full-time: all 9 reviewed, chances add up to 100%, the 3 most li
 });
 
 test('goalscorers: every player of either team who has scored, most likely first', () => {
-  const w = load(['football-data.js', 'value-check.js']);
+  const w = load(['football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js']);
   w.TopScorers = {
     home: { team: 'Home', players: ['Striker'], scorers: [{ name: 'Striker', goals: 8, games: 10 }, { name: 'Defender', goals: 1, games: 10 }] },
     away: { team: 'Away', players: ['Winger'], scorers: [{ name: 'Winger Jones', goals: 3, games: 10 }, { name: 'Nobody', goals: 2, games: 0 }] }
@@ -135,7 +135,7 @@ test('goal rates allow for position and how early in the season it is', () => {
 
 test('verdict badges are just the label, with no tooltip', () => {
   const { load } = require('./load-scripts');
-  const V = load(['football-data.js', 'value-check.js']).ValueCheck;
+  const V = load(['football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js']).ValueCheck;
   const b = V.verdictBadge({ text: 'Fair Price', cls: 'odds-ok' }, 'Low');
   assert.equal(b.textContent, 'Fair Price');
   assert.equal(b.getAttribute('data-bs-toggle'), null);
@@ -143,7 +143,7 @@ test('verdict badges are just the label, with no tooltip', () => {
 
 test('recommended bets: value only (+5% or better), 1/3 or bigger, no avoided markets; Fair Price listed apart', () => {
   const { load } = require('./load-scripts');
-  const V = load(['football-data.js', 'value-check.js']).ValueCheck;
+  const V = load(['football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js']).ValueCheck;
   const v = t => ({ text: t });
   const list = [
     { key: 'h2h', name: 'Fair likely', ret: -0.02, chance: 0.6, price: 1.55, verdict: v('Fair Price') },
