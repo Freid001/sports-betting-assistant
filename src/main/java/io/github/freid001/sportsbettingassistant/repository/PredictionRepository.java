@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import io.github.clockworkcastle.quartermaster.json.Json;
@@ -30,10 +31,12 @@ public class PredictionRepository {
     static final Set<String> POINTS = Set.of("PRE", "10", "25", "30", "HT", "60", "80");   // 10, 25: older logs (the windows are 30', HT, 60', 80' now)
 
     private final Store store;
+    private final JdbcClient db;   // the SQL (Sql: values stored as before)
     private final GameRepository games;
 
     public PredictionRepository(Store store) {
         this.store = store;
+        this.db = JdbcClient.create(store.dataSource());
         this.games = new GameRepository(store);
     }
 
@@ -71,45 +74,42 @@ public class PredictionRepository {
             return false;   // its teams aren't known: no game to keep it with
         }
         long game = found.get();
-        if (!pre && store.first("SELECT 1 FROM predictions WHERE game_id = ? AND point = ?", rs -> 1, game, point).isPresent()) {
+        if (!pre && Sql.first(db.sql("SELECT 1 FROM predictions WHERE game_id = ? AND point = ?").params(Sql.values(game, point)).query(Sql.map(rs -> 1)).list()).isPresent()) {
             return false;   // a bet window's snapshot is never changed
         }
         List<?> score = p.get("score") instanceof List<?> l && l.size() == 2 ? l : null;
         boolean bets = p.get("recommended") instanceof List<?>;
         store.transaction(() -> {
-            store.update("INSERT OR REPLACE INTO predictions (game_id, point, saved_at, model_version, confidence, minute, "
-                    + "home_goals, away_goals, has_bets) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", game, point, now.toString(),
+            db.sql("INSERT OR REPLACE INTO predictions (game_id, point, saved_at, model_version, confidence, minute, "
+                    + "home_goals, away_goals, has_bets) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").params(Sql.values(game, point, now.toString(),
                     Json.text(p.get("version")), Json.text(p.get("confidence")), id(p.get("minute")),
-                    score == null ? null : id(score.get(0)), score == null ? null : id(score.get(1)), bets);
-            store.update("DELETE FROM prediction_numbers WHERE game_id = ? AND point = ?", game, point);
+                    score == null ? null : id(score.get(0)), score == null ? null : id(score.get(1)), bets)).update();
+            db.sql("DELETE FROM prediction_numbers WHERE game_id = ? AND point = ?").params(Sql.values(game, point)).update();
             for (String kind : NUMBERS) {
                 Json.map(p.get(kind)).forEach((name, v) -> {
                     if (v instanceof Number n) {
-                        store.update("INSERT INTO prediction_numbers (game_id, point, kind, name, value) VALUES (?, ?, ?, ?, ?)",
-                                game, point, kind, name, n.doubleValue());
+                        db.sql("INSERT INTO prediction_numbers (game_id, point, kind, name, value) VALUES (?, ?, ?, ?, ?)").params(Sql.values(game, point, kind, name, n.doubleValue())).update();
                     }
                 });
             }
-            store.update("DELETE FROM prediction_bets WHERE game_id = ? AND point = ?", game, point);
+            db.sql("DELETE FROM prediction_bets WHERE game_id = ? AND point = ?").params(Sql.values(game, point)).update();
             int rank = 0;
             for (Map<String, Object> b : Json.maps(p.get("recommended"))) {
                 Map<String, Object> r = Json.map(b.get("r")), verdict = Json.map(r.get("verdict"));
                 Object price = b.get("price") != null ? b.get("price") : Json.map(b.get("o")).get("price");
-                store.update("INSERT INTO prediction_bets (game_id, point, rank, market, label, price, chance, fits, hint, ours, "
-                        + "fair, ret, verdict, verdict_class) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        game, point, rank++, Json.text(b.get("key")),
+                db.sql("INSERT INTO prediction_bets (game_id, point, rank, market, label, price, chance, fits, hint, ours, "
+                        + "fair, ret, verdict, verdict_class) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").params(Sql.values(game, point, rank++, Json.text(b.get("key")),
                         Json.text(b.get("name") != null ? b.get("name") : b.get("label")), number(price), number(b.get("chance")),
                         b.get("fits") instanceof Boolean f ? f : null, Json.text(b.get("hint")), number(r.get("ours")),
-                        number(r.get("fair")), number(r.get("ret")), Json.text(verdict.get("text")), Json.text(verdict.get("cls")));
+                        number(r.get("fair")), number(r.get("ret")), Json.text(verdict.get("text")), Json.text(verdict.get("cls")))).update();
             }
             // the Bets page logs PRE without the Prediction card's lines: then the ones the match page saved are kept
             if (p.get("predictionRows") instanceof List<?> lines) {
-                store.update("DELETE FROM prediction_lines WHERE game_id = ? AND point = ?", game, point);
+                db.sql("DELETE FROM prediction_lines WHERE game_id = ? AND point = ?").params(Sql.values(game, point)).update();
                 int n = 0;
                 for (Object line : lines) {
                     List<?> l = line instanceof List<?> x ? x : List.of();
-                    store.update("INSERT INTO prediction_lines (game_id, point, line_no, label, text) VALUES (?, ?, ?, ?, ?)",
-                            game, point, n++, l.size() > 0 ? Json.text(l.get(0)) : null, l.size() > 1 ? Json.text(l.get(1)) : null);
+                    db.sql("INSERT INTO prediction_lines (game_id, point, line_no, label, text) VALUES (?, ?, ?, ?, ?)").params(Sql.values(game, point, n++, l.size() > 0 ? Json.text(l.get(0)) : null, l.size() > 1 ? Json.text(l.get(1)) : null)).update();
                 }
             }
         });
@@ -124,13 +124,13 @@ public class PredictionRepository {
      */
     public List<Map<String, Object>> all() {
         Map<String, Map<String, Object>> byKey = new LinkedHashMap<>();
-        store.query("SELECT p.*, g.kickoff_at, g.competition, g.home_team_id, g.away_team_id, g.status, g.home_goals AS ft_home, "
+        db.sql("SELECT p.*, g.kickoff_at, g.competition, g.home_team_id, g.away_team_id, g.status, g.home_goals AS ft_home, "
                 + "g.away_goals AS ft_away, g.ht_home, g.ht_away, "
                 + "(SELECT source_id FROM game_sources s WHERE s.game_id = g.id AND s.source = 'odds' LIMIT 1) AS match_id, "
                 + "COALESCE((SELECT name FROM team_names n WHERE n.source = 'odds' AND n.team_id = g.home_team_id LIMIT 1), h.name) AS home, "
                 + "COALESCE((SELECT name FROM team_names n WHERE n.source = 'odds' AND n.team_id = g.away_team_id LIMIT 1), a.name) AS away "
                 + "FROM predictions p JOIN games g ON g.id = p.game_id LEFT JOIN teams h ON h.id = g.home_team_id "
-                + "LEFT JOIN teams a ON a.id = g.away_team_id ORDER BY g.kickoff_at DESC, p.game_id, p.point", rs -> {
+                + "LEFT JOIN teams a ON a.id = g.away_team_id ORDER BY g.kickoff_at DESC, p.game_id, p.point").query(Sql.map(rs -> {
                     Map<String, Object> out = new LinkedHashMap<>();
                     out.put("matchId", String.valueOf(rs.getLong("game_id")));   // our game id (the pages' match id)
                     out.put("oddsId", rs.getString("match_id"));
@@ -167,8 +167,8 @@ public class PredictionRepository {
                     }
                     byKey.put(rs.getLong("game_id") + "|" + rs.getString("point"), out);
                     return null;
-                });
-        store.query("SELECT * FROM prediction_numbers ORDER BY game_id, point, kind, name", rs -> {
+                })).list();
+        db.sql("SELECT * FROM prediction_numbers ORDER BY game_id, point, kind, name").query(Sql.map(rs -> {
             Map<String, Object> out = byKey.get(rs.getLong("game_id") + "|" + rs.getString("point"));
             if (out != null) {
                 @SuppressWarnings("unchecked")
@@ -176,8 +176,8 @@ public class PredictionRepository {
                 kind.put(rs.getString("name"), rs.getDouble("value"));
             }
             return null;
-        });
-        store.query("SELECT * FROM prediction_bets ORDER BY game_id, point, rank", rs -> {
+        })).list();
+        db.sql("SELECT * FROM prediction_bets ORDER BY game_id, point, rank").query(Sql.map(rs -> {
             Map<String, Object> out = byKey.get(rs.getLong("game_id") + "|" + rs.getString("point"));
             if (out == null) {
                 return null;
@@ -215,8 +215,8 @@ public class PredictionRepository {
             List<Map<String, Object>> list = (List<Map<String, Object>>) out.computeIfAbsent("recommended", k -> new ArrayList<>());
             list.add(b);
             return null;
-        });
-        store.query("SELECT * FROM prediction_lines ORDER BY game_id, point, line_no", rs -> {
+        })).list();
+        db.sql("SELECT * FROM prediction_lines ORDER BY game_id, point, line_no").query(Sql.map(rs -> {
             Map<String, Object> out = byKey.get(rs.getLong("game_id") + "|" + rs.getString("point"));
             if (out != null) {
                 @SuppressWarnings("unchecked")
@@ -224,7 +224,7 @@ public class PredictionRepository {
                 lines.add(Arrays.asList(rs.getString("label"), rs.getString("text")));
             }
             return null;
-        });
+        })).list();
         return new ArrayList<>(byKey.values());
     }
 
@@ -236,7 +236,7 @@ public class PredictionRepository {
         String before = now.minus(KEEP).toString();
         store.transaction(() -> {
             for (String table : new String[] {"prediction_numbers", "prediction_lines", "prediction_bets", "predictions"}) {
-                store.update("DELETE FROM " + table + " WHERE game_id IN (" + old + ")", before);
+                db.sql("DELETE FROM " + table + " WHERE game_id IN (" + old + ")").params(Sql.values(before)).update();
             }
         });
     }
