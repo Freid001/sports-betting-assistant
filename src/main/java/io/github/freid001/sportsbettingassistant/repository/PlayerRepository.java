@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import io.github.clockworkcastle.quartermaster.json.Json;
@@ -33,21 +34,21 @@ public class PlayerRepository {
     static final Set<String> NOT_STATS = Set.of("number", "age", "isCaptain", "injured", "filedUnder", "image");
 
     private final Store store;
+    private final JdbcClient db;   // the SQL (Sql: values stored as before)
 
     public PlayerRepository(Store store) {
         this.store = store;
+        this.db = JdbcClient.create(store.dataSource());
     }
 
     /** The player an API's id is for, if it's been linked. */
     public Optional<Long> player(String source, String sourceId) {
-        return store.first("SELECT player_id FROM player_sources WHERE source = ? AND source_id = ?", rs -> rs.getLong(1),
-                source, sourceId);
+        return Sql.first(db.sql("SELECT player_id FROM player_sources WHERE source = ? AND source_id = ?").params(Sql.values(source, sourceId)).query(Sql.map(rs -> rs.getLong(1))).list());
     }
 
     /** Links an API's id to a player we know. */
     public void linkTo(String source, String sourceId, long playerId) {
-        store.update("INSERT OR REPLACE INTO player_sources (source, source_id, player_id) VALUES (?, ?, ?)",
-                source, sourceId, playerId);
+        db.sql("INSERT OR REPLACE INTO player_sources (source, source_id, player_id) VALUES (?, ?, ?)").params(Sql.values(source, sourceId, playerId)).update();
     }
 
     /**
@@ -58,8 +59,8 @@ public class PlayerRepository {
     public long scorer(String playerKey, String name) {
         return store.connected(() -> {   // (the connection held for all of it: no other thread in between)
             long id = player(GOAL, playerKey).or(() -> player(GOAL_SCORER, playerKey)).orElseGet(() -> {
-                store.update("INSERT INTO players (name) VALUES (?)", name);
-                return store.first("SELECT last_insert_rowid()", rs -> rs.getLong(1)).orElseThrow();
+                db.sql("INSERT INTO players (name) VALUES (?)").params(Sql.values(name)).update();
+                return Sql.first(db.sql("SELECT last_insert_rowid()").query(Sql.map(rs -> rs.getLong(1))).list()).orElseThrow();
             });
             linkTo(GOAL, playerKey, id);
             linkTo(GOAL_SCORER, playerKey, id);
@@ -80,18 +81,16 @@ public class PlayerRepository {
             long[] id = {0};
             store.transaction(() -> {
                 String want = FootballRepository.plainName(name);
-                List<Object[]> team = teamId == null ? List.of() : store.query("SELECT p.id, p.name FROM players p WHERE "
+                List<Object[]> team = teamId == null ? List.of() : db.sql("SELECT p.id, p.name FROM players p WHERE "
                         + "(EXISTS (SELECT 1 FROM team_players t WHERE t.player_id = p.id AND t.team_id = ?) "
                         + "OR EXISTS (SELECT 1 FROM scorers s WHERE s.player_id = p.id AND s.team_id = ?)) "
-                        + "AND NOT EXISTS (SELECT 1 FROM player_sources x WHERE x.player_id = p.id AND x.source = ?)",
-                        rs -> new Object[] {rs.getLong(1), rs.getString(2)}, teamId, teamId, source);
+                        + "AND NOT EXISTS (SELECT 1 FROM player_sources x WHERE x.player_id = p.id AND x.source = ?)").params(Sql.values(teamId, teamId, source)).query(Sql.map(rs -> new Object[] {rs.getLong(1), rs.getString(2)})).list();
                 id[0] = team.stream().filter(p -> GoalStats.sameName(want, FootballRepository.plainName((String) p[1])))
                         .map(p -> (Long) p[0]).findFirst().orElseGet(() -> {
-                            store.update("INSERT INTO players (name) VALUES (?)", name);
-                            return store.first("SELECT last_insert_rowid()", rs -> rs.getLong(1)).orElseThrow();
+                            db.sql("INSERT INTO players (name) VALUES (?)").params(Sql.values(name)).update();
+                            return Sql.first(db.sql("SELECT last_insert_rowid()").query(Sql.map(rs -> rs.getLong(1))).list()).orElseThrow();
                         });
-                store.update("INSERT OR REPLACE INTO player_sources (source, source_id, player_id) VALUES (?, ?, ?)",
-                        source, sourceId, id[0]);
+                db.sql("INSERT OR REPLACE INTO player_sources (source, source_id, player_id) VALUES (?, ?, ?)").params(Sql.values(source, sourceId, id[0])).update();
             });
             return id[0];
         });
@@ -106,18 +105,17 @@ public class PlayerRepository {
                            boolean lookedUp) {
         Map<String, Object> st = stats == null ? Map.of() : stats;
         store.transaction(() -> {
-            store.update("UPDATE players SET name = ?, position = COALESCE(?, position), age = COALESCE(?, age), "
-                    + "image = COALESCE(?, image) WHERE id = ?", name, position, whole(st.get("age")), Json.text(st.get("image")),
-                    playerId);
-            store.update("INSERT OR REPLACE INTO team_players (team_id, player_id, shirt, captain, injured, filed_under, looked_up) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?)", teamId, playerId, whole(st.get("number")), yes(st.get("isCaptain")),
-                    yes(st.get("injured")), Json.text(st.get("filedUnder")), lookedUp ? 1 : 0);
-            store.update("DELETE FROM player_season_stats WHERE player_id = ? AND team_id = ?", playerId, teamId);
+            db.sql("UPDATE players SET name = ?, position = COALESCE(?, position), age = COALESCE(?, age), "
+                    + "image = COALESCE(?, image) WHERE id = ?").params(Sql.values(name, position, whole(st.get("age")), Json.text(st.get("image")),
+                    playerId)).update();
+            db.sql("INSERT OR REPLACE INTO team_players (team_id, player_id, shirt, captain, injured, filed_under, looked_up) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?)").params(Sql.values(teamId, playerId, whole(st.get("number")), yes(st.get("isCaptain")),
+                    yes(st.get("injured")), Json.text(st.get("filedUnder")), lookedUp ? 1 : 0)).update();
+            db.sql("DELETE FROM player_season_stats WHERE player_id = ? AND team_id = ?").params(Sql.values(playerId, teamId)).update();
             st.forEach((k, v) -> {
                 Double n = number(v);
                 if (!NOT_STATS.contains(k) && n != null) {
-                    store.update("INSERT INTO player_season_stats (player_id, team_id, stat, value) VALUES (?, ?, ?, ?)",
-                            playerId, teamId, k, n);
+                    db.sql("INSERT INTO player_season_stats (player_id, team_id, stat, value) VALUES (?, ?, ?, ?)").params(Sql.values(playerId, teamId, k, n)).update();
                 }
             });
         });
@@ -128,9 +126,9 @@ public class PlayerRepository {
      * GOAL API gave them (text: numbers, plus number, age, isCaptain, injured, filedUnder, image).
      */
     public List<Map<String, Object>> squad(long teamId) {
-        List<Map<String, Object>> list = store.query("SELECT p.id, p.name, p.position, p.age, p.image, t.shirt, t.captain, "
+        List<Map<String, Object>> list = db.sql("SELECT p.id, p.name, p.position, p.age, p.image, t.shirt, t.captain, "
                 + "t.injured, t.filed_under FROM team_players t JOIN players p ON p.id = t.player_id WHERE t.team_id = ? "
-                + "ORDER BY p.name", rs -> {
+                + "ORDER BY p.name").params(Sql.values(teamId)).query(Sql.map(rs -> {
                     Map<String, Object> p = new LinkedHashMap<>();
                     p.put("id", rs.getLong("id"));
                     p.put("name", rs.getString("name"));
@@ -149,14 +147,14 @@ public class PlayerRepository {
                     putText(st, "image", rs.getString("image"));
                     p.put("stats", st);
                     return p;
-                }, teamId);
+                })).list();
         for (Map<String, Object> p : list) {
             @SuppressWarnings("unchecked")
             Map<String, Object> st = (Map<String, Object>) p.get("stats");
-            store.query("SELECT stat, value FROM player_season_stats WHERE player_id = ? AND team_id = ? ORDER BY stat", rs -> {
+            db.sql("SELECT stat, value FROM player_season_stats WHERE player_id = ? AND team_id = ? ORDER BY stat").params(Sql.values(p.get("id"), teamId)).query(Sql.map(rs -> {
                 st.put(rs.getString(1), text(rs.getDouble(2)));
                 return null;
-            }, p.get("id"), teamId);
+            })).list();
             p.put("games", whole(st.get("matchPlayed")));
             p.put("goals", whole(st.get("goals")));
             p.put("shots", whole(st.get("shotsTotal")));
