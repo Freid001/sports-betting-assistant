@@ -69,3 +69,14 @@ BBC is a scraper (`vendor/bbc/BbcScraper`), kept under `vendor/` because it's an
 **Decided:** as the template's D19: live specs in `openspec/specs/`, changes in `openspec/changes/`. Model v3 is the first
 change (`value-check-model-v3`), archived once `.\run test` is green and the backtest is done.
 **Replaces:** the Spec Kit set-up and the flat `specs/*.md` files from earlier the same day.
+
+### B13. Value check model v3: Shin's margin, a weighted year of games (3 Dec 2026)
+**Decided:** the bookmaker's margin comes off by Shin's method (more from long shots); the goals model uses every
+finished game in the year before kick-off, weighted e^(−0.0065 × days) (the Dixon–Coles decay); confidence counts
+the games used; History fetches last season once, on request, with its cost shown first.
+**Why:** v2's even margin split made long shots look like Great Value, and its last-10 window threw data away and
+capped confidence at Medium. **Checked:** on 251 replayed games v3 was no worse than v2 (log loss 1.0528 v 1.0538),
+the condition for keeping it (`tools/backtest-model.py`).
+**Rejected for now:** a full Dixon–Coles fit (attack/defence ratings per team), until there's more than a season of
+data and saved odds to judge it against.
+

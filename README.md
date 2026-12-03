@@ -134,12 +134,19 @@ Notes:
 - GOAL API has no xG, so xG is **estimated** from shot counts: 0.12 per shot inside the box,
   0.035 per shot outside, 0.76 per penalty.
 - Live Stats only refresh while the app is running.
+- **History** (a tick box in Refresh Matches, off unless ticked): reads each league's results back to the start of
+  last season, so the model has a full year of games. It costs up to 15 calls a league, once (a league already done
+  costs 0), shows each league's calls before anything runs, and won't start a league it can't finish within the
+  calls left after the 50 kept for live games.
 
 ## How the value check works
 
-1. **Sky Bet's fair chance**: the odds with the bookmaker's margin removed.
-2. **Goals model**: a Poisson model from the home side's recent home games and the away side's recent away games
-   (any venue if there are fewer than 5).
+1. **The bookmaker's fair chance**: the odds with the margin removed by **Shin's method**, which takes more of the
+   margin off long shots (bookmakers price those least generously), so a 15.0 outsider no longer looks like big value.
+2. **Goals model**: a Poisson model from **every finished game in the year before kick-off**, recent ones counting
+   most (a game's weight halves about every 107 days): the home side's home games and the away side's away games,
+   or any venue if either has fewer than 5. **Confidence** counts the games used for the side with fewer
+   (20+ Very High, 12+ High, 8+ Medium, 4+ Low). The match page's Goals profile still shows the last 10.
 3. **Our chance**: Sky Bet's fair chance nudged half-way towards the model, but never by more than
    5 points (2–3 with little data) or a fifth of Sky Bet's own chance, so long shots can't look like big value.
 4. **Verdict**: the average return per £1 at our chance: Great Value +15% or more, Good Value +5% to +15%
@@ -153,6 +160,14 @@ Notes:
    headers) and slow starts are evened out; after 20+ games his own record counts most. The bookmaker's margin is
    estimated from the whole market. Players who haven't scored yet get the bookmaker's chance and no verdict.
    Not checked yet: corners, cards, double chance, shots on target, score-or-assist.
+
+**How we checked it (model v3, 3 December 2026).** Replaying 251 finished games, each predicted only from games
+before its kick-off, v3's goals model scored slightly better than v2's (home/draw/away log loss 1.0528 against
+1.0538; over 2.5 goals 0.6889 against 0.6901), well within chance, so the weighting was kept as "no worse". Both
+beat guessing (1.0986), but only modestly: with about one season saved, the model is a gentle nudge on the
+bookmaker's price, which is how it's used. Re-run it on a **copy** of your database:
+`python tools/backtest-model.py <copy.db>`. Whether it beats the bookmaker needs saved odds and about 100 games
+(the Predictions page's report).
 
 ## Configuration
 
