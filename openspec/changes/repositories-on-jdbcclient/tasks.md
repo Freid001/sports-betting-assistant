@@ -5,8 +5,8 @@ How: `db.sql(...)` on a `JdbcClient` over `store.dataSource()` (so it joins `sto
 - [x] 1.1 `PredictionRepository` (15 calls)
 - [x] 1.2 `GameRepository` (14)
 - [x] 1.3 `PlayerRepository` (16)
-- [ ] 1.4 `LiveRepository` (23)
-- [ ] 1.5 `OddsRepository` (36)
+- [x] 1.4 `LiveRepository` (23)
+- [x] 1.5 `OddsRepository` (36)
 - [ ] 1.6 `FootballRepository` (51); its rows as records where it hands them out
 - [ ] 1.7 The `store.*` SQL left in services (`GoalMedia`, `LiveService`, `OddsCacheService`) into repositories
 
