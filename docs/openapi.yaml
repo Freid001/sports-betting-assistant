@@ -407,7 +407,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiAnswerMapStringObject"
+                $ref: "#/components/schemas/ApiAnswerLineups"
           description: OK
       summary: A game's line-ups
       tags:
@@ -430,7 +430,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiAnswerMapStringObject"
+                $ref: "#/components/schemas/ApiAnswerLineups"
           description: OK
       summary: Fetch a game's line-ups now
       tags:
@@ -476,7 +476,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiAnswerMapStringObject"
+                $ref: "#/components/schemas/ApiAnswerBbcCoverage"
           description: OK
       summary: Is the game on the BBC?
       tags:
@@ -544,7 +544,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiAnswerMapStringObject"
+                $ref: "#/components/schemas/ApiAnswerHighlights"
           description: OK
       summary: A finished game's highlights
       tags:
@@ -565,7 +565,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiAnswerMapStringObject"
+                $ref: "#/components/schemas/ApiAnswerHighlights"
           description: OK
       summary: Look for highlights now
       tags:
@@ -1682,6 +1682,17 @@ components:
           $ref: "#/components/schemas/Meta"
           description: "When the data was fetched, where from, calls spent, warnings:\
             \ only what applies"
+    ApiAnswerBbcCoverage:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/BbcCoverage"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
     ApiAnswerBookmaker:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
@@ -1754,6 +1765,17 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/HeadToHead"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerHighlights:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/Highlights"
           description: "The answer: always an object (a list is in data.items)"
         meta:
           $ref: "#/components/schemas/Meta"
@@ -1864,6 +1886,17 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/KeySaved"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerLineups:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/Lineups"
           description: "The answer: always an object (a list is in data.items)"
         meta:
           $ref: "#/components/schemas/Meta"
@@ -2138,6 +2171,29 @@ components:
           description: "On | Off: true / false; one of a few: its value; any of a\
             \ few: the values picked"
           example: 2
+    BbcCoverage:
+      type: object
+      description: BBC coverage of a game
+      properties:
+        checkedAt:
+          type: string
+        checks:
+          type: integer
+          format: int32
+          description: "Checks so far, none found"
+        done:
+          type: boolean
+          description: Given up looking
+        kind:
+          type: string
+          description: radio or tv
+          example: radio
+        station:
+          type: string
+          example: BBC Radio 5 Live
+        url:
+          type: string
+          description: BBC's page for it
     Bookmaker:
       type: object
       description: A bookmaker's markets for one match
@@ -2446,6 +2502,19 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Meeting"
+    Highlights:
+      type: object
+      description: A finished game's highlights
+      properties:
+        checkedAt:
+          type: string
+          description: "Looked for then, none came"
+        title:
+          type: string
+          example: Arsenal 2-1 Chelsea
+        url:
+          type: string
+          example: https://www.youtube.com/embed/abc
     HistoryLeague:
       type: object
       properties:
@@ -2647,6 +2716,51 @@ components:
           description: What the app uses it for
           items:
             type: string
+    LineupPlayer:
+      type: object
+      properties:
+        name:
+          type: string
+          example: David Raya
+        number:
+          type: string
+          example: 22
+        position:
+          type: string
+          example: Goalkeeper
+        role:
+          type: string
+          description: start or sub
+          example: start
+        side:
+          type: string
+          description: home or away
+          example: home
+    Lineups:
+      type: object
+      description: A game's line-ups
+      properties:
+        announced:
+          type: boolean
+          description: They're out
+        answer:
+          type: string
+          description: "GOAL API's answer, when no players could be read from it"
+        calls:
+          type: integer
+          format: int32
+          description: GOAL API calls asking costs
+          example: 1
+        checkedAt:
+          type: string
+          description: When they were last looked for
+        from:
+          type: string
+          description: When they can be asked for (ISO-8601 UTC)
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/LineupPlayer"
     Listed:
       type: object
       description: One tournament in the free match list

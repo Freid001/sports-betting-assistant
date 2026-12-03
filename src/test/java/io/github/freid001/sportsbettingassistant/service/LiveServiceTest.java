@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import static io.github.freid001.sportsbettingassistant.support.JsonOf.jsonMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
@@ -311,21 +312,21 @@ public class LiveServiceTest {
         long early = games.link(GOAL, "fxEarly", "PL", Instant.now().plus(Duration.ofHours(3)).toString(), 1L, 2L).orElseThrow();
         long soon = games.link(GOAL, "fxSoon", "PL", Instant.now().plus(Duration.ofMinutes(30)).toString(), 3L, 4L).orElseThrow();
 
-        assertThat(live.lineups(soon)).containsEntry("announced", false).containsEntry("calls", 1).containsKey("from");
+        assertThat(jsonMap(live.lineups(soon))).containsEntry("announced", false).containsEntry("calls", 1).containsKey("from");
         assertThat(api.calls).as("reading them: never a call").isEmpty();
         Assertions.assertThatThrownBy(() -> live.fetchLineups(early)).isInstanceOf(IllegalStateException.class);
         assertThat(api.calls).as("more than 90 minutes before kick-off: refused, no call").isEmpty();
 
-        assertThat(live.fetchLineups(soon)).containsEntry("announced", false).containsKey("checkedAt");
+        assertThat(jsonMap(live.fetchLineups(soon))).containsEntry("announced", false).containsKey("checkedAt");
         assertThat(api.callsTo("/fixtures/fxSoon/lineups")).as("not out yet: the one call asked for").isEqualTo(1);
 
         api.answers.put("/fixtures/fxSoon/lineups", JsonMaps.parse("{\"data\":{\"home\":{\"startingLineups\":[{\"lineupPlayer\":\"Matz Sels\"}]},"
                 + "\"away\":{\"startingLineups\":[{\"lineupPlayer\":\"R. Sanchez\"}]}}}"));
-        Map<String, Object> in = live.fetchLineups(soon);
+        Map<String, Object> in = jsonMap(live.fetchLineups(soon));
         assertThat(in).containsEntry("announced", true);
         assertThat(JsonMaps.maps(in.get("players"))).extracting(p -> p.get("name")).containsExactly("Matz Sels", "R. Sanchez");
-        assertThat(JsonMaps.maps(live.lineups(soon).get("players"))).hasSize(2);
-        live.fetchLineups(soon);
+        assertThat(JsonMaps.maps(jsonMap(live.lineups(soon)).get("players"))).hasSize(2);
+        jsonMap(live.fetchLineups(soon));
         assertThat(api.callsTo("/fixtures/fxSoon/lineups")).as("saved: never asked for again").isEqualTo(2);
     }
 
@@ -342,7 +343,7 @@ public class LiveServiceTest {
         LiveService live = service(api, 20);
         live.refreshOfficial("g1", Set.of(), false);   // a followed game's first refresh: the keepers' call
         assertThat(api.callsTo("/lineups")).isEqualTo(1);
-        assertThat(live.lineups(game)).as("the same call's line-ups, saved").containsEntry("announced", true);
+        assertThat(jsonMap(live.lineups(game))).as("the same call's line-ups, saved").containsEntry("announced", true);
         assertThat(api.callsTo("/lineups")).as("reading them: no call").isEqualTo(1);
 
         LiveService again = service(api, 20);          // (as after a restart: the keepers not known yet)
@@ -361,13 +362,13 @@ public class LiveServiceTest {
         live.replay("e1", false, false);
         int before = api.calls.size();
 
-        assertThat(live.highlights("g1", false)).doesNotContainKey("url");
+        assertThat(jsonMap(live.highlights("g1", false))).doesNotContainKey("url");
         assertThat(api.calls).as("reading: no call").hasSize(before);
 
         api.answers.put("/videos/match/g1", JsonMaps.parse("{\"data\":[{\"url\":\"https://www.youtube.com/embed/abc\",\"title\":\"Highlights\"}]}"));
-        assertThat(live.highlights("g1", true)).containsEntry("url", "https://www.youtube.com/embed/abc");
+        assertThat(jsonMap(live.highlights("g1", true))).containsEntry("url", "https://www.youtube.com/embed/abc");
         assertThat(api.callsTo("/videos/match/g1")).as("asked: 1 call").isEqualTo(1);
-        assertThat(live.highlights("g1", false)).as("kept").containsEntry("url", "https://www.youtube.com/embed/abc");
+        assertThat(jsonMap(live.highlights("g1", false))).as("kept").containsEntry("url", "https://www.youtube.com/embed/abc");
         assertThat(api.callsTo("/videos/match/g1")).isEqualTo(1);
     }
 

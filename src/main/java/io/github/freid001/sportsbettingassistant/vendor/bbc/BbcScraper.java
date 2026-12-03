@@ -26,6 +26,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import io.github.clockworkcastle.quartermaster.debug.ApiCalls;
+import io.github.freid001.sportsbettingassistant.model.live.LiveAnswers;
 
 /**
  * A scraper, not an API: it reads BBC Sport's public web pages, so it can break whenever the BBC changes them (then
@@ -69,7 +70,7 @@ public class BbcScraper {
      * and nothing found (yet); {} before any check. Checks BBC only while
      * the game is live (and not more than every 5 minutes, at most 4 times); else answers from what it has.
      */
-    public synchronized Map<String, Object> coverage(String id, String home, String away, String kickoff, boolean live) {
+    public synchronized LiveAnswers.BbcCoverage coverage(String id, String home, String away, String kickoff, boolean live) {
         Seen s = seen.get(id);
         boolean finished = s != null && (s.station() != null || s.checks() >= CHECKS);
         boolean due = live && !finished && home != null && away != null && kickoff != null
@@ -78,17 +79,13 @@ public class BbcScraper {
             s = check(home, away, kickoff, s);
             seen.put(id, s);
         }
-        Map<String, Object> out = new LinkedHashMap<>();
         if (s != null && s.station() != null) {
-            out.put("url", SITE + s.page());
-            out.put("station", s.station());
-            out.put("kind", kind(s.station()));
-        } else if (s != null) {   // checked, nothing (yet): how many times, when, and whether it's given up
-            out.put("checks", s.checks());
-            out.put("checkedAt", s.at().toString());
-            out.put("done", s.checks() >= CHECKS);
+            return new LiveAnswers.BbcCoverage(SITE + s.page(), s.station(), kind(s.station()), null, null, null);
         }
-        return out;
+        if (s != null) {   // checked, nothing (yet): how many times, when, and whether it's given up
+            return new LiveAnswers.BbcCoverage(null, null, null, s.checks(), s.at().toString(), s.checks() >= CHECKS);
+        }
+        return LiveAnswers.BbcCoverage.NONE;
     }
 
     private Seen check(String home, String away, String kickoff, Seen before) {

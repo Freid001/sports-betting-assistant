@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import io.github.clockworkcastle.quartermaster.api.ApiAnswer;
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
+import io.github.freid001.sportsbettingassistant.model.live.LiveAnswers;
 import io.github.freid001.sportsbettingassistant.service.LiveService;
 import io.github.freid001.sportsbettingassistant.vendor.bbc.BbcScraper;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
@@ -135,7 +136,7 @@ public class LiveStatsController {
     /** One of our games' line-ups as saved (its id as the match page's): no API call. */
     @Operation(summary = "A game's line-ups", description = "As saved. No calls.", parameters = {@Parameter(name = "game", description = "Our game id", example = "60")})
     @GetMapping("/game/{game}/lineups")
-    public ApiAnswer<Map<String, Object>> lineups(@PathVariable long game) {
+    public ApiAnswer<LiveAnswers.Lineups> lineups(@PathVariable long game) {
         return ApiAnswer.of(live.lineups(game));
     }
 
@@ -145,7 +146,7 @@ public class LiveStatsController {
      */
     @Operation(summary = "Fetch a game's line-ups now", description = "1 GOAL API call (2 if its GOAL API id isn't known yet). 409 more than 90 minutes before kick-off.", parameters = {@Parameter(name = "game", description = "Our game id", example = "60")})
     @PostMapping("/game/{game}/lineups")
-    public ApiAnswer<Map<String, Object>> fetchLineups(@PathVariable long game) {
+    public ApiAnswer<LiveAnswers.Lineups> fetchLineups(@PathVariable long game) {
         try {
             return ApiAnswer.of(live.fetchLineups(game));
         } catch (IllegalStateException e) {
@@ -160,14 +161,14 @@ public class LiveStatsController {
     /** A finished game's highlights video as saved: {url, title}, or {checkedAt} if none came (no API call). */
     @Operation(summary = "A finished game's highlights", description = "As saved: {url, title}, or {checkedAt} if none were found. No calls.", parameters = {@Parameter(name = "id", description = "Our game id", example = "60")})
     @GetMapping("/match/{id}/highlights")
-    public ApiAnswer<Map<String, Object>> highlights(@PathVariable String id) {
+    public ApiAnswer<LiveAnswers.Highlights> highlights(@PathVariable String id) {
         return ApiAnswer.of(live.highlights(id, false));
     }
 
     /** Looks for a finished game's highlights video now (the match page's button, after its usage pop-up): 1 call. */
     @Operation(summary = "Look for highlights now", description = "1 GOAL API call.", parameters = {@Parameter(name = "id", description = "Our game id", example = "60")})
     @PostMapping("/match/{id}/highlights")
-    public ApiAnswer<Map<String, Object>> fetchHighlights(@PathVariable String id) {
+    public ApiAnswer<LiveAnswers.Highlights> fetchHighlights(@PathVariable String id) {
         return ApiAnswer.of(live.highlights(id, true));
     }
 
@@ -184,9 +185,9 @@ public class LiveStatsController {
      */
     @Operation(summary = "Is the game on the BBC?", description = "Radio or TV: {url, station, kind}, or {}. Reads bbc.co.uk only while the game is live.", parameters = {@Parameter(name = "id", description = "Our game id", example = "60")})
     @GetMapping("/match/{id}/bbc")
-    public ApiAnswer<Map<String, Object>> bbc(@PathVariable String id) {
+    public ApiAnswer<LiveAnswers.BbcCoverage> bbc(@PathVariable String id) {
         if (bbc == null) {
-            return ApiAnswer.of(Map.of());
+            return ApiAnswer.of(LiveAnswers.BbcCoverage.NONE);
         }
         Map<String, Object> f = JsonMaps.map(live.match(id).get("fixture"));
         boolean on = JsonMaps.yes(f.get("live")) && !GoalData.isFinished(f);

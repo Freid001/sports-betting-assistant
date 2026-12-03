@@ -41,6 +41,7 @@ import io.github.freid001.sportsbettingassistant.repository.LiveRepository;
 import io.github.freid001.sportsbettingassistant.repository.MediaRepository;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
+import io.github.freid001.sportsbettingassistant.model.live.LiveAnswers;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.MatchTimeline;
 
 /**
@@ -473,22 +474,22 @@ public class LiveService {
     // ---------------------------------------------------------------- line-ups and highlights (GoalMedia)
 
     /** One of our games' line-ups as saved (no call): see GoalMedia.lineups. */
-    public synchronized Map<String, Object> lineups(long game) {
+    public synchronized LiveAnswers.Lineups lineups(long game) {
         return media.lineups(game);
     }
 
     /** Fetches a game's line-ups now, as asked (1 call, or 2 when its GOAL API id isn't known yet): GoalMedia. */
-    public synchronized Map<String, Object> fetchLineups(long game) {
+    public synchronized LiveAnswers.Lineups fetchLineups(long game) {
         return media.fetchLineups(game);
     }
 
     /** A finished game's highlights video as saved (no call): {url, title}, or {} if there's none. */
-    public Map<String, Object> highlights(String id) {
+    public LiveAnswers.Highlights highlights(String id) {
         return media.highlights(id, false);
     }
 
     /** fetch: true asks GOAL API now (1 call, as asked on the match page), a finished game only: GoalMedia. */
-    public Map<String, Object> highlights(String id, boolean fetch) {
+    public LiveAnswers.Highlights highlights(String id, boolean fetch) {
         return media.highlights(id, fetch);
     }
 

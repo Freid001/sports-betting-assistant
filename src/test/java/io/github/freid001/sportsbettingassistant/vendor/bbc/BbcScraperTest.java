@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.vendor.bbc;
 
+import static io.github.freid001.sportsbettingassistant.support.JsonOf.jsonMap;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
@@ -55,24 +56,24 @@ class BbcScraperTest {
         Instant[] now = {Instant.parse("2026-11-29T16:35:00Z")};
         bbc.clock = () -> now[0];
 
-        assertThat(bbc.coverage("g1", "Arsenal", "Manchester City", "2026-11-29T16:30:00Z", false)).isEmpty();
+        assertThat(jsonMap(bbc.coverage("g1", "Arsenal", "Manchester City", "2026-11-29T16:30:00Z", false))).isEmpty();
         assertThat(asked).as("not live (not being watched live): BBC isn't asked").isEmpty();
 
-        assertThat(bbc.coverage("g1", "Arsenal", "Manchester City", "2026-11-29T16:30:00Z", true))
+        assertThat(jsonMap(bbc.coverage("g1", "Arsenal", "Manchester City", "2026-11-29T16:30:00Z", true)))
                 .containsEntry("checks", 1).containsEntry("done", false).doesNotContainKey("url");
         assertThat(asked).hasSize(2);   // the fixtures page, then the game's page
-        bbc.coverage("g1", "Arsenal", "Manchester City", "2026-11-29T16:30:00Z", true);
+        jsonMap(bbc.coverage("g1", "Arsenal", "Manchester City", "2026-11-29T16:30:00Z", true));
         assertThat(asked).as("asked again under 5 minutes later: not yet").hasSize(2);
 
         now[0] = now[0].plus(Duration.ofMinutes(5));
         pages.put("https://www.bbc.co.uk/sport/football/live/cjr4gwnw4674t", RADIO_PAGE);   // BBC added the commentary
-        Map<String, Object> got = bbc.coverage("g1", "Arsenal", "Manchester City", "2026-11-29T16:30:00Z", true);
+        Map<String, Object> got = jsonMap(bbc.coverage("g1", "Arsenal", "Manchester City", "2026-11-29T16:30:00Z", true));
         assertThat(asked).as("just the game's page this time").hasSize(3);
         assertThat(got).containsEntry("url", "https://www.bbc.co.uk/sport/football/live/cjr4gwnw4674t")
                 .containsEntry("station", "BBC Radio 5 Live").containsEntry("kind", "radio");
 
         now[0] = now[0].plus(Duration.ofMinutes(30));
-        assertThat(bbc.coverage("g1", "Arsenal", "Manchester City", "2026-11-29T16:30:00Z", true)).containsEntry("kind", "radio");
+        assertThat(jsonMap(bbc.coverage("g1", "Arsenal", "Manchester City", "2026-11-29T16:30:00Z", true))).containsEntry("kind", "radio");
         assertThat(asked).as("found: kept, not asked again").hasSize(3);
     }
 
@@ -84,7 +85,7 @@ class BbcScraperTest {
         bbc.clock = () -> now[0];
         Map<String, Object> last = null;
         for (int i = 0; i < 10; i++) {
-            last = bbc.coverage("g1", "Arsenal", "Manchester City", "2026-11-29T16:30:00Z", true);
+            last = jsonMap(bbc.coverage("g1", "Arsenal", "Manchester City", "2026-11-29T16:30:00Z", true));
             assertThat(last).doesNotContainKey("url");
             now[0] = now[0].plus(Duration.ofMinutes(5));
         }
