@@ -61,6 +61,11 @@ BBC is a scraper (`vendor/bbc/BbcScraper`), kept under `vendor/` because it's an
 **Why:** one base for every app, and the same shape everywhere.
 
 ### B11. Specs per feature, written as built (3 Dec 2026)
-**Decided:** `specs/` holds one file per feature, with checkable requirements and the tests that check them.
+**Decided:** the specs hold one capability each, with checkable requirements and the tests that check them.
 `CLAUDE.md` holds the working rules. The Betting Framework Spec stays the source of the betting rules.
 **Why:** an AI writes much of the code, so the rules and requirements must be where every session reads them.
+
+### B12. OpenSpec for specs (3 Dec 2026)
+**Decided:** as the template's D19: live specs in `openspec/specs/`, changes in `openspec/changes/`. Model v3 is the first
+change (`value-check-model-v3`), archived once `.\run test` is green and the backtest is done.
+**Replaces:** the Spec Kit set-up and the flat `specs/*.md` files from earlier the same day.
