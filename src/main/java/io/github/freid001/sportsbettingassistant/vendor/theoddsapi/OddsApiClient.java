@@ -44,8 +44,8 @@ public class OddsApiClient {
 
     private OddsApiClient(String apiKey, RestClient.Builder builder, String baseUrl) {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
-        this.http = builder.baseUrl(baseUrl)   // each call traced (the template's Tracing: DevTools Server-Timing, log)
-                .requestInterceptor(io.github.freid001.localapp.debug.ApiCalls.recording("The Odds API")).build();
+        this.http = builder.baseUrl(baseUrl)   // Spring observes each call: in the trace under this name (DevTools Server-Timing, log)
+                .observationConvention(io.github.freid001.localapp.debug.ApiCalls.named("The Odds API")).build();
     }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
