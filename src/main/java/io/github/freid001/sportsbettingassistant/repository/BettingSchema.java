@@ -4,15 +4,15 @@ import java.util.List;
 
 import org.springframework.stereotype.Component;
 
-import io.github.freid001.localapp.store.AppSchema;
-import io.github.freid001.localapp.store.Store;
+import io.github.freid001.localapp.repository.AppSchema;
+import io.github.freid001.localapp.repository.Store;
 
 /**
  * The older way (before Flyway): new databases get their tables from Flyway (src/main/resources/db/migration:
  * V1__tables.sql is the schema at version 10, the last one here), and changes go in new Flyway files. This only
  * brings a database from before that up to version 10; Flyway carries on from there.
  * <p>
- * The Sports Betting Assistant's tables in the template's database (io.github.freid001.localapp.store.Store): the
+ * The Sports Betting Assistant's tables in the template's database (io.github.freid001.localapp.repository.Store): the
  * version-1 tables ({@link #SCHEMA}), columns added later, clean-ups of older data, and the schema changes since
  * ({@link #MIGRATIONS}). Clear Data keeps the favourites (by team name: the teams are cleared and come back with new ids).
  */

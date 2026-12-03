@@ -16,7 +16,7 @@ import org.springframework.mock.env.MockEnvironment;
 
 import io.github.freid001.localapp.json.Json;
 import io.github.freid001.sportsbettingassistant.support.FakeServer;
-import io.github.freid001.localapp.store.Store;
+import io.github.freid001.localapp.repository.Store;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
 

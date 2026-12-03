@@ -14,7 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import io.github.freid001.localapp.json.Json;
-import io.github.freid001.localapp.store.Store;
+import io.github.freid001.localapp.repository.Store;
 import io.github.freid001.sportsbettingassistant.repository.OddsRepository;
 import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
 
@@ -183,7 +183,7 @@ public class OddsCacheService {
 
     /** Clear Data (Settings): the matches are listed again next time (the list is free). */
     @org.springframework.context.event.EventListener
-    public void onCleared(io.github.freid001.localapp.store.Store.DataCleared e) {
+    public void onCleared(io.github.freid001.localapp.repository.Store.DataCleared e) {
         lastListed = null;
     }
 

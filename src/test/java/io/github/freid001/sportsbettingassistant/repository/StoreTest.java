@@ -10,8 +10,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import io.github.freid001.localapp.store.AppSchema;
-import io.github.freid001.localapp.store.Store;
+import io.github.freid001.localapp.repository.AppSchema;
+import io.github.freid001.localapp.repository.Store;
 
 /** The one database file: the tables, the SQL helpers, refresh times, calls left, and housekeeping. */
 class StoreTest {

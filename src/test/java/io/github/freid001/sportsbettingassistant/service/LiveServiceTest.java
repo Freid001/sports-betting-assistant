@@ -21,7 +21,7 @@ import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.env.MockEnvironment;
-import io.github.freid001.localapp.store.Store;
+import io.github.freid001.localapp.repository.Store;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.model.TeamNames;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
@@ -29,7 +29,7 @@ import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.MatchTimeline;
 
 /** Live Stats: xG estimate, stats layout, and when GOAL API calls are (and aren't) made. */
-class LiveServiceTest {
+public class LiveServiceTest {
 
     private static final String LEAGUE = "L1";
 
@@ -62,12 +62,12 @@ class LiveServiceTest {
     }
 
     /** Stands in for GOAL API: records every call and returns canned answers. */
-    static class FakeApi extends GoalApiClient {
-        final List<String> calls = new CopyOnWriteArrayList<>();
-        final Map<String, Map<String, Object>> answers = new ConcurrentHashMap<>();
-        final java.util.Set<String> failing = ConcurrentHashMap.newKeySet();
+    public static class FakeApi extends GoalApiClient {
+        public final List<String> calls = new CopyOnWriteArrayList<>();
+        public final Map<String, Map<String, Object>> answers = new ConcurrentHashMap<>();
+        public final java.util.Set<String> failing = ConcurrentHashMap.newKeySet();
 
-        FakeApi() {
+        public FakeApi() {
             super("test-key", "http://localhost");
         }
 
@@ -80,7 +80,7 @@ class LiveServiceTest {
             return answers.getOrDefault(path, Map.of("data", List.of()));
         }
 
-        long callsTo(String part) {
+        public long callsTo(String part) {
             return calls.stream().filter(c -> c.contains(part)).count();
         }
     }
@@ -784,7 +784,7 @@ class LiveServiceTest {
         live.track(List.of("g1"));
         assertThat((List<Object>) live.state().get("fixtures")).isNotEmpty();
 
-        live.onCleared(new io.github.freid001.localapp.store.Store.DataCleared(null));
+        live.onCleared(new io.github.freid001.localapp.repository.Store.DataCleared(null));
 
         assertThat((List<Object>) live.state().get("fixtures")).isEmpty();
         assertThat((List<Object>) live.state().get("tracked")).isEmpty();
@@ -993,7 +993,7 @@ class LiveServiceTest {
         assertThat(lines.get(0).get("sec")).isEqualTo(100_040);
         assertThat(restarted.commentary("g1").get("updatedAt")).isEqualTo(readAt);
 
-        restarted.onCleared(new io.github.freid001.localapp.store.Store.DataCleared(null));   // Clear Data: gone too
+        restarted.onCleared(new io.github.freid001.localapp.repository.Store.DataCleared(null));   // Clear Data: gone too
         assertThat((List<Object>) restarted.commentary("g1").get("lines")).isEmpty();
     }
 

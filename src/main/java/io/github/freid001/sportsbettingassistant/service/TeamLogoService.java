@@ -31,7 +31,7 @@ public class TeamLogoService {
 
     /** Clear Data (Settings): crests can be fetched again. */
     @org.springframework.context.event.EventListener
-    public void onCleared(io.github.freid001.localapp.store.Store.DataCleared e) {
+    public void onCleared(io.github.freid001.localapp.repository.Store.DataCleared e) {
         failedToday.clear();
     }
 

@@ -10,7 +10,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.env.MockEnvironment;
-import io.github.freid001.localapp.store.Store;
+import io.github.freid001.localapp.repository.Store;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.service.LiveService;
 import io.github.freid001.sportsbettingassistant.service.LiveServiceTest;

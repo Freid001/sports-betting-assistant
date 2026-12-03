@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import io.github.freid001.sportsbettingassistant.config.BettingUi;
 
 import io.github.freid001.localapp.AppInfo;
-import io.github.freid001.localapp.web.NavItem;
+import io.github.freid001.localapp.model.NavItem;
 
 class HomeControllerTest {
 

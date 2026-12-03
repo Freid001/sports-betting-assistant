@@ -2,7 +2,7 @@ package io.github.freid001.sportsbettingassistant.support;
 
 import java.nio.file.Path;
 
-import io.github.freid001.localapp.store.Store;
+import io.github.freid001.localapp.repository.Store;
 
 /** A fresh database in a test's temporary folder (close it after the test so the folder can be deleted). */
 public final class TempStore {

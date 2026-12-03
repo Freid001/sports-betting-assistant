@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
-import io.github.freid001.localapp.store.Store;
+import io.github.freid001.localapp.repository.Store;
 import io.github.freid001.sportsbettingassistant.support.FakeServer;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 

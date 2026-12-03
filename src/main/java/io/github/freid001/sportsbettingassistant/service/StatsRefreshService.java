@@ -11,7 +11,7 @@ import java.util.function.IntSupplier;
 import org.springframework.stereotype.Service;
 
 import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
-import io.github.freid001.localapp.store.Store;
+import io.github.freid001.localapp.repository.Store;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;

@@ -12,7 +12,7 @@ import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
 
 import io.github.freid001.localapp.json.Json;
-import io.github.freid001.localapp.settings.ApiKey;
+import io.github.freid001.localapp.model.ApiKey;
 
 /**
  * The two APIs the app needs keys for, as the template's ApiKey beans: The Odds API (bookmaker odds) and GOAL API

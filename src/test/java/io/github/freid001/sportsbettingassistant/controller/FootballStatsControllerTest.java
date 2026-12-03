@@ -16,7 +16,7 @@ import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
 import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
 import io.github.freid001.sportsbettingassistant.support.FakeServer;
-import io.github.freid001.localapp.store.Store;
+import io.github.freid001.localapp.repository.Store;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;

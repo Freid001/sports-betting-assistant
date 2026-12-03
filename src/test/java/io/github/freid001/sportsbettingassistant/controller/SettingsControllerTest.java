@@ -16,9 +16,9 @@ import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 
-import io.github.freid001.localapp.settings.ApiKey;
-import io.github.freid001.localapp.settings.ApiKeys;
-import io.github.freid001.localapp.store.Store;
+import io.github.freid001.localapp.model.ApiKey;
+import io.github.freid001.localapp.service.ApiKeys;
+import io.github.freid001.localapp.repository.Store;
 import io.github.freid001.sportsbettingassistant.config.BettingApis;
 import io.github.freid001.sportsbettingassistant.service.SettingsService;
 

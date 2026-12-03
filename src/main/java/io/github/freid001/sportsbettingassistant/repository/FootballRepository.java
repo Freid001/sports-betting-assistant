@@ -11,7 +11,7 @@ import java.util.Optional;
 
 
 import io.github.freid001.localapp.json.Json;
-import io.github.freid001.localapp.store.Store;
+import io.github.freid001.localapp.repository.Store;
 
 /**
  * Football stats in proper tables: competitions, teams (with badges and country), which teams are in which

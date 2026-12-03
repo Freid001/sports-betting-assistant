@@ -9,7 +9,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Repository;
 
 import io.github.freid001.localapp.json.Json;
-import io.github.freid001.localapp.store.Store;
+import io.github.freid001.localapp.repository.Store;
 
 /**
  * The saved odds (The Odds API): matches (odds_events), their prices (odds_prices, bookmakers), each Refresh Odds

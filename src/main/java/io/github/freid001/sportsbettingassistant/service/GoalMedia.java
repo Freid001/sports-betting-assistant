@@ -14,7 +14,7 @@ import org.slf4j.LoggerFactory;
 
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.localapp.json.Json;
-import io.github.freid001.localapp.store.Store;
+import io.github.freid001.localapp.repository.Store;
 import io.github.freid001.sportsbettingassistant.repository.MediaRepository;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;

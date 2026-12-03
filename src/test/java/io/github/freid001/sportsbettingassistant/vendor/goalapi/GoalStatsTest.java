@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
-import io.github.freid001.localapp.store.Store;
+import io.github.freid001.localapp.repository.Store;
 import io.github.freid001.sportsbettingassistant.support.FakeServer;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
@@ -19,9 +19,9 @@ import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.sportsbettingassistant.repository.PlayerRepository;
 
 /** GOAL API's answers turned into the tables' shapes: teams, results, fixtures, tables, scorers, squads, head to head. */
-class GoalStatsTest {
+public class GoalStatsTest {
 
-    static final String PL = "/leagues/" + Competitions.GOAL_LEAGUES.get("PL");
+    public static final String PL = "/leagues/" + Competitions.GOAL_LEAGUES.get("PL");
 
     @TempDir
     Path tmp;
@@ -44,13 +44,13 @@ class GoalStatsTest {
         store.close();
     }
 
-    static String team(String goalId, long apiId, String name, String slug, String country) {
+    public static String team(String goalId, long apiId, String name, String slug, String country) {
         return "{\"id\":\"" + goalId + "\",\"apiId\":\"" + apiId + "\",\"name\":\"" + name + "\",\"badge\":\"https://b/" + apiId
                 + "_" + slug + ".jpg\",\"country\":\"" + country + "\",\"venueName\":\"Somewhere\"}";
     }
 
     /** A GOAL API fixture or result. */
-    static String game(long id, String year, String status, String home, long homeId, String away, long awayId,
+    public static String game(long id, String year, String status, String home, long homeId, String away, long awayId,
                        String kickoff, String ft, String ht) {
         String[] f = ft == null ? new String[] {null, null} : ft.split("-"), h = ht == null ? new String[] {null, null} : ht.split("-");
         return "{\"apiId\":\"" + id + "\",\"leagueYear\":\"" + year + "\",\"matchStatus\":\"" + status + "\",\"matchRound\":\"7\","

@@ -11,15 +11,15 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 
-import io.github.freid001.localapp.settings.ApiKey;
-import io.github.freid001.localapp.settings.ApiKeys;
-import io.github.freid001.localapp.settings.AppSetting;
-import io.github.freid001.localapp.settings.AppSettings;
-import io.github.freid001.localapp.settings.Settings;
-import io.github.freid001.localapp.settings.SettingsDefaults;
-import io.github.freid001.localapp.settings.SetupState;
-import io.github.freid001.localapp.settings.Theme;
-import io.github.freid001.localapp.store.Store;
+import io.github.freid001.localapp.model.ApiKey;
+import io.github.freid001.localapp.service.ApiKeys;
+import io.github.freid001.localapp.model.AppSetting;
+import io.github.freid001.localapp.service.AppSettings;
+import io.github.freid001.localapp.service.Settings;
+import io.github.freid001.localapp.model.SettingsDefaults;
+import io.github.freid001.localapp.service.SetupState;
+import io.github.freid001.localapp.model.Theme;
+import io.github.freid001.localapp.repository.Store;
 import io.github.freid001.sportsbettingassistant.config.BettingApis;
 
 /**

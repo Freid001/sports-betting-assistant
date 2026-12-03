@@ -25,7 +25,7 @@ import org.springframework.stereotype.Service;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.localapp.json.Json;
-import io.github.freid001.localapp.store.Store;
+import io.github.freid001.localapp.repository.Store;
 import io.github.freid001.sportsbettingassistant.repository.LiveRepository;
 import io.github.freid001.sportsbettingassistant.repository.MediaRepository;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
@@ -1264,7 +1264,7 @@ public class LiveService {
      */
     /** Clear Data (Settings): forget every game and its live data held here, then save that (nothing). */
     @org.springframework.context.event.EventListener
-    public synchronized void onCleared(io.github.freid001.localapp.store.Store.DataCleared e) {
+    public synchronized void onCleared(io.github.freid001.localapp.repository.Store.DataCleared e) {
         fixtures.clear();
         tracked.clear();
         stats.clear();

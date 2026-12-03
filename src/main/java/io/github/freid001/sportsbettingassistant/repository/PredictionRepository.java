@@ -13,7 +13,7 @@ import java.util.Set;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.localapp.json.Json;
-import io.github.freid001.localapp.store.Store;
+import io.github.freid001.localapp.repository.Store;
 
 /**
  * The prediction log: what the model said before a game (and at each bet window during it), kept to score against

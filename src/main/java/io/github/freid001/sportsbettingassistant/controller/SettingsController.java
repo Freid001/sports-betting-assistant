@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
 import io.github.freid001.localapp.json.Json;
-import io.github.freid001.localapp.settings.SettingsValues;
+import io.github.freid001.localapp.model.SettingsValues;
 import io.github.freid001.sportsbettingassistant.service.SettingsService;
 
 /**
