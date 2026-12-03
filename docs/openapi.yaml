@@ -37,15 +37,15 @@ paths:
   /api/app/status:
     get:
       description: "When it started and whether a restart is needed to pick up changed\
-        \ files (checked at most every 10 seconds). Answers e.g. {\"startedAt\": \"\
-        2026-12-02T19:00:00Z\", \"restartNeeded\": false}."
+        \ files (checked at most every 10 seconds). Answers e.g. {\"data\": {\"startedAt\"\
+        : \"2026-12-02T19:00:00Z\", \"restartNeeded\": false, \"changed\": []}}."
       operationId: status
       responses:
         "200":
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerStatus"
           description: OK
       summary: Has the app changed since it started?
       tags:
@@ -1312,8 +1312,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: object
-                additionalProperties: {}
+                $ref: "#/components/schemas/ApiAnswerMapStringObject"
           description: OK
       summary: Everything Settings shows
       tags:
@@ -1343,7 +1342,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/AppSettingValue"
+                $ref: "#/components/schemas/ApiAnswerAppSettingValue"
           description: OK
       summary: Change one of the app's own settings
       tags:
@@ -1398,7 +1397,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/KeySaved"
+                $ref: "#/components/schemas/ApiAnswerKeySaved"
           description: OK
       summary: Save or remove an API key
       tags:
@@ -1421,7 +1420,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/KeyCheck"
+                $ref: "#/components/schemas/ApiAnswerKeyCheck"
           description: OK
       summary: Check a saved API key works
       tags:
@@ -1443,7 +1442,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ModePicked"
+                $ref: "#/components/schemas/ApiAnswerModePicked"
           description: OK
       summary: "Pick light, dark or auto"
       tags:
@@ -1507,7 +1506,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Reset"
+                $ref: "#/components/schemas/ApiAnswerReset"
           description: OK
       summary: Reset Default Settings
       tags:
@@ -1522,7 +1521,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/StorageStatus"
+                $ref: "#/components/schemas/ApiAnswerStorageStatus"
           description: OK
       summary: Where the data is kept
       tags:
@@ -1545,7 +1544,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Moved"
+                $ref: "#/components/schemas/ApiAnswerMoved"
           description: OK
       summary: Keep the data in this file
       tags:
@@ -1560,7 +1559,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/StorageStatus"
+                $ref: "#/components/schemas/ApiAnswerStorageStatus"
           description: OK
       summary: Clear Data
       tags:
@@ -1575,7 +1574,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Deleted"
+                $ref: "#/components/schemas/ApiAnswerDeleted"
           description: OK
       summary: Delete Local Storage
       tags:
@@ -1597,7 +1596,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Folders"
+                $ref: "#/components/schemas/ApiAnswerFolders"
           description: OK
       summary: Browse folders
       tags:
@@ -1621,7 +1620,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/NewFolder"
+                $ref: "#/components/schemas/ApiAnswerNewFolder"
           description: OK
       summary: Make a new folder
       tags:
@@ -1636,7 +1635,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Places"
+                $ref: "#/components/schemas/ApiAnswerPlaces"
           description: OK
       summary: Quick places for the data
       tags:
@@ -1658,13 +1657,168 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ThemePicked"
+                $ref: "#/components/schemas/ApiAnswerThemePicked"
           description: OK
       summary: Pick the theme
       tags:
       - Settings
 components:
   schemas:
+    ApiAnswerAppSettingValue:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/AppSettingValue"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerDeleted:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/Deleted"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerFolders:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/Folders"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerKeyCheck:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/KeyCheck"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerKeySaved:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/KeySaved"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerMapStringObject:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          type: object
+          additionalProperties: {}
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerModePicked:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/ModePicked"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerMoved:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/Moved"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerNewFolder:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/NewFolder"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerPlaces:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/Places"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerReset:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/Reset"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerStatus:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/Status"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerStorageStatus:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/StorageStatus"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerThemePicked:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/ThemePicked"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
     AppSettingValue:
       type: object
       description: "One of the app's own settings, as it is now"
@@ -2035,6 +2189,27 @@ components:
           example: Arsenal
         sport:
           type: string
+    Meta:
+      type: object
+      description: "What's known about the data: only the parts that apply"
+      properties:
+        asOf:
+          type: string
+          description: When the data was fetched (ISO-8601 UTC)
+          example: 2026-12-03T09:00:00Z
+        source:
+          type: string
+          description: Where it came from
+          example: The Odds API
+        usage:
+          $ref: "#/components/schemas/Usage"
+        warnings:
+          type: array
+          description: Why it's only part of what was asked
+          example:
+          - "Stopped: no credits left this month"
+          items:
+            type: string
     ModePicked:
       type: object
       properties:
@@ -2336,3 +2511,19 @@ components:
           format: int32
           description: "How many teams it has (0: not known)"
           example: 20
+    Usage:
+      type: object
+      description: Calls spent and left
+      properties:
+        left:
+          type: integer
+          format: int64
+          example: 478
+        resetsAt:
+          type: string
+          description: ISO-8601 UTC
+          example: 2027-01-01T00:00:00Z
+        spent:
+          type: integer
+          format: int32
+          example: 2
