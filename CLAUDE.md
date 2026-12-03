@@ -58,3 +58,15 @@ templates/betting/, static/js/{shared,pages,match,live}/
 - What it must do: `specs/` (one file per feature).
 - Why: `docs/decisions.md`, plus the template's `docs/decisions.md`.
 - The betting rules themselves: the Betting Framework Spec (Claude project *Gambling*).
+
+## Spec Kit (spec-driven development)
+
+GitHub Spec Kit (v1.4.7) is installed: `.specify/` (templates, scripts, and the constitution in
+`.specify/memory/constitution.md`) and the `/speckit-*` skills in `.claude/skills/`.
+
+- **New feature or behaviour change:** `/speckit-specify` → (`/speckit-clarify`) → `/speckit-plan` → `/speckit-tasks`
+  → `/speckit-implement`. It writes `specs/NNN-name/spec.md`, `plan.md` and `tasks.md`.
+- **Small fix:** edit the feature's spec file and add a test. No full flow needed.
+- The as-built specs (`specs/<feature>.md`) describe what exists. When a numbered feature is done, fold its
+  requirements into the as-built file.
+- Spec Kit's scripts don't create git branches here: work stays on the current branch.
