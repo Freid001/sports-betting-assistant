@@ -24,21 +24,21 @@
 
 ## Phase 3: A team's games and season-only tables (Java)
 
-- [ ] T012 [P] Tests in `FootballRepositoryTest`: a team's results reach back a year (past 30); a worked-out table and
+- [x] T012 [P] Tests in `FootballRepositoryTest`: a team's results reach back a year (past 30); a worked-out table and
       a competition's results ignore last season's games
-- [ ] T013 `teamResults` (400 days, up to 120), and the season filter on `standingsJson` and the FINISHED list, in
+- [x] T013 `teamResults` (400 days, up to 120), and the season filter on `standingsJson` and the FINISHED list, in
       `repository/FootballRepository.java`
 
 ## Phase 4: History (US4)
 
-- [ ] T014 [P] Tests in `GoalStatsTest`: `saveHistory` pages to last season's start, saves every finished game, marks
+- [x] T014 [P] Tests in `GoalStatsTest`: `saveHistory` pages to last season's start, saves every finished game, marks
       complete only on reaching an older game or the last page, and keeps a partial run unmarked
-- [ ] T015 [P] Tests in `StatsRefreshServiceTest`: History off by default; estimate per league; a league done costs 0;
+- [x] T015 [P] Tests in `StatsRefreshServiceTest`: History off by default; estimate per league; a league done costs 0;
       stops when calls left minus the reserve won't cover the next league
-- [ ] T016 `GoalStats.saveHistory`, `HISTORY_PAGES`, and `Competitions.SEASON_GAMES`
-- [ ] T017 `StatsRefreshService.Parts.history`, `run()` and `estimate()`. The controller takes `history`
-- [ ] T018 [P] Tests in `football-page.test.js`: the History tile, its cost, per-league notes, greyed out when short
-- [ ] T019 The History tile in the Refresh Matches pop-up (`pages/football-page.js`)
+- [x] T016 `GoalStats.saveHistory`, `HISTORY_PAGES`, and `Competitions.SEASON_GAMES`
+- [x] T017 `StatsRefreshService.Parts.history`, `run()` and `estimate()`. The controller takes `history`
+- [x] T018 [P] Tests in `football-page.test.js`: the History tile, its cost, per-league notes, greyed out when short
+- [x] T019 The History tile in the Refresh Matches pop-up (`pages/football-page.js`)
 
 ## Phase 5: Check and docs
 

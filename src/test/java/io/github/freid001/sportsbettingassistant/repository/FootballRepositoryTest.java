@@ -148,4 +148,37 @@ class FootballRepositoryTest {
                 + "\"playedGames\":1,\"won\":1,\"draw\":0,\"lost\":0,\"points\":3,\"goalsFor\":1,\"goalsAgainst\":0,\"goalDifference\":1}");
         assertThat(tables.standingsJson("BL1")).isEmpty();
     }
+
+    @Test
+    void aWorkedOutTableAndACompetitionsResultsAreThisSeasonsOnly() {
+        // spec 001: last season's games are saved for the goals model, but never count in this season's table
+        tables.saveMatches("PL", "FINISHED", "{\"matches\":["
+                + result(1, "FINISHED", "2026-04-12T15:00:00Z", SPURS, ARSENAL, 5, 0) + ","      // last season (2025/2026)
+                + result(2, "FINISHED", "2026-09-20T15:00:00Z", ARSENAL, SPURS, 2, 1) + "]}");    // this season
+        String table = tables.standingsJson("PL").orElseThrow();
+        assertThat(table).contains("\"team\":{\"id\":57,\"name\":\"Arsenal FC\",\"shortName\":\"Arsenal\"},"
+                + "\"playedGames\":1,\"won\":1");
+        assertThat(table).doesNotContain("\"goalsFor\":5");
+        assertThat(tables.matchesJson("PL", "FINISHED").orElseThrow()).contains("2026-09-20").doesNotContain("2026-04-12");
+    }
+
+    @Test
+    void outOfSeasonTheTableIsTheLastSeasonPlayed() {
+        tables.saveMatches("PL", "FINISHED", "{\"matches\":["
+                + result(1, "FINISHED", "2026-04-12T15:00:00Z", SPURS, ARSENAL, 5, 0) + "]}");
+        assertThat(tables.standingsJson("PL").orElseThrow()).contains("\"goalsFor\":5");
+    }
+
+    @Test
+    void aTeamsResultsGoBackFurtherThan30Games() {
+        // spec 001: the goals model takes every game from the last year (up to 120), not the last 30
+        StringBuilder games = new StringBuilder("{\"matches\":[");
+        for (int i = 1; i <= 45; i++) {
+            games.append(i > 1 ? "," : "").append(result(100 + i, "FINISHED",
+                    Instant.parse("2026-01-01T15:00:00Z").plusSeconds(86400L * 7 * i).toString(), ARSENAL, SPURS, 1, 0));
+        }
+        tables.saveMatches("PL", "FINISHED", games.append("]}").toString());
+        String json = tables.teamResults(57).orElseThrow();
+        assertThat(json.split("\"status\":\"FINISHED\"", -1).length - 1).isEqualTo(45);
+    }
 }

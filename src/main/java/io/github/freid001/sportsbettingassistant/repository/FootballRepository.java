@@ -411,8 +411,10 @@ public class FootballRepository {
 
     /** Clubs (or countries) that have played in a competition, for the Favourites list. */
     public List<Map<String, Object>> teamsPlayingIn(String code) {
-        return store.query("SELECT * FROM teams WHERE id IN (SELECT home_team_id FROM games WHERE competition = ? "
-                + "UNION SELECT away_team_id FROM games WHERE competition = ?) ORDER BY name", FootballRepository::team, code, code);
+        String since = seasonFrom(code);   // this season's (last season's relegated clubs aren't in it now)
+        return store.query("SELECT * FROM teams WHERE id IN (SELECT home_team_id FROM games WHERE competition = ? AND kickoff_at >= ? "
+                + "UNION SELECT away_team_id FROM games WHERE competition = ? AND kickoff_at >= ?) ORDER BY name",
+                FootballRepository::team, code, since, code, since);
     }
 
     /** {"matches":[...]} for a competition and status (FINISHED or SCHEDULED), if they were saved. */
@@ -422,14 +424,39 @@ public class FootballRepository {
         }
         // football-data's "SCHEDULED" fixtures include ones with a confirmed time (status TIMED)
         String statuses = "SCHEDULED".equals(status) ? "('SCHEDULED', 'TIMED')" : "('" + status.replaceAll("[^A-Z_]", "") + "')";
+        // results: this season's only (last season's are kept for the goals model, spec 001)
+        String since = "SCHEDULED".equals(status) ? "" : seasonFrom(code);
         return Optional.of(Json.write(Map.of("matches", matches(
-                "WHERE m.competition = ? AND m.status IN " + statuses + " ORDER BY m.kickoff_at", code))));
+                "WHERE m.competition = ? AND m.status IN " + statuses + " AND m.kickoff_at >= ? ORDER BY m.kickoff_at", code, since))));
     }
 
-    /** A team's last 30 finished matches in every saved competition, newest first, as {"matches":[...]}. */
+    /** How many finished games of a competition are saved from this time on (ISO-8601), e.g. this season's. */
+    public long finishedSince(String code, String since) {
+        return store.first("SELECT COUNT(*) FROM games WHERE competition = ? AND status = 'FINISHED' AND kickoff_at >= ?",
+                rs -> rs.getLong(1), code, since).orElse(0L);
+    }
+
+    /**
+     * When a competition's season began: 1 July before its newest saved result (European seasons run July to June).
+     * Out of season, that's still the season just played. "" with no results (everything counts).
+     */
+    String seasonFrom(String code) {
+        String newest = store.first("SELECT MAX(kickoff_at) FROM games WHERE competition = ? AND status = 'FINISHED'",
+                rs -> rs.getString(1), code).orElse(null);
+        if (newest == null || newest.length() < 7) {
+            return "";
+        }
+        int year = Integer.parseInt(newest.substring(0, 4)), month = Integer.parseInt(newest.substring(5, 7));
+        return (month >= 7 ? year : year - 1) + "-07-01T00:00:00Z";
+    }
+
+    /**
+     * A team's last 120 finished matches in every saved competition, newest first, as {"matches":[...]}: the goals
+     * model takes every one from the year before kick-off (spec 001; it was the last 30).
+     */
     public Optional<String> teamResults(long teamId) {
         List<Map<String, Object>> list = matches("WHERE m.status = 'FINISHED' AND (m.home_team_id = ? OR m.away_team_id = ?) "
-                + "ORDER BY m.kickoff_at DESC LIMIT 30", teamId, teamId);
+                + "ORDER BY m.kickoff_at DESC LIMIT 120", teamId, teamId);
         return list.isEmpty() ? Optional.empty() : Optional.of(Json.write(Map.of("matches", list)));
     }
 
@@ -445,7 +472,9 @@ public class FootballRepository {
         if (store.refreshedAt(matchesName(code, "FINISHED")).isEmpty()) {
             return Optional.empty();
         }
+        String since = seasonFrom(code);   // this season's games only (last season's are kept for the goals model)
         String games = "SELECT %s AS team_id, %s AS gf, %s AS ga FROM games WHERE competition = ? AND status = 'FINISHED' "
+                + "AND kickoff_at >= '" + since + "' "
                 + "AND home_goals IS NOT NULL AND away_goals IS NOT NULL "
                 + "AND (stage IS NULL OR stage IN ('REGULAR_SEASON', 'LEAGUE_STAGE', 'GROUP_STAGE'))";
         List<Map<String, Object>> table = store.query("WITH r AS ("

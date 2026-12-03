@@ -46,6 +46,18 @@ public final class Competitions {
             Map.entry("CL", 36), Map.entry("EL", 36), Map.entry("ECL", 36),
             Map.entry("UNL", 54), Map.entry("EC", 24), Map.entry("WC", 48));
 
+    /**
+     * About how many games a season has, for the History estimate (spec 001): a league's clubs play each other home
+     * and away; a 36-team European cup about 189 with its knockouts; anything else 400 (better too high than low).
+     */
+    public static int seasonGames(String code) {
+        int clubs = CLUBS.getOrDefault(code, 0);
+        if (CUPS.contains(code)) {
+            return clubs == 36 ? 189 : 400;
+        }
+        return clubs > 0 ? clubs * (clubs - 1) : 400;
+    }
+
     /** Display names saved with the tables (GOAL API's own names are the same or close). */
     public static final Map<String, String> NAMES = Map.ofEntries(
             Map.entry("PL", "Premier League"), Map.entry("ELC", "Championship"), Map.entry("EL1", "League One"),

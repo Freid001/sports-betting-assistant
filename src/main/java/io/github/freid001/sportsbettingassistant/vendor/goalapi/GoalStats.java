@@ -153,6 +153,82 @@ public class GoalStats {
         return calls;
     }
 
+    /** GOAL API calls left today, as its last answer said (-1: not known yet). */
+    public long remaining() {
+        return api.remaining();
+    }
+
+    /** How far back a history fetch reads, at most (100 games a page: a season of League One is about 6). */
+    public static final int HISTORY_PAGES = 15;
+
+    /** Last season's start: 1 July a year before this season's (spec 001). */
+    public static Instant lastSeasonStart(LocalDate today) {
+        return seasonStart(today.minusYears(1));
+    }
+
+    /** The refresh name a league's history is marked under once it's complete (per last season). */
+    public static String historyName(String code, LocalDate today) {
+        return "history/" + code + "/" + LocalDate.ofInstant(lastSeasonStart(today), UK);
+    }
+
+    /** Whether a league's history (last season and this one) has been fetched in full. */
+    public boolean historySaved(String code, LocalDate today) {
+        return store.refreshedAt(historyName(code, today)).isPresent();
+    }
+
+    public int saveHistory(String code) {
+        return saveHistory(code, LocalDate.now(UK));
+    }
+
+    /**
+     * Last season's results and any of this season's that are missing (spec 001): the results, newest first, read back
+     * page by page (100 games a call) to the start of last season, every finished game saved (adding, never deleting).
+     * Marked complete only on reaching an older game or the last page; a run cut short keeps what it saved and can be
+     * run again. Returns the calls made.
+     */
+    public int saveHistory(String code, LocalDate today) {
+        String league = league(code);
+        Instant from = lastSeasonStart(today);
+        List<Map<String, Object>> rows = new ArrayList<>();
+        int calls = 0;
+        boolean complete = false;
+        try {
+            for (int page = 0; page < HISTORY_PAGES; page++) {
+                Map<String, Object> body = get("/leagues/" + league + "/results",
+                        Map.of("limit", String.valueOf(PAGE), "offset", String.valueOf(page * PAGE)));
+                calls++;
+                List<Map<String, Object>> list = data(body);
+                boolean older = false;
+                for (Map<String, Object> m : list) {
+                    String when = utc(m);
+                    if (when == null) {
+                        continue;
+                    }
+                    if (Instant.parse(when).isBefore(from)) {
+                        older = true;   // before last season: not kept
+                    } else if (finished(Json.text(m.get("matchStatus")))) {
+                        rows.add(m);
+                    }
+                }
+                boolean last = list.size() < PAGE || "false".equals(String.valueOf(Json.map(body.get("pagination")).get("hasMore")));
+                log.info("History {} page {}: {} games, {} kept so far{}", code, page + 1, list.size(), rows.size(),
+                        older ? ": reached the season before last" : last ? ": last page" : "");
+                if (older || last) {
+                    complete = true;
+                    break;
+                }
+            }
+        } finally {
+            if (!rows.isEmpty()) {
+                tables.saveMatches(code, "FINISHED", matchesJson(code, rows, "FINISHED"));
+            }
+        }
+        if (complete) {
+            store.markRefreshed(historyName(code, today), Instant.now());
+        }
+        return calls;
+    }
+
     /** The next 30 days' fixtures (1 call). Returns how many there are. */
     public int saveFixtures(String code) {
         LocalDate today = LocalDate.now(UK);

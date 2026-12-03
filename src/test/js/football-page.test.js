@@ -156,6 +156,66 @@ test('Refresh Matches pop-up: the GOAL API usage box and each box\'s calls, adde
   assert.equal(foot(w), '', 'no note by the buttons');
 });
 
+test('spec 001: Refresh Matches offers History (last season), with its calls per league; off unless ticked', async () => {
+  const history = { historyLeagues: [{ code: 'PL', name: 'Premier League', calls: 4, done: false },
+                                     { code: 'EL1', name: 'League One', calls: 7, done: false },
+                                     { code: 'CL', name: 'UEFA Champions League', calls: 0, done: true }],
+                    historyCalls: 11, reserveCalls: 50 };
+  const est = Object.assign({ competitions: 3, active: 3, statsCalls: 9, squads: 0, players: 0, gamesKnown: true, calls: 15 }, history);
+  const w = page([game(1, 20, 'Everton', 'Liverpool')], {
+    '/api/football/stats/refresh': { running: false, done: 0, total: 0 }, '/api/football/stats/estimate': est });
+  await settle();
+  $(w, 'refreshStats').click();
+  await settle();
+  const tick = w.popUp().querySelector('#historyTick');
+  assert.ok(tick, 'a History tick box');
+  assert.equal(tick.checked, false, 'off unless ticked');
+  const tile = tick.closest('label').textContent;
+  assert.match(tile, /^HistoryAbout 11 calls/);
+  assert.match(tile, /Premier League \(4 calls\), League One \(7 calls\)\. Once a season\./);
+  assert.doesNotMatch(tile, /Champions League/, 'a league already fetched isn\'t listed');
+  assert.equal(boxTexts(w).length, 4, 'the four boxes are as before');
+  // untouched: a normal refresh
+  okBtn(w).click();
+  await settle();
+  assert.ok(w.calls.some(c => c.method === 'POST' && c.url === '/api/football/stats/refresh'), 'no history asked for');
+
+  // ticked: asked for
+  const w2 = page([game(1, 20, 'Everton', 'Liverpool')], {
+    '/api/football/stats/refresh': { running: false, done: 0, total: 0 }, '/api/football/stats/estimate': est });
+  await settle();
+  $(w2, 'refreshStats').click();
+  await settle();
+  const t2 = w2.popUp().querySelector('#historyTick');
+  t2.checked = true;
+  t2.dispatchEvent(new w2.Event('change'));
+  okBtn(w2).click();
+  await settle();
+  assert.ok(w2.calls.some(c => c.method === 'POST' && c.url === '/api/football/stats/refresh?history=true'));
+});
+
+test('spec 001: History is greyed out when the calls left would eat into the live reserve, and gone once fetched', async () => {
+  const est = { competitions: 1, active: 1, statsCalls: 3, squads: 0, players: 0, gamesKnown: true, calls: 5,
+                historyLeagues: [{ code: 'PL', name: 'Premier League', calls: 4, done: false }], historyCalls: 4, reserveCalls: 50 };
+  const w = page([game(1, 20, 'Everton', 'Liverpool')], {
+    '/api/football/stats/refresh': { running: false, done: 0, total: 0 }, '/api/football/stats/estimate': est,
+    '/api/football/live': { usage: { limit: '1000', remaining: '52' }, tracked: [], fixtures: [] } });
+  await settle();
+  $(w, 'refreshStats').click();
+  await settle();
+  const tick = w.popUp().querySelector('#historyTick');
+  assert.equal(tick.disabled, true);
+  assert.match(tick.closest('label').textContent, /Not enough calls left today: 52 left, 50 kept for live games/);
+
+  const done = Object.assign({}, est, { historyLeagues: [{ code: 'PL', name: 'Premier League', calls: 0, done: true }], historyCalls: 0 });
+  const w2 = page([game(1, 20, 'Everton', 'Liverpool')], {
+    '/api/football/stats/refresh': { running: false, done: 0, total: 0 }, '/api/football/stats/estimate': done });
+  await settle();
+  $(w2, 'refreshStats').click();
+  await settle();
+  assert.equal(w2.popUp().querySelector('#historyTick'), null, 'nothing left to fetch: no tick box');
+});
+
 test('Refresh Matches pop-up after Clear Data: squads and players are estimated', async () => {
   const w = page([], {
     '/api/football/stats/refresh': { running: false, done: 0, total: 0 },

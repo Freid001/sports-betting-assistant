@@ -345,4 +345,57 @@ public class GoalStatsTest {
         api.answer("/players/search", 200, "{\"data\":[{\"apiId\":\"3073780095\",\"name\":\"Daniel Ballard\",\"team\":{\"name\":\"Leyton Orient\"}}]}");
         assertThat(goal.findPlayer(9, "Leyton Orient", "D. Ballard", "1")).isFalse();
     }
+
+    // ---- History (spec 001): last season's results and any missing ones, read back page by page ----
+
+    private static final java.time.LocalDate TODAY = java.time.LocalDate.of(2026, 12, 3);   // last season began 1 Jul 2025
+
+    /** A full page (100) of finished games, a day apart, the newest on newest. */
+    private static String fullPage(int firstId, java.time.Instant newest) {
+        StringBuilder page = new StringBuilder("{\"data\":[");
+        for (int i = 0; i < GoalStats.PAGE; i++) {
+            page.append(i > 0 ? "," : "").append(game(firstId + i, "2026/2027", "FINISHED", "Club 1", 1, "Club 2", 2,
+                    newest.minusSeconds(86400L * i).toString(), "1-0", "0-0"));
+        }
+        return page.append("],\"pagination\":{\"hasMore\":true}}").toString();
+    }
+
+    private long savedGames() {
+        return store.first("SELECT COUNT(*) FROM games WHERE competition = 'PL' AND status = 'FINISHED'", rs -> rs.getLong(1)).orElse(0L);
+    }
+
+    @Test
+    void historyReadsBackToLastSeasonsStartSavesEveryFinishedGameAndIsMarkedComplete() {
+        api.answer(PL + "/results", 200, fullPage(1000, java.time.Instant.parse("2026-11-30T15:00:00Z")));   // to 23 Aug 2026
+        api.answer(PL + "/results", 200, "{\"data\":["
+                + game(2001, "2025/2026", "FINISHED", "Club 3", 3, "Club 4", 4, "2026-05-24T15:00:00Z", "2-2", "1-1") + ","
+                + game(2002, "2025/2026", "POSTPONED", "Club 3", 3, "Club 1", 1, "2026-03-01T15:00:00Z", null, null) + ","
+                + game(2003, "2025/2026", "FINISHED", "Club 4", 4, "Club 2", 2, "2025-08-16T14:00:00Z", "0-1", "0-0") + ","
+                + game(2004, "2024/2025", "FINISHED", "Club 2", 2, "Club 3", 3, "2025-05-25T15:00:00Z", "3-0", "1-0") + "],"
+                + "\"pagination\":{\"hasMore\":true}}");
+        assertThat(goal.historySaved("PL", TODAY)).isFalse();
+        assertThat(goal.saveHistory("PL", TODAY)).as("2 pages: the second reaches the season before last").isEqualTo(2);
+        assertThat(api.last().query()).contains("offset=100");
+        assertThat(savedGames()).as("100 this season + 2 finished last season; not the postponed one or 2024/25's").isEqualTo(102);
+        assertThat(goal.historySaved("PL", TODAY)).isTrue();
+        assertThat(GoalStats.historyName("PL", TODAY)).isEqualTo("history/PL/2025-07-01");
+    }
+
+    @Test
+    void historyCutShortKeepsWhatItSavedButIsntMarkedComplete() {
+        api.answer(PL + "/results", 200, fullPage(1000, java.time.Instant.parse("2026-11-30T15:00:00Z")));
+        api.answer(PL + "/results", 500, "{\"message\":\"down\"}");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> goal.saveHistory("PL", TODAY)).isInstanceOf(IllegalStateException.class);
+        assertThat(savedGames()).as("the first page is kept").isEqualTo(100);
+        assertThat(goal.historySaved("PL", TODAY)).as("so it can be run again").isFalse();
+    }
+
+    @Test
+    void historyStopsAtTheLastPage() {
+        api.answer(PL + "/results", 200, "{\"data\":["
+                + game(3001, "2025/2026", "FINISHED", "Club 1", 1, "Club 2", 2, "2025-09-13T14:00:00Z", "1-1", "0-0") + "],"
+                + "\"pagination\":{\"hasMore\":false}}");
+        assertThat(goal.saveHistory("PL", TODAY)).isEqualTo(1);
+        assertThat(goal.historySaved("PL", TODAY)).isTrue();
+    }
 }

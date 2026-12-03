@@ -61,6 +61,35 @@ public class StatsRefreshService {
                 io.github.freid001.sportsbettingassistant.config.StatsProperties.from(env).withLeagueScorers(leagueScorers));
     }
 
+    private int reserve = 50;   // GOAL API calls kept spare for live games (goal-api.reserve-calls)
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setReserve(io.github.freid001.sportsbettingassistant.config.GoalApiProperties props) {
+        this.reserve = props.reserveCalls();
+    }
+
+    private static final java.time.ZoneId UK = java.time.ZoneId.of("Europe/London");
+
+    /** The leagues History covers: my competitions, and the leagues their clubs play in (if those are fetched). */
+    private List<String> historyLeagues() {
+        List<String> all = new ArrayList<>(mine());
+        all.addAll(neededLeagues(mine()));
+        return all;
+    }
+
+    /**
+     * A league's History cost, from what's saved (no calls): this season's games so far plus last season's, 100 a call,
+     * plus the call that reaches the season before. 0 once it's been fetched.
+     */
+    long historyCalls(String code) {
+        java.time.LocalDate today = java.time.LocalDate.now(UK);
+        if (goal.historySaved(code, today)) {
+            return 0;
+        }
+        long games = tables.finishedSince(code, GoalStats.seasonStart(today).toString()) + Competitions.seasonGames(code);
+        return Math.min(GoalStats.HISTORY_PAGES, games / 100 + 1);
+    }
+
     // Refresh Matches runs on Spring's task executor; tests, a virtual thread
     private java.util.concurrent.Executor tasks = Thread::startVirtualThread;
 
@@ -102,8 +131,13 @@ public class StatsRefreshService {
      * What a refresh fetches besides the matches (teams and fixtures, always): results (with tables and top
      * scorers) and squads. Untick one to save its calls. (players: top scorers looked up by name: no longer done.)
      */
-    public record Parts(boolean results, boolean squads, boolean players) {
+    public record Parts(boolean results, boolean squads, boolean players, boolean history) {
         public static final Parts ALL = new Parts(true, true, true);
+
+        /** The usual parts, without History (spec 001: it's only fetched when ticked). */
+        public Parts(boolean results, boolean squads, boolean players) {
+            this(results, squads, players, false);
+        }
     }
 
     /** Starts a refresh of these parts in the background. Returns false if one is already running. */
@@ -261,6 +295,22 @@ public class StatsRefreshService {
         out.put("otherCalls", otherCalls);
         out.put("calls", mine.stream().filter(this::teamsDue).count() + mine.stream().filter(this::fixturesDue).count()
                 + statsCalls + otherCalls + squads + players);
+        // History (spec 001): last season's results and any missing ones, per league; spent only when ticked
+        List<Map<String, Object>> history = new ArrayList<>();
+        long historyCalls = 0;
+        for (String code : historyLeagues()) {
+            long c = historyCalls(code);
+            historyCalls += c;
+            Map<String, Object> h = new java.util.LinkedHashMap<>();
+            h.put("code", code);
+            h.put("name", Competitions.NAMES.getOrDefault(code, code));
+            h.put("calls", c);
+            h.put("done", c == 0);
+            history.add(h);
+        }
+        out.put("historyLeagues", history);
+        out.put("historyCalls", historyCalls);
+        out.put("reserveCalls", reserve);
         return out;
     }
 
@@ -317,6 +367,26 @@ public class StatsRefreshService {
             for (long id : squads) {
                 String step = "Squads (" + (++n) + " of " + squads.size() + ")";
                 call(s, step, () -> goal.saveSquad(id) ? 1 : 0);
+            }
+
+            // History (spec 001), when ticked: each league not yet fetched, while the calls left (less the live
+            // reserve) cover it; a league cut short keeps what it saved and is fetched again next time
+            if (parts.history()) {
+                for (String code : historyLeagues()) {
+                    long cost = historyCalls(code);
+                    if (cost == 0) {
+                        continue;
+                    }
+                    long left = goal.remaining();
+                    if (left >= 0 && left - cost < reserve) {
+                        String why = "History stopped before " + code + ": " + left + " GOAL API calls left, " + cost
+                                + " needed, " + reserve + " kept spare for live games";
+                        s.errors.add(why);
+                        break;
+                    }
+                    s.total++;   // (call() adds its other pages as they're made)
+                    call(s, "History for " + Competitions.NAMES.getOrDefault(code, code), () -> goal.saveHistory(code));
+                }
             }
 
             Instant now = Instant.now();

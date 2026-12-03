@@ -207,7 +207,9 @@
       boxes.replaceChildren(UI.boxes(o.parts.map(function (p) { return UI.box(p.title, p.text ? [p.text] : [], null, p.cost); })));
     };
     o.redraw();
-    return UI.confirm({ title: o.title, size: 'lg', top: top, extra: boxes, note: o.note, ok: 'Refresh', ready: o.ready });
+    var extra = boxes;
+    if (o.after) { extra = el('div'); extra.append(boxes, o.after); }   // e.g. Refresh Matches' History tick box
+    return UI.confirm({ title: o.title, size: 'lg', top: top, extra: extra, note: o.note, ok: 'Refresh', ready: o.ready });
   }
 
   // the Bookmaker set to Off in Settings: no odds are fetched, so Refresh Odds can't be pressed
@@ -390,7 +392,8 @@
        { title: 'Squads', text: 'Fetches each upcoming team\'s player stats.', cost: '1 call per team' },
        { title: 'Fixtures', text: 'Fetches the fixtures in each competition for the next 30 days.', cost: '1 call per competition' },
        { title: 'Results', text: 'Fetches match results, league tables and top scorers.', cost: '3 calls per competition' }];
-    var o = { title: 'Refresh Matches', parts: parts };
+    var o = { title: 'Refresh Matches', parts: parts, after: el('div', 'mt-2') };
+    var history = { on: false };   // History (spec 001): off unless ticked here, each time
     o.status = function () {
       return Promise.all([F.getJson('/api/football/stats/refresh').catch(function () { return {}; }),
                           F.getJson('/api/football/live').catch(function () { return {}; }),
@@ -424,14 +427,33 @@
           parts[2].cost = pl(fixtures, 'call');
           parts[3].cost = (resultsMax && results ? 'Up to ' : '') + pl(results, 'call');
           o.redraw();
+          historyTile(est, left, pl);
           var cost = teams + fixtures + results + squads, maximum = (resultsMax && results > 0) || (squadsMax && squads > 0);
           return Object.assign({ cost: cost, costText: (maximum ? 'Maximum cost: ' : 'Estimated cost: ') + pl(cost, 'call') }, usage);
         });
     };
+    /**
+     * History (spec 001): last season's results and any missing games, per league, with its calls, for leagues not
+     * fetched yet; greyed out when the calls left (less those kept for live games) don't cover it. Nothing is spent
+     * unless it's ticked.
+     */
+    function historyTile(est, left, pl) {
+      var todo = (est.historyLeagues || []).filter(function (l) { return !l.done; });
+      if (!todo.length) { o.after.replaceChildren(); return; }
+      var calls = est.historyCalls || 0, reserve = est.reserveCalls || 50;
+      var t = F.tickTile({ id: 'historyTick', title: 'History', note: 'About ' + pl(calls, 'call'),
+        text: 'Last season\'s results and any missing games, so the value check has a full year: ' +
+              todo.map(function (l) { return l.name + ' (' + pl(l.calls, 'call') + ')'; }).join(', ') + '. Once a season.',
+        onChange: function (on) { history.on = on; } });
+      if (!isNaN(left) && left - calls < reserve) {
+        F.tileOff(t, 'Not enough calls left today: ' + left + ' left, ' + reserve + ' kept for live games');
+      }
+      o.after.replaceChildren(t.tile);
+    }
     return confirmRefresh(o).then(function (yes) {
       if (!yes) return;
       running(true);
-      F.sendJson('/api/football/stats/refresh').then(showStats)
+      F.sendJson('/api/football/stats/refresh' + (history.on ? '?history=true' : '')).then(showStats)
         .catch(function (e) { running(false); notify('Refresh Matches failed: ' + e.message, 'danger'); });
     });
   }

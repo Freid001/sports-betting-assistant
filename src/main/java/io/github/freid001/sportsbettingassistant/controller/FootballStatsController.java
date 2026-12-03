@@ -50,12 +50,13 @@ public class FootballStatsController {
 
     // ---- Refresh Matches (background) ----
 
-    @Operation(summary = "Start Refresh Matches", description = "Runs in the background: GET /api/football/stats/refresh for its progress. Uses GOAL API calls (see /stats/estimate first).", parameters = {@Parameter(name = "results", description = "Results, fixtures and tables", example = "true"), @Parameter(name = "squads", description = "Squads of teams playing soon", example = "true"), @Parameter(name = "players", description = "Top scorers", example = "true")})
+    @Operation(summary = "Start Refresh Matches", description = "Runs in the background: GET /api/football/stats/refresh for its progress. Uses GOAL API calls (see /stats/estimate first).", parameters = {@Parameter(name = "results", description = "Results, fixtures and tables", example = "true"), @Parameter(name = "squads", description = "Squads of teams playing soon", example = "true"), @Parameter(name = "players", description = "Top scorers", example = "true"), @Parameter(name = "history", description = "Also last season's results and any missing ones (see historyCalls in /stats/estimate)", example = "false")})
     @PostMapping("/stats/refresh")
     public StatsRefreshService.Status startRefresh(@RequestParam(defaultValue = "true") boolean results,
                                                    @RequestParam(defaultValue = "true") boolean squads,
-                                                   @RequestParam(defaultValue = "true") boolean players) {
-        refresh.start(new StatsRefreshService.Parts(results, squads, players));
+                                                   @RequestParam(defaultValue = "true") boolean players,
+                                                   @RequestParam(defaultValue = "false") boolean history) {
+        refresh.start(new StatsRefreshService.Parts(results, squads, players, history));
         return refresh.status();
     }
 

@@ -39,6 +39,7 @@ class StatsRefreshServiceTest {
     FootballRepository tables;
     OddsCacheService odds;
     StatsRefreshService stats;
+    GoalApiClient client;   // the service's GOAL API client (its calls-left count)
 
     @BeforeEach
     void setUp() {
@@ -53,7 +54,8 @@ class StatsRefreshServiceTest {
     private StatsRefreshService service(boolean leagueScorers) {
         MockEnvironment env = new MockEnvironment().withProperty("football.tournaments[0]", "epl")
                 .withProperty("stats.other-leagues", "true");   // most tests here check the other leagues' calls
-        GoalStats goal = new GoalStats(new GoalApiClient("k", api.url()), tables, store);
+        client = new GoalApiClient("k", api.url());
+        GoalStats goal = new GoalStats(client, tables, store);
         return new StatsRefreshService(goal, odds, tables, store, leagueScorers, env);
     }
 
@@ -466,5 +468,53 @@ class StatsRefreshServiceTest {
         stats.start();   // a second refresh within the month: squads aren't fetched again
         waitUntilDone(stats);
         assertThat(api.count("/teams/g1/players")).isEqualTo(1);
+    }
+
+    // ---- History (spec 001) ----
+
+    private static final java.time.ZoneId UK_ZONE = java.time.ZoneId.of("Europe/London");
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void historyIsOffByDefaultAndItsCostIsShownPerLeague() {
+        assertThat(StatsRefreshService.Parts.ALL.history()).as("a normal Refresh Matches doesn't fetch it").isFalse();
+        assertThat(new StatsRefreshService.Parts(true, true, true).history()).isFalse();
+        Map<String, Object> e = stats.estimate();
+        // nothing saved yet: last season's 380 Premier League games, 100 a call, plus the call reaching the season before
+        assertThat(e).containsEntry("historyCalls", 4L).containsEntry("reserveCalls", 50);
+        List<Map<String, Object>> leagues = (List<Map<String, Object>>) e.get("historyLeagues");
+        assertThat(leagues).hasSize(1);
+        assertThat(leagues.get(0)).containsEntry("code", "PL").containsEntry("name", "Premier League")
+                .containsEntry("calls", 4L).containsEntry("done", false);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aLeagueWhoseHistoryIsFetchedCostsNothing() {
+        store.markRefreshed(GoalStats.historyName("PL", java.time.LocalDate.now(UK_ZONE)), java.time.Instant.now());
+        Map<String, Object> e = stats.estimate();
+        assertThat(e).containsEntry("historyCalls", 0L);
+        assertThat(((List<Map<String, Object>>) e.get("historyLeagues")).get(0)).containsEntry("done", true);
+    }
+
+    @Test
+    void historyStopsWhenTheCallsLeftWouldEatIntoTheLiveReserve() throws Exception {
+        client.restoreUsage(Map.of("remaining", "52", "limit", "1000"));   // 52 left, 4 needed, 50 kept spare
+        stats.start(new StatsRefreshService.Parts(false, false, false, true));
+        waitUntilDone(stats);
+        assertThat(stats.status().errors).anyMatch(m -> m.startsWith("History stopped before PL: 52 GOAL API calls left, 4 needed, 50 kept spare"));
+        assertThat(store.refreshedAt(GoalStats.historyName("PL", java.time.LocalDate.now(UK_ZONE)))).isEmpty();
+    }
+
+    @Test
+    void historyWhenTickedIsFetchedAndMarkedDone() throws Exception {
+        client.restoreUsage(Map.of("remaining", "900", "limit", "1000"));
+        api.answer("/leagues/" + Competitions.GOAL_LEAGUES.get("PL") + "/results", 200, "{\"data\":["
+                + GoalStatsTest.game(4001, "2025/2026", "FINISHED", "Club 1", 1, "Club 2", 2, "2025-09-13T14:00:00Z", "1-1", "0-0")
+                + "],\"pagination\":{\"hasMore\":false}}");
+        stats.start(new StatsRefreshService.Parts(false, false, false, true));
+        waitUntilDone(stats);
+        assertThat(store.refreshedAt(GoalStats.historyName("PL", java.time.LocalDate.now(UK_ZONE)))).isPresent();
+        assertThat(stats.estimate()).containsEntry("historyCalls", 0L);
     }
 }
