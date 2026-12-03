@@ -98,4 +98,11 @@ class GoalApiClientTest {
                 .hasMessage("GOAL API 500: " + "x".repeat(200));
         assertThat(keyed.remaining()).isEqualTo(-1);
     }
+
+    @Test
+    void anErrorNeverIncludesTheKey() {
+        api.answer("/fixtures/live", 401, "{\"message\":\"Unauthorized\"}");
+        assertThatThrownBy(() -> new GoalApiClient("secret-key-123", api.url()).getJson("/fixtures/live", Map.of()))
+                .hasMessageContaining("401").satisfies(e -> assertThat(e.getMessage()).doesNotContain("secret-key-123"));
+    }
 }
