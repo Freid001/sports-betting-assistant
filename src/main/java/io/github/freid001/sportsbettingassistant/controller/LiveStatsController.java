@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.github.clockworkcastle.quartermaster.api.ApiAnswer;
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.freid001.sportsbettingassistant.service.LiveService;
 import io.github.freid001.sportsbettingassistant.vendor.bbc.BbcScraper;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
@@ -188,9 +188,9 @@ public class LiveStatsController {
         if (bbc == null) {
             return ApiAnswer.of(Map.of());
         }
-        Map<String, Object> f = Json.map(live.match(id).get("fixture"));
-        boolean on = Json.yes(f.get("live")) && !GoalData.isFinished(f);
-        return ApiAnswer.of(bbc.coverage(id, Json.text(f.get("home")), Json.text(f.get("away")), Json.text(f.get("kickoff")), on));
+        Map<String, Object> f = JsonMaps.map(live.match(id).get("fixture"));
+        boolean on = JsonMaps.yes(f.get("live")) && !GoalData.isFinished(f);
+        return ApiAnswer.of(bbc.coverage(id, JsonMaps.text(f.get("home")), JsonMaps.text(f.get("away")), JsonMaps.text(f.get("kickoff")), on));
     }
 
     /** The games to follow, by GOAL API's fixture id. */

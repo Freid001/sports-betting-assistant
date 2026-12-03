@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.env.MockEnvironment;
 
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.sportsbettingassistant.support.FakeServer;
@@ -148,8 +148,8 @@ class OddsCacheServiceTest {
         assertThat(cache.cachedSports()).contains("soccer_epl");
         String raw = saved("soccer_epl");
         assertThat(raw).contains("\"fetchedAt\":null");                              // no odds yet
-        var read = Json.parse(raw);
-        assertThat(Json.maps(read.get("events"))).extracting(e -> e.get("homeName")).containsExactly("Arsenal", "Spurs");
+        var read = JsonMaps.parse(raw);
+        assertThat(JsonMaps.maps(read.get("events"))).extracting(e -> e.get("homeName")).containsExactly("Arsenal", "Spurs");
 
         assertThat(cache.listMatches(30, false)).isEmpty();                           // again within 30 minutes: not asked
         assertThat(api.count("/sports/soccer_epl/events")).isEqualTo(1);

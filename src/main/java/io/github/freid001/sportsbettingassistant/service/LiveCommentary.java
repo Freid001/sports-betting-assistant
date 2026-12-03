@@ -14,7 +14,7 @@ import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.MatchTimeline;
@@ -46,7 +46,7 @@ final class LiveCommentary {
         for (Map<String, Object> f0 : on) {
             String id = String.valueOf(f0.get("id"));
             Map<String, Object> f = kept.fixtures.getOrDefault(id, f0);
-            if (!Json.yes(f.get("live"))) {
+            if (!JsonMaps.yes(f.get("live"))) {
                 continue;
             }
             Instant last = kept.lastCommentary.get(id);
@@ -72,7 +72,7 @@ final class LiveCommentary {
                 List<Map<String, Object>> list = kept.timeline.computeIfAbsent(id, k -> new ArrayList<>());
                 list.removeIf(e -> "commentary".equals(e.get("info")));
                 list.addAll(moments);
-                list.sort(Comparator.comparingInt(e -> GoalData.num(Json.text(e.get("order")))));
+                list.sort(Comparator.comparingInt(e -> GoalData.num(JsonMaps.text(e.get("order")))));
             } catch (RuntimeException e) {
                 log.warn("GOAL API commentary for {} failed: {}", id, e.getMessage());
             }
@@ -94,7 +94,7 @@ final class LiveCommentary {
 
     List<Map<String, Object>> moments(String id, Map<String, Object> body) {
         Map<String, Object> fx = kept.fixtures.get(id);
-        return MatchTimeline.commentary(body, fx == null ? null : Json.text(fx.get("home")), fx == null ? null : Json.text(fx.get("away")));
+        return MatchTimeline.commentary(body, fx == null ? null : JsonMaps.text(fx.get("home")), fx == null ? null : JsonMaps.text(fx.get("away")));
     }
 
     /** 1 while the first half is being played or it's half time, else 2 (for the lines read now). */
@@ -109,14 +109,14 @@ final class LiveCommentary {
         if (period.contains("SECOND") || period.contains("2ND") || GoalData.isFinished(f)) {
             return 2;
         }
-        int el = GoalData.num(Json.text(f.get("elapsed")));
-        return Json.yes(f.get("live")) && el > 0 && el <= 45 ? 1 : 2;
+        int el = GoalData.num(JsonMaps.text(f.get("elapsed")));
+        return JsonMaps.yes(f.get("live")) && el > 0 && el <= 45 ? 1 : 2;
     }
 
     void keep(String id, Map<String, Object> body) {
         Map<String, Object> fx = kept.fixtures.get(id);
         List<Map<String, Object>> lines = MatchTimeline.commentaryLines(body,
-                fx == null ? null : Json.text(fx.get("home")), fx == null ? null : Json.text(fx.get("away")),
+                fx == null ? null : JsonMaps.text(fx.get("home")), fx == null ? null : JsonMaps.text(fx.get("away")),
                 phase(fx), kept.commentaryHalves.computeIfAbsent(id, k -> new HashMap<>()));
         if (!lines.isEmpty() || !kept.commentary.containsKey(id)) {   // an empty answer mid-game: keep what we had
             kept.commentary.put(id, lines);

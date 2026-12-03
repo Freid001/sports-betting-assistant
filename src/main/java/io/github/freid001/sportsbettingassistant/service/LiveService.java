@@ -32,7 +32,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import io.github.clockworkcastle.quartermaster.debug.ApiCalls;
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.config.GoalApiProperties;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
@@ -187,8 +187,8 @@ public class LiveService {
         out.put("maxGames", maxGames);
         out.put("reserveCalls", reserve);
         out.put("usage", api.usage());
-        out.put("lastRefresh", Json.text(lastRefresh));
-        out.put("listedAt", Json.text(kept.lastList));
+        out.put("lastRefresh", JsonMaps.text(lastRefresh));
+        out.put("listedAt", JsonMaps.text(kept.lastList));
         out.put("watching", !refresher.active(Instant.now()).isEmpty());
         out.put("warning", kept.warning);
         out.put("tracked", new ArrayList<>(kept.tracked));
@@ -226,7 +226,7 @@ public class LiveService {
         out.put("stats", kept.stats.get(id));
         out.put("snapshots", refresher.snapshotList(id));
         out.put("events", kept.timeline.getOrDefault(id, List.of()));
-        out.put("lastRefresh", Json.text(lastRefresh));
+        out.put("lastRefresh", JsonMaps.text(lastRefresh));
         out.put("refreshMinutes", refreshMinutes());
         return out;
     }
@@ -398,8 +398,8 @@ public class LiveService {
         List<String> missing = new ArrayList<>();
         Set<String> days = new LinkedHashSet<>();
         for (Map<String, Object> g : list) {
-            String name = Json.text(g.get("home")) + " v " + Json.text(g.get("away"));
-            Optional<Long> game = fixturesPart.gameByAny(Json.text(g.get("gameId") != null ? g.get("gameId") : g.get("eventId")));
+            String name = JsonMaps.text(g.get("home")) + " v " + JsonMaps.text(g.get("away"));
+            Optional<Long> game = fixturesPart.gameByAny(JsonMaps.text(g.get("gameId") != null ? g.get("gameId") : g.get("eventId")));
             String tournament = game.map(fixturesPart::tournamentOf).orElse(null);
             String league = tournament == null ? null : leagues.get(tournament);
             Instant ko = game.flatMap(games::get).map(x -> GoalData.instant(x.get("kickoffAt"))).orElse(null);

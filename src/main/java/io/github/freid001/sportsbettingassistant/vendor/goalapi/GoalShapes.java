@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
 
 /**
@@ -35,16 +35,16 @@ final class GoalShapes {
     static Map<String, Object> playerStats(Map<String, Object> p) {
         Map<String, Object> out = new LinkedHashMap<>();
         for (String k : PLAYER_STATS) {
-            String v = Json.text(p.get(k));
+            String v = JsonMaps.text(p.get(k));
             if (v != null && !v.isBlank()) {
                 out.put(k, v);
             }
         }
-        String team = Json.text(Json.map(p.get("team")).get("name"));
+        String team = JsonMaps.text(JsonMaps.map(p.get("team")).get("name"));
         if (team != null) {
             out.put("filedUnder", team);   // the team GOAL API has him at (e.g. England for some internationals)
         }
-        String image = Json.text(p.get("image"));
+        String image = JsonMaps.text(p.get("image"));
         if (image != null && image.startsWith("https://media.goal-api.com/")) {
             out.put("image", image);       // his photo on GOAL API's image server, for the player pop-up
         }
@@ -92,12 +92,12 @@ final class GoalShapes {
 
     /** Kick-off as "2026-11-23T20:00:00Z". */
     static String utc(Map<String, Object> m) {
-        String k = Json.text(m.get("kickoffUtc"));
+        String k = JsonMaps.text(m.get("kickoffUtc"));
         try {
             if (k != null) {
                 return Instant.parse(k).toString();
             }
-            String date = Json.text(m.get("matchDate")), time = Json.text(m.get("matchTime"));
+            String date = JsonMaps.text(m.get("matchDate")), time = JsonMaps.text(m.get("matchTime"));
             return date == null ? null : date + "T" + (time != null && time.matches("\\d{2}:\\d{2}") ? time : "00:00") + ":00Z";
         } catch (RuntimeException e) {
             return null;
@@ -128,7 +128,7 @@ final class GoalShapes {
         if (o instanceof Number n) {
             return n.longValue();
         }
-        String s = Json.text(o);
+        String s = JsonMaps.text(o);
         if (s == null) {
             return null;
         }
@@ -148,6 +148,6 @@ final class GoalShapes {
     }
 
     static List<Map<String, Object>> data(Map<String, Object> body) {
-        return Json.maps(body.get("data"));
+        return JsonMaps.maps(body.get("data"));
     }
 }

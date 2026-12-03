@@ -14,7 +14,7 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.sportsbettingassistant.repository.LiveRepository;
@@ -147,11 +147,11 @@ final class LiveState {
                     if (game == null) {
                         return;
                     }
-                    saved.savePoint(game, "LIVE", GoalData.text(st, "minute"), null, null, st.get("xg"), Json.yes(st.get("final")),
+                    saved.savePoint(game, "LIVE", GoalData.text(st, "minute"), null, null, st.get("xg"), JsonMaps.yes(st.get("final")),
                             GoalData.text(st, "updatedAt"), st.get("rows"));
                     for (String side : new String[] {"home", "away"}) {
                         int n = 0;
-                        for (Map<String, Object> pl : Json.maps(st.get(side + "Players"))) {
+                        for (Map<String, Object> pl : JsonMaps.maps(st.get(side + "Players"))) {
                             saved.saveShooter(game, side, n++, pl);
                         }
                     }

@@ -13,7 +13,7 @@ import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.clockworkcastle.quartermaster.repository.Sql;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
@@ -51,7 +51,7 @@ public class PredictionRepository {
      * teams aren't known.
      */
     public boolean save(Map<String, Object> p, Instant now) {
-        String matchId = Json.text(p.get("matchId")), point = Json.text(p.get("point")), kickoff = Json.text(p.get("kickoff"));
+        String matchId = JsonMaps.text(p.get("matchId")), point = JsonMaps.text(p.get("point")), kickoff = JsonMaps.text(p.get("kickoff"));
         if (matchId == null || matchId.isBlank() || !POINTS.contains(point) || kickoff == null) {
             throw new IllegalArgumentException("A prediction needs matchId, point (PRE, 10, 25, HT, 60, 80) and kickoff.");
         }
@@ -65,7 +65,7 @@ public class PredictionRepository {
         if (pre && !now.isBefore(ko)) {
             return false;   // too late: a pre-match prediction has to be made before kick-off
         }
-        String competition = Json.text(p.get("competition"));
+        String competition = JsonMaps.text(p.get("competition"));
         // matchId: our game id (the pages now) or, from an older page, The Odds API's id (matched to its game)
         Optional<Long> found = matchId.matches("\\d+") && games.get(Long.parseLong(matchId)).isPresent()
                 ? Optional.of(Long.parseLong(matchId))
@@ -83,11 +83,11 @@ public class PredictionRepository {
         store.transaction(() -> {
             db.sql("INSERT OR REPLACE INTO predictions (game_id, point, saved_at, model_version, confidence, minute, "
                     + "home_goals, away_goals, has_bets) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").params(Sql.values(game, point, now.toString(),
-                    Json.text(p.get("version")), Json.text(p.get("confidence")), id(p.get("minute")),
+                    JsonMaps.text(p.get("version")), JsonMaps.text(p.get("confidence")), id(p.get("minute")),
                     score == null ? null : id(score.get(0)), score == null ? null : id(score.get(1)), bets)).update();
             db.sql("DELETE FROM prediction_numbers WHERE game_id = ? AND point = ?").params(Sql.values(game, point)).update();
             for (String kind : NUMBERS) {
-                Json.map(p.get(kind)).forEach((name, v) -> {
+                JsonMaps.map(p.get(kind)).forEach((name, v) -> {
                     if (v instanceof Number n) {
                         db.sql("INSERT INTO prediction_numbers (game_id, point, kind, name, value) VALUES (?, ?, ?, ?, ?)").params(Sql.values(game, point, kind, name, n.doubleValue())).update();
                     }
@@ -95,14 +95,14 @@ public class PredictionRepository {
             }
             db.sql("DELETE FROM prediction_bets WHERE game_id = ? AND point = ?").params(Sql.values(game, point)).update();
             int rank = 0;
-            for (Map<String, Object> b : Json.maps(p.get("recommended"))) {
-                Map<String, Object> r = Json.map(b.get("r")), verdict = Json.map(r.get("verdict"));
-                Object price = b.get("price") != null ? b.get("price") : Json.map(b.get("o")).get("price");
+            for (Map<String, Object> b : JsonMaps.maps(p.get("recommended"))) {
+                Map<String, Object> r = JsonMaps.map(b.get("r")), verdict = JsonMaps.map(r.get("verdict"));
+                Object price = b.get("price") != null ? b.get("price") : JsonMaps.map(b.get("o")).get("price");
                 db.sql("INSERT INTO prediction_bets (game_id, point, rank, market, label, price, chance, fits, hint, ours, "
-                        + "fair, ret, verdict, verdict_class) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").params(Sql.values(game, point, rank++, Json.text(b.get("key")),
-                        Json.text(b.get("name") != null ? b.get("name") : b.get("label")), number(price), number(b.get("chance")),
-                        b.get("fits") instanceof Boolean f ? f : null, Json.text(b.get("hint")), number(r.get("ours")),
-                        number(r.get("fair")), number(r.get("ret")), Json.text(verdict.get("text")), Json.text(verdict.get("cls")))).update();
+                        + "fair, ret, verdict, verdict_class) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").params(Sql.values(game, point, rank++, JsonMaps.text(b.get("key")),
+                        JsonMaps.text(b.get("name") != null ? b.get("name") : b.get("label")), number(price), number(b.get("chance")),
+                        b.get("fits") instanceof Boolean f ? f : null, JsonMaps.text(b.get("hint")), number(r.get("ours")),
+                        number(r.get("fair")), number(r.get("ret")), JsonMaps.text(verdict.get("text")), JsonMaps.text(verdict.get("cls")))).update();
             }
             // the Bets page logs PRE without the Prediction card's lines: then the ones the match page saved are kept
             if (p.get("predictionRows") instanceof List<?> lines) {
@@ -110,7 +110,7 @@ public class PredictionRepository {
                 int n = 0;
                 for (Object line : lines) {
                     List<?> l = line instanceof List<?> x ? x : List.of();
-                    db.sql("INSERT INTO prediction_lines (game_id, point, line_no, label, text) VALUES (?, ?, ?, ?, ?)").params(Sql.values(game, point, n++, l.size() > 0 ? Json.text(l.get(0)) : null, l.size() > 1 ? Json.text(l.get(1)) : null)).update();
+                    db.sql("INSERT INTO prediction_lines (game_id, point, line_no, label, text) VALUES (?, ?, ?, ?, ?)").params(Sql.values(game, point, n++, l.size() > 0 ? JsonMaps.text(l.get(0)) : null, l.size() > 1 ? JsonMaps.text(l.get(1)) : null)).update();
                 }
             }
         });
@@ -254,7 +254,7 @@ public class PredictionRepository {
     }
 
     private static Long id(Object o) {
-        long n = Json.number(o);
+        long n = JsonMaps.number(o);
         return n < 0 ? null : n;
     }
 }

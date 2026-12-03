@@ -13,7 +13,7 @@ import java.util.function.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.sportsbettingassistant.repository.MediaRepository;
@@ -100,7 +100,7 @@ class GoalMedia {
         if (players.isEmpty()) {
             // none read from GOAL API's answer: what it said, the start of it (Settings › Debugging and the logs: to see
             // whether they weren't out yet or came in a shape this doesn't read)
-            String said = Json.write(body);
+            String said = JsonMaps.write(body);
             out.put("answer", said.length() > 1500 ? said.substring(0, 1500) + "…" : said);
             log.info("GOAL API line-ups for game {}: none read from {}", game, out.get("answer"));
         }
@@ -131,7 +131,7 @@ class GoalMedia {
             int side = "home".equals(p.get("side")) ? 0 : 1;
             if (gk[side] == null && "start".equals(p.get("role"))
                     && String.valueOf(p.get("position")).toLowerCase(Locale.ROOT).startsWith("goalkeeper")) {
-                gk[side] = Json.text(p.get("name"));
+                gk[side] = JsonMaps.text(p.get("name"));
             }
         }
         return gk;
@@ -161,11 +161,11 @@ class GoalMedia {
         }
         String url = null, title = null;
         try {
-            for (Map<String, Object> v : Json.maps(api.getJson("/videos/match/" + id, Map.of()).get("data"))) {
-                String u = Json.text(v.get("url"));
+            for (Map<String, Object> v : JsonMaps.maps(api.getJson("/videos/match/" + id, Map.of()).get("data"))) {
+                String u = JsonMaps.text(v.get("url"));
                 if (u != null && u.startsWith("https://")) {
                     url = u;
-                    title = Json.text(v.get("title"));
+                    title = JsonMaps.text(v.get("title"));
                     break;
                 }
             }

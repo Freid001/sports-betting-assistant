@@ -12,7 +12,7 @@ import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.clockworkcastle.quartermaster.repository.Sql;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
@@ -51,7 +51,7 @@ public class LiveRepository {
     public void saveState(long game, Map<String, Object> f, Integer ticked) {
         db.sql("INSERT OR REPLACE INTO live_state (game_id, league_id, status, live, minute, elapsed, extra, "
                 + "period, home_score, away_score, ht_home, ht_away, updated_at, ticked) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").params(Sql.values(game, GoalData.text(f, "leagueId"), GoalData.text(f, "status"), Json.yes(f.get("live")),
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").params(Sql.values(game, GoalData.text(f, "leagueId"), GoalData.text(f, "status"), JsonMaps.yes(f.get("live")),
                 GoalData.text(f, "minute"), whole(f.get("elapsed")), whole(f.get("extra")), GoalData.text(f, "period"),
                 whole(f.get("homeScore")), whole(f.get("awayScore")), whole(f.get("htHome")), whole(f.get("htAway")),
                 GoalData.text(f, "updatedAt"), ticked)).update();
@@ -72,7 +72,7 @@ public class LiveRepository {
                 + "final, saved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").params(Sql.values(game, point, minute, homeScore, awayScore,
                 x == null ? null : x.get(0), x == null ? null : x.get(1), fin, savedAt)).update();
         int position = 0;
-        for (Map<String, Object> r : Json.maps(rows)) {
+        for (Map<String, Object> r : JsonMaps.maps(rows)) {
             String home = GoalData.text(r, "home"), away = GoalData.text(r, "away");
             db.sql("INSERT INTO live_point_stats (game_id, point, position, stat, home, away, unit) VALUES (?, ?, ?, ?, ?, ?, ?)").params(Sql.values(game, point, position++, GoalData.text(r, "label"), LiveService.statNumber(home), LiveService.statNumber(away),
                     home != null && home.contains("%") ? "%" : null)).update();

@@ -16,7 +16,7 @@ import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.clockworkcastle.quartermaster.repository.Sql;
 import io.github.freid001.sportsbettingassistant.model.stats.StatsAnswers;
@@ -109,12 +109,12 @@ public class FootballRepository {
 
     /** Saves a /competitions/{code}/matches answer (results or fixtures). */
     public void saveMatches(String code, String status, String apiJson) {
-        Map<String, Object> body = Json.parse(apiJson);
+        Map<String, Object> body = JsonMaps.parse(apiJson);
         store.transaction(() -> {
-            saveCompetition(code, Json.map(body.get("competition")));
-            for (Map<String, Object> m : Json.maps(body.get("matches"))) {
-                long apiId = Json.number(m.get("id"));
-                Map<String, Object> home = Json.map(m.get("homeTeam")), away = Json.map(m.get("awayTeam"));
+            saveCompetition(code, JsonMaps.map(body.get("competition")));
+            for (Map<String, Object> m : JsonMaps.maps(body.get("matches"))) {
+                long apiId = JsonMaps.number(m.get("id"));
+                Map<String, Object> home = JsonMaps.map(m.get("homeTeam")), away = JsonMaps.map(m.get("awayTeam"));
                 Long homeId = whole(home.get("id")), awayId = whole(away.get("id"));
                 if (apiId < 0 || homeId == null || awayId == null) {
                     continue;
@@ -123,18 +123,18 @@ public class FootballRepository {
                 saveTeam(away, null);
                 // the game: found by GOAL API's apiId, else the same teams near this kick-off (an odds event seen
                 // first), else new
-                Optional<Long> game = games.link(GameRepository.GOAL_NUMBER, String.valueOf(apiId), code, Json.text(m.get("utcDate")),
+                Optional<Long> game = games.link(GameRepository.GOAL_NUMBER, String.valueOf(apiId), code, JsonMaps.text(m.get("utcDate")),
                         homeId, awayId);
                 if (game.isEmpty()) {
                     continue;
                 }
-                games.alsoKnownAs(game.get(), GameRepository.GOAL, Json.text(m.get("goalId")));
-                Map<String, Object> score = Json.map(m.get("score"));
-                Map<String, Object> ft = Json.map(score.get("fullTime")), ht = Json.map(score.get("halfTime"));
+                games.alsoKnownAs(game.get(), GameRepository.GOAL, JsonMaps.text(m.get("goalId")));
+                Map<String, Object> score = JsonMaps.map(m.get("score"));
+                Map<String, Object> ft = JsonMaps.map(score.get("fullTime")), ht = JsonMaps.map(score.get("halfTime"));
                 db.sql("UPDATE games SET competition = ?, kickoff_at = ?, status = ?, stage = ?, grp = ?, matchday = ?, "
                         + "home_team_id = ?, away_team_id = ?, home_goals = ?, away_goals = ?, ht_home = ?, ht_away = ? "
-                        + "WHERE id = ?").params(Sql.values(code, Json.text(m.get("utcDate")), Json.text(m.get("status")), Json.text(m.get("stage")),
-                        Json.text(m.get("group")), whole(m.get("matchday")), homeId, awayId,
+                        + "WHERE id = ?").params(Sql.values(code, JsonMaps.text(m.get("utcDate")), JsonMaps.text(m.get("status")), JsonMaps.text(m.get("stage")),
+                        JsonMaps.text(m.get("group")), whole(m.get("matchday")), homeId, awayId,
                         whole(ft.get("home")), whole(ft.get("away")), whole(ht.get("home")), whole(ht.get("away")),
                         game.get())).update();
             }
@@ -144,23 +144,23 @@ public class FootballRepository {
 
     /** Saves a /competitions/{code}/scorers answer (replaces that competition's list). */
     public void saveScorers(String code, String apiJson) {
-        Map<String, Object> body = Json.parse(apiJson);
-        Instant updated = when(Json.text(body.get("updatedAt")));
+        Map<String, Object> body = JsonMaps.parse(apiJson);
+        Instant updated = when(JsonMaps.text(body.get("updatedAt")));
         store.transaction(() -> {
             if (updated != null) {
                 store.markRefreshed("scorers-updated/" + code, updated);   // when GOAL API last updated the table
             }
             store.markRefreshed("scorers-read-v2/" + code, Instant.now());   // read since its update time is kept
-            saveCompetition(code, Json.map(body.get("competition")));
+            saveCompetition(code, JsonMaps.map(body.get("competition")));
             db.sql("DELETE FROM scorers WHERE competition = ?").params(Sql.values(code)).update();
-            for (Map<String, Object> s : Json.maps(body.get("scorers"))) {
-                Map<String, Object> player = Json.map(s.get("player")), team = Json.map(s.get("team"));
-                long playerId = Json.number(player.get("id"));
+            for (Map<String, Object> s : JsonMaps.maps(body.get("scorers"))) {
+                Map<String, Object> player = JsonMaps.map(s.get("player")), team = JsonMaps.map(s.get("team"));
+                long playerId = JsonMaps.number(player.get("id"));
                 if (playerId < 0) {
                     continue;
                 }
                 saveTeam(team, null);
-                String name = Json.text(player.get("name"));
+                String name = JsonMaps.text(player.get("name"));
                 if (name == null) {
                     continue;
                 }
@@ -202,7 +202,7 @@ public class FootballRepository {
 
     /** A count from the API (number or text), or null. */
     private static Long count(Object o) {
-        long n = Json.number(o);
+        long n = JsonMaps.number(o);
         return n < 0 ? null : n;
     }
 
@@ -258,19 +258,19 @@ public class FootballRepository {
 
     /** A player's role: "position" (e.g. "Attacker"), or "section" (e.g. "Centre-Forward") when position is empty. */
     public static String position(Map<String, Object> player) {
-        String position = Json.text(player.get("position"));
-        return position != null && !position.isBlank() ? position : Json.text(player.get("section"));
+        String position = JsonMaps.text(player.get("position"));
+        return position != null && !position.isBlank() ? position : JsonMaps.text(player.get("section"));
     }
 
     /** Saves a /competitions/{code}/teams answer: the teams with crests and country, and who is in it. */
     public void saveTeams(String code, String apiJson) {
-        Map<String, Object> body = Json.parse(apiJson);
+        Map<String, Object> body = JsonMaps.parse(apiJson);
         store.transaction(() -> {
-            saveCompetition(code, Json.map(body.get("competition")));
+            saveCompetition(code, JsonMaps.map(body.get("competition")));
             db.sql("DELETE FROM competition_teams WHERE competition = ?").params(Sql.values(code)).update();
-            for (Map<String, Object> t : Json.maps(body.get("teams"))) {
-                if (saveTeam(t, Json.text(Json.map(t.get("area")).get("name")))) {
-                    db.sql("INSERT OR IGNORE INTO competition_teams (competition, team_id) VALUES (?, ?)").params(Sql.values(code, Json.number(t.get("id")))).update();
+            for (Map<String, Object> t : JsonMaps.maps(body.get("teams"))) {
+                if (saveTeam(t, JsonMaps.text(JsonMaps.map(t.get("area")).get("name")))) {
+                    db.sql("INSERT OR IGNORE INTO competition_teams (competition, team_id) VALUES (?, ?)").params(Sql.values(code, JsonMaps.number(t.get("id")))).update();
                 }
             }
             store.markRefreshed("teams/" + code, Instant.now());
@@ -279,20 +279,20 @@ public class FootballRepository {
 
     private void saveCompetition(String code, Map<String, Object> c) {
         db.sql("INSERT INTO competitions (code, name, type) VALUES (?, ?, ?) ON CONFLICT(code) DO UPDATE SET "
-                + "name = COALESCE(excluded.name, name), type = COALESCE(excluded.type, type)").params(Sql.values(code, Json.text(c.get("name")), Json.text(c.get("type")))).update();
+                + "name = COALESCE(excluded.name, name), type = COALESCE(excluded.type, type)").params(Sql.values(code, JsonMaps.text(c.get("name")), JsonMaps.text(c.get("type")))).update();
     }
 
     /** Adds or updates a team (keeps what we already know if this answer leaves something out). */
     private boolean saveTeam(Map<String, Object> t, String country) {
-        long id = Json.number(t.get("id"));
-        String name = Json.text(t.get("name"));
+        long id = JsonMaps.number(t.get("id"));
+        String name = JsonMaps.text(t.get("name"));
         if (id < 0 || name == null) {
             return false;
         }
         db.sql("INSERT INTO teams (id, name, short_name, tla, crest, country) VALUES (?, ?, ?, ?, ?, ?) "
                 + "ON CONFLICT(id) DO UPDATE SET name = excluded.name, short_name = COALESCE(excluded.short_name, short_name), "
                 + "tla = COALESCE(excluded.tla, tla), crest = COALESCE(excluded.crest, crest), "
-                + "country = COALESCE(excluded.country, country)").params(Sql.values(id, name, Json.text(t.get("shortName")), Json.text(t.get("tla")), Json.text(t.get("crest")), country)).update();
+                + "country = COALESCE(excluded.country, country)").params(Sql.values(id, name, JsonMaps.text(t.get("shortName")), JsonMaps.text(t.get("tla")), JsonMaps.text(t.get("crest")), country)).update();
         return true;
     }
 
@@ -467,7 +467,7 @@ public class FootballRepository {
     }
 
     static Long whole(Object o) {
-        long n = Json.number(o);
+        long n = JsonMaps.number(o);
         return o == null || n == -1 && !"-1".equals(String.valueOf(o)) ? null : n;
     }
 

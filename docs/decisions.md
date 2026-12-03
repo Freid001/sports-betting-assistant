@@ -151,3 +151,10 @@ so every `/api` URL is in the format and `ApiDocsTest`'s still-to-move list is e
 `LiveService`'s maps (around 2,000 lines of live code build them); making them records is its own change
 (`live-records`), done a family of endpoints at a time with the live page's scripts. **Why:** one format everywhere
 straight away, without a risky rewrite of the live code in one go.
+
+### B22. Quartermaster's Json out: vendor JSON through Jackson (3 Dec 2026)
+**Decided:** the app no longer uses Quartermaster's `Json` (deprecated in 0.3.0, removed in 0.4.0, its D21). The
+vendor answers still read as maps (GOAL API's, The Odds API's errors) go through `json/JsonMaps`: Jackson (Spring's)
+parses and writes, whole numbers as `Long` as before, and the same never-throwing readers (`text`, `map`, `maps`,
+`number`, `yes`). **Why:** official tools first (D20); the readers are what's left of our own, and they go when the
+vendors' answers are read into records (B21's `live-records`, then the stats adapters).

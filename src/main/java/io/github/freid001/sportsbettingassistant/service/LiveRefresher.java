@@ -14,7 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
@@ -108,13 +108,13 @@ final class LiveRefresher {
         for (Map<String, Object> f0 : on) {
             String id = String.valueOf(f0.get("id"));
             Map<String, Object> f = kept.fixtures.getOrDefault(id, f0);
-            boolean live = Json.yes(f.get("live")) && !GoalData.isOff(f);   // suspended: only the scores call, to see it restart
-            boolean finishedNeedsFinal = GoalData.isFinished(f) && !(kept.stats.get(id) != null && Json.yes(kept.stats.get(id).get("final")));
+            boolean live = JsonMaps.yes(f.get("live")) && !GoalData.isOff(f);   // suspended: only the scores call, to see it restart
+            boolean finishedNeedsFinal = GoalData.isFinished(f) && !(kept.stats.get(id) != null && JsonMaps.yes(kept.stats.get(id).get("final")));
             if (!live && !finishedNeedsFinal) {
                 continue;
             }
             Map<String, Object> had = kept.stats.get(id);
-            if (comments.quietHalfTime(id, f, had == null ? null : Store.instant(Json.text(had.get("updatedAt"))), now)) {
+            if (comments.quietHalfTime(id, f, had == null ? null : Store.instant(JsonMaps.text(had.get("updatedAt"))), now)) {
                 continue;   // half time: the HT window's stats are in; the scores call above sees the restart
             }
             try {
@@ -175,7 +175,7 @@ final class LiveRefresher {
                 continue;   // GOAL API never marked it finished: still "90+" over 2¼ hours after kick-off
             }
             Map<String, Object> s = kept.stats.get(id);
-            if (GoalData.isFinished(f) && s != null && Json.yes(s.get("final"))) {
+            if (GoalData.isFinished(f) && s != null && JsonMaps.yes(s.get("final"))) {
                 continue;
             }
             out.add(f);
@@ -195,7 +195,7 @@ final class LiveRefresher {
             // goes back to the Data Refresh then, not a call a minute for hours. A new kick-off time GOAL API gives is
             // saved by each refresh, so a delayed game gets its own kick-off check at the new time.
             boolean waiting = ko != null && !now.isBefore(ko) && now.isBefore(ko.plus(LiveService.KICK_OFF_WINDOW))
-                    && !Json.yes(f.get("live")) && !GoalData.isFinished(f);
+                    && !JsonMaps.yes(f.get("live")) && !GoalData.isFinished(f);
             if (waiting && (live.lastRefresh == null || live.lastRefresh.isBefore(ko) || !live.lastRefresh.plus(LiveService.KICK_OFF_RETRY).isAfter(now))) {
                 return true;
             }
@@ -209,10 +209,10 @@ final class LiveRefresher {
      */
     void saveTimelinePoints(String id, Map<String, Object> f, Map<String, Object> body, Map<String, Object> s) {
         Map<String, Map<String, Object>> have = kept.snapshots.getOrDefault(id, Map.of());
-        Map<String, Object> match = Json.map(Json.map(body.get("data")).get("match"));
+        Map<String, Object> match = JsonMaps.map(JsonMaps.map(body.get("data")).get("match"));
         boolean finished = GoalData.isFinished(f);
         boolean pastHalfTime = finished || String.valueOf(f.get("period")).toUpperCase().matches(".*(HALF_TIME|SECOND|2ND).*");
-        List<Map<String, Object>> firstHalf = Json.maps(match.get("firstHalf"));
+        List<Map<String, Object>> firstHalf = JsonMaps.maps(match.get("firstHalf"));
         boolean atTheBreak = !finished && String.valueOf(f.get("period")).toUpperCase().contains("HALF_TIME")
                 || "HT".equalsIgnoreCase(String.valueOf(f.get("minute")));
         // At the break the match stats so far ARE the first half's, and GOAL API's separate first-half block can be
@@ -229,7 +229,7 @@ final class LiveRefresher {
             }
         }
         if (finished && !have.containsKey("FT")) {
-            putSnapshot(id, "FT", f.get("homeScore"), f.get("awayScore"), GoalData.statsFromRows(Json.maps(match.get("fullTime"))));
+            putSnapshot(id, "FT", f.get("homeScore"), f.get("awayScore"), GoalData.statsFromRows(JsonMaps.maps(match.get("fullTime"))));
             fixturesPart.saveResult(id, f);
         }
         String point = MatchTimeline.pointFor(f);
@@ -242,8 +242,8 @@ final class LiveRefresher {
     void announce(String id, String point, Map<String, Object> f) {
         ApplicationEventPublisher events = this.events.get();
         if (events != null) {
-            events.publishEvent(new LiveService.PointSaved(id, point, Json.text(f.get("kickoff")), Json.text(f.get("home")), Json.text(f.get("away")),
-                    Json.text(f.get("homeScore")) + "-" + Json.text(f.get("awayScore"))));
+            events.publishEvent(new LiveService.PointSaved(id, point, JsonMaps.text(f.get("kickoff")), JsonMaps.text(f.get("home")), JsonMaps.text(f.get("away")),
+                    JsonMaps.text(f.get("homeScore")) + "-" + JsonMaps.text(f.get("awayScore"))));
         }
     }
 
@@ -254,15 +254,15 @@ final class LiveRefresher {
         s.put("minute", f.get("minute"));
         s.put("final", GoalData.isFinished(f));
         kept.stats.put(id, s);
-        Map<String, Object> match = Json.map(Json.map(body.get("data")).get("match"));
-        List<Map<String, Object>> firstHalf = Json.maps(match.get("firstHalf"));
+        Map<String, Object> match = JsonMaps.map(JsonMaps.map(body.get("data")).get("match"));
+        List<Map<String, Object>> firstHalf = JsonMaps.maps(match.get("firstHalf"));
         boolean pastHalfTime = GoalData.isFinished(f)
                 || String.valueOf(f.get("period")).toUpperCase().matches(".*(HALF_TIME|SECOND|2ND).*");
         if (!firstHalf.isEmpty() && pastHalfTime && f.get("htHome") != null) {
             putSnapshot(id, "HT", f.get("htHome"), f.get("htAway"), GoalData.statsFromRows(firstHalf));
         }
         if (GoalData.isFinished(f)) {
-            putSnapshot(id, "FT", f.get("homeScore"), f.get("awayScore"), GoalData.statsFromRows(Json.maps(match.get("fullTime"))));
+            putSnapshot(id, "FT", f.get("homeScore"), f.get("awayScore"), GoalData.statsFromRows(JsonMaps.maps(match.get("fullTime"))));
             fixturesPart.saveResult(id, f);
         }
     }

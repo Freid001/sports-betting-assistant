@@ -10,7 +10,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
 
@@ -47,7 +47,7 @@ final class LiveFollowing {
     /** Notes the minute a game is picked up at (0 if it hasn't kicked off). */
     void pickedUp(String id) {
         Map<String, Object> f = kept.fixtures.get(id);
-        kept.followedFrom.put(id, f == null || !Json.yes(f.get("live")) ? 0 : matchMinute(f));
+        kept.followedFrom.put(id, f == null || !JsonMaps.yes(f.get("live")) ? 0 : matchMinute(f));
     }
 
     /** The match minute: elapsed (45 at the break), 0 if unknown. */

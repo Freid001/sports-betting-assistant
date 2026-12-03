@@ -13,7 +13,7 @@ import java.util.Set;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.freid001.sportsbettingassistant.model.odds.Bookmaker;
 import io.github.freid001.sportsbettingassistant.model.odds.Market;
 import io.github.freid001.sportsbettingassistant.model.odds.Match;
@@ -58,8 +58,8 @@ public class TheOddsApiOdds implements OddsProvider {
     public OddsAnswer<Set<String>> activeSports() {
         ResponseEntity<String> res = call("/sports", Map.of());
         Set<String> keys = new LinkedHashSet<>();
-        for (Map<String, Object> s : Json.maps(Json.parse("{\"s\":" + body(res) + "}").get("s"))) {
-            String key = Json.text(s.get("key"));
+        for (Map<String, Object> s : JsonMaps.maps(JsonMaps.parse("{\"s\":" + body(res) + "}").get("s"))) {
+            String key = JsonMaps.text(s.get("key"));
             if (key != null) {
                 keys.add(key);
             }
@@ -111,8 +111,8 @@ public class TheOddsApiOdds implements OddsProvider {
     /** The Odds API's array of events (its JSON), as our matches. */
     public static List<Match> matches(String json, String sport) {
         List<Match> out = new ArrayList<>();
-        for (Map<String, Object> e : Json.maps(Json.parse("{\"e\":" + (json == null || json.isBlank() ? "[]" : json) + "}").get("e"))) {
-            if (Json.text(e.get("id")) != null) {
+        for (Map<String, Object> e : JsonMaps.maps(JsonMaps.parse("{\"e\":" + (json == null || json.isBlank() ? "[]" : json) + "}").get("e"))) {
+            if (JsonMaps.text(e.get("id")) != null) {
                 out.add(match(e, sport));
             }
         }
@@ -121,41 +121,41 @@ public class TheOddsApiOdds implements OddsProvider {
 
     /** One event (its JSON) as our match; {@code eventId} if the answer doesn't say. */
     public static Match match(String json, String sport, String eventId) {
-        Map<String, Object> e = new LinkedHashMap<>(Json.parse(json == null || json.isBlank() ? "{}" : json));
-        if (Json.text(e.get("id")) == null) {
+        Map<String, Object> e = new LinkedHashMap<>(JsonMaps.parse(json == null || json.isBlank() ? "{}" : json));
+        if (JsonMaps.text(e.get("id")) == null) {
             e.put("id", eventId);
         }
         return match(e, sport);
     }
 
     private static Match match(Map<String, Object> e, String sport) {
-        String sportKey = Json.text(e.get("sport_key"));
+        String sportKey = JsonMaps.text(e.get("sport_key"));
         List<Bookmaker> books = new ArrayList<>();
-        for (Map<String, Object> b : Json.maps(e.get("bookmakers"))) {
-            String key = Json.text(b.get("key"));
+        for (Map<String, Object> b : JsonMaps.maps(e.get("bookmakers"))) {
+            String key = JsonMaps.text(b.get("key"));
             if (key == null) {
                 continue;
             }
             List<Market> markets = new ArrayList<>();
-            for (Map<String, Object> m : Json.maps(b.get("markets"))) {
-                String marketKey = Json.text(m.get("key"));
+            for (Map<String, Object> m : JsonMaps.maps(b.get("markets"))) {
+                String marketKey = JsonMaps.text(m.get("key"));
                 if (marketKey == null) {
                     continue;
                 }
                 List<Price> prices = new ArrayList<>();
-                for (Map<String, Object> o : Json.maps(m.get("outcomes"))) {
+                for (Map<String, Object> o : JsonMaps.maps(m.get("outcomes"))) {
                     Double price = decimal(o.get("price"));
-                    String name = Json.text(o.get("name"));
+                    String name = JsonMaps.text(o.get("name"));
                     if (Price.valid(price) && name != null && !name.isBlank()) {
-                        prices.add(new Price(name, Json.text(o.get("description")), decimal(o.get("point")), price));
+                        prices.add(new Price(name, JsonMaps.text(o.get("description")), decimal(o.get("point")), price));
                     }
                 }
-                markets.add(new Market(marketKey, Json.text(m.get("last_update")), prices));
+                markets.add(new Market(marketKey, JsonMaps.text(m.get("last_update")), prices));
             }
-            books.add(new Bookmaker(key, Json.text(b.get("title")), markets));
+            books.add(new Bookmaker(key, JsonMaps.text(b.get("title")), markets));
         }
-        return new Match(Json.text(e.get("id")), sportKey == null ? sport : sportKey, Json.text(e.get("sport_title")),
-                Json.text(e.get("commence_time")), Json.text(e.get("home_team")), Json.text(e.get("away_team")), books);
+        return new Match(JsonMaps.text(e.get("id")), sportKey == null ? sport : sportKey, JsonMaps.text(e.get("sport_title")),
+                JsonMaps.text(e.get("commence_time")), JsonMaps.text(e.get("home_team")), JsonMaps.text(e.get("away_team")), books);
     }
 
     /** The credits left, used and spent by this call, from The Odds API's headers. */
@@ -181,9 +181,9 @@ public class TheOddsApiOdds implements OddsProvider {
     private ResponseEntity<String> call(String path, Map<String, String> params) {
         ResponseEntity<String> res = client.get(path, params);
         if (!res.getStatusCode().is2xxSuccessful()) {
-            Map<String, Object> err = Json.parse(res.getBody() == null || res.getBody().isBlank() ? "{}" : res.getBody());
-            String reason = Json.text(err.get("message"));
-            throw new OddsRefused(res.getStatusCode().value(), reason != null ? reason : Json.text(err.get("detail")));
+            Map<String, Object> err = JsonMaps.parse(res.getBody() == null || res.getBody().isBlank() ? "{}" : res.getBody());
+            String reason = JsonMaps.text(err.get("message"));
+            throw new OddsRefused(res.getStatusCode().value(), reason != null ? reason : JsonMaps.text(err.get("detail")));
         }
         return res;
     }

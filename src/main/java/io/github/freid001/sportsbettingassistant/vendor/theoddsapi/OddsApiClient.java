@@ -3,18 +3,20 @@ package io.github.freid001.sportsbettingassistant.vendor.theoddsapi;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 import io.github.clockworkcastle.quartermaster.debug.ApiCalls;
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.freid001.sportsbettingassistant.config.OddsApiProperties;
 import io.github.freid001.sportsbettingassistant.service.SettingsService;
 
@@ -68,7 +70,8 @@ public class OddsApiClient {
     /** GET a path on The Odds API and return its JSON body, status and quota headers. */
     public ResponseEntity<String> get(String path, Map<String, String> params) {
         if (!hasKey()) {
-            return Json.message(503, "No Odds API key: add it on the Settings page.");
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                    .body(JsonMaps.write(problem(HttpStatus.SERVICE_UNAVAILABLE, "No Odds API key: add it on the Settings page.")));
         }
         String apiKey = key();
         return http.get()
@@ -98,5 +101,14 @@ public class OddsApiClient {
 
     private static String readBody(InputStream in) throws IOException {
         return in == null ? "" : new String(in.readAllBytes(), StandardCharsets.UTF_8);
+    }
+
+    /** A Problem Details body: title, status, detail. */
+    private static Map<String, Object> problem(HttpStatus status, String detail) {
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("title", status.getReasonPhrase());
+        p.put("status", status.value());
+        p.put("detail", detail);
+        return p;
     }
 }

@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.env.MockEnvironment;
 
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.model.TeamNames;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
@@ -264,13 +264,13 @@ public class LiveServiceTest {
 
     @Test
     void substitutionsAndCommentaryMomentsWithAPlayerGoInTheTimeline() {
-        var subs = MatchTimeline.officialSubs(Json.parse("{\"data\":[{\"time\":\"46\",\"substitution\":\"D. Welbeck | E. Emegha\","
+        var subs = MatchTimeline.officialSubs(JsonMaps.parse("{\"data\":[{\"time\":\"46\",\"substitution\":\"D. Welbeck | E. Emegha\","
                 + "\"team\":\"away\"},{\"time\":\"72\",\"substitution\":\"Igor Jesus | D. Ndoye\",\"team\":\"home\"}]}"));
         assertThat(subs).extracting(e -> e.get("kind")).containsExactly("sub", "sub");
         assertThat(subs.get(0)).containsEntry("side", "away").containsEntry("player", "E. Emegha")
                 .containsEntry("info", "for D. Welbeck").containsEntry("minute", "46'").containsEntry("half", 2);
 
-        var said = MatchTimeline.commentary(Json.parse("{\"data\":["
+        var said = MatchTimeline.commentary(JsonMaps.parse("{\"data\":["
                 + "{\"time\":\"53:09\",\"text\":\"Nottingham shot on goal\",\"state\":\"J McAtee,\"},"
                 + "{\"time\":\"12:40\",\"text\":\"Chelsea free kick\",\"state\":\"C Palmer\"},"
                 + "{\"time\":\"05:22\",\"text\":\"Nottingham goal\",\"state\":\"\"},"
@@ -286,7 +286,7 @@ public class LiveServiceTest {
 
     @Test
     void lineUpsAreRowsHomeFirstStartersThenSubsThenMissingAndNoneUntilAnnounced() {
-        var rows = MatchTimeline.lineupsOf(Json.parse("{\"data\":{\"home\":{\"startingLineups\":["
+        var rows = MatchTimeline.lineupsOf(JsonMaps.parse("{\"data\":{\"home\":{\"startingLineups\":["
                 + "{\"lineupPlayer\":\"Matz Sels\",\"playerPosition\":\"Goalkeepers\",\"lineupNumber\":26}],"
                 + "\"substitutes\":[{\"lineupPlayer\":\"Jair\",\"lineupPosition\":\"Defenders\",\"lineupNumber\":\"5\"}],"
                 + "\"missingPlayers\":[{\"lineupPlayer\":\"Ola Aina\"}]},"
@@ -294,10 +294,10 @@ public class LiveServiceTest {
         assertThat(rows).extracting(r -> r.get("side") + " " + r.get("role") + " " + r.get("name") + " " + r.get("number") + " " + r.get("position"))
                 .containsExactly("home start Matz Sels 26 Goalkeepers", "home sub Jair 5 Defenders", "home missing Ola Aina null null",
                         "away start R. Sanchez null Goalkeepers");
-        assertThat(MatchTimeline.lineupsOf(Json.parse("{\"data\":{\"home\":{\"startingLineups\":[],\"missingPlayers\":[{\"lineupPlayer\":\"X\"}]}}}")))
+        assertThat(MatchTimeline.lineupsOf(JsonMaps.parse("{\"data\":{\"home\":{\"startingLineups\":[],\"missingPlayers\":[{\"lineupPlayer\":\"X\"}]}}}")))
                 .as("no starters yet: not announced").isEmpty();
         // the other usual shapes: startingXI / bench, a name under playerName or in a player object
-        var other = MatchTimeline.lineupsOf(Json.parse("{\"data\":{\"home\":{\"startingXI\":[{\"playerName\":\"Matz Sels\"}],"
+        var other = MatchTimeline.lineupsOf(JsonMaps.parse("{\"data\":{\"home\":{\"startingXI\":[{\"playerName\":\"Matz Sels\"}],"
                 + "\"bench\":[{\"player\":{\"name\":\"Jair\"}}]}}}"));
         assertThat(other).extracting(r -> r.get("role") + " " + r.get("name")).containsExactly("start Matz Sels", "sub Jair");
     }
@@ -319,12 +319,12 @@ public class LiveServiceTest {
         assertThat(live.fetchLineups(soon)).containsEntry("announced", false).containsKey("checkedAt");
         assertThat(api.callsTo("/fixtures/fxSoon/lineups")).as("not out yet: the one call asked for").isEqualTo(1);
 
-        api.answers.put("/fixtures/fxSoon/lineups", Json.parse("{\"data\":{\"home\":{\"startingLineups\":[{\"lineupPlayer\":\"Matz Sels\"}]},"
+        api.answers.put("/fixtures/fxSoon/lineups", JsonMaps.parse("{\"data\":{\"home\":{\"startingLineups\":[{\"lineupPlayer\":\"Matz Sels\"}]},"
                 + "\"away\":{\"startingLineups\":[{\"lineupPlayer\":\"R. Sanchez\"}]}}}"));
         Map<String, Object> in = live.fetchLineups(soon);
         assertThat(in).containsEntry("announced", true);
-        assertThat(Json.maps(in.get("players"))).extracting(p -> p.get("name")).containsExactly("Matz Sels", "R. Sanchez");
-        assertThat(Json.maps(live.lineups(soon).get("players"))).hasSize(2);
+        assertThat(JsonMaps.maps(in.get("players"))).extracting(p -> p.get("name")).containsExactly("Matz Sels", "R. Sanchez");
+        assertThat(JsonMaps.maps(live.lineups(soon).get("players"))).hasSize(2);
         live.fetchLineups(soon);
         assertThat(api.callsTo("/fixtures/fxSoon/lineups")).as("saved: never asked for again").isEqualTo(2);
     }
@@ -335,7 +335,7 @@ public class LiveServiceTest {
         var games = new GameRepository(store);
         String GOAL = GameRepository.GOAL;
         long game = games.link(GOAL, "g1", "PL", Instant.now().minus(Duration.ofMinutes(10)).toString(), 1L, 2L).orElseThrow();
-        api.answers.put("/fixtures/g1/lineups", Json.parse("{\"data\":{\"home\":{\"startingLineups\":["
+        api.answers.put("/fixtures/g1/lineups", JsonMaps.parse("{\"data\":{\"home\":{\"startingLineups\":["
                 + "{\"lineupPlayer\":\"Matz Sels\",\"playerPosition\":\"Goalkeepers\"}]},"
                 + "\"away\":{\"startingLineups\":[{\"lineupPlayer\":\"R. Sanchez\",\"playerPosition\":\"Goalkeepers\"}]}}}"));
 
@@ -364,7 +364,7 @@ public class LiveServiceTest {
         assertThat(live.highlights("g1", false)).doesNotContainKey("url");
         assertThat(api.calls).as("reading: no call").hasSize(before);
 
-        api.answers.put("/videos/match/g1", Json.parse("{\"data\":[{\"url\":\"https://www.youtube.com/embed/abc\",\"title\":\"Highlights\"}]}"));
+        api.answers.put("/videos/match/g1", JsonMaps.parse("{\"data\":[{\"url\":\"https://www.youtube.com/embed/abc\",\"title\":\"Highlights\"}]}"));
         assertThat(live.highlights("g1", true)).containsEntry("url", "https://www.youtube.com/embed/abc");
         assertThat(api.callsTo("/videos/match/g1")).as("asked: 1 call").isEqualTo(1);
         assertThat(live.highlights("g1", false)).as("kept").containsEntry("url", "https://www.youtube.com/embed/abc");
@@ -373,17 +373,17 @@ public class LiveServiceTest {
 
     @Test
     void theKeepersComeFromTheLineUps() {
-        var gk = MatchTimeline.keepersOf(Json.parse("{\"data\":{\"home\":{\"startingLineups\":["
+        var gk = MatchTimeline.keepersOf(JsonMaps.parse("{\"data\":{\"home\":{\"startingLineups\":["
                 + "{\"lineupPlayer\":\"Jair\",\"playerPosition\":\"Defenders\"},"
                 + "{\"lineupPlayer\":\"Matz Sels\",\"playerPosition\":\"Goalkeepers\"}]},"
                 + "\"away\":{\"startingLineups\":[{\"lineupPlayer\":\"R. Sanchez\",\"playerPosition\":\"Goalkeepers\"}]}}}"));
         assertThat(gk).containsExactly("Matz Sels", "R. Sanchez");
-        assertThat(MatchTimeline.keepersOf(Json.parse("{\"data\":{}}"))).containsExactly(null, null);
+        assertThat(MatchTimeline.keepersOf(JsonMaps.parse("{\"data\":{}}"))).containsExactly(null, null);
     }
 
     @Test
     void goalApisOwnGoalsAndCardsGiveRealMinutesScorersAssistsAndPenalties() {
-        Map<String, Object> goals = Json.parse("{\"data\":["
+        Map<String, Object> goals = JsonMaps.parse("{\"data\":["
                 + "{\"time\":\"5\",\"timeNum\":5,\"type\":\"GOAL\",\"homeScorer\":null,\"awayScorer\":\"C. Humphreys\","
                 + "\"awayAssist\":\"A. Fletcher\",\"score\":\"0 - 1\",\"info\":null,\"scoreInfoTime\":\"1st Half\"},"
                 + "{\"time\":\"34\",\"timeNum\":34,\"type\":\"GOAL\",\"homeScorer\":\"I. Hutchinson\",\"awayScorer\":null,"
@@ -399,7 +399,7 @@ public class LiveServiceTest {
         assertThat(g.get(2)).containsEntry("minute", "90+3'").containsEntry("half", 2);
         assertThat((int) g.get(2).get("order")).isGreaterThan((int) g.get(1).get("order"));
 
-        Map<String, Object> cards = Json.parse("{\"data\":["
+        Map<String, Object> cards = JsonMaps.parse("{\"data\":["
                 + "{\"time\":\"11\",\"timeNum\":11,\"card\":\"yellow card\",\"homeFault\":null,\"awayFault\":\"B. Mumba\",\"scoreInfoTime\":\"1st Half\"},"
                 + "{\"time\":\"33\",\"timeNum\":33,\"card\":\"red card\",\"homeFault\":null,\"awayFault\":\"B. Mumba\",\"scoreInfoTime\":\"1st Half\"}]}");
         var c = MatchTimeline.officialCards(cards);
@@ -560,7 +560,7 @@ public class LiveServiceTest {
         api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
         api.answers.put("/fixtures/date/" + f.get("matchDate"), data(f));
         api.answers.put("/fixtures/g1/statistics", statsBody());
-        api.answers.put("/fixtures/g1/commentary", Json.parse("{\"data\":[]}"));
+        api.answers.put("/fixtures/g1/commentary", JsonMaps.parse("{\"data\":[]}"));
         LiveService live = service(api, 20);
         live.loadFixtures(true);
         live.track(List.of("g1"));
@@ -583,7 +583,7 @@ public class LiveServiceTest {
         api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
         api.answers.put("/fixtures/date/" + f.get("matchDate"), data(f));
         api.answers.put("/fixtures/g1/statistics", statsBody());
-        api.answers.put("/fixtures/g1/commentary", Json.parse("{\"data\":["
+        api.answers.put("/fixtures/g1/commentary", JsonMaps.parse("{\"data\":["
                 + "{\"time\":\"01:34\",\"text\":\"Ipswich dangerous attack\",\"state\":\"N Jackson,\"},"
                 + "{\"time\":\"00:40\",\"text\":\"Tottenham in possession\",\"state\":\"\"}]}"));
         LiveService live = service(api, 20);
@@ -636,14 +636,14 @@ public class LiveServiceTest {
     @Test
     void stoppageTimeLinesSeenInTheFirstHalfOrAtHalfTimeAreTheFirstHalfsAndHalfTimeComesAfterThem() {
         var halves = new HashMap<String, Integer>();
-        var atHalfTime = MatchTimeline.commentaryLines(Json.parse("{\"data\":["
+        var atHalfTime = MatchTimeline.commentaryLines(JsonMaps.parse("{\"data\":["
                 + "{\"time\":\"44:40\",\"text\":\"Aston Villa in possession\",\"state\":\"V Lindelof\"},"
                 + "{\"time\":\"45:00\",\"text\":\"Half time\",\"state\":\"\"},"
                 + "{\"time\":\"45:30\",\"text\":\"Ipswich in possession\",\"state\":\"\"}]}"), "Ipswich", "Aston Villa", 1, halves);
         assertThat(atHalfTime).extracting(l -> l.get("minute")).containsExactly("45'", "45+1'", "45+1'");   // Half time last, at 45+1'
         assertThat(atHalfTime.get(2)).containsEntry("text", "Half time");
 
-        var secondHalf = MatchTimeline.commentaryLines(Json.parse("{\"data\":["
+        var secondHalf = MatchTimeline.commentaryLines(JsonMaps.parse("{\"data\":["
                 + "{\"time\":\"45:30\",\"text\":\"Ipswich in possession\",\"state\":\"\"},"
                 + "{\"time\":\"45:00\",\"text\":\"Half time\",\"state\":\"\"},"
                 + "{\"time\":\"45:20\",\"text\":\"Aston Villa attack\",\"state\":\"J McGinn\"}]}"), "Ipswich", "Aston Villa", 2, halves);
@@ -654,7 +654,7 @@ public class LiveServiceTest {
 
     @Test
     void fullTimeComesLastEvenWhenGoalApiStampsItBeforeTheStoppageTimeLines() {
-        var lines = MatchTimeline.commentaryLines(Json.parse("{\"data\":["
+        var lines = MatchTimeline.commentaryLines(JsonMaps.parse("{\"data\":["
                 + "{\"time\":\"90:30\",\"text\":\"Full time\",\"state\":\"\"},"
                 + "{\"time\":\"93:10\",\"text\":\"AFC Wimbledon yellow card\",\"state\":\"S. Seddon\"},"
                 + "{\"time\":\"92:40\",\"text\":\"Barnsley in possession\",\"state\":\"J Shepherd\"}]}"),
@@ -694,7 +694,7 @@ public class LiveServiceTest {
         assertThat(api.callsTo("/substitutions")).isZero();
 
         f.put("homeScore", "2");                                                  // another goal: read again, and named
-        api.answers.put("/fixtures/g1/events", Json.parse("{\"data\":["
+        api.answers.put("/fixtures/g1/events", JsonMaps.parse("{\"data\":["
                 + "{\"time\":\"5\",\"type\":\"GOAL\",\"homeScorer\":\"H. Kane\",\"score\":\"1 - 0\",\"scoreInfoTime\":\"1st Half\"},"
                 + "{\"time\":\"50\",\"type\":\"GOAL\",\"homeScorer\":\"Son\",\"score\":\"2 - 0\",\"scoreInfoTime\":\"2nd Half\"}]}"));
         live.refreshOfficial("g1", live.behind("g1", f, s), false);
@@ -708,7 +708,7 @@ public class LiveServiceTest {
         // in the commentary at 90+1' must still be asked for
         FakeApi api = new FakeApi();
         LiveService live = service(api, 20);
-        api.answers.put("/fixtures/g1/cards", Json.parse("{\"data\":["
+        api.answers.put("/fixtures/g1/cards", JsonMaps.parse("{\"data\":["
                 + "{\"time\":\"12\",\"card\":\"yellow card\",\"homeFault\":\"R. Calafiori\",\"scoreInfoTime\":\"1st Half\"},"
                 + "{\"time\":\"14\",\"card\":\"yellow card\",\"homeFault\":\"M. Arteta\",\"scoreInfoTime\":\"1st Half\"}]}"));
         live.refreshOfficial("g1", Set.of("cards"), false);
@@ -777,7 +777,7 @@ public class LiveServiceTest {
 
     @Test
     void commentaryLinesSayWhatHappenedWithoutTheTeamsName() {
-        var lines = MatchTimeline.commentaryLines(Json.parse("{\"data\":["
+        var lines = MatchTimeline.commentaryLines(JsonMaps.parse("{\"data\":["
                 + "{\"time\":\"16:05\",\"text\":\"Aston Villa goal\",\"state\":\"\"},"
                 + "{\"time\":\"17:20\",\"text\":\"Ipswich shot off goal\",\"state\":\"\"},"
                 + "{\"time\":\"11:00\",\"text\":\"Ipswich goal kick\",\"state\":\"C Walton\"},"
@@ -986,7 +986,7 @@ public class LiveServiceTest {
         api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
         api.answers.put("/fixtures/date/" + f.get("matchDate"), data(f));
         api.answers.put("/fixtures/g1/statistics", statsBody());
-        api.answers.put("/fixtures/g1/commentary", Json.parse("{\"data\":["
+        api.answers.put("/fixtures/g1/commentary", JsonMaps.parse("{\"data\":["
                 + "{\"time\":\"01:34\",\"text\":\"Ipswich dangerous attack\",\"state\":\"N Jackson,\"},"
                 + "{\"time\":\"00:40\",\"text\":\"Tottenham in possession\",\"state\":\"\"}]}"));
         LiveService live = service(api, 20);

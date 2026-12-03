@@ -10,7 +10,7 @@ import java.util.Optional;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.clockworkcastle.quartermaster.repository.Sql;
 import io.github.freid001.sportsbettingassistant.model.stats.StatsAnswers;
@@ -42,19 +42,19 @@ final class SquadTables {
      * the players we found elsewhere in GOAL API, see addToSquad; one the squad now lists is the same player).
      */
     void saveSquad(long teamId, String apiJson) {
-        Map<String, Object> body = Json.parse(apiJson);
+        Map<String, Object> body = JsonMaps.parse(apiJson);
         store.transaction(() -> {
             db.sql("DELETE FROM player_season_stats WHERE team_id = ? AND player_id IN "
                     + "(SELECT player_id FROM team_players WHERE team_id = ? AND looked_up = 0)").params(Sql.values(teamId, teamId)).update();
             db.sql("DELETE FROM team_players WHERE team_id = ? AND looked_up = 0").params(Sql.values(teamId)).update();
-            for (Map<String, Object> p : Json.maps(body.get("squad"))) {
-                long apiId = Json.number(p.get("id"));
-                String name = Json.text(p.get("name"));
+            for (Map<String, Object> p : JsonMaps.maps(body.get("squad"))) {
+                long apiId = JsonMaps.number(p.get("id"));
+                String name = JsonMaps.text(p.get("name"));
                 if (apiId < 0 || name == null) {
                     continue;
                 }
                 long id = players.link(PlayerRepository.GOAL, String.valueOf(apiId), teamId, name);
-                players.saveAtTeam(teamId, id, name, FootballRepository.position(p), Json.map(p.get("stats")), false);
+                players.saveAtTeam(teamId, id, name, FootballRepository.position(p), JsonMaps.map(p.get("stats")), false);
             }
             store.markRefreshed("squad/" + teamId, Instant.now());
             store.markRefreshed("squad-photos/" + teamId, Instant.now());
@@ -110,8 +110,8 @@ final class SquadTables {
     void addToSquad(long teamId, String scorerName, Map<String, Object> player) {
         store.transaction(() -> {
             if (player != null) {
-                long id = players.link(PlayerRepository.GOAL, String.valueOf(Json.number(player.get("id"))), teamId, scorerName);
-                players.saveAtTeam(teamId, id, scorerName, Json.text(player.get("position")), Json.map(player.get("stats")), true);
+                long id = players.link(PlayerRepository.GOAL, String.valueOf(JsonMaps.number(player.get("id"))), teamId, scorerName);
+                players.saveAtTeam(teamId, id, scorerName, JsonMaps.text(player.get("position")), JsonMaps.map(player.get("stats")), true);
             }
             store.markRefreshed(lookupName(teamId, scorerName), Instant.now());
         });

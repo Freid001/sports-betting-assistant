@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 
 /**
@@ -45,21 +45,21 @@ final class GoalPlayers {
         List<Map<String, Object>> squad = new ArrayList<>();
         for (Map<String, Object> p : data(calls.get("/teams/" + goalId.get() + "/players", Map.of("limit", String.valueOf(GoalStats.PAGE))))) {
             Long id = whole(p.get("apiId"));
-            String name = Json.text(p.get("name"));
+            String name = JsonMaps.text(p.get("name"));
             if (id == null || name == null) {
                 continue;
             }
             Map<String, Object> player = new LinkedHashMap<>();
             player.put("id", id);
             player.put("name", name);
-            player.put("position", Json.text(p.get("type")));   // "Forwards", "Midfielders"...
+            player.put("position", JsonMaps.text(p.get("type")));   // "Forwards", "Midfielders"...
             player.put("games", whole(p.get("matchPlayed")));   // this season so far, for goals per game
             player.put("goals", whole(p.get("goals")));
             player.put("shots", whole(p.get("shotsTotal")));
             player.put("stats", playerStats(p));
             squad.add(player);
         }
-        tables.saveSquad(teamId, Json.write(Map.of("squad", squad)));
+        tables.saveSquad(teamId, JsonMaps.write(Map.of("squad", squad)));
         return true;
     }
 
@@ -88,19 +88,19 @@ final class GoalPlayers {
                 }
                 continue;
             }
-            if (!GoalStats.sameName(want, FootballRepository.plainName(Json.text(p.get("name"))))) {
+            if (!GoalStats.sameName(want, FootballRepository.plainName(JsonMaps.text(p.get("name"))))) {
                 continue;
             }
-            String team = FootballRepository.plainName(Json.text(Json.map(p.get("team")).get("name")));
+            String team = FootballRepository.plainName(JsonMaps.text(JsonMaps.map(p.get("team")).get("name")));
             if (best == null || (!club.isEmpty() && (team.contains(club) || club.contains(team)))) {
                 best = p;
             }
         }
         Map<String, Object> player = null;
         Long id = best == null ? null : whole(best.get("apiId"));
-        String bestTeam = best == null ? "" : FootballRepository.plainName(Json.text(Json.map(best.get("team")).get("name")));
+        String bestTeam = best == null ? "" : FootballRepository.plainName(JsonMaps.text(JsonMaps.map(best.get("team")).get("name")));
         boolean bestAtClub = !club.isEmpty() && !bestTeam.isEmpty() && (bestTeam.contains(club) || club.contains(bestTeam));
-        if (id != null && apiId == null && !bestAtClub && !want.equals(FootballRepository.plainName(Json.text(best.get("name"))))) {
+        if (id != null && apiId == null && !bestAtClub && !want.equals(FootballRepository.plainName(JsonMaps.text(best.get("name"))))) {
             // only his initial matches, and at another club: not him (the scorer table's "D. Ballard" of Leyton Orient,
             // Dom, isn't Daniel Ballard of Northern Ireland), so nobody
             id = null;
@@ -111,7 +111,7 @@ final class GoalPlayers {
             player = new LinkedHashMap<>();
             player.put("id", id);
             player.put("name", name);   // the scorer list's spelling, so the page matches him
-            player.put("position", Json.text(best.get("type")));
+            player.put("position", JsonMaps.text(best.get("type")));
             Map<String, Object> stats = playerStats(best);
             if (atClub) {
                 player.put("games", whole(best.get("matchPlayed")));

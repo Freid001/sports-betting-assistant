@@ -16,7 +16,7 @@ import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.MatchTimeline;
@@ -67,8 +67,8 @@ final class LiveTimeline {
         Map<String, List<Map<String, Object>>> prevPlayers = kept.lastPlayers.get(id);
         if (prevPlayers == null && prevStats != null) {   // after a restart: the saved top shooters
             prevPlayers = new LinkedHashMap<>();
-            prevPlayers.put("home", Json.maps(prevStats.get("homePlayers")));
-            prevPlayers.put("away", Json.maps(prevStats.get("awayPlayers")));
+            prevPlayers.put("home", JsonMaps.maps(prevStats.get("homePlayers")));
+            prevPlayers.put("away", JsonMaps.maps(prevStats.get("awayPlayers")));
         }
         if (players != null) {
             kept.lastPlayers.put(id, players);
@@ -105,7 +105,7 @@ final class LiveTimeline {
     Set<String> behind(String id, Map<String, Object> f, Map<String, Object> s) {
         List<Map<String, Object>> list = kept.timeline.getOrDefault(id, List.of());
         Predicate<Map<String, Object>> named = e -> "api".equals(e.get("source")) && e.get("player") != null;
-        int goals = GoalData.num(Json.text(f.get("homeScore"))) + GoalData.num(Json.text(f.get("awayScore")));
+        int goals = GoalData.num(JsonMaps.text(f.get("homeScore"))) + GoalData.num(JsonMaps.text(f.get("awayScore")));
         int cards = statTotal(s, "Yellow cards") + statTotal(s, "Red cards");
         int subs = s == null || !(s.get("subs") instanceof List<?> l) ? 0 : l.stream().mapToInt(v -> GoalData.num(String.valueOf(v))).sum();
         Map<String, int[]> want = new LinkedHashMap<>();
@@ -163,9 +163,9 @@ final class LiveTimeline {
         if (s == null) {
             return 0;
         }
-        for (Map<String, Object> r : Json.maps(s.get("rows"))) {
+        for (Map<String, Object> r : JsonMaps.maps(s.get("rows"))) {
             if (label.equals(r.get("label"))) {
-                return GoalData.num(Json.text(r.get("home"))) + GoalData.num(Json.text(r.get("away")));
+                return GoalData.num(JsonMaps.text(r.get("home"))) + GoalData.num(JsonMaps.text(r.get("away")));
             }
         }
         return 0;
@@ -237,17 +237,17 @@ final class LiveTimeline {
             // a penalty spotted from the team's count that the commentary names (same side, within 2')
             list.removeIf(e -> "penalty".equals(e.get("kind")) && e.get("player") == null && official.stream().anyMatch(o -> "penalty".equals(o.get("kind"))
                     && String.valueOf(o.get("side")).equals(e.get("side"))
-                    && Math.abs(GoalData.num(Json.text(o.get("elapsed"))) - GoalData.num(Json.text(e.get("elapsed")))) <= 2));
+                    && Math.abs(GoalData.num(JsonMaps.text(o.get("elapsed"))) - GoalData.num(JsonMaps.text(e.get("elapsed")))) <= 2));
             // a shot on target spotted from the player stats that the commentary has too (same side, within 2')
             list.removeIf(e -> "shot".equals(e.get("kind")) && official.stream().anyMatch(o -> "shot".equals(o.get("kind"))
                     && String.valueOf(o.get("side")).equals(e.get("side"))
-                    && Math.abs(GoalData.num(Json.text(o.get("elapsed"))) - GoalData.num(Json.text(e.get("elapsed")))) <= 2));
+                    && Math.abs(GoalData.num(JsonMaps.text(o.get("elapsed"))) - GoalData.num(JsonMaps.text(e.get("elapsed")))) <= 2));
             list.removeIf(e -> "penalty".equals(e.get("kind")) && official.stream().anyMatch(o -> "goal".equals(o.get("kind"))
                     && "Penalty".equalsIgnoreCase(String.valueOf(o.get("info"))) && String.valueOf(o.get("side")).equals(e.get("side"))
-                    && Math.abs(GoalData.num(Json.text(o.get("elapsed"))) - GoalData.num(Json.text(e.get("elapsed")))) <= 5));
+                    && Math.abs(GoalData.num(JsonMaps.text(o.get("elapsed"))) - GoalData.num(JsonMaps.text(e.get("elapsed")))) <= 5));
         }
         list.addAll(official);
-        list.sort(Comparator.comparingInt(e -> GoalData.num(Json.text(e.get("order")))));
+        list.sort(Comparator.comparingInt(e -> GoalData.num(JsonMaps.text(e.get("order")))));
         return true;
     }
 }

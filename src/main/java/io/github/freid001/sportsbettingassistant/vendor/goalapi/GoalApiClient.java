@@ -7,13 +7,12 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.json.BasicJsonParser;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 import io.github.clockworkcastle.quartermaster.debug.ApiCalls;
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.freid001.sportsbettingassistant.config.GoalApiProperties;
 import io.github.freid001.sportsbettingassistant.service.SettingsService;
 
@@ -96,7 +95,7 @@ public class GoalApiClient {
             String msg = raw.body.length() > 200 ? raw.body.substring(0, 200) : raw.body;
             throw new IllegalStateException("GOAL API " + raw.status + ": " + msg);
         }
-        return new BasicJsonParser().parseMap(Json.unescapeUnicode(raw.body));
+        return JsonMaps.parseOrThrow(raw.body);
     }
 
     private record Raw(int status, String body, HttpHeaders rate) {

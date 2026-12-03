@@ -9,7 +9,7 @@ import java.util.function.Function;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.clockworkcastle.quartermaster.repository.Sql;
 import io.github.freid001.sportsbettingassistant.model.stats.StatsAnswers;
@@ -36,24 +36,24 @@ final class HeadToHeadTables {
      * each meeting's teams as this game's two teams (GOAL API names them its own way).
      */
     void save(long gameId, String apiJson) {
-        Map<String, Object> body = Json.parse(apiJson);
-        Map<String, Object> agg = Json.map(body.get("aggregates"));
+        Map<String, Object> body = JsonMaps.parse(apiJson);
+        Map<String, Object> agg = JsonMaps.map(body.get("aggregates"));
         long[] teams = matchTeams.apply(gameId).orElse(null);
         store.transaction(() -> {
             db.sql("DELETE FROM head_to_head_games WHERE game_id = ?").params(Sql.values(gameId)).update();
             db.sql("INSERT OR REPLACE INTO head_to_head (game_id, number_of_matches, total_goals, fetched_at) "
                     + "VALUES (?, ?, ?, ?)").params(Sql.values(gameId, FootballRepository.whole(agg.get("numberOfMatches")), FootballRepository.whole(agg.get("totalGoals")), Instant.now())).update();
             int position = 0;
-            for (Map<String, Object> m : Json.maps(body.get("matches"))) {
-                Long home = teams == null ? null : which(teams, shortName(Json.map(m.get("homeTeam"))));
+            for (Map<String, Object> m : JsonMaps.maps(body.get("matches"))) {
+                Long home = teams == null ? null : which(teams, shortName(JsonMaps.map(m.get("homeTeam"))));
                 Long away = home == null ? null : home == teams[0] ? teams[1] : teams[0];
                 if (home == null) {
                     continue;   // neither of the two teams by that name
                 }
-                Map<String, Object> ft = Json.map(Json.map(m.get("score")).get("fullTime"));
+                Map<String, Object> ft = JsonMaps.map(JsonMaps.map(m.get("score")).get("fullTime"));
                 db.sql("INSERT INTO head_to_head_games (game_id, position, played_at, competition_name, home_team_id, "
                         + "away_team_id, home_goals, away_goals) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").params(Sql.values(gameId, position++,
-                        Json.text(m.get("utcDate")), Json.text(Json.map(m.get("competition")).get("name")), home, away,
+                        JsonMaps.text(m.get("utcDate")), JsonMaps.text(JsonMaps.map(m.get("competition")).get("name")), home, away,
                         FootballRepository.whole(ft.get("home")), FootballRepository.whole(ft.get("away")))).update();
             }
         });
@@ -95,7 +95,7 @@ final class HeadToHeadTables {
     }
 
     private static String shortName(Map<String, Object> team) {
-        String s = Json.text(team.get("shortName"));
-        return s != null ? s : Json.text(team.get("name"));
+        String s = JsonMaps.text(team.get("shortName"));
+        return s != null ? s : JsonMaps.text(team.get("name"));
     }
 }

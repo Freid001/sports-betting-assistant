@@ -25,7 +25,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
@@ -75,18 +75,18 @@ public class GoalStats {
     public void saveTeams(String code) {
         List<Map<String, Object>> teams = new ArrayList<>();
         for (Map<String, Object> t : data(get("/leagues/" + league(code) + "/teams", Map.of("limit", String.valueOf(PAGE))))) {
-            String badge = Json.text(t.get("badge")), name = Json.text(t.get("name"));
+            String badge = JsonMaps.text(t.get("badge")), name = JsonMaps.text(t.get("name"));
             Long id = teamId(t.get("apiId"), badge);
             if (id == null || name == null) {
                 continue;
             }
-            String goalId = Json.text(t.get("id"));
+            String goalId = JsonMaps.text(t.get("id"));
             if (goalId != null) {
                 tables.saveGoalId(goalId, id);
             }
-            teams.add(team(id, name, badge, Json.text(t.get("country"))));
+            teams.add(team(id, name, badge, JsonMaps.text(t.get("country"))));
         }
-        tables.saveTeams(code, Json.write(Map.of("competition", competition(code), "teams", teams)));
+        tables.saveTeams(code, JsonMaps.write(Map.of("competition", competition(code), "teams", teams)));
     }
 
     /** This season starts on 1 July (European football): July 2026 to June 2027 is "2026/2027". */
@@ -120,7 +120,7 @@ public class GoalStats {
             Map<String, String[]> labels = new TreeMap<>();   // season label -> [oldest, newest] kick-off
             Map<String, Integer> statuses = new TreeMap<>();
             for (Map<String, Object> m : list) {
-                String year = Json.text(m.get("leagueYear")), when = utc(m), status = Json.text(m.get("matchStatus"));
+                String year = JsonMaps.text(m.get("leagueYear")), when = utc(m), status = JsonMaps.text(m.get("matchStatus"));
                 statuses.merge(String.valueOf(status), 1, Integer::sum);
                 if (when != null) {
                     labels.merge(String.valueOf(year), new String[] {when, when}, (x, y) -> new String[] {
@@ -142,7 +142,7 @@ public class GoalStats {
                     }
                 }
             }
-            boolean last = list.size() < PAGE || "false".equals(String.valueOf(Json.map(body.get("pagination")).get("hasMore")));
+            boolean last = list.size() < PAGE || "false".equals(String.valueOf(JsonMaps.map(body.get("pagination")).get("hasMore")));
             StringBuilder seen = new StringBuilder();
             labels.forEach((k, v) -> seen.append(seen.length() > 0 ? ", " : "").append(k).append(' ')
                     .append(v[0], 0, 10).append(" to ").append(v[1], 0, 10));
@@ -217,11 +217,11 @@ public class GoalStats {
                     }
                     if (Instant.parse(when).isBefore(from)) {
                         older = true;   // before last season: not kept
-                    } else if (finished(Json.text(m.get("matchStatus")))) {
+                    } else if (finished(JsonMaps.text(m.get("matchStatus")))) {
                         rows.add(m);
                     }
                 }
-                boolean last = list.size() < PAGE || "false".equals(String.valueOf(Json.map(body.get("pagination")).get("hasMore")));
+                boolean last = list.size() < PAGE || "false".equals(String.valueOf(JsonMaps.map(body.get("pagination")).get("hasMore")));
                 log.info("History {} page {}: {} games, {} kept so far{}", code, page + 1, list.size(), rows.size(),
                         older ? ": reached the season before last" : last ? ": last page" : "");
                 if (older || last) {
@@ -246,7 +246,7 @@ public class GoalStats {
         List<Map<String, Object>> rows = new ArrayList<>();
         for (Map<String, Object> m : data(get("/leagues/" + league(code) + "/fixtures", Map.of(
                 "from", today.toString(), "to", today.plusDays(30).toString(), "limit", String.valueOf(PAGE))))) {
-            if (!"FINISHED".equalsIgnoreCase(Json.text(m.get("matchStatus")))) {
+            if (!"FINISHED".equalsIgnoreCase(JsonMaps.text(m.get("matchStatus")))) {
                 rows.add(m);
             }
         }
@@ -258,8 +258,8 @@ public class GoalStats {
     public void saveStandings(String code) {
         List<Map<String, Object>> rows = new ArrayList<>();
         for (Map<String, Object> r : data(get("/leagues/" + league(code) + "/standings", Map.of()))) {
-            Long teamId = tables.teamIdForGoal(Json.text(r.get("teamId"))).orElse(null);
-            String name = Json.text(r.get("teamName"));
+            Long teamId = tables.teamIdForGoal(JsonMaps.text(r.get("teamId"))).orElse(null);
+            String name = JsonMaps.text(r.get("teamName"));
             if (teamId == null && name != null) {
                 teamId = tables.teamByName(code, name).map(t -> (Long) t.get("id")).orElse(null);
             }
@@ -277,7 +277,7 @@ public class GoalStats {
             row.put("goalsFor", whole(r.get("overallLeagueGF")));
             row.put("goalsAgainst", whole(r.get("overallLeagueGA")));
             row.put("points", whole(r.get("overallLeaguePTS")));
-            row.put("group", Json.text(r.get("leagueRound")));
+            row.put("group", JsonMaps.text(r.get("leagueRound")));
             rows.add(row);
         }
         if (!rows.isEmpty()) {
@@ -291,15 +291,15 @@ public class GoalStats {
         Map<String, Object> body = get("/leagues/" + league(code) + "/top-scorers", Map.of());
         // when GOAL API last updated the table (it has no season of its own: an old one is last season's)
         // (metadata.lastUpdated; else the latest of its rows' updatedAt)
-        String updated = Json.text(Json.map(body.get("metadata")).get("lastUpdated"));
+        String updated = JsonMaps.text(JsonMaps.map(body.get("metadata")).get("lastUpdated"));
         boolean fromRows = updated == null;
         for (Map<String, Object> s : data(body)) {
-            String rowUpdated = Json.text(s.get("updatedAt"));
+            String rowUpdated = JsonMaps.text(s.get("updatedAt"));
             if (fromRows && rowUpdated != null && (updated == null || rowUpdated.compareTo(updated) > 0)) {
                 updated = rowUpdated;
             }
             Long playerId = whole(s.get("playerKey"));
-            String name = Json.text(s.get("playerName"));
+            String name = JsonMaps.text(s.get("playerName"));
             if (playerId == null || name == null) {
                 continue;
             }
@@ -307,7 +307,7 @@ public class GoalStats {
             player.put("id", playerId);
             player.put("name", name);
             Map<String, Object> team = new LinkedHashMap<>();
-            String teamName = Json.text(s.get("teamName"));
+            String teamName = JsonMaps.text(s.get("teamName"));
             Optional<Map<String, Object>> known = teamName == null ? Optional.empty() : tables.teamByName(code, teamName);
             team.put("id", known.map(t -> t.get("id")).orElse(null));
             team.put("name", known.map(t -> t.get("name")).orElse(teamName));
@@ -324,7 +324,7 @@ public class GoalStats {
         out.put("competition", competition(code));
         out.put("scorers", scorers);
         out.put("updatedAt", updated);
-        tables.saveScorers(code, Json.write(out));
+        tables.saveScorers(code, JsonMaps.write(out));
     }
 
     /**
@@ -386,20 +386,20 @@ public class GoalStats {
         Map<String, Object> body = get("/h2h/" + a.get() + "/" + b.get() + "/direct", Map.of());
         List<Map<String, Object>> past = new ArrayList<>();
         long goals = 0;
-        for (Map<String, Object> m : Json.maps(Json.map(body.get("data")).get("matches"))) {
+        for (Map<String, Object> m : JsonMaps.maps(JsonMaps.map(body.get("data")).get("matches"))) {
             Long hg = whole(m.get("match_hometeam_score")), ag = whole(m.get("match_awayteam_score"));
-            String date = Json.text(m.get("match_date"));
-            if (hg == null || ag == null || date == null || !"Finished".equalsIgnoreCase(Json.text(m.get("match_status")))) {
+            String date = JsonMaps.text(m.get("match_date"));
+            if (hg == null || ag == null || date == null || !"Finished".equalsIgnoreCase(JsonMaps.text(m.get("match_status")))) {
                 continue;
             }
             goals += hg + ag;
-            String time = Json.text(m.get("match_time"));
+            String time = JsonMaps.text(m.get("match_time"));
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("utcDate", date + "T" + (time != null && time.matches("\\d{2}:\\d{2}") ? time : "00:00") + ":00Z");
             out.put("status", "FINISHED");
-            out.put("competition", Map.of("name", String.valueOf(Json.text(m.get("league_name")))));
-            out.put("homeTeam", Map.of("name", String.valueOf(Json.text(m.get("match_hometeam_name")))));
-            out.put("awayTeam", Map.of("name", String.valueOf(Json.text(m.get("match_awayteam_name")))));
+            out.put("competition", Map.of("name", String.valueOf(JsonMaps.text(m.get("league_name")))));
+            out.put("homeTeam", Map.of("name", String.valueOf(JsonMaps.text(m.get("match_hometeam_name")))));
+            out.put("awayTeam", Map.of("name", String.valueOf(JsonMaps.text(m.get("match_awayteam_name")))));
             out.put("score", Map.of("fullTime", goals(hg, ag)));
             past.add(out);
         }
@@ -407,7 +407,7 @@ public class GoalStats {
         Map<String, Object> agg = new LinkedHashMap<>();
         agg.put("numberOfMatches", past.size());
         agg.put("totalGoals", goals);
-        tables.saveHeadToHead(fixtureId, Json.write(Map.of("aggregates", agg,
+        tables.saveHeadToHead(fixtureId, JsonMaps.write(Map.of("aggregates", agg,
                 "matches", past.subList(0, Math.min(H2H_SHOWN, past.size())))));
         return true;
     }
@@ -429,7 +429,7 @@ public class GoalStats {
             score.put("halfTime", goals(whole(m.get("homeTeamHalftimeScore")), whole(m.get("awayTeamHalftimeScore"))));
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("id", id);
-            out.put("goalId", Json.text(m.get("id")));   // GOAL API's fixture id (its live calls use it)
+            out.put("goalId", JsonMaps.text(m.get("id")));   // GOAL API's fixture id (its live calls use it)
             out.put("utcDate", utc);
             out.put("status", status);
             out.put("matchday", whole(m.get("matchRound")));
@@ -438,14 +438,14 @@ public class GoalStats {
             out.put("score", "FINISHED".equals(status) ? score : Map.of());
             matches.add(out);
         }
-        return Json.write(Map.of("competition", competition(code), "matches", matches));
+        return JsonMaps.write(Map.of("competition", competition(code), "matches", matches));
     }
 
     /** One side of a fixture as a team: our id (from its GOAL API id, else its badge), names and badge. */
     private Map<String, Object> side(Map<String, Object> m, String side) {
-        String badge = Json.text(m.get("home".equals(side) ? "teamHomeBadge" : "teamAwayBadge"));
-        String name = Json.text(m.get(side + "TeamName"));
-        Long id = tables.teamIdForGoal(Json.text(m.get(side + "TeamId"))).orElseGet(() -> teamId(null, badge));
+        String badge = JsonMaps.text(m.get("home".equals(side) ? "teamHomeBadge" : "teamAwayBadge"));
+        String name = JsonMaps.text(m.get(side + "TeamName"));
+        Long id = tables.teamIdForGoal(JsonMaps.text(m.get(side + "TeamId"))).orElseGet(() -> teamId(null, badge));
         return id == null || name == null ? null : team(id, name, badge, null);
     }
 

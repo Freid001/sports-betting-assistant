@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 
 /**
  * The Timeline's events for a game: worked out refresh by refresh from the score, the team counts and the players'
@@ -24,7 +24,7 @@ public final class MatchTimeline {
 
     /** The minute point a live game is at: 30 (30-44'), 60 (60-79'), 80 (80'+); else null (no 10': little has changed). */
     public static String pointFor(Map<String, Object> f) {
-        if (!Json.yes(f.get("live")) || GoalData.isFinished(f)) {
+        if (!JsonMaps.yes(f.get("live")) || GoalData.isFinished(f)) {
             return null;
         }
         int e;
@@ -39,9 +39,9 @@ public final class MatchTimeline {
     /** GOAL API's substitutions: [{time "46", substitution "Off | On", team "home" / "away"}]: SUB, the player on, "for" the one off. */
     public static List<Map<String, Object>> officialSubs(Map<String, Object> body) {
         List<Map<String, Object>> out = new ArrayList<>();
-        for (Map<String, Object> x : Json.maps(body.get("data"))) {
+        for (Map<String, Object> x : JsonMaps.maps(body.get("data"))) {
             String[] who = String.valueOf(x.get("substitution")).split("\\|");
-            String side = "home".equalsIgnoreCase(Json.text(x.get("team"))) ? "home" : "away";
+            String side = "home".equalsIgnoreCase(JsonMaps.text(x.get("team"))) ? "home" : "away";
             if (who.length < 2) {
                 continue;
             }
@@ -55,12 +55,12 @@ public final class MatchTimeline {
     /** The starting goalkeepers in GOAL API's line-ups: [home, away] (null if not listed). */
     public static String[] keepersOf(Map<String, Object> body) {
         String[] out = new String[2];
-        Map<String, Object> data = Json.map(body.get("data"));
+        Map<String, Object> data = JsonMaps.map(body.get("data"));
         String[] sides = {"home", "away"};
         for (int i = 0; i < 2; i++) {
-            for (Map<String, Object> p : Json.maps(Json.map(data.get(sides[i])).get("startingLineups"))) {
+            for (Map<String, Object> p : JsonMaps.maps(JsonMaps.map(data.get(sides[i])).get("startingLineups"))) {
                 if (String.valueOf(p.get("playerPosition")).toLowerCase(Locale.ROOT).startsWith("goalkeeper")) {
-                    out[i] = Json.text(p.get("lineupPlayer"));
+                    out[i] = JsonMaps.text(p.get("lineupPlayer"));
                     break;
                 }
             }
@@ -74,17 +74,17 @@ public final class MatchTimeline {
      */
     public static List<Map<String, Object>> lineupsOf(Map<String, Object> body) {
         List<Map<String, Object>> out = new ArrayList<>();
-        Map<String, Object> data = Json.map(body.get("data"));
+        Map<String, Object> data = JsonMaps.map(body.get("data"));
         // (each list under the names GOAL API's documented, and the other usual ones)
         String[][] roles = {{"start", "startingLineups", "startingXI", "starting", "lineup"}, {"sub", "substitutes", "bench", "subs"},
                 {"missing", "missingPlayers", "missing", "sidelined"}};
         boolean starters = false;
         for (String side : new String[] {"home", "away"}) {
-            Map<String, Object> team = Json.map(data.get(side));
+            Map<String, Object> team = JsonMaps.map(data.get(side));
             for (String[] role : roles) {
                 List<Map<String, Object>> list = List.of();
                 for (int k = 1; k < role.length && list.isEmpty(); k++) {
-                    list = Json.maps(team.get(role[k]));
+                    list = JsonMaps.maps(team.get(role[k]));
                 }
                 for (Map<String, Object> p : list) {
                     String name = word(p.get("lineupPlayer"));
@@ -129,8 +129,8 @@ public final class MatchTimeline {
         // not "in possession": too common and too thinly sampled to tell anything
         String[][] kinds = {{"shot on goal", "shot"}, {"free kick", "freekick"}, {"dangerous attack", "danger"},
             {"attack", "attack"}, {"goal kick", "goalkick"}, {"penalty", "penalty"}};
-        for (Map<String, Object> x : Json.maps(body.get("data"))) {
-            String text = String.valueOf(x.get("text")), player = Json.text(x.get("state"));
+        for (Map<String, Object> x : JsonMaps.maps(body.get("data"))) {
+            String text = String.valueOf(x.get("text")), player = JsonMaps.text(x.get("state"));
             player = player == null ? "" : player.replaceAll("[,\\s]+$", "").trim();
             if (player.isEmpty()) {
                 continue;
@@ -187,12 +187,12 @@ public final class MatchTimeline {
     public static List<Map<String, Object>> commentaryLines(Map<String, Object> body, String home, String away, int phase,
                                                      Map<String, Integer> halves) {
         List<Map<String, Object>> out = new ArrayList<>();
-        for (Map<String, Object> x : Json.maps(body.get("data"))) {
+        for (Map<String, Object> x : JsonMaps.maps(body.get("data"))) {
             String text = String.valueOf(x.get("text") == null ? "" : x.get("text")).trim();
             if (text.isEmpty()) {
                 continue;
             }
-            String player = Json.text(x.get("state"));
+            String player = JsonMaps.text(x.get("state"));
             player = player == null ? null : player.replaceAll("[,\\s]+$", "").trim();
             String side = null, what = text;
             if (home != null && text.startsWith(home)) {
@@ -266,16 +266,16 @@ public final class MatchTimeline {
     /** GOAL API's goals: [{time "34", timeNum, homeScorer / awayScorer, ...Assist, score "1 - 2", info "Penalty", scoreInfoTime}]. */
     public static List<Map<String, Object>> officialGoals(Map<String, Object> body) {
         List<Map<String, Object>> out = new ArrayList<>();
-        for (Map<String, Object> g : Json.maps(body.get("data"))) {
+        for (Map<String, Object> g : JsonMaps.maps(body.get("data"))) {
             if (!"GOAL".equalsIgnoreCase(String.valueOf(g.get("type")))) {
                 continue;
             }
             boolean home = g.get("homeScorer") != null && !"null".equals(String.valueOf(g.get("homeScorer")));
             String side = home ? "home" : "away";
-            Map<String, Object> e = official("goal", side, g, Json.text(g.get(side + "Scorer")));
-            e.put("assist", Json.text(g.get(side + "Assist")));
-            e.put("info", Json.text(g.get("info")));
-            String score = Json.text(g.get("score"));
+            Map<String, Object> e = official("goal", side, g, JsonMaps.text(g.get(side + "Scorer")));
+            e.put("assist", JsonMaps.text(g.get(side + "Assist")));
+            e.put("info", JsonMaps.text(g.get("info")));
+            String score = JsonMaps.text(g.get("score"));
             e.put("score", score == null ? null : score.replace(" - ", "–"));
             out.add(e);
         }
@@ -285,11 +285,11 @@ public final class MatchTimeline {
     /** GOAL API's cards: [{time, timeNum, card "yellow card" / "red card", homeFault / awayFault (the player), scoreInfoTime}]. */
     public static List<Map<String, Object>> officialCards(Map<String, Object> body) {
         List<Map<String, Object>> out = new ArrayList<>();
-        for (Map<String, Object> c : Json.maps(body.get("data"))) {
+        for (Map<String, Object> c : JsonMaps.maps(body.get("data"))) {
             String card = String.valueOf(c.get("card")).toLowerCase(Locale.ROOT);
             boolean home = c.get("homeFault") != null && !"null".equals(String.valueOf(c.get("homeFault")));
             String side = home ? "home" : "away";
-            Map<String, Object> e = official(card.contains("red") ? "red" : "yellow", side, c, Json.text(c.get(side + "Fault")));
+            Map<String, Object> e = official(card.contains("red") ? "red" : "yellow", side, c, JsonMaps.text(c.get(side + "Fault")));
             if (card.contains("yellow") && card.contains("red")) {
                 e.put("info", "Second yellow");
             }
@@ -299,9 +299,9 @@ public final class MatchTimeline {
     }
 
     static Map<String, Object> official(String kind, String side, Map<String, Object> x, String player) {
-        String time = Json.text(x.get("time"));
+        String time = JsonMaps.text(x.get("time"));
         time = time == null ? "" : time.replace("'", "").trim();
-        int el = GoalData.num(Json.text(x.get("timeNum")));
+        int el = GoalData.num(JsonMaps.text(x.get("timeNum")));
         if (el == 0) {
             el = GoalData.num(time.replaceAll("\\+.*", ""));
         }
@@ -340,10 +340,10 @@ public final class MatchTimeline {
             out.add(event(f, "second", null, null, null, 0));
         }
         // goals, with scorers from the players' goal counts
-        String score = Json.text(f.get("homeScore")) + "–" + Json.text(f.get("awayScore"));
+        String score = JsonMaps.text(f.get("homeScore")) + "–" + JsonMaps.text(f.get("awayScore"));
         String[] sides = {"home", "away"};
         for (String side : sides) {
-            int up = GoalData.num(Json.text(f.get(side + "Score"))) - GoalData.num(Json.text(before.get(side + "Score")));
+            int up = GoalData.num(JsonMaps.text(f.get(side + "Score"))) - GoalData.num(JsonMaps.text(before.get(side + "Score")));
             List<String> scorers = risers(prevPlayers, players, side, "goals");
             for (int i = 0; i < up; i++) {
                 out.add(event(f, "goal", side, i < scorers.size() ? scorers.get(i) : null, score, 0));
@@ -400,7 +400,7 @@ public final class MatchTimeline {
             }
         }
         if (!"ht".equals(was) && "ht".equals(now)) {
-            out.add(event(f, "ht", null, null, Json.text(f.get("homeScore")) + "–" + Json.text(f.get("awayScore")), 1));
+            out.add(event(f, "ht", null, null, JsonMaps.text(f.get("homeScore")) + "–" + JsonMaps.text(f.get("awayScore")), 1));
         }
         if (!"ft".equals(was) && "ft".equals(now)) {
             out.add(event(f, "ft", null, null, score, 2));
@@ -417,7 +417,7 @@ public final class MatchTimeline {
         if ("HT".equalsIgnoreCase(String.valueOf(f.get("minute"))) || period.contains("HALF_TIME")) {
             return "ht";
         }
-        if (Json.yes(f.get("live"))) {
+        if (JsonMaps.yes(f.get("live"))) {
             return "play";
         }
         return GoalData.isOff(f) ? "other" : "pre";
@@ -431,12 +431,12 @@ public final class MatchTimeline {
             return out;
         }
         Map<String, Integer> was = new LinkedHashMap<>();
-        for (Map<String, Object> p : Json.maps(prev.get(side))) {
-            was.put(String.valueOf(p.get("name")), GoalData.num(Json.text(p.get(key))));
+        for (Map<String, Object> p : JsonMaps.maps(prev.get(side))) {
+            was.put(String.valueOf(p.get("name")), GoalData.num(JsonMaps.text(p.get(key))));
         }
-        for (Map<String, Object> p : Json.maps(now.get(side))) {
+        for (Map<String, Object> p : JsonMaps.maps(now.get(side))) {
             String name = String.valueOf(p.get("name"));
-            for (int n = was.getOrDefault(name, 0); n < GoalData.num(Json.text(p.get(key))); n++) {
+            for (int n = was.getOrDefault(name, 0); n < GoalData.num(JsonMaps.text(p.get(key))); n++) {
                 out.add(name);
             }
         }
@@ -444,13 +444,13 @@ public final class MatchTimeline {
     }
 
     static boolean hasRow(Map<String, Object> st, String label) {
-        return st != null && Json.maps(st.get("rows")).stream().anyMatch(r -> label.equals(r.get("label")));
+        return st != null && JsonMaps.maps(st.get("rows")).stream().anyMatch(r -> label.equals(r.get("label")));
     }
 
     public static int[] count(Map<String, Object> st, String label) {
-        for (Map<String, Object> r : Json.maps(st.get("rows"))) {
+        for (Map<String, Object> r : JsonMaps.maps(st.get("rows"))) {
             if (label.equals(r.get("label"))) {
-                return new int[] {GoalData.num(Json.text(r.get("home"))), GoalData.num(Json.text(r.get("away")))};
+                return new int[] {GoalData.num(JsonMaps.text(r.get("home"))), GoalData.num(JsonMaps.text(r.get("away")))};
             }
         }
         return new int[] {0, 0};
@@ -463,7 +463,7 @@ public final class MatchTimeline {
      */
     public static Map<String, Object> event(Map<String, Object> f, String kind, String side, String player, String score, int late) {
         Map<String, Object> e = new LinkedHashMap<>();
-        int el = GoalData.num(Json.text(f.get("elapsed"))), extra = GoalData.num(Json.text(f.get("extra")));
+        int el = GoalData.num(JsonMaps.text(f.get("elapsed"))), extra = GoalData.num(JsonMaps.text(f.get("extra")));
         String period = String.valueOf(f.get("period")).toUpperCase(Locale.ROOT);
         String ph = phase(f);
         int half = "ft".equals(ph) || period.contains("SECOND") || (el > 45 && !period.contains("FIRST")) ? 2 : 1;

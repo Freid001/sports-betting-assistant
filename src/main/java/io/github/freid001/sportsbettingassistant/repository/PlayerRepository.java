@@ -10,7 +10,7 @@ import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.clockworkcastle.quartermaster.repository.Sql;
 import io.github.freid001.sportsbettingassistant.model.stats.StatsAnswers;
@@ -109,11 +109,11 @@ public class PlayerRepository {
         Map<String, Object> st = stats == null ? Map.of() : stats;
         store.transaction(() -> {
             db.sql("UPDATE players SET name = ?, position = COALESCE(?, position), age = COALESCE(?, age), "
-                    + "image = COALESCE(?, image) WHERE id = ?").params(Sql.values(name, position, whole(st.get("age")), Json.text(st.get("image")),
+                    + "image = COALESCE(?, image) WHERE id = ?").params(Sql.values(name, position, whole(st.get("age")), JsonMaps.text(st.get("image")),
                     playerId)).update();
             db.sql("INSERT OR REPLACE INTO team_players (team_id, player_id, shirt, captain, injured, filed_under, looked_up) "
                     + "VALUES (?, ?, ?, ?, ?, ?, ?)").params(Sql.values(teamId, playerId, whole(st.get("number")), yes(st.get("isCaptain")),
-                    yes(st.get("injured")), Json.text(st.get("filedUnder")), lookedUp ? 1 : 0)).update();
+                    yes(st.get("injured")), JsonMaps.text(st.get("filedUnder")), lookedUp ? 1 : 0)).update();
             db.sql("DELETE FROM player_season_stats WHERE player_id = ? AND team_id = ?").params(Sql.values(playerId, teamId)).update();
             st.forEach((k, v) -> {
                 Double n = number(v);
@@ -184,7 +184,7 @@ public class PlayerRepository {
 
     static Double number(Object o) {
         try {
-            String s = Json.text(o);
+            String s = JsonMaps.text(o);
             return s == null || s.isBlank() ? null : Double.valueOf(s.trim());
         } catch (NumberFormatException e) {
             return null;
@@ -198,7 +198,7 @@ public class PlayerRepository {
 
     /** "Yes" / "true" / "1" as 1, "No" / "false" / "0" as 0, else null. */
     static Integer yes(Object o) {
-        String s = Json.text(o);
+        String s = JsonMaps.text(o);
         if (s == null || s.isBlank()) {
             return null;
         }
