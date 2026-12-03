@@ -78,7 +78,6 @@ public class StatsRefreshService {
         this.reserve = props.reserveCalls();
     }
 
-    private static final ZoneId UK = ZoneId.of("Europe/London");
 
     /** The leagues History covers: my competitions, and the leagues their clubs play in (if those are fetched). */
     private List<String> historyLeagues() {
