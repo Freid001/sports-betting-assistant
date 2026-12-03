@@ -80,3 +80,12 @@ the condition for keeping it (`tools/backtest-model.py`).
 **Rejected for now:** a full Dixon–Coles fit (attack/defence ratings per team), until there's more than a season of
 data and saved odds to judge it against.
 
+
+### B14. Small classes, and Live Stats' one lock (3 Dec 2026)
+**Decided:** no main class over 600 lines (`ClassSizeTest`; the big ones still to split are listed and may only
+shrink). `LiveService` (1,472 lines, six jobs) was split into `LiveState`, `LiveFixtures`, `LiveFollowing`,
+`LiveTimeline`, `LiveCommentary` and `LiveRefresher`, with `LiveService` (581) as the one entry point. It keeps **one
+lock**: its public methods are `synchronized`, and the parts are only called from inside them.
+**Why:** most live bugs lived in that one class, and one change kept breaking another. One lock keeps the old
+behaviour exactly; finer locks would need their own proof. **Next on the list:** `FootballRepository`,
+`OddsCacheService`, `GoalStats`.

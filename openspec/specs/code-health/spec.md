@@ -1,0 +1,19 @@
+# code-health Specification
+
+## Purpose
+Rules that keep the code easy to change: small classes with one job each.
+
+## Requirements
+
+### Requirement: Classes stay small
+No main Java class SHALL be over 600 lines, except those listed in the test as still to be split, and that list SHALL only shrink.
+
+Checked by: `ClassSizeTest`
+
+#### Scenario: A class grows too big
+- **WHEN** a change makes `LiveRefresher` 650 lines
+- **THEN** `ClassSizeTest` fails naming it and its size
+
+#### Scenario: The list shrinks
+- **WHEN** `LiveService` is split and drops to 120 lines
+- **THEN** it's taken off the exceptions list, and adding a class to the list again needs a decision entry
