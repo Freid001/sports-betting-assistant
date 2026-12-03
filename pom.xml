@@ -16,7 +16,8 @@
     <groupId>io.github.clockworkcastle</groupId>
     <artifactId>quartermaster-parent</artifactId>
     <version>0.1.0-SNAPSHOT</version>
-    <relativePath />
+    <!-- the template beside this folder; without it, Maven uses the installed one from ~/.m2 -->
+    <relativePath>../java-local-app-template/parent/pom.xml</relativePath>
   </parent>
   <groupId>io.github.freid001</groupId>
   <artifactId>sports-betting-assistant</artifactId>
