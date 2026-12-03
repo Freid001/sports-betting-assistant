@@ -3,7 +3,9 @@ package io.github.freid001.sportsbettingassistant.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,8 +51,8 @@ class FootballRepositoryTest {
     @Test
     void finishedGamesSavedFinishedAndWhoPlaysSoonComeFromTheSavedGames() {
         String comp = "{\"competition\":{\"name\":\"Premier League\",\"type\":\"LEAGUE\"},\"matches\":[";
-        String soon = java.time.Instant.now().plus(java.time.Duration.ofDays(3)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
-        String later = java.time.Instant.now().plus(java.time.Duration.ofDays(40)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
+        String soon = Instant.now().plus(Duration.ofDays(3)).truncatedTo(ChronoUnit.SECONDS).toString();
+        String later = Instant.now().plus(Duration.ofDays(40)).truncatedTo(ChronoUnit.SECONDS).toString();
         tables.saveMatches("PL", "FINISHED", comp + result(1, "FINISHED", "2026-11-01T15:00:00Z", ARSENAL, SPURS, 2, 1) + ","
                 + result(2, "FINISHED", "2026-11-08T15:00:00Z", SPURS, ARSENAL, 0, 0) + "]}");
         tables.saveMatches("PL", "SCHEDULED", comp + result(3, "TIMED", soon, ARSENAL, SPURS, null, null) + "]}");

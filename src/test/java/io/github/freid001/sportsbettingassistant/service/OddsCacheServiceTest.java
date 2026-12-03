@@ -5,7 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,8 +20,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.mock.env.MockEnvironment;
 
 import io.github.freid001.localapp.json.Json;
-import io.github.freid001.sportsbettingassistant.support.FakeServer;
 import io.github.freid001.localapp.repository.Store;
+import io.github.freid001.sportsbettingassistant.repository.GameRepository;
+import io.github.freid001.sportsbettingassistant.support.FakeServer;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
 
@@ -140,7 +146,7 @@ class OddsCacheServiceTest {
 
     @Test
     void withTheBookmakerOffNoOddsAreAskedForButTheFreeMatchListStillWorks() {
-        var settings = io.github.freid001.sportsbettingassistant.service.SettingsService.on(store);
+        var settings = SettingsService.on(store);
         cache.setSettings(settings);
         settings.setOddsOn(false);
         api.answer("/sports", 200, SPORTS);
@@ -218,7 +224,7 @@ class OddsCacheServiceTest {
     // ---------------------------------------------------------------- all markets, one request per match
 
     private static String soon(int hours) {
-        return java.time.Instant.now().plus(java.time.Duration.ofHours(hours)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
+        return Instant.now().plus(Duration.ofHours(hours)).truncatedTo(ChronoUnit.SECONDS).toString();
     }
 
     /** Two upcoming matches saved by Refresh Odds, with their match result. */
@@ -320,7 +326,7 @@ class OddsCacheServiceTest {
 
     @Test
     void marketsTheBookmakerDoesntOfferAreRefused() {
-        assertThatThrownBy(() -> cache.refreshExtras("soccer_epl", 7, "skybet", java.util.List.of("alternate_totals_corners")))
+        assertThatThrownBy(() -> cache.refreshExtras("soccer_epl", 7, "skybet", List.of("alternate_totals_corners")))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> cache.refreshExtras("soccer_epl", 7, "betfred_uk")).hasMessageContaining("skybet");
     }
@@ -337,7 +343,7 @@ class OddsCacheServiceTest {
         api.answer("/sports", 200, "[]", Map.of("x-requests-remaining", "480"));
         api.answer("/sports/soccer_epl/events/e1/odds", 200, "{\"bookmakers\":[{\"key\":\"betway\",\"title\":\"Betway\",\"markets\":["
                 + "{\"key\":\"alternate_totals_corners\",\"outcomes\":[{\"name\":\"Over\",\"price\":1.9,\"point\":9.5}]}]}]}");
-        assertThat(two.refreshExtras("soccer_epl", 30, "betway", java.util.List.of("alternate_totals_corners"))).containsEntry("bookmaker", "betway");
+        assertThat(two.refreshExtras("soccer_epl", 30, "betway", List.of("alternate_totals_corners"))).containsEntry("bookmaker", "betway");
         assertThat(api.last().query()).contains("bookmakers=betway");
 
         String json = two.read("soccer_epl").orElseThrow();
@@ -357,7 +363,7 @@ class OddsCacheServiceTest {
         // Now only BTTS is ticked, with a new price: goals lines from before are kept
         api.answer("/sports/soccer_epl/events/e1/odds", 200, "{\"bookmakers\":[{\"key\":\"skybet\",\"markets\":["
                 + "{\"key\":\"btts\",\"outcomes\":[{\"name\":\"Yes\",\"price\":1.5}]}]}]}");
-        Map<String, Object> summary = cache.refreshExtras("soccer_epl", 30, "skybet", java.util.List.of("btts"));
+        Map<String, Object> summary = cache.refreshExtras("soccer_epl", 30, "skybet", List.of("btts"));
 
         assertThat(api.last().query()).contains("markets=btts&");
         assertThat(summary.get("markets")).isEqualTo(Map.of("btts", 1));
@@ -367,9 +373,9 @@ class OddsCacheServiceTest {
 
     @Test
     void tickedMarketsMustBeExtraMarkets() {
-        assertThatThrownBy(() -> cache.refreshExtras("soccer_epl", 7, "skybet", java.util.List.of("h2h_lay")))
+        assertThatThrownBy(() -> cache.refreshExtras("soccer_epl", 7, "skybet", List.of("h2h_lay")))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("btts");
-        assertThatThrownBy(() -> cache.refreshExtras("soccer_epl", 7, "skybet", java.util.List.of()))
+        assertThatThrownBy(() -> cache.refreshExtras("soccer_epl", 7, "skybet", List.of()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -378,11 +384,11 @@ class OddsCacheServiceTest {
         twoMatchesSaved();
         api.answer("/sports", 200, "[]", Map.of("x-requests-remaining", "480"));
         api.answer("/sports/soccer_epl/events/e2/odds", 200, "{}");
-        Map<String, Object> summary = cache.refreshExtras("soccer_epl", 30, "skybet", java.util.List.of("btts"), java.util.Set.of("e2", "elsewhere"));
+        Map<String, Object> summary = cache.refreshExtras("soccer_epl", 30, "skybet", List.of("btts"), Set.of("e2", "elsewhere"));
         assertThat(summary).containsEntry("matches", 1);
         assertThat(api.count("/sports/soccer_epl/events/e1/odds")).isZero();
-        assertThat(cache.refreshExtras("soccer_epl", 30, "skybet", java.util.List.of("btts"), java.util.Set.of())).containsEntry("matches", 0);
-        assertThatThrownBy(() -> cache.refreshExtras("soccer_epl", 30, "skybet", java.util.List.of("btts"), java.util.Set.of("../x")))
+        assertThat(cache.refreshExtras("soccer_epl", 30, "skybet", List.of("btts"), Set.of())).containsEntry("matches", 0);
+        assertThatThrownBy(() -> cache.refreshExtras("soccer_epl", 30, "skybet", List.of("btts"), Set.of("../x")))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -394,8 +400,8 @@ class OddsCacheServiceTest {
                 Map.of("x-requests-last", "1"));
         Map<String, Object> out = cache.availableMarkets("soccer_epl", "e1", "uk");
         assertThat(out).containsEntry("home", "Arsenal").containsEntry("credits", 1);
-        assertThat(out.get("bookmakers")).isEqualTo(Map.of("skybet", java.util.List.of("h2h"),
-                "betfred_uk", java.util.List.of("btts", "h2h", "totals")));
+        assertThat(out.get("bookmakers")).isEqualTo(Map.of("skybet", List.of("h2h"),
+                "betfred_uk", List.of("btts", "h2h", "totals")));
         assertThat(api.last().query()).startsWith("regions=uk&");
         api.answer("/sports/soccer_epl/events/gone/markets", 404, "{\"message\":\"Event not found\"}");
         assertThatThrownBy(() -> cache.availableMarkets("soccer_epl", "gone", "uk")).hasMessageContaining("404: Event not found");
@@ -456,9 +462,9 @@ class OddsCacheServiceTest {
 
     /** GOAL API's game g1 seen as the same game as odds event e1 (as Live Stats links it). */
     private void goalGameIsEventE1() {
-        var games = new io.github.freid001.sportsbettingassistant.repository.GameRepository(store);
-        games.alsoKnownAs(games.game(io.github.freid001.sportsbettingassistant.repository.GameRepository.ODDS, "e1").orElseThrow(),
-                io.github.freid001.sportsbettingassistant.repository.GameRepository.GOAL, "g1");
+        var games = new GameRepository(store);
+        games.alsoKnownAs(games.game(GameRepository.ODDS, "e1").orElseThrow(),
+                GameRepository.GOAL, "g1");
     }
 
     @Test
@@ -484,33 +490,33 @@ class OddsCacheServiceTest {
         goalGameIsEventE1();
         api.answer("/sports/soccer_epl/events/e1/odds", 200, LIVE, Map.of("x-requests-last", "3", "x-requests-remaining", "400"));
         LiveOddsAtPoints atPoints = new LiveOddsAtPoints(cache);   // Sky Bet: nothing else picked
-        var p = new io.github.freid001.sportsbettingassistant.service.LiveService.PointSaved("g1", "30", "2026-11-21T15:00:00Z", "Tottenham", "Ipswich");
+        var p = new LiveService.PointSaved("g1", "30", "2026-11-21T15:00:00Z", "Tottenham", "Ipswich");
 
         assertThat(atPoints.fetch(p)).isTrue();
         @SuppressWarnings("unchecked")
         Map<String, Object> points = (Map<String, Object>) cache.live("e1", "skybet").get("points");
         assertThat(points).containsOnlyKeys("30");
 
-        var unknown = new io.github.freid001.sportsbettingassistant.service.LiveService.PointSaved("g2", "30", "2026-11-21T15:00:00Z", "Chelsea", "Leeds");
+        var unknown = new LiveService.PointSaved("g2", "30", "2026-11-21T15:00:00Z", "Chelsea", "Leeds");
         assertThat(atPoints.fetch(unknown)).isFalse();   // not in the saved odds: no call
     }
 
     @Test
     void eachPointFetchesExactlyWhatIsTickedInSettings() {
-        var settings = io.github.freid001.sportsbettingassistant.service.SettingsService.on(store);
+        var settings = SettingsService.on(store);
         LiveOddsAtPoints atPoints = new LiveOddsAtPoints(cache);
         assertThat(atPoints.marketsFor(null)).isNull();   // no Settings: the usual markets
         atPoints.setSettings(settings);
-        var at60 = new io.github.freid001.sportsbettingassistant.service.LiveService.PointSaved("g1", "60", "k", "A", "B", "1-2");
+        var at60 = new LiveService.PointSaved("g1", "60", "k", "A", "B", "1-2");
         assertThat(atPoints.marketsFor(at60)).containsExactly("h2h");   // Home / Draw / Away ticked by default
-        settings.setRefreshOptions(true, "favs", java.util.List.of("btts", "player_goal_scorer_anytime"));
+        settings.setRefreshOptions(true, "favs", List.of("btts", "player_goal_scorer_anytime"));
         assertThat(atPoints.marketsFor(at60)).containsExactly("h2h", "btts", "player_goal_scorer_anytime");
-        settings.setRefreshOptions(true, "all", java.util.List.of("alternate_totals"));   // all goal lines: the main one too
+        settings.setRefreshOptions(true, "all", List.of("alternate_totals"));   // all goal lines: the main one too
         assertThat(atPoints.marketsFor(at60)).containsExactly("h2h", "alternate_totals", "totals");
         assertThat(settings.refreshOptions()).as("\"all\" (from before) is On: favourites").containsEntry("scope", "favs");
-        settings.setRefreshOptions(true, "off", java.util.List.of("btts"));
+        settings.setRefreshOptions(true, "off", List.of("btts"));
         assertThat(atPoints.marketsFor(at60)).as("Extra Markets Off: just the match result at the bet windows too").containsExactly("h2h");
-        settings.setRefreshOptions(false, "off", java.util.List.of());
+        settings.setRefreshOptions(false, "off", List.of());
         assertThat(atPoints.marketsFor(at60)).as("the match result can't be turned off").containsExactly("h2h");
     }
 

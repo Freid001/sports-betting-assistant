@@ -1,18 +1,23 @@
 package io.github.freid001.sportsbettingassistant.vendor.theoddsapi;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+import io.github.freid001.localapp.debug.ApiCalls;
 import io.github.freid001.localapp.json.Json;
+import io.github.freid001.sportsbettingassistant.config.OddsApiProperties;
+import io.github.freid001.sportsbettingassistant.service.SettingsService;
 
 /**
  * Read-only client for The Odds API (https://the-odds-api.com/liveapi/guides/v4/).
@@ -29,11 +34,11 @@ public class OddsApiClient {
 
     private final RestClient http;
     private final String apiKey;          // tests only: the app uses the Settings page's key
-    private io.github.freid001.sportsbettingassistant.service.SettingsService settings;   // the Settings page's key, if saved
+    private SettingsService settings;   // the Settings page's key, if saved
 
     /** The app's: Spring's RestClient.Builder (its HTTP settings and observation), the address from application.yaml. */
-    @org.springframework.beans.factory.annotation.Autowired
-    public OddsApiClient(RestClient.Builder builder, io.github.freid001.sportsbettingassistant.config.OddsApiProperties props) {
+    @Autowired
+    public OddsApiClient(RestClient.Builder builder, OddsApiProperties props) {
         this("", builder, props.baseUrl());
     }
 
@@ -45,11 +50,11 @@ public class OddsApiClient {
     private OddsApiClient(String apiKey, RestClient.Builder builder, String baseUrl) {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.http = builder.baseUrl(baseUrl)   // Spring observes each call: in the trace under this name (DevTools Server-Timing, log)
-                .observationConvention(io.github.freid001.localapp.debug.ApiCalls.named("The Odds API")).build();
+                .observationConvention(ApiCalls.named("The Odds API")).build();
     }
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    public void setSettings(io.github.freid001.sportsbettingassistant.service.SettingsService settings) {
+    @Autowired(required = false)
+    public void setSettings(SettingsService settings) {
         this.settings = settings;
     }
 
@@ -101,7 +106,7 @@ public class OddsApiClient {
                 });
     }
 
-    private static String readBody(java.io.InputStream in) throws IOException {
+    private static String readBody(InputStream in) throws IOException {
         return in == null ? "" : new String(in.readAllBytes(), StandardCharsets.UTF_8);
     }
 }

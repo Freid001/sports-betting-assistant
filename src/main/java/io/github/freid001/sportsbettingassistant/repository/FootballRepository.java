@@ -2,16 +2,23 @@ package io.github.freid001.sportsbettingassistant.repository;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.text.Normalizer;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
+import org.springframework.stereotype.Repository;
 
 import io.github.freid001.localapp.json.Json;
 import io.github.freid001.localapp.repository.Store;
+import io.github.freid001.sportsbettingassistant.model.TeamNames;
 
 /**
  * Football stats in proper tables: competitions, teams (with badges and country), which teams are in which
@@ -20,7 +27,7 @@ import io.github.freid001.localapp.repository.Store;
  * GoalStats saves GOAL API's answers through here, in the JSON shapes football-data.org used (the app's first
  * stats source); the pages get the same shapes back, built from the tables, so the pages didn't have to change.
  */
-@org.springframework.stereotype.Repository
+@Repository
 public class FootballRepository {
 
     private final Store store;
@@ -143,7 +150,7 @@ public class FootballRepository {
      */
     public List<Map<String, Object>> scorersMissingFromSquads(List<Long> teamIds) {
         List<Map<String, Object>> out = new ArrayList<>();
-        Instant recently = Instant.now().minus(java.time.Duration.ofDays(3));
+        Instant recently = Instant.now().minus(Duration.ofDays(3));
         for (long teamId : teamIds) {
             if (store.refreshedAt("squad/" + teamId).isEmpty()) {
                 continue;
@@ -203,7 +210,7 @@ public class FootballRepository {
             return Instant.parse(v);
         } catch (RuntimeException e) {
             try {
-                return java.time.LocalDateTime.parse(v.trim().replace(' ', 'T')).toInstant(java.time.ZoneOffset.UTC);
+                return LocalDateTime.parse(v.trim().replace(' ', 'T')).toInstant(ZoneOffset.UTC);
             } catch (RuntimeException e2) {
                 return null;
             }
@@ -215,8 +222,8 @@ public class FootballRepository {
         if (name == null) {
             return "";
         }
-        return java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "")
-                .toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", " ").trim();
+        return Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("\\p{M}", "")
+                .toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
     }
 
     /** When a team's squad was last saved with its players' games and goals (older squads count as not saved). */
@@ -236,7 +243,7 @@ public class FootballRepository {
         return store.query("SELECT DISTINCT t FROM (SELECT home_team_id AS t, kickoff_at, status FROM games UNION ALL "
                         + "SELECT away_team_id, kickoff_at, status FROM games) WHERE t IS NOT NULL AND status IN ('SCHEDULED', 'TIMED') "
                         + "AND kickoff_at >= ? AND kickoff_at <= ? ORDER BY t",
-                rs -> rs.getLong(1), now.toString(), now.plus(java.time.Duration.ofDays(days)).toString());
+                rs -> rs.getLong(1), now.toString(), now.plus(Duration.ofDays(days)).toString());
     }
 
     /** Whether GOAL API's game apiId is already saved as finished (its score won't change). */
@@ -282,7 +289,7 @@ public class FootballRepository {
         Instant now = Instant.now();
         return store.query("SELECT DISTINCT competition FROM games WHERE status IN ('SCHEDULED', 'TIMED') "
                         + "AND kickoff_at >= ? AND kickoff_at <= ? ORDER BY competition",
-                rs -> rs.getString(1), now.toString(), now.plus(java.time.Duration.ofDays(days)).toString());
+                rs -> rs.getString(1), now.toString(), now.plus(Duration.ofDays(days)).toString());
     }
 
     /** A player's role: "position" (e.g. "Attacker"), or "section" (e.g. "Centre-Forward") when position is empty. */
@@ -633,8 +640,8 @@ public class FootballRepository {
         Long out = null;
         for (long t : teams) {
             int score = store.first("SELECT name, short_name, tla FROM teams WHERE id = ?", rs -> Math.max(
-                    Math.max(io.github.freid001.sportsbettingassistant.model.TeamNames.similar(name, rs.getString(1)),
-                            io.github.freid001.sportsbettingassistant.model.TeamNames.similar(name, rs.getString(2))),
+                    Math.max(TeamNames.similar(name, rs.getString(1)),
+                            TeamNames.similar(name, rs.getString(2))),
                     name != null && name.equalsIgnoreCase(rs.getString(3)) ? 3 : 0), t).orElse(0);
             if (score > best) {
                 best = score;

@@ -3,6 +3,7 @@ package io.github.freid001.sportsbettingassistant.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
@@ -61,14 +62,14 @@ class PlayerRepositoryTest {
     void aScorerMissingFromHisSquadIsLookedUpOnceAndThenBelongsToIt() {
         tables.saveScorers("PL", "{\"scorers\":[{\"player\":{\"id\":900,\"name\":\"Morgan Rogers\"},\"team\":{\"id\":58},\"goals\":5}]}");
         tables.saveSquad(58, "{\"squad\":[{\"id\":100,\"name\":\"Ollie Watkins\"}]}");
-        assertThat(tables.scorersMissingFromSquads(java.util.List.of(58L))).singleElement()
+        assertThat(tables.scorersMissingFromSquads(List.of(58L))).singleElement()
                 .satisfies(m -> assertThat(m).containsEntry("name", "Morgan Rogers").containsEntry("teamName", "Aston Villa")
                         .containsEntry("apiId", "900"));   // his GOAL API id: the look-up takes only the result with it
 
         // found under England: who he is, not England's numbers (GoalStats.findPlayer keeps only these)
         tables.addToSquad(58, "Morgan Rogers", Map.of("id", 900, "position", "Midfielders",
                 "stats", Map.of("filedUnder", "England", "age", "23")));
-        assertThat(tables.scorersMissingFromSquads(java.util.List.of(58L))).isEmpty();
+        assertThat(tables.scorersMissingFromSquads(List.of(58L))).isEmpty();
         long rogers = players.player(PlayerRepository.GOAL_SCORER, "900").orElseThrow();
         assertThat(players.player(PlayerRepository.GOAL, "900")).contains(rogers);
         assertThat(tables.squadJson(58).orElseThrow()).contains("\"id\":" + rogers + ",\"name\":\"Morgan Rogers\",\"position\":\"Midfielders\"")
@@ -89,6 +90,6 @@ class PlayerRepositoryTest {
         tables.saveScorers("PL", "{\"scorers\":[{\"player\":{\"id\":555,\"name\":\"N. Jackson\"},\"team\":{\"id\":58},\"goals\":5}]}");
         tables.saveSquad(58, "{\"squad\":[{\"id\":555,\"name\":\"Nicolas Jackson\"}]}");
         assertThat(players.player(PlayerRepository.GOAL, "555")).isEqualTo(players.player(PlayerRepository.GOAL_SCORER, "555"));
-        assertThat(tables.scorersMissingFromSquads(java.util.List.of(58L))).isEmpty();
+        assertThat(tables.scorersMissingFromSquads(List.of(58L))).isEmpty();
     }
 }

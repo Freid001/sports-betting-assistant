@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.LongFunction;
@@ -12,9 +13,9 @@ import java.util.function.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.localapp.json.Json;
 import io.github.freid001.localapp.repository.Store;
+import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.sportsbettingassistant.repository.MediaRepository;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
@@ -129,7 +130,7 @@ class GoalMedia {
         for (Map<String, Object> p : saved) {
             int side = "home".equals(p.get("side")) ? 0 : 1;
             if (gk[side] == null && "start".equals(p.get("role"))
-                    && String.valueOf(p.get("position")).toLowerCase(java.util.Locale.ROOT).startsWith("goalkeeper")) {
+                    && String.valueOf(p.get("position")).toLowerCase(Locale.ROOT).startsWith("goalkeeper")) {
                 gk[side] = Json.text(p.get("name"));
             }
         }

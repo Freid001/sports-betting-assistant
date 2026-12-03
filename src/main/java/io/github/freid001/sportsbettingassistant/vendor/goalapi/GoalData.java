@@ -6,7 +6,13 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import io.github.freid001.localapp.json.Json;
 
@@ -22,7 +28,7 @@ public final class GoalData {
 
     static final double XG_INSIDE = 0.12, XG_OUTSIDE = 0.035, XG_PENALTY = 0.76;
     /** When each game's half first sat at 45' / 90' ("id:45"), for working out stoppage time GOAL API doesn't send. */
-    private static final Map<String, Instant> AT_FULL_MINUTE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<String, Instant> AT_FULL_MINUTE = new ConcurrentHashMap<>();
 
     static double round2(double d) {
         return Math.round(d * 100) / 100.0;
@@ -39,7 +45,7 @@ public final class GoalData {
 
     /** Half time (GOAL API: status / period HALF_TIME, minute "Half Time" or "HT"). */
     public static boolean isHalfTime(Map<String, Object> f) {
-        String st = (f.get("status") + " " + f.get("period")).toUpperCase(java.util.Locale.ROOT);
+        String st = (f.get("status") + " " + f.get("period")).toUpperCase(Locale.ROOT);
         String min = String.valueOf(f.get("minute")).trim();
         return st.contains("HALF_TIME") || st.contains("HALFTIME") || min.equalsIgnoreCase("HT") || min.equalsIgnoreCase("Half Time");
     }
@@ -49,14 +55,14 @@ public final class GoalData {
      * Wycombe, 1 Dec, "90+" at 22:12 after a 19:45 kick-off): second half (not extra time), 90 minutes or more, over
      * 2¼ hours since kick-off. Not refreshed any more (no more calls).
      */
-    public static boolean isStuck(Map<String, Object> f, java.time.Instant now) {
+    public static boolean isStuck(Map<String, Object> f, Instant now) {
         if (!Json.yes(f.get("live")) || isFinished(f)) {
             return false;
         }
-        java.time.Instant ko = instant(f.get("kickoff"));
-        String period = String.valueOf(f.get("period")).toUpperCase(java.util.Locale.ROOT);
+        Instant ko = instant(f.get("kickoff"));
+        String period = String.valueOf(f.get("period")).toUpperCase(Locale.ROOT);
         return ko != null && period.contains("SECOND") && !period.contains("EXTRA") && !period.contains("PENALT") && num(Json.text(f.get("elapsed"))) >= 90
-                && now.isAfter(ko.plus(java.time.Duration.ofMinutes(135)));
+                && now.isAfter(ko.plus(Duration.ofMinutes(135)));
     }
 
     /** Not being played: cancelled, postponed or abandoned (for good), or suspended / interrupted (may restart). */
@@ -123,7 +129,7 @@ public final class GoalData {
         if (extra != null && !String.valueOf(extra).isBlank() && !"0".equals(String.valueOf(extra).trim())) {
             return;
         }
-        String period = String.valueOf(s.get("period")).toUpperCase(java.util.Locale.ROOT);
+        String period = String.valueOf(s.get("period")).toUpperCase(Locale.ROOT);
         int e;
         try {
             e = Integer.parseInt(String.valueOf(s.get("elapsed")).trim());
@@ -146,8 +152,8 @@ public final class GoalData {
      * (seen at 1' of Doncaster v Huddersfield, 26 Nov), which stopped the stats being fetched.
      */
     public static boolean playing(Map<String, Object> f) {
-        String status = String.valueOf(f.get("matchStatus")).toUpperCase(java.util.Locale.ROOT);
-        String period = String.valueOf(f.get("matchPeriod")).toUpperCase(java.util.Locale.ROOT);
+        String status = String.valueOf(f.get("matchStatus")).toUpperCase(Locale.ROOT);
+        String period = String.valueOf(f.get("matchPeriod")).toUpperCase(Locale.ROOT);
         if (status.startsWith("FINISH") || status.startsWith("FT") || status.contains("CANCEL") || status.contains("POSTPON")
                 || status.contains("ABANDON") || status.contains("SUSPEND") || status.contains("INTERRUPT")
                 || status.equals("SCHEDULED") || status.equals("NOT_STARTED")) {
@@ -188,7 +194,7 @@ public final class GoalData {
         Map<String, Object> out = new LinkedHashMap<>();
         double[] xg = xg(byType);
         if (xg != null) {
-            rows.add(row("xG (est.)", String.format(java.util.Locale.ROOT, "%.2f", xg[0]), String.format(java.util.Locale.ROOT, "%.2f", xg[1])));
+            rows.add(row("xG (est.)", String.format(Locale.ROOT, "%.2f", xg[0]), String.format(Locale.ROOT, "%.2f", xg[1])));
             out.put("xg", List.of(round2(xg[0]), round2(xg[1])));
         }
         String[][] order = {
@@ -249,8 +255,8 @@ public final class GoalData {
         return out;
     }
 
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalData.class);
-    private static final java.util.concurrent.atomic.AtomicBoolean playerFieldsLogged = new java.util.concurrent.atomic.AtomicBoolean();
+    private static final Logger log = LoggerFactory.getLogger(GoalData.class);
+    private static final AtomicBoolean playerFieldsLogged = new AtomicBoolean();
 
     /**
      * Once a run: what GOAL API's stats give per player (one player's fields and values), to see what else the player

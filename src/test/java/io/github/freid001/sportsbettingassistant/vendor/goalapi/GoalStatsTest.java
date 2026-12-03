@@ -3,20 +3,24 @@ package io.github.freid001.sportsbettingassistant.vendor.goalapi;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.localapp.repository.Store;
-import io.github.freid001.sportsbettingassistant.support.FakeServer;
-import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.sportsbettingassistant.repository.PlayerRepository;
+import io.github.freid001.sportsbettingassistant.support.FakeServer;
+import io.github.freid001.sportsbettingassistant.support.TempStore;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 
 /** GOAL API's answers turned into the tables' shapes: teams, results, fixtures, tables, scorers, squads, head to head. */
 public class GoalStatsTest {
@@ -127,13 +131,13 @@ public class GoalStatsTest {
 
     @Test
     void theSeasonStartsOnTheFirstOfJuly() {
-        java.time.ZoneId uk = java.time.ZoneId.of("Europe/London");
-        assertThat(GoalStats.seasonStart(java.time.LocalDate.of(2026, 11, 28)))
-                .isEqualTo(java.time.LocalDate.of(2026, 7, 1).atStartOfDay(uk).toInstant());
-        assertThat(GoalStats.seasonStart(java.time.LocalDate.of(2027, 6, 30)))
-                .as("still last season's").isEqualTo(java.time.LocalDate.of(2026, 7, 1).atStartOfDay(uk).toInstant());
-        assertThat(GoalStats.seasonStart(java.time.LocalDate.of(2027, 7, 1)))
-                .isEqualTo(java.time.LocalDate.of(2027, 7, 1).atStartOfDay(uk).toInstant());
+        ZoneId uk = ZoneId.of("Europe/London");
+        assertThat(GoalStats.seasonStart(LocalDate.of(2026, 11, 28)))
+                .isEqualTo(LocalDate.of(2026, 7, 1).atStartOfDay(uk).toInstant());
+        assertThat(GoalStats.seasonStart(LocalDate.of(2027, 6, 30)))
+                .as("still last season's").isEqualTo(LocalDate.of(2026, 7, 1).atStartOfDay(uk).toInstant());
+        assertThat(GoalStats.seasonStart(LocalDate.of(2027, 7, 1)))
+                .isEqualTo(LocalDate.of(2027, 7, 1).atStartOfDay(uk).toInstant());
         assertThat(GoalStats.finished("FINISHED")).isTrue();
         assertThat(GoalStats.finished("after_et")).isTrue();
         assertThat(GoalStats.finished("AFTER_PEN")).isTrue();
@@ -247,7 +251,7 @@ public class GoalStatsTest {
 
     @Test
     void aScorerTableSavedBeforeItsUpdateTimeWasKeptIsReadOnceMore() {
-        store.markRefreshed("scorers/PL", java.time.Instant.parse("2026-11-30T17:34:15Z"));   // as an older version saved it
+        store.markRefreshed("scorers/PL", Instant.parse("2026-11-30T17:34:15Z"));   // as an older version saved it
         assertThat(tables.scorersNeedReread("PL")).isTrue();
         assertThat(tables.scorersNeedReread("EL1")).as("never saved: read as usual, not 'again'").isFalse();
     }
@@ -348,10 +352,10 @@ public class GoalStatsTest {
 
     // ---- History (spec 001): last season's results and any missing ones, read back page by page ----
 
-    private static final java.time.LocalDate TODAY = java.time.LocalDate.of(2026, 12, 3);   // last season began 1 Jul 2025
+    private static final LocalDate TODAY = LocalDate.of(2026, 12, 3);   // last season began 1 Jul 2025
 
     /** A full page (100) of finished games, a day apart, the newest on newest. */
-    private static String fullPage(int firstId, java.time.Instant newest) {
+    private static String fullPage(int firstId, Instant newest) {
         StringBuilder page = new StringBuilder("{\"data\":[");
         for (int i = 0; i < GoalStats.PAGE; i++) {
             page.append(i > 0 ? "," : "").append(game(firstId + i, "2026/2027", "FINISHED", "Club 1", 1, "Club 2", 2,
@@ -366,7 +370,7 @@ public class GoalStatsTest {
 
     @Test
     void historyReadsBackToLastSeasonsStartSavesEveryFinishedGameAndIsMarkedComplete() {
-        api.answer(PL + "/results", 200, fullPage(1000, java.time.Instant.parse("2026-11-30T15:00:00Z")));   // to 23 Aug 2026
+        api.answer(PL + "/results", 200, fullPage(1000, Instant.parse("2026-11-30T15:00:00Z")));   // to 23 Aug 2026
         api.answer(PL + "/results", 200, "{\"data\":["
                 + game(2001, "2025/2026", "FINISHED", "Club 3", 3, "Club 4", 4, "2026-05-24T15:00:00Z", "2-2", "1-1") + ","
                 + game(2002, "2025/2026", "POSTPONED", "Club 3", 3, "Club 1", 1, "2026-03-01T15:00:00Z", null, null) + ","
@@ -383,9 +387,9 @@ public class GoalStatsTest {
 
     @Test
     void historyCutShortKeepsWhatItSavedButIsntMarkedComplete() {
-        api.answer(PL + "/results", 200, fullPage(1000, java.time.Instant.parse("2026-11-30T15:00:00Z")));
+        api.answer(PL + "/results", 200, fullPage(1000, Instant.parse("2026-11-30T15:00:00Z")));
         api.answer(PL + "/results", 500, "{\"message\":\"down\"}");
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> goal.saveHistory("PL", TODAY)).isInstanceOf(IllegalStateException.class);
+        Assertions.assertThatThrownBy(() -> goal.saveHistory("PL", TODAY)).isInstanceOf(IllegalStateException.class);
         assertThat(savedGames()).as("the first page is kept").isEqualTo(100);
         assertThat(goal.historySaved("PL", TODAY)).as("so it can be run again").isFalse();
     }

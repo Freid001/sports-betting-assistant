@@ -3,23 +3,25 @@ package io.github.freid001.sportsbettingassistant.service;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
+import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
 
 import io.github.freid001.localapp.model.ApiKey;
-import io.github.freid001.localapp.service.ApiKeys;
 import io.github.freid001.localapp.model.AppSetting;
-import io.github.freid001.localapp.service.AppSettings;
-import io.github.freid001.localapp.service.Settings;
 import io.github.freid001.localapp.model.SettingsDefaults;
-import io.github.freid001.localapp.service.SetupState;
 import io.github.freid001.localapp.model.Theme;
 import io.github.freid001.localapp.repository.Store;
+import io.github.freid001.localapp.service.ApiKeys;
+import io.github.freid001.localapp.service.AppSettings;
+import io.github.freid001.localapp.service.Settings;
+import io.github.freid001.localapp.service.SetupState;
 import io.github.freid001.sportsbettingassistant.config.BettingApis;
 
 /**
@@ -67,7 +69,7 @@ public class SettingsService {
     }
 
     /** The rest's defaults, as the template's SettingsDefaults: Refresh Odds and the competitions. */
-    @org.springframework.stereotype.Component
+    @Component
     public static class BettingDefaults implements SettingsDefaults {
         @Override
         public Map<String, String> values() {
@@ -285,7 +287,7 @@ public class SettingsService {
         settings.save(name, value);
     }
 
-    private java.util.Optional<String> saved(String name) {
+    private Optional<String> saved(String name) {
         return settings.saved(name);
     }
 

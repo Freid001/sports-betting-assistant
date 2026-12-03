@@ -3,17 +3,19 @@ package io.github.freid001.sportsbettingassistant.repository;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.stereotype.Repository;
 
-import io.github.freid001.sportsbettingassistant.model.Competitions;
-import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.localapp.json.Json;
 import io.github.freid001.localapp.repository.Store;
+import io.github.freid001.sportsbettingassistant.model.Competitions;
+import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 
 /**
  * The prediction log: what the model said before a game (and at each bet window during it), kept to score against
@@ -22,7 +24,7 @@ import io.github.freid001.localapp.repository.Store;
  * The pages work the predictions out (the model runs in the browser) and send them here. Pre-match ones can be
  * updated until kick-off (the last before kick-off counts); a bet window's is kept as first sent, never changed.
  */
-@org.springframework.stereotype.Repository
+@Repository
 public class PredictionRepository {
 
     static final Set<String> POINTS = Set.of("PRE", "10", "25", "30", "HT", "60", "80");   // 10, 25: older logs (the windows are 30', HT, 60', 80' now)
@@ -219,7 +221,7 @@ public class PredictionRepository {
             if (out != null) {
                 @SuppressWarnings("unchecked")
                 List<List<String>> lines = (List<List<String>>) out.computeIfAbsent("predictionRows", k -> new ArrayList<>());
-                lines.add(java.util.Arrays.asList(rs.getString("label"), rs.getString("text")));
+                lines.add(Arrays.asList(rs.getString("label"), rs.getString("text")));
             }
             return null;
         });

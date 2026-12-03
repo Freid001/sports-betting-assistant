@@ -4,12 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 import java.nio.file.Path;
-import io.github.freid001.localapp.json.Json;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,12 +19,18 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 
+import org.assertj.core.api.Assertions;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.env.MockEnvironment;
+
+import io.github.freid001.localapp.json.Json;
 import io.github.freid001.localapp.repository.Store;
-import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.model.TeamNames;
+import io.github.freid001.sportsbettingassistant.repository.GameRepository;
+import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.MatchTimeline;
@@ -37,7 +44,7 @@ public class LiveServiceTest {
     Path tmp;
     Store store;
 
-    @org.junit.jupiter.api.BeforeEach
+    @BeforeEach
     void openStore() {
         store = TempStore.in(tmp);
         // the Premier League teams the tests use (GOAL API's names are the short names)
@@ -53,10 +60,10 @@ public class LiveServiceTest {
     private void odds(String eventId, Instant kickoff, String home, String away) {
         store.update("INSERT INTO odds_events (id, sport, kickoff_at, home_team, away_team) VALUES (?, 'soccer_epl', ?, ?, ?)",
                 eventId, kickoff.toString(), home, away);
-        new io.github.freid001.sportsbettingassistant.repository.GameRepository(store).linkOddsEvents();
+        new GameRepository(store).linkOddsEvents();
     }
 
-    @org.junit.jupiter.api.AfterEach
+    @AfterEach
     void closeStore() {
         store.close();
     }
@@ -65,7 +72,7 @@ public class LiveServiceTest {
     public static class FakeApi extends GoalApiClient {
         public final List<String> calls = new CopyOnWriteArrayList<>();
         public final Map<String, Map<String, Object>> answers = new ConcurrentHashMap<>();
-        public final java.util.Set<String> failing = ConcurrentHashMap.newKeySet();
+        public final Set<String> failing = ConcurrentHashMap.newKeySet();
 
         public FakeApi() {
             super("test-key", "http://localhost");
@@ -172,35 +179,35 @@ public class LiveServiceTest {
     @Test
     void stoppageTimeIsCountedFromWhenAHalfFirstSatAt90() {
         Instant t = Instant.parse("2026-11-26T21:48:00Z");
-        Map<String, Object> s = new java.util.HashMap<>(Map.of("id", "st1", "elapsed", "90", "period", "SECOND_HALF", "live", true));
+        Map<String, Object> s = new HashMap<>(Map.of("id", "st1", "elapsed", "90", "period", "SECOND_HALF", "live", true));
         GoalData.stoppage(s, t);
         assertThat(s.get("extra")).isNull();                  // just got to 90
         s.remove("extra");
         GoalData.stoppage(s, t.plusSeconds(4 * 60 + 20));
         assertThat(s.get("extra")).isEqualTo("4");            // 90+4'
-        Map<String, Object> sent = new java.util.HashMap<>(Map.of("id", "st1", "elapsed", "90", "period", "SECOND_HALF",
+        Map<String, Object> sent = new HashMap<>(Map.of("id", "st1", "elapsed", "90", "period", "SECOND_HALF",
                 "live", true, "extra", "6"));
         GoalData.stoppage(sent, t.plusSeconds(300));
         assertThat(sent.get("extra")).isEqualTo("6");         // GOAL API's own added minutes win
-        Map<String, Object> first = new java.util.HashMap<>(Map.of("id", "st1", "elapsed", "44", "period", "FIRST_HALF", "live", true));
+        Map<String, Object> first = new HashMap<>(Map.of("id", "st1", "elapsed", "44", "period", "FIRST_HALF", "live", true));
         GoalData.stoppage(first, t);
         assertThat(first.get("extra")).isNull();
     }
 
     private static Map<String, Object> game(String status, String period, String elapsed, String home, String away, boolean live) {
-        Map<String, Object> f = new java.util.HashMap<>();
+        Map<String, Object> f = new HashMap<>();
         f.put("status", status); f.put("period", period); f.put("elapsed", elapsed); f.put("minute", elapsed);
         f.put("homeScore", home); f.put("awayScore", away); f.put("live", live);
         return f;
     }
 
     private static Map<String, List<Map<String, Object>>> shooters(String side, Object... nameShotsOnTargetGoals) {
-        List<Map<String, Object>> list = new java.util.ArrayList<>();
+        List<Map<String, Object>> list = new ArrayList<>();
         for (int i = 0; i < nameShotsOnTargetGoals.length; i += 4) {
             list.add(Map.of("name", nameShotsOnTargetGoals[i], "shots", nameShotsOnTargetGoals[i + 1],
                     "onTarget", nameShotsOnTargetGoals[i + 2], "goals", nameShotsOnTargetGoals[i + 3]));
         }
-        Map<String, List<Map<String, Object>>> m = new java.util.HashMap<>();
+        Map<String, List<Map<String, Object>>> m = new HashMap<>();
         m.put(side, list);
         m.put("home".equals(side) ? "away" : "home", List.of());
         return m;
@@ -214,7 +221,7 @@ public class LiveServiceTest {
 
     @Test
     void theTimelineFindsKickOffGoalsWithScorersCardsShotsAndFullTime() {
-        List<Map<String, Object>> sofar = new java.util.ArrayList<>();
+        List<Map<String, Object>> sofar = new ArrayList<>();
         var ko = MatchTimeline.events(game("SCHEDULED", "NOT_STARTED", null, "0", "0", false),
                 game("LIVE", "FIRST_HALF", "1", "0", "0", true), null, cards(0, 0, 0, 0), null, shooters("home"), sofar);
         assertThat(ko).extracting(e -> e.get("kind")).containsExactly("kickoff");
@@ -290,14 +297,14 @@ public class LiveServiceTest {
     void lineUpsAreOnlyFetchedWhenAskedNotBefore90MinutesThenSavedAndNeverAskedForAgain() {
         FakeApi api = new FakeApi();
         LiveService live = service(api, 5);
-        var games = new io.github.freid001.sportsbettingassistant.repository.GameRepository(store);
-        String GOAL = io.github.freid001.sportsbettingassistant.repository.GameRepository.GOAL;
+        var games = new GameRepository(store);
+        String GOAL = GameRepository.GOAL;
         long early = games.link(GOAL, "fxEarly", "PL", Instant.now().plus(Duration.ofHours(3)).toString(), 1L, 2L).orElseThrow();
         long soon = games.link(GOAL, "fxSoon", "PL", Instant.now().plus(Duration.ofMinutes(30)).toString(), 3L, 4L).orElseThrow();
 
         assertThat(live.lineups(soon)).containsEntry("announced", false).containsEntry("calls", 1).containsKey("from");
         assertThat(api.calls).as("reading them: never a call").isEmpty();
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> live.fetchLineups(early)).isInstanceOf(IllegalStateException.class);
+        Assertions.assertThatThrownBy(() -> live.fetchLineups(early)).isInstanceOf(IllegalStateException.class);
         assertThat(api.calls).as("more than 90 minutes before kick-off: refused, no call").isEmpty();
 
         assertThat(live.fetchLineups(soon)).containsEntry("announced", false).containsKey("checkedAt");
@@ -316,8 +323,8 @@ public class LiveServiceTest {
     @Test
     void followingAGameSavesItsLineUpsFromTheKeepersCallAtNoExtraCostAndSavedOnesNeedNoCall() {
         FakeApi api = new FakeApi();
-        var games = new io.github.freid001.sportsbettingassistant.repository.GameRepository(store);
-        String GOAL = io.github.freid001.sportsbettingassistant.repository.GameRepository.GOAL;
+        var games = new GameRepository(store);
+        String GOAL = GameRepository.GOAL;
         long game = games.link(GOAL, "g1", "PL", Instant.now().minus(Duration.ofMinutes(10)).toString(), 1L, 2L).orElseThrow();
         api.answers.put("/fixtures/g1/lineups", Json.parse("{\"data\":{\"home\":{\"startingLineups\":["
                 + "{\"lineupPlayer\":\"Matz Sels\",\"playerPosition\":\"Goalkeepers\"}]},"
@@ -619,7 +626,7 @@ public class LiveServiceTest {
 
     @Test
     void stoppageTimeLinesSeenInTheFirstHalfOrAtHalfTimeAreTheFirstHalfsAndHalfTimeComesAfterThem() {
-        var halves = new java.util.HashMap<String, Integer>();
+        var halves = new HashMap<String, Integer>();
         var atHalfTime = MatchTimeline.commentaryLines(Json.parse("{\"data\":["
                 + "{\"time\":\"44:40\",\"text\":\"Aston Villa in possession\",\"state\":\"V Lindelof\"},"
                 + "{\"time\":\"45:00\",\"text\":\"Half time\",\"state\":\"\"},"
@@ -642,7 +649,7 @@ public class LiveServiceTest {
                 + "{\"time\":\"90:30\",\"text\":\"Full time\",\"state\":\"\"},"
                 + "{\"time\":\"93:10\",\"text\":\"AFC Wimbledon yellow card\",\"state\":\"S. Seddon\"},"
                 + "{\"time\":\"92:40\",\"text\":\"Barnsley in possession\",\"state\":\"J Shepherd\"}]}"),
-                "AFC Wimbledon", "Barnsley", 2, new java.util.HashMap<>());
+                "AFC Wimbledon", "Barnsley", 2, new HashMap<>());
         assertThat(lines).extracting(l -> l.get("text")).containsExactly("in possession", "yellow card", "Full time");
         assertThat(lines.get(2)).as("at the stoppage time played").containsEntry("minute", "90+4'").containsEntry("half", 2)
                 .containsEntry("sec", 299_999);
@@ -653,7 +660,7 @@ public class LiveServiceTest {
     void onlyTheFeedBehindTheScoreOrStatsIsReadAndAMissingNameIsTriedTwiceMore() {
         FakeApi api = new FakeApi();
         LiveService live = service(api, 20);
-        java.time.Instant[] now = {java.time.Instant.parse("2026-11-29T15:30:00Z")};
+        Instant[] now = {Instant.parse("2026-11-29T15:30:00Z")};
         live.clock = () -> now[0];
         Map<String, Object> f = new LinkedHashMap<>(Map.of("homeScore", "1", "awayScore", "0"));
         Map<String, Object> s = new LinkedHashMap<>();
@@ -663,7 +670,7 @@ public class LiveServiceTest {
         assertThat(first).containsExactly("goals");                               // a goal: only /events
         live.refreshOfficial("g1", first, false);                                 // GOAL API has no scorer yet
         // a refresh every minute for 20 minutes: retried at the next refresh (1'), then a last time 5 minutes later (6')
-        java.util.List<Integer> readAt = new java.util.ArrayList<>();
+        List<Integer> readAt = new ArrayList<>();
         for (int minute = 1; minute <= 20; minute++) {
             now[0] = now[0].plusSeconds(60);
             Set<String> parts = live.behind("g1", f, s);
@@ -736,7 +743,7 @@ public class LiveServiceTest {
     void liveCommentaryOffMakesNoCommentaryCallsAndOnItFollowsRefreshDataLive() {
         FakeApi api = new FakeApi();
         LiveService live = service(api, 20);
-        var settings = io.github.freid001.sportsbettingassistant.service.SettingsService.on(store);
+        var settings = SettingsService.on(store);
         live.setSettings(settings);
         Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofMinutes(20)), "LIVE", true);
         api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
@@ -784,7 +791,7 @@ public class LiveServiceTest {
         live.track(List.of("g1"));
         assertThat((List<Object>) live.state().get("fixtures")).isNotEmpty();
 
-        live.onCleared(new io.github.freid001.localapp.repository.Store.DataCleared(null));
+        live.onCleared(new Store.DataCleared(null));
 
         assertThat((List<Object>) live.state().get("fixtures")).isEmpty();
         assertThat((List<Object>) live.state().get("tracked")).isEmpty();
@@ -993,7 +1000,7 @@ public class LiveServiceTest {
         assertThat(lines.get(0).get("sec")).isEqualTo(100_040);
         assertThat(restarted.commentary("g1").get("updatedAt")).isEqualTo(readAt);
 
-        restarted.onCleared(new io.github.freid001.localapp.repository.Store.DataCleared(null));   // Clear Data: gone too
+        restarted.onCleared(new Store.DataCleared(null));   // Clear Data: gone too
         assertThat((List<Object>) restarted.commentary("g1").get("lines")).isEmpty();
     }
 
@@ -1131,7 +1138,7 @@ public class LiveServiceTest {
         long game = store.first("SELECT game_id FROM game_sources WHERE source = 'odds'", rs -> rs.getLong(1)).orElseThrow();
         // Refresh Matches saved it finished, with GOAL API's id and the scores
         store.update("UPDATE games SET status = 'FINISHED', home_goals = 2, away_goals = 0, ht_home = 1, ht_away = 0 WHERE id = ?", game);
-        new io.github.freid001.sportsbettingassistant.repository.GameRepository(store).alsoKnownAs(game, io.github.freid001.sportsbettingassistant.repository.GameRepository.GOAL, "g1");
+        new GameRepository(store).alsoKnownAs(game, GameRepository.GOAL, "g1");
         api.answers.put("/fixtures/g1/statistics", statsWithHalves());
         LiveService live = service(api, 20);
 
@@ -1155,10 +1162,10 @@ public class LiveServiceTest {
         odds("e1", ko, "Tottenham Hotspur", "Ipswich Town");
         long game = store.first("SELECT game_id FROM game_sources WHERE source = 'odds'", rs -> rs.getLong(1)).orElseThrow();
         store.update("UPDATE games SET status = 'FINISHED', home_goals = 2, away_goals = 0 WHERE id = ?", game);
-        new io.github.freid001.sportsbettingassistant.repository.GameRepository(store).alsoKnownAs(game, io.github.freid001.sportsbettingassistant.repository.GameRepository.GOAL, "g1");
+        new GameRepository(store).alsoKnownAs(game, GameRepository.GOAL, "g1");
         api.answers.put("/fixtures/g1/statistics", statsWithHalves());
         LiveService live = service(api, 20);
-        var settings = io.github.freid001.sportsbettingassistant.service.SettingsService.on(store);
+        var settings = SettingsService.on(store);
         live.setSettings(settings);
         settings.setLiveCommentary(false);
         settings.setLiveRefreshMinutes(0);   // (Data Refresh off doesn't matter here: Post-Match is by hand)
@@ -1173,7 +1180,7 @@ public class LiveServiceTest {
         odds("e1", ko, "Tottenham Hotspur", "Ipswich Town");
         long game = store.first("SELECT game_id FROM game_sources WHERE source = 'odds'", rs -> rs.getLong(1)).orElseThrow();
         store.update("UPDATE games SET status = 'FINISHED', home_goals = 2, away_goals = 0 WHERE id = ?", game);
-        new io.github.freid001.sportsbettingassistant.repository.GameRepository(store).alsoKnownAs(game, io.github.freid001.sportsbettingassistant.repository.GameRepository.GOAL, "g1");
+        new GameRepository(store).alsoKnownAs(game, GameRepository.GOAL, "g1");
         api.answers.put("/fixtures/g1/statistics", statsWithHalves());
         service(api, 20).replay("e1", false, true);
         assertThat(api.calls).containsExactly("/fixtures/g1/statistics", "/fixtures/g1/commentary");
@@ -1206,11 +1213,11 @@ public class LiveServiceTest {
         odds("e2", ko, "Arsenal", "Chelsea");            // Arsenal isn't a saved team: no game
         odds("e3", ko, "Chelsea", "Leeds United");       // a game, but GOAL API doesn't list it that day
         LiveService live = service(api, 20);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> live.replay("nope"))
+        Assertions.assertThatThrownBy(() -> live.replay("nope"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("isn't matched");
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> live.replay("e2"))
+        Assertions.assertThatThrownBy(() -> live.replay("e2"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("isn't matched");
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> live.replay("e3"))
+        Assertions.assertThatThrownBy(() -> live.replay("e3"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Couldn't find this game on 2026-11-21");
     }
 
@@ -1231,7 +1238,7 @@ public class LiveServiceTest {
     void aFinishedGameGivesItsGameTheFinalScoreAndAGoalApiGameIsLinkedOnce() {
         FakeApi api = new FakeApi();
         Instant ko = Instant.now().minus(Duration.ofDays(1));
-        String date = LocalDate.ofInstant(ko, java.time.ZoneId.of("Europe/London")).toString();
+        String date = LocalDate.ofInstant(ko, ZoneId.of("Europe/London")).toString();
         api.answers.put("/fixtures/date/" + date, data(finishedSpurs("g1", ko)));
         api.answers.put("/fixtures/g1/statistics", statsWithHalves());
         odds("e1", ko, "Tottenham Hotspur", "Ipswich Town");
@@ -1254,7 +1261,7 @@ public class LiveServiceTest {
         FakeApi api = new FakeApi();
         store.update("INSERT INTO goal_teams (goal_id, team_id) VALUES ('cSpurs', 1), ('cTown', 2)");
         Instant ko = Instant.now().minus(Duration.ofDays(1));
-        String date = LocalDate.ofInstant(ko, java.time.ZoneId.of("Europe/London")).toString();
+        String date = LocalDate.ofInstant(ko, ZoneId.of("Europe/London")).toString();
         Map<String, Object> f = new LinkedHashMap<>(finishedSpurs("g1", ko));
         f.put("homeTeamName", "Some Other Spelling");
         f.put("awayTeamName", "And Another");
@@ -1295,9 +1302,9 @@ public class LiveServiceTest {
     void aGameFollowedDaysAheadIsTickedOnMatchDayWithOneCall() {
         FakeApi api = new FakeApi();
         // 3pm in 3 days (not "now + 3 days": just after midnight, an hour before kick-off would be the day before)
-        java.time.ZoneId uk = java.time.ZoneId.of("Europe/London");
+        ZoneId uk = ZoneId.of("Europe/London");
         Instant ko = LocalDate.now(uk).plusDays(3).atTime(15, 0).atZone(uk).toInstant();
-        String ukDate = LocalDate.ofInstant(ko, java.time.ZoneId.of("Europe/London")).toString();
+        String ukDate = LocalDate.ofInstant(ko, ZoneId.of("Europe/London")).toString();
         api.answers.put("/fixtures/date/" + ukDate, data(fixture("g1", ko, "NOT_STARTED", false)));
         odds("e1", ko, "Tottenham Hotspur", "Ipswich Town");
         LiveService live = service(api, 20);
@@ -1446,7 +1453,7 @@ public class LiveServiceTest {
     void postMatchLoadsEveryFinishedGameWithOneListCallPerDayAndSkipsOnesAlreadyLoaded() {
         FakeApi api = new FakeApi();
         Instant ko = Instant.now().minus(Duration.ofDays(2));
-        String date = LocalDate.ofInstant(ko, java.time.ZoneId.of("Europe/London")).toString();
+        String date = LocalDate.ofInstant(ko, ZoneId.of("Europe/London")).toString();
         Map<String, Object> other = new LinkedHashMap<>(finishedSpurs("g2", ko));
         other.put("homeTeamName", "Chelsea");
         other.put("awayTeamName", "Leeds");
@@ -1478,13 +1485,13 @@ public class LiveServiceTest {
         assertThat(api.callsTo("/statistics")).isEqualTo(2);           // no second stats call
     }
 
-    @org.junit.jupiter.api.Test
+    @Test
     void aGameBeingPlayedIsLiveEvenIfMatchLiveStillSaysNo() {
-        java.util.Map<String, Object> kickedOff = new java.util.HashMap<>(java.util.Map.of(
+        Map<String, Object> kickedOff = new HashMap<>(Map.of(
                 "matchStatus", "LIVE", "matchLive", "0", "matchPeriod", "FIRST_HALF", "matchMinute", "1"));
         assertThat(GoalData.summary(kickedOff, "england_league1").get("live")).isEqualTo(true);
-        assertThat(GoalData.playing(java.util.Map.of("matchStatus", "FINISHED", "matchPeriod", "FINISHED"))).isFalse();
-        assertThat(GoalData.playing(java.util.Map.of("matchStatus", "SCHEDULED", "matchPeriod", "null"))).isFalse();
-        assertThat(GoalData.playing(java.util.Map.of("matchStatus", "HALF_TIME", "matchPeriod", "HALF_TIME"))).isTrue();
+        assertThat(GoalData.playing(Map.of("matchStatus", "FINISHED", "matchPeriod", "FINISHED"))).isFalse();
+        assertThat(GoalData.playing(Map.of("matchStatus", "SCHEDULED", "matchPeriod", "null"))).isFalse();
+        assertThat(GoalData.playing(Map.of("matchStatus", "HALF_TIME", "matchPeriod", "HALF_TIME"))).isTrue();
     }
 }

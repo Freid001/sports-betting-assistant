@@ -9,16 +9,20 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.localapp.json.Json;
 import io.github.freid001.localapp.repository.Store;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 
 /**
  * Stats from GOAL API (1,000 calls a day): teams and badges, results, fixtures, league tables, top scorers, squads
@@ -106,8 +110,8 @@ public class GoalStats {
             List<Map<String, Object>> list = data(body);
             boolean older = false;
             int kept = 0, known = 0;
-            Map<String, String[]> labels = new java.util.TreeMap<>();   // season label -> [oldest, newest] kick-off
-            Map<String, Integer> statuses = new java.util.TreeMap<>();
+            Map<String, String[]> labels = new TreeMap<>();   // season label -> [oldest, newest] kick-off
+            Map<String, Integer> statuses = new TreeMap<>();
             for (Map<String, Object> m : list) {
                 String year = Json.text(m.get("leagueYear")), when = utc(m), status = Json.text(m.get("matchStatus"));
                 statuses.merge(String.valueOf(status), 1, Integer::sum);
@@ -439,7 +443,7 @@ public class GoalStats {
             } else {
                 // filed under another team (e.g. England): those numbers are his games for them, not his club season
                 // (Morgan Rogers: 7 games, 1 shot for England, 5 goals for Chelsea), so keep only who he is
-                stats.keySet().retainAll(java.util.Set.of("number", "age", "isCaptain", "injured", "filedUnder", "image"));
+                stats.keySet().retainAll(Set.of("number", "age", "isCaptain", "injured", "filedUnder", "image"));
             }
             player.put("stats", stats);
         }
@@ -562,7 +566,7 @@ public class GoalStats {
         if (id != null || badge == null) {
             return id;
         }
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("/(\\d+)_[^/]*$").matcher(badge);
+        Matcher m = Pattern.compile("/(\\d+)_[^/]*$").matcher(badge);
         return m.find() ? Long.valueOf(m.group(1)) : null;
     }
 

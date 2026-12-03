@@ -9,9 +9,11 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 import io.github.freid001.localapp.json.Json;
+import io.github.freid001.localapp.repository.Store;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
@@ -30,8 +32,8 @@ public class TeamLogoService {
     private final Set<String> failedToday = ConcurrentHashMap.newKeySet();   // tried once today: not on every page load
 
     /** Clear Data (Settings): crests can be fetched again. */
-    @org.springframework.context.event.EventListener
-    public void onCleared(io.github.freid001.localapp.repository.Store.DataCleared e) {
+    @EventListener
+    public void onCleared(Store.DataCleared e) {
         failedToday.clear();
     }
 

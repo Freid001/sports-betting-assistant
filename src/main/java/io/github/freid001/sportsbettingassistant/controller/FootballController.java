@@ -1,13 +1,14 @@
 package io.github.freid001.sportsbettingassistant.controller;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -17,11 +18,14 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
-import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
-import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
 import io.github.freid001.localapp.json.Json;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
+import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
 import io.github.freid001.sportsbettingassistant.service.TeamLogoService;
+import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /** Football page: every upcoming match in my tournaments, from the local cache. */
 @Tag(name = "Football", description = "The Football page: my tournaments, their games with saved odds, team crests, and refreshing odds.")
@@ -53,7 +57,7 @@ public class FootballController {
 
     private GameRepository games;   // our games: an old link (The Odds API's id) goes to its game's page
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @Autowired(required = false)
     public void setGames(GameRepository games) {
         this.games = games;
     }
@@ -66,7 +70,7 @@ public class FootballController {
     public String match(@PathVariable String id, Model model) {
         OddsApiClient.safeId(id);
         if (games != null && !id.matches("\\d+")) {
-            java.util.Optional<Long> game = games.game(GameRepository.ODDS, id);
+            Optional<Long> game = games.game(GameRepository.ODDS, id);
             if (game.isPresent()) {
                 return "redirect:/football/match/" + game.get();
             }
@@ -118,7 +122,7 @@ public class FootballController {
                                                  @RequestParam(required = false) String ids) {
         List<String> picked = markets == null || markets.isBlank() ? cache.extraMarkets(bookmaker)
                 : List.of(markets.replaceAll("\\s", "").split(","));
-        java.util.Set<String> only = ids == null ? null : ids.isBlank() ? java.util.Set.of() : new java.util.HashSet<>(List.of(ids.replaceAll("\\s", "").split(",")));
+        Set<String> only = ids == null ? null : ids.isBlank() ? Set.of() : new HashSet<>(List.of(ids.replaceAll("\\s", "").split(",")));
         List<Map<String, Object>> out = new ArrayList<>();
         for (String sport : cache.cachedSports()) {
             if (cache.tournaments().contains(sport) && cache.hasFixtures(sport)) {

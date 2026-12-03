@@ -6,6 +6,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.stereotype.Repository;
+
 import io.github.freid001.localapp.json.Json;
 import io.github.freid001.localapp.repository.Store;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
@@ -18,7 +20,7 @@ import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
  * His team's details (shirt, captain, injured, the team GOAL API files him under) are in team_players, his season
  * stats one row per stat in player_season_stats.
  */
-@org.springframework.stereotype.Repository
+@Repository
 public class PlayerRepository {
 
     /**

@@ -1,9 +1,5 @@
 package io.github.freid001.sportsbettingassistant.controller;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.Map;
 
@@ -16,7 +12,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.github.freid001.localapp.json.Json;
+import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /** Local odds cache: refresh costs credits, reading is free. */
 @Tag(name = "Odds", description = "Bookmaker odds from The Odds API, saved locally: refreshing costs credits (500 a month free), reading is free.")
@@ -135,8 +136,8 @@ public class OddsCacheController {
         List<String> on = cache.tournaments();
         return cache.allTournaments().stream().map(k -> {
             String name = OddsCacheService.footballName(k);
-            String code = io.github.freid001.sportsbettingassistant.model.Competitions.CODES.get(name);
-            int teams = code == null ? 0 : io.github.freid001.sportsbettingassistant.model.Competitions.CLUBS.getOrDefault(code, 0);
+            String code = Competitions.CODES.get(name);
+            int teams = code == null ? 0 : Competitions.CLUBS.getOrDefault(code, 0);
             return new Tournament(k, name, on.contains(k), teams);
         }).toList();
     }

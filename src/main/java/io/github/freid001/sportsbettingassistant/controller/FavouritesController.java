@@ -1,14 +1,13 @@
 package io.github.freid001.sportsbettingassistant.controller;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -17,8 +16,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import io.github.freid001.localapp.json.Json;
 import io.github.freid001.localapp.repository.Store;
+import io.github.freid001.sportsbettingassistant.model.TeamNames;
 import io.github.freid001.sportsbettingassistant.repository.FavouritesRepository;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * Favourite teams, saved in the favourites table so they survive restarts.
@@ -51,7 +54,7 @@ public class FavouritesController {
     private final FavouritesRepository favourites;
     private final FootballRepository tables;
 
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired
     public FavouritesController(Store store, FavouritesRepository favourites, FootballRepository tables) {
         this.store = store;
         this.favourites = favourites;
@@ -60,7 +63,7 @@ public class FavouritesController {
 
     /** Tests: on this Store. */
     public FavouritesController(Store store, FootballRepository tables) {
-        this(store, new FavouritesRepository(org.springframework.jdbc.core.simple.JdbcClient.create(store.dataSource())), tables);
+        this(store, new FavouritesRepository(JdbcClient.create(store.dataSource())), tables);
     }
 
     // ---------------------------------------------------------------- what the API takes and answers (Jackson: JSON)
@@ -154,8 +157,8 @@ public class FavouritesController {
             Long best = null;
             int bestScore = 1, alike = 0;
             for (FavouritesRepository.TeamName t : teams) {
-                int score = Math.max(io.github.freid001.sportsbettingassistant.model.TeamNames.similar(f.name(), t.name()),
-                        io.github.freid001.sportsbettingassistant.model.TeamNames.similar(f.name(), t.shortName()));
+                int score = Math.max(TeamNames.similar(f.name(), t.name()),
+                        TeamNames.similar(f.name(), t.shortName()));
                 if (score > bestScore) {
                     best = t.id();
                     bestScore = score;

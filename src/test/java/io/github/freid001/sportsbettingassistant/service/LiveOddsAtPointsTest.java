@@ -3,6 +3,7 @@ package io.github.freid001.sportsbettingassistant.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.time.Duration;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,8 +11,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.env.MockEnvironment;
 
-import io.github.freid001.sportsbettingassistant.service.LiveService;
 import io.github.freid001.localapp.repository.Store;
+import io.github.freid001.sportsbettingassistant.service.LiveService;
 import io.github.freid001.sportsbettingassistant.support.FakeServer;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
@@ -44,7 +45,7 @@ class LiveOddsAtPointsTest {
         // Refresh Odds never run for this game: there's nothing to fetch, so no waiting a minute and trying 4 more times
         var p = new LiveService.PointSaved("g-not-saved", "HT", "2026-11-29T16:30:00Z", "Arsenal", "Manchester City");
         long start = System.nanoTime();
-        boolean got = points.fetchWithRetries(p, 4, java.time.Duration.ofSeconds(2));
+        boolean got = points.fetchWithRetries(p, 4, Duration.ofSeconds(2));
         long ms = (System.nanoTime() - start) / 1_000_000;
         assertThat(got).isFalse();
         assertThat(ms).as("no retries (each would wait 2 seconds)").isLessThan(1500);

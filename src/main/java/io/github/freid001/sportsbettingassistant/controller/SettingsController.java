@@ -1,8 +1,5 @@
 package io.github.freid001.sportsbettingassistant.controller;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +15,11 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import io.github.freid001.localapp.json.Json;
 import io.github.freid001.localapp.model.SettingsValues;
 import io.github.freid001.sportsbettingassistant.service.SettingsService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * The app's own settings on the Setup and Settings pages (the template's SettingsController does the rest: the
@@ -75,7 +77,7 @@ public class SettingsController {
         return Json.ok(Map.of("off", settings.competitionsOff()));
     }
 
-    @Operation(summary = "Refresh Odds options", description = "What Refresh Odds fetches: the match result, and the extra markets for all games or favourites only.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "The options (scope: off, favs or all)", content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "application/json", examples = @io.swagger.v3.oas.annotations.media.ExampleObject(value = "{\"matchResult\": true, \"scope\": \"favs\", \"markets\": [\"btts\"]}"))))
+    @Operation(summary = "Refresh Odds options", description = "What Refresh Odds fetches: the match result, and the extra markets for all games or favourites only.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "The options (scope: off, favs or all)", content = @Content(mediaType = "application/json", examples = @ExampleObject(value = "{\"matchResult\": true, \"scope\": \"favs\", \"markets\": [\"btts\"]}"))))
     @PostMapping("/api/settings/refresh")
     @ResponseBody
     public ResponseEntity<String> refresh(@RequestBody String body) {

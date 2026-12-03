@@ -1,20 +1,34 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.event.EventListener;
 import org.springframework.core.env.Environment;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import io.github.freid001.localapp.json.Json;
 import io.github.freid001.localapp.repository.Store;
+import io.github.freid001.sportsbettingassistant.config.FootballProperties;
+import io.github.freid001.sportsbettingassistant.config.OddsApiProperties;
+import io.github.freid001.sportsbettingassistant.model.Competitions;
+import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.sportsbettingassistant.repository.OddsRepository;
 import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
 
@@ -42,12 +56,12 @@ public class OddsCacheService {
     /** Credits left this month, from The Odds API's last answer (-1 until we've seen one). */
     private volatile long creditsLeft = -1;
 
-    private final io.github.freid001.sportsbettingassistant.repository.GameRepository games;
+    private final GameRepository games;
 
-    private io.github.freid001.sportsbettingassistant.service.SettingsService settings;   // the Bookmaker's Off: no odds fetched
+    private SettingsService settings;   // the Bookmaker's Off: no odds fetched
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    public void setSettings(io.github.freid001.sportsbettingassistant.service.SettingsService settings) {
+    @Autowired(required = false)
+    public void setSettings(SettingsService settings) {
         this.settings = settings;
     }
 
@@ -58,11 +72,11 @@ public class OddsCacheService {
         }
     }
 
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired
     public OddsCacheService(OddsApiClient client, Store store,
-                            io.github.freid001.sportsbettingassistant.config.OddsApiProperties oddsApi,
-                            io.github.freid001.sportsbettingassistant.config.FootballProperties football,
-                            OddsRepository odds, io.github.freid001.sportsbettingassistant.repository.GameRepository games) {
+                            OddsApiProperties oddsApi,
+                            FootballProperties football,
+                            OddsRepository odds, GameRepository games) {
         this.client = client;
         this.store = store;
         this.odds = odds;
@@ -71,16 +85,16 @@ public class OddsCacheService {
                 ? DEFAULT_BOOKMAKERS : oddsApi.bookmakers();
         Map<String, List<String>> markets = new LinkedHashMap<>();
         books.forEach((book, list) -> markets.put(OddsApiClient.safeId(book), List.of(checkList(list, "extra markets").split(","))));
-        this.bookmakerMarkets = java.util.Collections.unmodifiableMap(markets);
+        this.bookmakerMarkets = Collections.unmodifiableMap(markets);
         this.tournaments = football.tournaments().stream().map(String::trim).filter(t -> !t.isEmpty())
                 .map(t -> FOOTBALL_API_PREFIX + OddsApiClient.safeId(t)).toList();
     }
 
     /** Tests: odds-api and football from these settings. */
     public OddsCacheService(OddsApiClient client, Store store, Environment env) {
-        this(client, store, io.github.freid001.sportsbettingassistant.config.OddsApiProperties.from(env),
-                io.github.freid001.sportsbettingassistant.config.FootballProperties.from(env), new OddsRepository(store),
-                new io.github.freid001.sportsbettingassistant.repository.GameRepository(store));
+        this(client, store, OddsApiProperties.from(env),
+                FootballProperties.from(env), new OddsRepository(store),
+                new GameRepository(store));
     }
 
     /** The Odds API calls football "soccer"; we only use that word when talking to the API. */
@@ -178,12 +192,12 @@ public class OddsCacheService {
     // ---------------------------------------------------------------- the matches coming up (free)
 
     /** The matches are listed again at most this often (each list is free, but there's no need to keep asking). */
-    static final java.time.Duration LIST_EVERY = java.time.Duration.ofMinutes(30);
+    static final Duration LIST_EVERY = Duration.ofMinutes(30);
     private volatile Instant lastListed;
 
     /** Clear Data (Settings): the matches are listed again next time (the list is free). */
-    @org.springframework.context.event.EventListener
-    public void onCleared(io.github.freid001.localapp.repository.Store.DataCleared e) {
+    @EventListener
+    public void onCleared(Store.DataCleared e) {
         lastListed = null;
     }
 
@@ -237,7 +251,7 @@ public class OddsCacheService {
 
     /** Saves a sport's listed matches (no odds); removes the ones no longer listed that have no odds. */
     private void saveListed(String sport, List<Map<String, Object>> events) {
-        java.util.Set<String> ids = new java.util.HashSet<>();
+        Set<String> ids = new HashSet<>();
         events.forEach(e -> ids.add(Json.text(e.get("id"))));
         store.transaction(() -> {
             for (String old : odds.unpricedEvents(sport)) {
@@ -270,11 +284,11 @@ public class OddsCacheService {
     public void save(String sport, String fetchedAt, int days, String markets, String bookmakers, String credits,
                      String eventsJson) {
         List<Map<String, Object>> events = Json.maps(Json.parse("{\"e\":" + eventsJson + "}").get("e"));
-        java.util.Set<String> ids = new java.util.HashSet<>();
+        Set<String> ids = new HashSet<>();
         events.forEach(e -> ids.add(Json.text(e.get("id"))));
-        java.util.Set<String> replaced = new java.util.HashSet<>(BULK_MARKETS);
+        Set<String> replaced = new HashSet<>(BULK_MARKETS);
         // Only this refresh's bookmakers are replaced: another bookmaker's saved prices are kept
-        java.util.Set<String> replacedBooks = new java.util.HashSet<>(List.of(checkList(bookmakers, "bookmakers").split(",")));
+        Set<String> replacedBooks = new HashSet<>(List.of(checkList(bookmakers, "bookmakers").split(",")));
         if (markets != null) {
             replaced.addAll(List.of(markets.split(",")));
         }
@@ -351,7 +365,7 @@ public class OddsCacheService {
 
     /** The same, for just the matches with these event ids (e.g. ones a favourite team plays in); null means all. */
     public Map<String, Object> refreshExtras(String sport, int days, String bookmaker, List<String> markets,
-                                             java.util.Collection<String> onlyIds) {
+                                             Collection<String> onlyIds) {
         requireOdds();
         OddsApiClient.safeId(sport);
         if (onlyIds != null) {
@@ -373,7 +387,7 @@ public class OddsCacheService {
             remember(quota());   // free call, just to know how many credits are left
         }
         Map<String, Object> out = new LinkedHashMap<>();
-        Map<String, Integer> returned = new java.util.TreeMap<>();
+        Map<String, Integer> returned = new TreeMap<>();
         int matches = 0, credits = 0, errors = 0;
         String stopped = null, lastError = null;
         Map<String, String> params = new LinkedHashMap<>();
@@ -398,10 +412,10 @@ public class OddsCacheService {
                 continue;
             }
             int cost = number(res.getHeaders().getFirst("x-requests-last"));
-            java.util.Set<String> got = new java.util.TreeSet<>();
+            Set<String> got = new TreeSet<>();
             store.transaction(() -> {
-                got.addAll(odds.savePrices(id, Json.maps(Json.parse(res.getBody()).get("bookmakers")), new java.util.HashSet<>(markets),
-                        java.util.Set.of(bookmaker)));
+                got.addAll(odds.savePrices(id, Json.maps(Json.parse(res.getBody()).get("bookmakers")), new HashSet<>(markets),
+                        Set.of(bookmaker)));
                 odds.saveExtraFetch(id, bookmaker, Instant.now().truncatedTo(ChronoUnit.SECONDS).toString(), cost, got);
             });
             got.forEach(m -> returned.merge(m, 1, Integer::sum));
@@ -540,7 +554,7 @@ public class OddsCacheService {
      * Returns {sport, id}, or empty if it isn't in the saved odds.
      */
     public Optional<Map<String, String>> findEvent(String goalFixtureId) {
-        return games.game(io.github.freid001.sportsbettingassistant.repository.GameRepository.GOAL, goalFixtureId)
+        return games.game(GameRepository.GOAL, goalFixtureId)
                 .flatMap(games::oddsEvent)
                 .flatMap(id -> odds.sportOf(id).map(sport -> Map.of("sport", sport, "id", id)));
     }
@@ -574,7 +588,7 @@ public class OddsCacheService {
                     + Json.text(Json.parse(res.getBody()).get("message")));
         }
         Map<String, Object> body = Json.map(Json.parse(res.getBody()));
-        Map<String, Object> books = new java.util.TreeMap<>();
+        Map<String, Object> books = new TreeMap<>();
         for (Map<String, Object> b : Json.maps(body.get("bookmakers"))) {
             books.put(Json.text(b.get("key")), Json.maps(b.get("markets")).stream().map(x -> Json.text(x.get("key"))).sorted().toList());
         }
@@ -628,7 +642,7 @@ public class OddsCacheService {
     // ---------------------------------------------------------------- the match list: GOAL API's games, with odds
 
     /** A game stays in the list until this long after kick-off (so today's games, live and just played, are there). */
-    static final java.time.Duration LIST_AFTER_KICKOFF = java.time.Duration.ofHours(12);
+    static final Duration LIST_AFTER_KICKOFF = Duration.ofHours(12);
 
     /**
      * The Football page's matches for one of my tournaments, in the same shape as {@link #read}: GOAL API's games
@@ -640,7 +654,7 @@ public class OddsCacheService {
     public Optional<String> readGames(String sport, int days) {
         OddsApiClient.safeId(sport);
         games.linkOddsEvents();   // games saved by Refresh Matches since: matched to the odds events now
-        String code = io.github.freid001.sportsbettingassistant.model.Competitions.CODES.get(footballName(sport));
+        String code = Competitions.CODES.get(footballName(sport));
         Instant now = Instant.now();
         String from = now.minus(LIST_AFTER_KICKOFF).truncatedTo(ChronoUnit.SECONDS).toString();
         String to = now.plus(days, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS).toString();
@@ -656,7 +670,7 @@ public class OddsCacheService {
                     ev.putAll(e);   // its odds, and The Odds API's spelling of the names (the prices use them)
                 } else {
                     ev.put("sport_key", sport);
-                    ev.put("sport_title", io.github.freid001.sportsbettingassistant.model.Competitions.NAMES.get(code));
+                    ev.put("sport_title", Competitions.NAMES.get(code));
                     ev.put("commence_time", g.kickoffAt());
                     ev.put("home_team", g.home());
                     ev.put("away_team", g.away());
@@ -678,7 +692,7 @@ public class OddsCacheService {
         if (list.isEmpty()) {
             return Optional.empty();
         }
-        list.sort(java.util.Comparator.comparing(ev -> String.valueOf(ev.get("commence_time"))));
+        list.sort(Comparator.comparing(ev -> String.valueOf(ev.get("commence_time"))));
         Map<String, Object> out = odds.header(sport).orElseGet(() -> listedOnly(sport));
         out.put("events", list);
         return Optional.of(Json.write(out));
@@ -686,7 +700,7 @@ public class OddsCacheService {
 
     /** Whether one of my tournaments has GOAL API games to list. */
     public boolean hasGames(String sport) {
-        String code = io.github.freid001.sportsbettingassistant.model.Competitions.CODES.get(footballName(sport));
+        String code = Competitions.CODES.get(footballName(sport));
         String from = Instant.now().minus(LIST_AFTER_KICKOFF).truncatedTo(ChronoUnit.SECONDS).toString();
         return code != null && odds.hasGames(code, from);
     }

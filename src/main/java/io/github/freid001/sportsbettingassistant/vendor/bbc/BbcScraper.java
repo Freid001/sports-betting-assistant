@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.vendor.bbc;
 
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -23,6 +24,8 @@ import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+
+import io.github.freid001.localapp.debug.ApiCalls;
 
 /**
  * A scraper, not an API: it reads BBC Sport's public web pages, so it can break whenever the BBC changes them (then
@@ -189,13 +192,13 @@ public class BbcScraper {
             HttpResponse<String> res;
             try {
                 res = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
-            } catch (java.io.IOException e) {
-                io.github.freid001.localapp.debug.ApiCalls.record("BBC", req.uri(), 0, (System.nanoTime() - t0) / 1_000_000);
+            } catch (IOException e) {
+                ApiCalls.record("BBC", req.uri(), 0, (System.nanoTime() - t0) / 1_000_000);
                 throw e;
             }
-            io.github.freid001.localapp.debug.ApiCalls.record("BBC", req.uri(), res.statusCode(), (System.nanoTime() - t0) / 1_000_000);   // traced (the template's Tracing: DevTools Server-Timing, log)
+            ApiCalls.record("BBC", req.uri(), res.statusCode(), (System.nanoTime() - t0) / 1_000_000);   // traced (the template's Tracing: DevTools Server-Timing, log)
             return res.statusCode() == 200 ? res.body() : null;
-        } catch (java.io.IOException e) {
+        } catch (IOException e) {
             return null;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

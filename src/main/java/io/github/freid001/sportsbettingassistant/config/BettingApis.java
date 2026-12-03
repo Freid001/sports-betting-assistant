@@ -2,17 +2,18 @@ package io.github.freid001.sportsbettingassistant.config;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Supplier;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
-import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
-import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
-
 import io.github.freid001.localapp.json.Json;
 import io.github.freid001.localapp.model.ApiKey;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
+import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
 
 /**
  * The two APIs the app needs keys for, as the template's ApiKey beans: The Odds API (bookmaker odds) and GOAL API
@@ -26,21 +27,21 @@ public final class BettingApis {
 
     /** One API: what the pages say about it, and how its key is tried. */
     record Described(String name, String label, String getKeyUrl, List<String> uses, List<String> plans, String plansUrl,
-            String checkCost, java.util.function.Supplier<Check> checker) implements ApiKey {
+            String checkCost, Supplier<Check> checker) implements ApiKey {
         @Override
         public Check check() {
             return checker == null ? Check.fails("Not checked here.") : checker.get();
         }
     }
 
-    public static Described odds(java.util.function.Supplier<ApiKey.Check> checker) {
+    public static Described odds(Supplier<ApiKey.Check> checker) {
         return new Described("odds-api", "The Odds API", "https://dash.the-odds-api.com/api-subscriptions",
                 List.of("Bookmaker odds for every match", "Recommended Bets", "In-play odds during followed games"),
                 List.of("Free: 500 credits a month", "Paid: from $30 a month (20,000 credits) up to $249 (15 million)"),
                 "https://the-odds-api.com/#get-access", "free: no credits used", checker);
     }
 
-    static Described goal(java.util.function.Supplier<ApiKey.Check> checker) {
+    static Described goal(Supplier<ApiKey.Check> checker) {
         return new Described("goal-api", "GOAL API", "https://goal-api.com/dashboard/api-keys",
                 List.of("Results, form and league tables", "Top scorers and head to head", "Team badges",
                         "Live scores and match stats"),
@@ -106,7 +107,7 @@ public final class BettingApis {
         public Check check() {
             GoalApiClient c = goal.getObject();
             c.getJson("/leagues", Map.of("limit", "1"));
-            return Check.works(java.util.Objects.toString(c.usage().get("remaining"), null));
+            return Check.works(Objects.toString(c.usage().get("remaining"), null));
         }
     }
 }

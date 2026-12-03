@@ -1,11 +1,10 @@
 package io.github.freid001.sportsbettingassistant.controller;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,6 +18,11 @@ import io.github.freid001.localapp.json.Json;
 import io.github.freid001.sportsbettingassistant.service.LiveService;
 import io.github.freid001.sportsbettingassistant.vendor.bbc.BbcScraper;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * Live Stats (GOAL API).
@@ -55,7 +59,7 @@ public class LiveStatsController {
         return Json.ok(live.loadFixtures(force));
     }
 
-    @Operation(summary = "Tick games to follow", description = "Saves the list of followed games.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "GOAL API fixture ids", content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "application/json", examples = @io.swagger.v3.oas.annotations.media.ExampleObject(value = "{\"ids\": [\"cmr8a1\", \"cmr8a2\"]}"))))
+    @Operation(summary = "Tick games to follow", description = "Saves the list of followed games.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "GOAL API fixture ids", content = @Content(mediaType = "application/json", examples = @ExampleObject(value = "{\"ids\": [\"cmr8a1\", \"cmr8a2\"]}"))))
     @PostMapping("/track")
     public ResponseEntity<String> track(@RequestBody String body) {
         List<String> ids = new ArrayList<>();
@@ -77,10 +81,10 @@ public class LiveStatsController {
     }
 
     /** Post-Match for many finished games at once: body {"games": [{eventId, home, away}]}. */
-    @Operation(summary = "Post-match stats for finished games", description = "Many games at once.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "The games", content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "application/json", examples = @io.swagger.v3.oas.annotations.media.ExampleObject(value = "{\"games\": [{\"eventId\": \"60\", \"home\": \"Arsenal\", \"away\": \"Chelsea\"}]}"))))
+    @Operation(summary = "Post-match stats for finished games", description = "Many games at once.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "The games", content = @Content(mediaType = "application/json", examples = @ExampleObject(value = "{\"games\": [{\"eventId\": \"60\", \"home\": \"Arsenal\", \"away\": \"Chelsea\"}]}"))))
     @PostMapping("/post-match")
     public ResponseEntity<String> postMatch(@RequestBody String body) {
-        List<java.util.Map<String, Object>> games = Json.maps(Json.parse(body).get("games"));
+        List<Map<String, Object>> games = Json.maps(Json.parse(body).get("games"));
         return Json.ok(live.postMatch(games));
     }
 
@@ -161,7 +165,7 @@ public class LiveStatsController {
 
     private BbcScraper bbc;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @Autowired(required = false)
     public void setBbc(BbcScraper bbc) {
         this.bbc = bbc;
     }
@@ -174,9 +178,9 @@ public class LiveStatsController {
     @GetMapping("/match/{id}/bbc")
     public ResponseEntity<String> bbc(@PathVariable String id) {
         if (bbc == null) {
-            return Json.ok(java.util.Map.of());
+            return Json.ok(Map.of());
         }
-        java.util.Map<String, Object> f = Json.map(live.match(id).get("fixture"));
+        Map<String, Object> f = Json.map(live.match(id).get("fixture"));
         boolean on = Json.yes(f.get("live")) && !GoalData.isFinished(f);
         return Json.ok(bbc.coverage(id, Json.text(f.get("home")), Json.text(f.get("away")), Json.text(f.get("kickoff")), on));
     }

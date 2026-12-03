@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
@@ -31,7 +32,7 @@ class GoalApiClientTest {
 
         Map<String, Object> body = goal.getJson("/fixtures/live", Map.of("leagueId", "L1"));
 
-        assertThat(body.get("data")).isInstanceOf(java.util.List.class);
+        assertThat(body.get("data")).isInstanceOf(List.class);
         assertThat(api.last().header("Authorization")).isEqualTo("Bearer k");
         assertThat(api.last().query()).isEqualTo("leagueId=L1");
         assertThat(goal.remaining()).isEqualTo(973);

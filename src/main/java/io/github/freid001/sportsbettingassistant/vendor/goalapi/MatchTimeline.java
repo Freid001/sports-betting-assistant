@@ -3,8 +3,10 @@ package io.github.freid001.sportsbettingassistant.vendor.goalapi;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import io.github.freid001.localapp.json.Json;
@@ -57,7 +59,7 @@ public final class MatchTimeline {
         String[] sides = {"home", "away"};
         for (int i = 0; i < 2; i++) {
             for (Map<String, Object> p : Json.maps(Json.map(data.get(sides[i])).get("startingLineups"))) {
-                if (String.valueOf(p.get("playerPosition")).toLowerCase(java.util.Locale.ROOT).startsWith("goalkeeper")) {
+                if (String.valueOf(p.get("playerPosition")).toLowerCase(Locale.ROOT).startsWith("goalkeeper")) {
                     out[i] = Json.text(p.get("lineupPlayer"));
                     break;
                 }
@@ -138,7 +140,7 @@ public final class MatchTimeline {
                 continue;
             }
             for (String[] k : kinds) {
-                if (text.toLowerCase(java.util.Locale.ROOT).endsWith(" " + k[0])) {
+                if (text.toLowerCase(Locale.ROOT).endsWith(" " + k[0])) {
                     int mm = GoalData.num(String.valueOf(x.get("time")).split(":")[0]);
                     Map<String, Object> t = new LinkedHashMap<>();
                     // the minute it's in (53:09 is the 54th); stoppage time as 90+n'
@@ -172,7 +174,7 @@ public final class MatchTimeline {
      * (what happened, without the team's name: "dangerous attack")}. Oldest first.
      */
     public static List<Map<String, Object>> commentaryLines(Map<String, Object> body, String home, String away) {
-        return commentaryLines(body, home, away, 2, new java.util.HashMap<>());
+        return commentaryLines(body, home, away, 2, new HashMap<>());
     }
 
     /**
@@ -201,7 +203,7 @@ public final class MatchTimeline {
                 what = text.substring(away.length()).trim();
             }
             String kind = "other";
-            String low = what.toLowerCase(java.util.Locale.ROOT);
+            String low = what.toLowerCase(Locale.ROOT);
             for (String[] k : LINE_KINDS) {
                 if (side != null && (low.equals(k[0]) || low.endsWith(" " + k[0]))) {
                     kind = k[1];
@@ -211,10 +213,10 @@ public final class MatchTimeline {
             String clock = String.valueOf(x.get("time"));
             String[] mmss = clock.split(":");
             int mm = GoalData.num(mmss[0]), ss = mmss.length == 2 ? GoalData.num(mmss[1]) : 0;
-            boolean halfTime = side == null && what.toLowerCase(java.util.Locale.ROOT).matches("half.?time.*|first half (ended|over).*");
+            boolean halfTime = side == null && what.toLowerCase(Locale.ROOT).matches("half.?time.*|first half (ended|over).*");
             // GOAL API stamps its Full time line with the clock it was written at (e.g. 90+1'), before stoppage time's
             // later lines: it goes last, like Half time at the end of the first half
-            boolean fullTime = side == null && what.toLowerCase(java.util.Locale.ROOT)
+            boolean fullTime = side == null && what.toLowerCase(Locale.ROOT)
                     .matches("full.?time.*|match (ended|finished|over).*|second half (ended|over).*");
             int half = halfTime || mm < 45 && !fullTime ? 1 : fullTime ? 2 : halves.computeIfAbsent(clock + "|" + text + "|" + (player == null ? "" : player), k -> phase);
             Map<String, Object> l = new LinkedHashMap<>();
@@ -284,7 +286,7 @@ public final class MatchTimeline {
     public static List<Map<String, Object>> officialCards(Map<String, Object> body) {
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> c : Json.maps(body.get("data"))) {
-            String card = String.valueOf(c.get("card")).toLowerCase(java.util.Locale.ROOT);
+            String card = String.valueOf(c.get("card")).toLowerCase(Locale.ROOT);
             boolean home = c.get("homeFault") != null && !"null".equals(String.valueOf(c.get("homeFault")));
             String side = home ? "home" : "away";
             Map<String, Object> e = official(card.contains("red") ? "red" : "yellow", side, c, Json.text(c.get(side + "Fault")));
@@ -304,7 +306,7 @@ public final class MatchTimeline {
             el = GoalData.num(time.replaceAll("\\+.*", ""));
         }
         int extra = time.contains("+") ? GoalData.num(time.substring(time.indexOf('+') + 1)) : 0;
-        String when = String.valueOf(x.get("scoreInfoTime")).toLowerCase(java.util.Locale.ROOT);
+        String when = String.valueOf(x.get("scoreInfoTime")).toLowerCase(Locale.ROOT);
         int half = when.startsWith("1st") ? 1 : when.startsWith("2nd") ? 2 : el > 45 ? 2 : 1;
         Map<String, Object> e = new LinkedHashMap<>();
         e.put("kind", kind);
@@ -411,7 +413,7 @@ public final class MatchTimeline {
         if (GoalData.isFinished(f)) {
             return "ft";
         }
-        String period = String.valueOf(f.get("period")).toUpperCase(java.util.Locale.ROOT);
+        String period = String.valueOf(f.get("period")).toUpperCase(Locale.ROOT);
         if ("HT".equalsIgnoreCase(String.valueOf(f.get("minute"))) || period.contains("HALF_TIME")) {
             return "ht";
         }
@@ -462,7 +464,7 @@ public final class MatchTimeline {
     public static Map<String, Object> event(Map<String, Object> f, String kind, String side, String player, String score, int late) {
         Map<String, Object> e = new LinkedHashMap<>();
         int el = GoalData.num(Json.text(f.get("elapsed"))), extra = GoalData.num(Json.text(f.get("extra")));
-        String period = String.valueOf(f.get("period")).toUpperCase(java.util.Locale.ROOT);
+        String period = String.valueOf(f.get("period")).toUpperCase(Locale.ROOT);
         String ph = phase(f);
         int half = "ft".equals(ph) || period.contains("SECOND") || (el > 45 && !period.contains("FIRST")) ? 2 : 1;
         if ("ht".equals(ph)) {

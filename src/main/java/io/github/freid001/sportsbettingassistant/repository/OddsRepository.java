@@ -1,10 +1,16 @@
 package io.github.freid001.sportsbettingassistant.repository;
 
+import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 
 import org.springframework.stereotype.Repository;
 
@@ -81,7 +87,7 @@ public class OddsRepository {
     }
 
     /** A match's extra markets fetched from a bookmaker: when, the cost, and which came back. */
-    public void saveExtraFetch(String eventId, String bookmaker, String fetchedAt, int credits, java.util.Collection<String> markets) {
+    public void saveExtraFetch(String eventId, String bookmaker, String fetchedAt, int credits, Collection<String> markets) {
         store.update("INSERT OR REPLACE INTO odds_extra_fetches (event_id, bookmaker, fetched_at, credits) VALUES (?, ?, ?, ?)",
                 eventId, bookmaker, fetchedAt, credits);
         store.update("DELETE FROM odds_extra_fetch_markets WHERE event_id = ? AND bookmaker = ?", eventId, bookmaker);
@@ -190,15 +196,15 @@ public class OddsRepository {
      * Saves a match's prices: first removes the prices of the markets in {@code replace} (and of any market in the
      * answer), so other markets saved earlier stay. Returns the markets that came back.
      */
-    public java.util.Set<String> savePrices(String eventId, List<Map<String, Object>> bookmakers, java.util.Set<String> replace,
-                                             java.util.Set<String> books) {
-        java.util.Set<String> returned = new java.util.TreeSet<>();
+    public Set<String> savePrices(String eventId, List<Map<String, Object>> bookmakers, Set<String> replace,
+                                             Set<String> books) {
+        Set<String> returned = new TreeSet<>();
         bookmakers.forEach(b -> Json.maps(b.get("markets")).forEach(m -> {
             if (!Json.maps(m.get("outcomes")).isEmpty() && Json.text(m.get("key")) != null) {
                 returned.add(Json.text(m.get("key")));
             }
         }));
-        java.util.Set<String> remove = new java.util.TreeSet<>(replace);
+        Set<String> remove = new TreeSet<>(replace);
         remove.addAll(returned);
         for (String market : remove) {
             for (String book : books) {
@@ -231,7 +237,7 @@ public class OddsRepository {
         if (list == null) {
             return;
         }
-        for (String v : new java.util.LinkedHashSet<>(List.of(list.split(",")))) {
+        for (String v : new LinkedHashSet<>(List.of(list.split(",")))) {
             if (!v.isBlank()) {
                 store.update("INSERT INTO " + table + " (sport, " + column + ") VALUES (?, ?)", sport, v.trim());
             }
@@ -344,9 +350,9 @@ public class OddsRepository {
 
     /** The entry with this key in a list, adding a new one (made by {@code create}) if missing. */
     private static Map<String, Object> find(List<Map<String, Object>> list, String key, SqlSupplier create)
-            throws java.sql.SQLException {
+            throws SQLException {
         for (Map<String, Object> m : list) {
-            if (java.util.Objects.equals(m.get("key"), key)) {
+            if (Objects.equals(m.get("key"), key)) {
                 return m;
             }
         }
@@ -356,7 +362,7 @@ public class OddsRepository {
     }
 
     private interface SqlSupplier {
-        Map<String, Object> get() throws java.sql.SQLException;
+        Map<String, Object> get() throws SQLException;
     }
 
     static Double decimal(Object o) {

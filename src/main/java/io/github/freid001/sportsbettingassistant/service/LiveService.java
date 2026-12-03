@@ -6,26 +6,37 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.Executor;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.core.env.Environment;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import io.github.freid001.sportsbettingassistant.model.Competitions;
-import io.github.freid001.sportsbettingassistant.repository.GameRepository;
+import io.github.freid001.localapp.debug.ApiCalls;
 import io.github.freid001.localapp.json.Json;
 import io.github.freid001.localapp.repository.Store;
+import io.github.freid001.sportsbettingassistant.config.GoalApiProperties;
+import io.github.freid001.sportsbettingassistant.model.Competitions;
+import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.sportsbettingassistant.repository.LiveRepository;
 import io.github.freid001.sportsbettingassistant.repository.MediaRepository;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
@@ -77,15 +88,15 @@ public class LiveService {
     private final Map<String, Map<String, Map<String, Object>>> snapshots = new LinkedHashMap<>();  // id -> period -> snapshot
     /** What happened in each followed game, worked out refresh by refresh (goals, cards, shots on target...). */
     private final Map<String, List<Map<String, Object>>> timeline = new LinkedHashMap<>();
-    private final Map<String, Instant> lastOfficial = new java.util.HashMap<>();   // when a game's official feeds were last read
+    private final Map<String, Instant> lastOfficial = new HashMap<>();   // when a game's official feeds were last read
     /**
      * The match minute a game was picked up at, if it was already being played (0: before kick-off). A bet window
      * it had already passed isn't saved: its stats and odds would be from now, not from then.
      */
-    private final Map<String, Integer> followedFrom = new java.util.HashMap<>();
+    private final Map<String, Integer> followedFrom = new HashMap<>();
     /** How long after a bet window's minute it's still saved (a refresh can come a few minutes late). */
     static final int WINDOW_GRACE = 5;
-    private final Map<String, String[]> keepers = new java.util.HashMap<>();       // each game's goalkeepers [home, away]
+    private final Map<String, String[]> keepers = new HashMap<>();       // each game's goalkeepers [home, away]
     /** GOAL API's commentary of each live followed game is read this often (1 call each time), without Settings. */
     static final Duration COMMENTARY_EVERY = Duration.ofMinutes(1);
 
@@ -97,13 +108,13 @@ public class LiveService {
         int m = refreshMinutes();
         return !settings.liveCommentary() || m <= 0 ? null : Duration.ofMinutes(m);
     }
-    private final Map<String, Instant> lastCommentary = new java.util.HashMap<>();
+    private final Map<String, Instant> lastCommentary = new HashMap<>();
     private final Set<String> keepersTried = new LinkedHashSet<>();   // line-ups read once a game (for the keepers)
     /** When each game was first seen at half time: one read of its stats and commentary then, none until the restart. */
-    private final Map<String, Instant> halfTimeFrom = new java.util.HashMap<>();
+    private final Map<String, Instant> halfTimeFrom = new HashMap<>();
     /** Each game's commentary as last read: every line, for the Commentary card (kept in memory only). */
-    private final Map<String, List<Map<String, Object>>> commentary = new java.util.HashMap<>();
-    private final Map<String, Instant> commentaryAt = new java.util.HashMap<>();
+    private final Map<String, List<Map<String, Object>>> commentary = new HashMap<>();
+    private final Map<String, Instant> commentaryAt = new HashMap<>();
     /** Every player with a shot in the last refresh (side -> players), to see who scored or hit the target since. */
     private final Map<String, Map<String, List<Map<String, Object>>>> lastPlayers = new LinkedHashMap<>();
     /** Games (games.id) picked to follow before GOAL API lists them. Ticked on match day. */
@@ -126,10 +137,10 @@ public class LiveService {
         this.events = events;
     }
 
-    private io.github.freid001.sportsbettingassistant.service.SettingsService settings;   // Live Refresh, picked in Settings
+    private SettingsService settings;   // Live Refresh, picked in Settings
 
     @Autowired(required = false)
-    public void setSettings(io.github.freid001.sportsbettingassistant.service.SettingsService settings) {
+    public void setSettings(SettingsService settings) {
         this.settings = settings;
     }
 
@@ -139,8 +150,8 @@ public class LiveService {
     }
     private String warning;
 
-    @org.springframework.beans.factory.annotation.Autowired
-    public LiveService(GoalApiClient api, io.github.freid001.sportsbettingassistant.config.GoalApiProperties props, Store store,
+    @Autowired
+    public LiveService(GoalApiClient api, GoalApiProperties props, Store store,
                        GameRepository games, MediaRepository mediaRepository, LiveRepository saved) {
         this.api = api;
         this.store = store;
@@ -155,22 +166,22 @@ public class LiveService {
     }
 
     /** Tests: the repositories on this Store. */
-    public LiveService(GoalApiClient api, io.github.freid001.sportsbettingassistant.config.GoalApiProperties props, Store store) {
+    public LiveService(GoalApiClient api, GoalApiProperties props, Store store) {
         this(api, props, store, new GameRepository(store),
-                new MediaRepository(org.springframework.jdbc.core.simple.JdbcClient.create(store.dataSource())), new LiveRepository(store));
+                new MediaRepository(JdbcClient.create(store.dataSource())), new LiveRepository(store));
     }
 
     /** Tests: goal-api's leagues from these settings, the limits as given. */
     public LiveService(GoalApiClient api, Environment env, Store store, int refreshMinutes, int maxGames, int reserve) {
-        this(api, io.github.freid001.sportsbettingassistant.config.GoalApiProperties.from(env)
+        this(api, GoalApiProperties.from(env)
                 .with(refreshMinutes, maxGames, reserve), store);
     }
 
     // background work (a refresh straight away): Spring's task executor; tests, a virtual thread
-    private java.util.concurrent.Executor tasks = Thread::startVirtualThread;
+    private Executor tasks = Thread::startVirtualThread;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    public void setTasks(@org.springframework.beans.factory.annotation.Qualifier("applicationTaskExecutor") java.util.concurrent.Executor tasks) {
+    @Autowired(required = false)
+    public void setTasks(@Qualifier("applicationTaskExecutor") Executor tasks) {
         this.tasks = tasks;
     }
 
@@ -679,7 +690,7 @@ public class LiveService {
 
     @Scheduled(initialDelay = 15_000, fixedDelay = 10_000)   // checks often (free); calls GOAL API only when a refresh is due
     public synchronized void tick() {
-        io.github.freid001.localapp.debug.ApiCalls.job("Live refresh", this::refresh);   // traced under this name (the template's Tracing)
+        ApiCalls.job("Live refresh", this::refresh);   // traced under this name (the template's Tracing)
     }
 
     private void refresh() {
@@ -925,11 +936,11 @@ public class LiveService {
      */
     static final Duration[] RETRY_AFTER = {Duration.ZERO, Duration.ZERO, Duration.ofMinutes(5)};
     /** Reads made per game, feed and count it was behind ("g1|goals|3" -> 2), so a missing name is retried twice. */
-    private final Map<String, Integer> tries = new java.util.HashMap<>();
+    private final Map<String, Integer> tries = new HashMap<>();
     /** When each of those was last read. */
-    private final Map<String, Instant> triedAt = new java.util.HashMap<>();
+    private final Map<String, Instant> triedAt = new HashMap<>();
     /** The time now (tests move it on). */
-    java.util.function.Supplier<Instant> clock = Instant::now;
+    Supplier<Instant> clock = Instant::now;
 
     /**
      * The feeds behind what the score and the stats say: fewer named goals than the score, fewer named cards than the
@@ -939,7 +950,7 @@ public class LiveService {
      */
     Set<String> behind(String id, Map<String, Object> f, Map<String, Object> s) {
         List<Map<String, Object>> list = timeline.getOrDefault(id, List.of());
-        java.util.function.Predicate<Map<String, Object>> named = e -> "api".equals(e.get("source")) && e.get("player") != null;
+        Predicate<Map<String, Object>> named = e -> "api".equals(e.get("source")) && e.get("player") != null;
         int goals = GoalData.num(Json.text(f.get("homeScore"))) + GoalData.num(Json.text(f.get("awayScore")));
         int cards = statTotal(s, "Yellow cards") + statTotal(s, "Red cards");
         int subs = s == null || !(s.get("subs") instanceof List<?> l) ? 0 : l.stream().mapToInt(v -> GoalData.num(String.valueOf(v))).sum();
@@ -975,7 +986,7 @@ public class LiveService {
      * within 2 minutes.
      */
     private int unmatched(String id, List<String> kinds, List<Map<String, Object>> list,
-                          java.util.function.Predicate<Map<String, Object>> named) {
+                          Predicate<Map<String, Object>> named) {
         int n = 0;
         for (Map<String, Object> l : commentary.getOrDefault(id, List.of())) {
             if (!kinds.contains(l.get("kind")) || l.get("side") == null || !(l.get("sec") instanceof Number num)) {
@@ -1078,7 +1089,7 @@ public class LiveService {
      */
     boolean refreshOfficial(String id, Set<String> parts, boolean withCommentary) {
         List<Map<String, Object>> official = new ArrayList<>();
-        Set<String> kinds = new java.util.HashSet<>();
+        Set<String> kinds = new HashSet<>();
         try {
             if (parts.contains("goals")) {
                 official.addAll(MatchTimeline.officialGoals(api.getJson("/fixtures/" + id + "/events", Map.of())));
@@ -1198,14 +1209,14 @@ public class LiveService {
     }
 
     /** Each game's commentary lines seen so far and their half (see MatchTimeline.commentaryLines). */
-    private final Map<String, Map<String, Integer>> commentaryHalves = new java.util.HashMap<>();
+    private final Map<String, Map<String, Integer>> commentaryHalves = new HashMap<>();
 
     /** 1 while the first half is being played or it's half time, else 2 (for the lines read now). */
     static int phase(Map<String, Object> f) {
         if (f == null) {
             return 2;
         }
-        String period = String.valueOf(f.get("period")).toUpperCase(java.util.Locale.ROOT);
+        String period = String.valueOf(f.get("period")).toUpperCase(Locale.ROOT);
         if (GoalData.isHalfTime(f) || period.contains("FIRST") || period.contains("1ST")) {
             return 1;
         }
@@ -1220,7 +1231,7 @@ public class LiveService {
         Map<String, Object> fx = fixtures.get(id);
         List<Map<String, Object>> lines = MatchTimeline.commentaryLines(body,
                 fx == null ? null : Json.text(fx.get("home")), fx == null ? null : Json.text(fx.get("away")),
-                phase(fx), commentaryHalves.computeIfAbsent(id, k -> new java.util.HashMap<>()));
+                phase(fx), commentaryHalves.computeIfAbsent(id, k -> new HashMap<>()));
         if (!lines.isEmpty() || !commentary.containsKey(id)) {   // an empty answer mid-game: keep what we had
             commentary.put(id, lines);
             commentaryAt.put(id, Instant.now());
@@ -1263,8 +1274,8 @@ public class LiveService {
      * rewritten each time), by game (games.id). A GOAL API game not linked to a game isn't saved.
      */
     /** Clear Data (Settings): forget every game and its live data held here, then save that (nothing). */
-    @org.springframework.context.event.EventListener
-    public synchronized void onCleared(io.github.freid001.localapp.repository.Store.DataCleared e) {
+    @EventListener
+    public synchronized void onCleared(Store.DataCleared e) {
         fixtures.clear();
         tracked.clear();
         stats.clear();
@@ -1377,7 +1388,7 @@ public class LiveService {
         if (v == null) {
             return null;
         }
-        String n = label != null && label.startsWith("xG") ? String.format(java.util.Locale.ROOT, "%.2f", v)
+        String n = label != null && label.startsWith("xG") ? String.format(Locale.ROOT, "%.2f", v)
                 : v == Math.rint(v) ? String.valueOf(v.longValue()) : String.valueOf(v);
         return unit == null ? n : n + unit;
     }

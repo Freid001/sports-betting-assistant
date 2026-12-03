@@ -416,8 +416,8 @@ test('the match page\'s parts: everything one asks of window.MatchPage (M.x) is 
 test('Trace: the app traces its external APIs (GOAL API, The Odds API, BBC) and names its background jobs', () => {
   const java = p => fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'java', 'io', 'github', 'freid001', 'sportsbettingassistant', p), 'utf8');
   // built from Spring's RestClient.Builder, which observes each call; named for the trace (not counted twice by an interceptor)
-  assert.match(java('vendor/goalapi/GoalApiClient.java'), /observationConvention\(io\.github\.freid001\.localapp\.debug\.ApiCalls\.named\("GOAL API"\)\)/);
-  assert.match(java('vendor/theoddsapi/OddsApiClient.java'), /observationConvention\(io\.github\.freid001\.localapp\.debug\.ApiCalls\.named\("The Odds API"\)\)/);
+  assert.match(java('vendor/goalapi/GoalApiClient.java'), /observationConvention\(ApiCalls\.named\("GOAL API"\)\)/);
+  assert.match(java('vendor/theoddsapi/OddsApiClient.java'), /observationConvention\(ApiCalls\.named\("The Odds API"\)\)/);
   assert.doesNotMatch(java('vendor/goalapi/GoalApiClient.java') + java('vendor/theoddsapi/OddsApiClient.java'), /ApiCalls\.recording/);
   assert.match(java('vendor/bbc/BbcScraper.java'), /ApiCalls\.record\("BBC", req\.uri\(\), res\.statusCode\(\)/);
   assert.match(java('service/LiveService.java'), /ApiCalls\.job\("Live refresh", this::refresh\)/);

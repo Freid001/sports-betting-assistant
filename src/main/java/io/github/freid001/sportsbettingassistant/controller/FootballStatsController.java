@@ -1,10 +1,8 @@
 package io.github.freid001.sportsbettingassistant.controller;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -22,6 +20,9 @@ import io.github.freid001.localapp.json.Json;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.service.StatsRefreshService;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * Match-page stats (from GOAL API). Everything except head to head is saved by
@@ -69,7 +70,7 @@ public class FootballStatsController {
     /** What Refresh Matches would cost now (no calls): competitions, those with games, squads due. */
     @Operation(summary = "What Refresh Matches would cost", description = "Competitions, those with games coming up, and squads due. No calls.")
     @GetMapping("/stats/estimate")
-    public java.util.Map<String, Object> refreshEstimate() {
+    public Map<String, Object> refreshEstimate() {
         return refresh.estimate();
     }
 

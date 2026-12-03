@@ -6,13 +6,18 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.json.BasicJsonParser;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+import io.github.freid001.localapp.debug.ApiCalls;
 import io.github.freid001.localapp.json.Json;
+import io.github.freid001.sportsbettingassistant.config.GoalApiProperties;
+import io.github.freid001.sportsbettingassistant.service.SettingsService;
 
 /**
  * GOAL API (https://api.goal-api.com/v1), free plan 1,000 calls a day. Read-only. The key comes from
@@ -20,7 +25,7 @@ import io.github.freid001.localapp.json.Json;
  * Also keeps the calls-left numbers from the last response, for the Live Stats pop-up.
  * test(): one call as asked (GoalApiDebugController: Settings › Debugging's "Try a GOAL API call").
  */
-@org.springframework.stereotype.Component
+@Component
 public class GoalApiClient {
 
     /** Only simple read paths like /fixtures/live or /fixtures/123/statistics (no "." or ".." segments). */
@@ -30,12 +35,12 @@ public class GoalApiClient {
 
     private final RestClient http;
     private final String apiKey;          // tests only: the app uses the Settings page's key
-    private io.github.freid001.sportsbettingassistant.service.SettingsService settings;   // the Settings page's key, if saved
+    private SettingsService settings;   // the Settings page's key, if saved
     private volatile Map<String, Object> usage = new LinkedHashMap<>();
 
     /** The app's: Spring's RestClient.Builder (its HTTP settings and observation), the address from application.yaml. */
-    @org.springframework.beans.factory.annotation.Autowired
-    public GoalApiClient(RestClient.Builder builder, io.github.freid001.sportsbettingassistant.config.GoalApiProperties props) {
+    @Autowired
+    public GoalApiClient(RestClient.Builder builder, GoalApiProperties props) {
         this("", builder, props.baseUrl());
     }
 
@@ -47,11 +52,11 @@ public class GoalApiClient {
     private GoalApiClient(String apiKey, RestClient.Builder builder, String baseUrl) {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.http = builder.baseUrl(baseUrl)   // Spring observes each call: in the trace under this name (DevTools Server-Timing, log)
-                .observationConvention(io.github.freid001.localapp.debug.ApiCalls.named("GOAL API")).build();
+                .observationConvention(ApiCalls.named("GOAL API")).build();
     }
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    public void setSettings(io.github.freid001.sportsbettingassistant.service.SettingsService settings) {
+    @Autowired(required = false)
+    public void setSettings(SettingsService settings) {
         this.settings = settings;
     }
 
@@ -93,7 +98,7 @@ public class GoalApiClient {
             String msg = raw.body.length() > 200 ? raw.body.substring(0, 200) : raw.body;
             throw new IllegalStateException("GOAL API " + raw.status + ": " + msg);
         }
-        return new BasicJsonParser().parseMap(io.github.freid001.localapp.json.Json.unescapeUnicode(raw.body));
+        return new BasicJsonParser().parseMap(Json.unescapeUnicode(raw.body));
     }
 
     private record Raw(int status, String body, HttpHeaders rate) {

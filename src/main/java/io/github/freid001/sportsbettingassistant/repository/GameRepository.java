@@ -3,6 +3,7 @@ package io.github.freid001.sportsbettingassistant.repository;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -11,10 +12,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Repository;
 
-import io.github.freid001.sportsbettingassistant.model.TeamNames;
 import io.github.freid001.localapp.repository.Store;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
+import io.github.freid001.sportsbettingassistant.model.TeamNames;
 
 /**
  * One identity per real game. Each API has its own id for a game (GOAL API's fixture id, its numeric apiId, The Odds
@@ -24,7 +26,7 @@ import io.github.freid001.sportsbettingassistant.model.Competitions;
  * Teams are GOAL API's (the teams table). The Odds API names them its own way ("Nottingham Forest" for GOAL API's
  * "Nottingham"): each spelling is matched to a team once and kept in team_names.
  */
-@org.springframework.stereotype.Repository
+@Repository
 public class GameRepository {
 
     /** game_sources.source: GOAL API's fixture id ("cmu74igq..."), its numeric apiId, The Odds API's event id. */
@@ -110,7 +112,7 @@ public class GameRepository {
     /** A game: {id, competition, kickoffAt, homeTeamId, awayTeamId, status, homeGoals, awayGoals, htHome, htAway}. */
     public Optional<Map<String, Object>> get(long gameId) {
         return store.first("SELECT * FROM games WHERE id = ?", rs -> {
-            Map<String, Object> g = new java.util.LinkedHashMap<>();
+            Map<String, Object> g = new LinkedHashMap<>();
             g.put("id", rs.getLong("id"));
             g.put("competition", rs.getString("competition"));
             g.put("kickoffAt", rs.getString("kickoff_at"));

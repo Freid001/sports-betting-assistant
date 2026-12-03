@@ -3,8 +3,14 @@ package io.github.freid001.sportsbettingassistant.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,16 +19,16 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.json.BasicJsonParser;
 import org.springframework.mock.env.MockEnvironment;
 
-import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
-import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
-import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
-import io.github.freid001.sportsbettingassistant.support.FakeServer;
 import io.github.freid001.localapp.repository.Store;
-import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
+import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
+import io.github.freid001.sportsbettingassistant.support.FakeServer;
+import io.github.freid001.sportsbettingassistant.support.TempStore;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStatsTest;
+import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
 
 /** Refresh Matches (which GOAL API calls it makes), league tables worked out from results, and a team's results. */
 class StatsRefreshServiceTest {
@@ -92,7 +98,7 @@ class StatsRefreshServiceTest {
 
     /** One upcoming game in GOAL API's fixtures shape. */
     private static final String ONE_FIXTURE = "{\"data\":[{\"id\":\"f1\",\"apiId\":\"9001\",\"kickoffUtc\":\""
-            + java.time.Instant.now().plus(java.time.Duration.ofDays(3)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
+            + Instant.now().plus(Duration.ofDays(3)).truncatedTo(ChronoUnit.SECONDS)
             + "\",\"homeTeamId\":\"g1\",\"awayTeamId\":\"g2\",\"homeTeamName\":\"Club 1\",\"awayTeamName\":\"Club 2\","
             + "\"teamHomeBadge\":\"https://b/1_club.jpg\",\"teamAwayBadge\":\"https://b/2_club.jpg\",\"matchStatus\":\"Not Started\"}]}";
 
@@ -185,7 +191,7 @@ class StatsRefreshServiceTest {
     void refreshMatchesRunsOnTheTaskExecutorItsGiven() throws Exception {
         // the app: Spring's task executor (applicationTaskExecutor); here one that runs it at once and counts
         premierLeagueAnswers(EMPTY);
-        java.util.concurrent.atomic.AtomicInteger ran = new java.util.concurrent.atomic.AtomicInteger();
+        AtomicInteger ran = new AtomicInteger();
         stats.setTasks(r -> { ran.incrementAndGet(); r.run(); });
         assertThat(stats.start()).isTrue();
         assertThat(ran.get()).isEqualTo(1);
@@ -222,12 +228,12 @@ class StatsRefreshServiceTest {
 
     @Test
     void aGameFinishedTodayShowsItsScoreOnTheFootballPage() {
-        String kickoff = java.time.Instant.now().minus(java.time.Duration.ofHours(3)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
+        String kickoff = Instant.now().minus(Duration.ofHours(3)).truncatedTo(ChronoUnit.SECONDS).toString();
         tables.saveMatches("PL", "FINISHED", "{\"competition\":{\"code\":\"PL\",\"name\":\"Premier League\"},\"matches\":[{\"id\":7001,"
                 + "\"utcDate\":\"" + kickoff + "\",\"status\":\"FINISHED\",\"homeTeam\":{\"id\":1,\"name\":\"Arsenal\"},"
                 + "\"awayTeam\":{\"id\":2,\"name\":\"Chelsea\"},\"score\":{\"fullTime\":{\"home\":2,\"away\":1},"
                 + "\"halfTime\":{\"home\":1,\"away\":0}}}]}");
-        String later = java.time.Instant.now().plus(java.time.Duration.ofHours(20)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
+        String later = Instant.now().plus(Duration.ofHours(20)).truncatedTo(ChronoUnit.SECONDS).toString();
         tables.saveMatches("PL", "SCHEDULED", "{\"competition\":{\"code\":\"PL\",\"name\":\"Premier League\"},\"matches\":[{\"id\":7002,"
                 + "\"utcDate\":\"" + later + "\",\"status\":\"TIMED\",\"homeTeam\":{\"id\":2,\"name\":\"Chelsea\"},"
                 + "\"awayTeam\":{\"id\":1,\"name\":\"Arsenal\"}}]}");
@@ -251,12 +257,12 @@ class StatsRefreshServiceTest {
                 .containsEntry("statsCalls", 0L).containsEntry("squads", 0).containsEntry("players", 0).containsEntry("calls", 0L);
 
         // a game that finished since the last fetch (yesterday's): its results are due again
-        store.markRefreshed("matches/PL/FINISHED", java.time.Instant.now().minus(java.time.Duration.ofDays(1)));
-        String played = java.time.Instant.now().minus(java.time.Duration.ofHours(5)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
+        store.markRefreshed("matches/PL/FINISHED", Instant.now().minus(Duration.ofDays(1)));
+        String played = Instant.now().minus(Duration.ofHours(5)).truncatedTo(ChronoUnit.SECONDS).toString();
         tables.saveMatches("PL", "FINISHED", "{\"competition\":{\"code\":\"PL\",\"name\":\"Premier League\"},\"matches\":[{\"id\":7100,"
                 + "\"utcDate\":\"" + played + "\",\"status\":\"FINISHED\",\"homeTeam\":{\"id\":1,\"name\":\"A\"},"
                 + "\"awayTeam\":{\"id\":2,\"name\":\"B\"},\"score\":{\"fullTime\":{\"home\":1,\"away\":0}}}]}");
-        store.markRefreshed("matches/PL/FINISHED", java.time.Instant.now().minus(java.time.Duration.ofDays(1)));   // (saving marked it now)
+        store.markRefreshed("matches/PL/FINISHED", Instant.now().minus(Duration.ofDays(1)));   // (saving marked it now)
         assertThat(stats.estimate()).containsEntry("statsCalls", 3L).containsEntry("calls", 3L);
     }
 
@@ -292,7 +298,7 @@ class StatsRefreshServiceTest {
         // competition still has its game in 3 days
         store.update("INSERT INTO games (competition, kickoff_at, home_team_id, away_team_id, status) SELECT competition, ?, "
                         + "away_team_id, home_team_id, 'SCHEDULED' FROM games WHERE competition = 'PL' LIMIT 1",
-                java.time.Instant.now().minus(java.time.Duration.ofHours(3)).toString());
+                Instant.now().minus(Duration.ofHours(3)).toString());
         assertThat(stats.estimate()).as("its results are still due").containsEntry("statsCalls", 3L);
         premierLeagueAnswers(goalTeams("England", "England"));
         stats.start();
@@ -300,7 +306,7 @@ class StatsRefreshServiceTest {
         assertThat(api.count(PL + "/results")).as("asked again").isEqualTo(2);
         // played 4 days ago and still nothing (e.g. abandoned): given up on
         store.update("UPDATE games SET kickoff_at = ? WHERE id = (SELECT MAX(id) FROM games WHERE competition = 'PL')",
-                java.time.Instant.now().minus(java.time.Duration.ofDays(4)).toString());
+                Instant.now().minus(Duration.ofDays(4)).toString());
         assertThat(stats.estimate()).containsEntry("statsCalls", 0L);
     }
 
@@ -313,7 +319,7 @@ class StatsRefreshServiceTest {
         stats.start();
         waitUntilDone(stats);
         // 7 hours on: the fixtures are due again, the teams aren't (same season)
-        store.markRefreshed("matches/PL/SCHEDULED", java.time.Instant.now().minus(java.time.Duration.ofHours(7)));
+        store.markRefreshed("matches/PL/SCHEDULED", Instant.now().minus(Duration.ofHours(7)));
         assertThat(stats.estimate()).containsEntry("teamsCalls", 0L).containsEntry("fixturesCalls", 1L);
         premierLeagueAnswers(goalTeams("England", "England"));
         stats.start();
@@ -321,7 +327,7 @@ class StatsRefreshServiceTest {
         assertThat(api.count(PL + "/fixtures")).isEqualTo(2);
         assertThat(api.count(PL + "/teams")).isEqualTo(1);
         // teams fetched last season: due again
-        store.markRefreshed("teams/PL", GoalStats.seasonStart(java.time.LocalDate.now()).minus(java.time.Duration.ofDays(1)));
+        store.markRefreshed("teams/PL", GoalStats.seasonStart(LocalDate.now()).minus(Duration.ofDays(1)));
         assertThat(stats.estimate()).containsEntry("teamsCalls", 1L);
     }
 
@@ -446,8 +452,8 @@ class StatsRefreshServiceTest {
         api.answer(PL + "/results", 200, EMPTY);
         api.answer(PL + "/standings", 200, EMPTY);
         api.answer(PL + "/top-scorers", 200, EMPTY);
-        String soon = java.time.Instant.now().plus(java.time.Duration.ofDays(3)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
-        String later = java.time.Instant.now().plus(java.time.Duration.ofDays(40)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
+        String soon = Instant.now().plus(Duration.ofDays(3)).truncatedTo(ChronoUnit.SECONDS).toString();
+        String later = Instant.now().plus(Duration.ofDays(40)).truncatedTo(ChronoUnit.SECONDS).toString();
         api.answer(PL + "/fixtures", 200, "{\"data\":["
                 + GoalStatsTest.game(900, "2026/2027", "SCHEDULED", "Club 1", 1, "Club 2", 2, soon, null, null) + ","
                 + GoalStatsTest.game(901, "2026/2027", "SCHEDULED", "Club 3", 3, "Club 4", 4, later, null, null) + "]}");
@@ -472,7 +478,7 @@ class StatsRefreshServiceTest {
 
     // ---- History (spec 001) ----
 
-    private static final java.time.ZoneId UK_ZONE = java.time.ZoneId.of("Europe/London");
+    private static final ZoneId UK_ZONE = ZoneId.of("Europe/London");
 
     @Test
     @SuppressWarnings("unchecked")
@@ -491,7 +497,7 @@ class StatsRefreshServiceTest {
     @Test
     @SuppressWarnings("unchecked")
     void aLeagueWhoseHistoryIsFetchedCostsNothing() {
-        store.markRefreshed(GoalStats.historyName("PL", java.time.LocalDate.now(UK_ZONE)), java.time.Instant.now());
+        store.markRefreshed(GoalStats.historyName("PL", LocalDate.now(UK_ZONE)), Instant.now());
         Map<String, Object> e = stats.estimate();
         assertThat(e).containsEntry("historyCalls", 0L);
         assertThat(((List<Map<String, Object>>) e.get("historyLeagues")).get(0)).containsEntry("done", true);
@@ -503,7 +509,7 @@ class StatsRefreshServiceTest {
         stats.start(new StatsRefreshService.Parts(false, false, false, true));
         waitUntilDone(stats);
         assertThat(stats.status().errors).anyMatch(m -> m.startsWith("History stopped before PL: 52 GOAL API calls left, 4 needed, 50 kept spare"));
-        assertThat(store.refreshedAt(GoalStats.historyName("PL", java.time.LocalDate.now(UK_ZONE)))).isEmpty();
+        assertThat(store.refreshedAt(GoalStats.historyName("PL", LocalDate.now(UK_ZONE)))).isEmpty();
     }
 
     @Test
@@ -514,7 +520,7 @@ class StatsRefreshServiceTest {
                 + "],\"pagination\":{\"hasMore\":false}}");
         stats.start(new StatsRefreshService.Parts(false, false, false, true));
         waitUntilDone(stats);
-        assertThat(store.refreshedAt(GoalStats.historyName("PL", java.time.LocalDate.now(UK_ZONE)))).isPresent();
+        assertThat(store.refreshedAt(GoalStats.historyName("PL", LocalDate.now(UK_ZONE)))).isPresent();
         assertThat(stats.estimate()).containsEntry("historyCalls", 0L);
     }
 }

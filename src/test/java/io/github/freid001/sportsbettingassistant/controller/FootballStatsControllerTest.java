@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,17 +14,17 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.env.MockEnvironment;
 
-import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
-import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
-import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
-import io.github.freid001.sportsbettingassistant.support.FakeServer;
 import io.github.freid001.localapp.repository.Store;
-import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.sportsbettingassistant.repository.PlayerRepository;
+import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
 import io.github.freid001.sportsbettingassistant.service.StatsRefreshService;
+import io.github.freid001.sportsbettingassistant.support.FakeServer;
+import io.github.freid001.sportsbettingassistant.support.TempStore;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
+import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
 
 /** The match page's data: read from the tables, "Not saved yet" when missing, head to head on demand. */
 class FootballStatsControllerTest {
@@ -122,7 +124,7 @@ class FootballStatsControllerTest {
         assertThat(controller.headToHead(game).getBody()).isEqualTo(first);
         assertThat(api.count(H2H_PATH)).isEqualTo(1);
 
-        store.update("UPDATE head_to_head SET fetched_at = ?", java.time.Instant.now().minus(java.time.Duration.ofDays(8)));
+        store.update("UPDATE head_to_head SET fetched_at = ?", Instant.now().minus(Duration.ofDays(8)));
         controller.headToHead(game);                                  // a week later: fetched again
         assertThat(api.count(H2H_PATH)).isEqualTo(2);
     }
@@ -133,7 +135,7 @@ class FootballStatsControllerTest {
         api.answer(H2H_PATH, 200, H2H);
         api.answer(H2H_PATH, 429, "{\"message\":\"slow down\"}");
         controller.headToHead(game);
-        store.update("UPDATE head_to_head SET fetched_at = ?", java.time.Instant.now().minus(java.time.Duration.ofDays(8)));
+        store.update("UPDATE head_to_head SET fetched_at = ?", Instant.now().minus(Duration.ofDays(8)));
         assertThat(controller.headToHead(game).getStatusCode().value()).isEqualTo(200);
         assertThat(controller.headToHead(game).getBody()).contains("\"numberOfMatches\":2");
 
