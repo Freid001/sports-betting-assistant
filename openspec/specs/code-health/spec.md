@@ -1,7 +1,7 @@
 # code-health Specification
 
 ## Purpose
-Rules that keep the code easy to change: small classes with one job each.
+Rules that keep the code easy to change: small classes with one job each, and one way to run SQL, in one place.
 
 ## Requirements
 
@@ -17,3 +17,12 @@ Checked by: `ClassSizeTest`
 #### Scenario: The list shrinks
 - **WHEN** `LiveService` is split and drops to 120 lines
 - **THEN** it's taken off the exceptions list, and adding a class to the list again needs a decision entry
+
+### Requirement: SQL only in repositories, through JdbcClient
+All SQL SHALL be in `@Repository` classes using Spring's `JdbcClient`, and no other class SHALL call `store.update`, `store.query` or `store.first`.
+
+Checked by: `SqlPlacementTest`
+
+#### Scenario: SQL in a service
+- **WHEN** a service adds `store.query("SELECT ...")`
+- **THEN** `SqlPlacementTest` fails naming the service and the line
