@@ -57,6 +57,12 @@ import io.github.freid001.sportsbettingassistant.vendor.goalapi.MatchTimeline;
  * Snapshots: a game's stats at points in the match ('30', 'HT', '60', '80', 'FT') for the match page's timeline.
  * {@link #replay} loads a past game once (Post-Match: its stats, 1 call, as HT and FT snapshots; optionally its goals,
  * cards and subs, 3, and commentary, 1). Games with snapshots are kept 14 days.
+ * <p>
+ * Split by job (split-live-service): {@link LiveState} (what's held and saved), {@link LiveFixtures} (GOAL API's games
+ * and the id look-ups), {@link LiveFollowing} (ticks), {@link LiveTimeline} (events), {@link LiveCommentary} and
+ * {@link LiveRefresher} (the scheduled refresh); line-ups and highlights are {@link GoalMedia}. This class is the
+ * one entry point and holds the <b>one lock</b>: every public method is {@code synchronized} on it, and the parts are
+ * only ever called from inside those methods, so they need no locking of their own.
  */
 @Service
 public class LiveService {
@@ -65,8 +71,6 @@ public class LiveService {
     private static final ZoneId UK = ZoneId.of("Europe/London");
     /** How long the list of upcoming games is reused before the pop-up fetches it again. */
     private static final Duration LIST_TTL = Duration.ofHours(3);
-    /** A ticked game is watched from just before kick-off until it finishes (or 3 hours after kick-off at most). */
-    private static final Duration BEFORE = Duration.ofMinutes(2), AFTER = Duration.ofHours(3);
     static final Duration KICK_OFF_RETRY = Duration.ofMinutes(1);   // kicked off, GOAL API not saying so yet: re-checked this often
     static final Duration KICK_OFF_WINDOW = Duration.ofMinutes(10); // ... for this long after the kick-off time at most
     /** Timeline order of snapshots. */
@@ -89,6 +93,8 @@ public class LiveService {
     private final LiveFollowing follows;
     /** Each game's events: spotted between refreshes and GOAL API's own (LiveTimeline). */
     private final LiveTimeline timelinePart;
+    /** The scheduled refresh: what's due, the stats, the snapshots and the bet windows announced (LiveRefresher). */
+    private final LiveRefresher refresher;
 
     /** How long after a bet window's minute it's still saved (a refresh can come a few minutes late). */
     static final int WINDOW_GRACE = 5;
@@ -147,6 +153,7 @@ public class LiveService {
         this.follows = new LiveFollowing(kept, games, fixturesPart, leagues, maxGames);
         this.media = new GoalMedia(api, store, mediaRepository, games, this::goalFixture, this::finishedFixture);
         this.timelinePart = new LiveTimeline(api, kept, media, comments, () -> clock.get());
+        this.refresher = new LiveRefresher(this, api, kept, fixturesPart, follows, comments, timelinePart, reserve, () -> events);
         lastRefresh = kept.load();
     }
 
@@ -182,7 +189,7 @@ public class LiveService {
         out.put("usage", api.usage());
         out.put("lastRefresh", Json.text(lastRefresh));
         out.put("listedAt", Json.text(kept.lastList));
-        out.put("watching", !active(Instant.now()).isEmpty());
+        out.put("watching", !refresher.active(Instant.now()).isEmpty());
         out.put("warning", kept.warning);
         out.put("tracked", new ArrayList<>(kept.tracked));
         out.put("following", kept.following.stream().map(fixturesPart::followed).flatMap(Optional::stream).toList());
@@ -217,7 +224,7 @@ public class LiveService {
         out.put("fixture", kept.fixtures.get(id));
         out.put("tracked", kept.tracked.contains(id));
         out.put("stats", kept.stats.get(id));
-        out.put("snapshots", snapshotList(id));
+        out.put("snapshots", refresher.snapshotList(id));
         out.put("events", kept.timeline.getOrDefault(id, List.of()));
         out.put("lastRefresh", Json.text(lastRefresh));
         out.put("refreshMinutes", refreshMinutes());
@@ -264,7 +271,7 @@ public class LiveService {
                     }
                 }
             }
-            refreshNow = !active(Instant.now()).isEmpty();
+            refreshNow = !refresher.active(Instant.now()).isEmpty();
             if (refreshNow) {
                 lastRefresh = null;   // so the next tick refreshes straight away
             }
@@ -294,7 +301,7 @@ public class LiveService {
             // a game that's already on (▶ pressed after kick-off): refreshed now, not at the next 2-minute refresh,
             // so the Live card shows in seconds (the saved game still said "not started" until then)
             String now = fixturesPart.fixtureOf(game);
-            refreshNow = now != null && active(Instant.now()).stream().anyMatch(f -> now.equals(String.valueOf(f.get("id"))));
+            refreshNow = now != null && refresher.active(Instant.now()).stream().anyMatch(f -> now.equals(String.valueOf(f.get("id"))));
             if (refreshNow) {
                 lastRefresh = null;
             }
@@ -360,7 +367,7 @@ public class LiveService {
         if (id == null) {
             throw new IllegalArgumentException("Couldn't find this game on " + date + " in GOAL API.");
         }
-        loadStats(id, kept.fixtures.get(id));
+        refresher.loadStats(id, kept.fixtures.get(id));
         kept.tracked.add(id);
         withCommentary = withCommentary && (settings == null || settings.liveCommentary());   // Live Commentary off: not read
         if (events || withCommentary) {
@@ -370,26 +377,6 @@ public class LiveService {
         }
         save();
         return match(id);
-    }
-
-    /** One game's stats (1 call), saved as its latest stats plus HT and FT points where it's got that far. */
-    private void loadStats(String id, Map<String, Object> f) {
-        Map<String, Object> body = api.getJson("/fixtures/" + id + "/statistics", Map.of());
-        Map<String, Object> s = GoalData.computeStats(body);
-        s.put("minute", f.get("minute"));
-        s.put("final", GoalData.isFinished(f));
-        kept.stats.put(id, s);
-        Map<String, Object> match = Json.map(Json.map(body.get("data")).get("match"));
-        List<Map<String, Object>> firstHalf = Json.maps(match.get("firstHalf"));
-        boolean pastHalfTime = GoalData.isFinished(f)
-                || String.valueOf(f.get("period")).toUpperCase().matches(".*(HALF_TIME|SECOND|2ND).*");
-        if (!firstHalf.isEmpty() && pastHalfTime && f.get("htHome") != null) {
-            putSnapshot(id, "HT", f.get("htHome"), f.get("htAway"), GoalData.statsFromRows(firstHalf));
-        }
-        if (GoalData.isFinished(f)) {
-            putSnapshot(id, "FT", f.get("homeScore"), f.get("awayScore"), GoalData.statsFromRows(Json.maps(match.get("fullTime"))));
-            fixturesPart.saveResult(id, f);
-        }
     }
 
     public static Long whole(Object o) {
@@ -440,7 +427,7 @@ public class LiveService {
             }
             try {
                 calls++;
-                loadStats(id, kept.fixtures.get(id));
+                refresher.loadStats(id, kept.fixtures.get(id));
                 loaded++;
             } catch (RuntimeException e) {
                 log.warn("GOAL API stats for {} failed: {}", name, e.getMessage());
@@ -456,224 +443,16 @@ public class LiveService {
         return out;
     }
 
-    private void putSnapshot(String id, String period, Object homeScore, Object awayScore, Map<String, Object> st) {
-        Map<String, Object> snap = new LinkedHashMap<>();
-        snap.put("period", period);
-        snap.put("homeScore", homeScore);
-        snap.put("awayScore", awayScore);
-        snap.put("xg", st.get("xg"));
-        snap.put("rows", st.get("rows"));
-        snap.put("savedAt", Instant.now().toString());
-        kept.snapshots.computeIfAbsent(id, k -> new LinkedHashMap<>()).put(period, snap);
-    }
-
-    /** A game's snapshots in timeline order. */
-    private List<Map<String, Object>> snapshotList(String id) {
-        Map<String, Map<String, Object>> byPeriod = kept.snapshots.getOrDefault(id, Map.of());
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (String p : PERIODS) {
-            if (byPeriod.containsKey(p)) {
-                out.add(byPeriod.get(p));
-            }
-        }
-        return out;
-    }
-
     // ---------------------------------------------------------------- the refresh
 
     @Scheduled(initialDelay = 15_000, fixedDelay = 10_000)   // checks often (free); calls GOAL API only when a refresh is due
     public synchronized void tick() {
-        ApiCalls.job("Live refresh", this::refresh);   // traced under this name (the template's Tracing)
+        ApiCalls.job("Live refresh", refresher::refresh);   // traced under this name (the template's Tracing)
     }
 
-    private void refresh() {
-        Instant now = Instant.now();
-        if (!kept.following.isEmpty()) {
-            int before = kept.following.size();
-            resolveFollowing(now);
-            if (kept.following.size() != before) {
-                save();
-            }
-        }
-        List<Map<String, Object>> on = active(now);
-        if (on.isEmpty()) {
-            return;
-        }
-        if (refreshMinutes() <= 0) {   // Data Refresh: Off
-            return;
-        }
-        commentaryDue(on, now);
-        if (lastRefresh != null && lastRefresh.plus(Duration.ofMinutes(refreshMinutes())).isAfter(now)
-                && !kickOffDue(on, now)) {
-            return;
-        }
-        long left = api.remaining();
-        int needed = (int) on.stream().map(f -> f.get("leagueId")).distinct().count() + on.size();
-        if (left >= 0 && left - needed < reserve) {
-            kept.warning = "Paused: only " + left + " GOAL API calls left today (keeping " + reserve + " spare).";
-            lastRefresh = now;
-            save();
-            return;
-        }
-        kept.warning = null;
-        // 1) Scores, minutes and status: one call per competition and day.
-        Map<String, Map<String, Object>> before = new LinkedHashMap<>();   // each game as it was, for the timeline
-        for (Map<String, Object> f : on) {
-            before.put(String.valueOf(f.get("id")), kept.fixtures.get(String.valueOf(f.get("id"))));
-        }
-        Set<String> done = new LinkedHashSet<>();
-        for (Map<String, Object> f : on) {
-            String league = String.valueOf(f.get("leagueId")), date = String.valueOf(f.get("date"));
-            if (done.add(league + "|" + date)) {
-                try {
-                    String tournament = String.valueOf(f.get("tournament"));
-                    fixturesPart.loadDay(tournament, league, date);
-                } catch (RuntimeException e) {
-                    kept.warning = "Last refresh had errors: " + e.getMessage();
-                    log.warn("GOAL API scores failed: {}", e.getMessage());
-                }
-            }
-        }
-        // 2) Match stats for each ticked game that is live, plus once more when it has just finished.
-        for (Map<String, Object> f0 : on) {
-            String id = String.valueOf(f0.get("id"));
-            Map<String, Object> f = kept.fixtures.getOrDefault(id, f0);
-            boolean live = Json.yes(f.get("live")) && !GoalData.isOff(f);   // suspended: only the scores call, to see it restart
-            boolean finishedNeedsFinal = GoalData.isFinished(f) && !(kept.stats.get(id) != null && Json.yes(kept.stats.get(id).get("final")));
-            if (!live && !finishedNeedsFinal) {
-                continue;
-            }
-            Map<String, Object> had = kept.stats.get(id);
-            if (quietHalfTime(id, f, had == null ? null : Store.instant(Json.text(had.get("updatedAt"))), now)) {
-                continue;   // half time: the HT window's stats are in; the scores call above sees the restart
-            }
-            try {
-                Map<String, Object> body = api.getJson("/fixtures/" + id + "/statistics", Map.of());
-                Map<String, Object> s = GoalData.computeStats(body);
-                s.put("minute", f.get("minute"));
-                s.put("final", GoalData.isFinished(f));
-                // GOAL API sometimes answers a live game with no stats at all for a refresh or two: keep the last
-                // good ones (so the page doesn't go blank, and the next shots on target are counted from them)
-                Map<String, Object> prev = kept.stats.get(id);
-                if (GoalData.rowCount(s) == 0 && GoalData.rowCount(prev) > 0) {
-                    s.put("rows", prev.get("rows"));
-                    s.put("xg", prev.get("xg"));
-                    s.put("stale", true);
-                    log.info("GOAL API sent no stats for {} at {}': kept the last ones.", id, f.get("minute"));
-                }
-                @SuppressWarnings("unchecked")
-                Map<String, List<Map<String, Object>>> all = (Map<String, List<Map<String, Object>>>) s.remove("allPlayers");
-                timelinePart.addEvents(id, before.get(id), f, kept.stats.get(id), s, all);
-                kept.stats.put(id, s);
-                saveTimelinePoints(id, f, body, s);
-            } catch (RuntimeException e) {
-                kept.warning = "Last refresh had errors: " + e.getMessage();
-                log.warn("GOAL API stats for {} failed: {}", id, e.getMessage());
-            }
-        }
-        // 3) The commentary in the same refresh as the stats, so the Timeline and Stats tabs are from the same moment:
-        // a game whose commentary was read at another time (followed part way, a kick-off check) is read now, and
-        // from then on both come together (same interval: no extra calls once they're in step)
-        for (Map<String, Object> f0 : on) {
-            String id = String.valueOf(f0.get("id"));
-            Map<String, Object> f = kept.fixtures.getOrDefault(id, f0);
-            if (!now.equals(kept.lastCommentary.get(id)) && !GoalData.isHalfTime(f)) {
-                kept.lastCommentary.remove(id);
-            }
-        }
-        commentaryDue(on, now);
-        lastRefresh = now;
-        save();
-    }
-
-    /**
-     * Saves the timeline points a game has reached, once each: 30', 60' and 80' from the stats so far,
-     * HT from the first-half stats once it's past half-time, FT from the full-time stats when it's finished.
-     */
-    void saveTimelinePoints(String id, Map<String, Object> f, Map<String, Object> body, Map<String, Object> s) {
-        Map<String, Map<String, Object>> have = kept.snapshots.getOrDefault(id, Map.of());
-        Map<String, Object> match = Json.map(Json.map(body.get("data")).get("match"));
-        boolean finished = GoalData.isFinished(f);
-        boolean pastHalfTime = finished || String.valueOf(f.get("period")).toUpperCase().matches(".*(HALF_TIME|SECOND|2ND).*");
-        List<Map<String, Object>> firstHalf = Json.maps(match.get("firstHalf"));
-        boolean atTheBreak = !finished && String.valueOf(f.get("period")).toUpperCase().contains("HALF_TIME")
-                || "HT".equalsIgnoreCase(String.valueOf(f.get("minute")));
-        // At the break the match stats so far ARE the first half's, and GOAL API's separate first-half block can be
-        // much thinner (no shots, no xG): so at the break the full stats; saved later in the 2nd half, the first-half
-        // block (the full stats include the 2nd half by then). At the break a thin HT is replaced by a fuller one.
-        Map<String, Object> htStats = atTheBreak ? s : firstHalf.isEmpty() ? null : GoalData.statsFromRows(firstHalf);
-        boolean fuller = atTheBreak && have.containsKey("HT") && htStats != null
-                && GoalData.rowCount(htStats) > GoalData.rowCount(have.get("HT"));
-        if (pastHalfTime && htStats != null && f.get("htHome") != null && (!have.containsKey("HT") || fuller) && followedBy(id, "HT")) {
-            boolean first = !have.containsKey("HT");
-            putSnapshot(id, "HT", f.get("htHome"), f.get("htAway"), htStats);
-            if (atTheBreak && first) {
-                announce(id, "HT", f);   // the half-time odds only if it's half-time now (not saved late in the 2nd half)
-            }
-        }
-        if (finished && !have.containsKey("FT")) {
-            putSnapshot(id, "FT", f.get("homeScore"), f.get("awayScore"), GoalData.statsFromRows(Json.maps(match.get("fullTime"))));
-            fixturesPart.saveResult(id, f);
-        }
-        String point = MatchTimeline.pointFor(f);
-        if (point != null && !kept.snapshots.getOrDefault(id, Map.of()).containsKey(point) && followedBy(id, point)) {
-            putSnapshot(id, point, f.get("homeScore"), f.get("awayScore"), s);
-            announce(id, point, f);
-        }
-    }
-
-    private void announce(String id, String point, Map<String, Object> f) {
-        if (events != null) {
-            events.publishEvent(new PointSaved(id, point, Json.text(f.get("kickoff")), Json.text(f.get("home")), Json.text(f.get("away")),
-                    Json.text(f.get("homeScore")) + "-" + Json.text(f.get("awayScore"))));
-        }
-    }
-
-    /**
-     * A refresh at kick-off, not at the next Data Refresh: a ticked game whose kick-off time has passed but that's still
-     * saved as not started is refreshed at once, then each minute until GOAL API marks it live (it's often a minute or
-     * so late), for up to 10 minutes: 1 call for its competition each time.
-     */
+    /** A refresh at kick-off, not at the next Data Refresh: LiveRefresher.kickOffDue. */
     boolean kickOffDue(List<Map<String, Object>> on, Instant now) {
-        for (Map<String, Object> f : on) {
-            Instant ko = GoalData.instant(f.get("kickoff"));
-            // only the first minutes after kick-off: a game that kicks off late (or GOAL API's kick-off time is wrong)
-            // goes back to the Data Refresh then, not a call a minute for hours. A new kick-off time GOAL API gives is
-            // saved by each refresh, so a delayed game gets its own kick-off check at the new time.
-            boolean waiting = ko != null && !now.isBefore(ko) && now.isBefore(ko.plus(KICK_OFF_WINDOW))
-                    && !Json.yes(f.get("live")) && !GoalData.isFinished(f);
-            if (waiting && (lastRefresh == null || lastRefresh.isBefore(ko) || !lastRefresh.plus(KICK_OFF_RETRY).isAfter(now))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** Ticked games that are about to start or being played (and not finished with final stats). */
-    private List<Map<String, Object>> active(Instant now) {
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (String id : kept.tracked) {
-            Map<String, Object> f = kept.fixtures.get(id);
-            if (f == null) {
-                continue;
-            }
-            Instant ko = GoalData.instant(f.get("kickoff"));
-            if (ko == null || now.isBefore(ko.minus(BEFORE)) || now.isAfter(ko.plus(AFTER))) {
-                continue;
-            }
-            if (GoalData.isStopped(f)) {
-                continue;   // cancelled, postponed or abandoned: no more calls. Suspended stays on: it may restart.
-            }
-            if (GoalData.isStuck(f, now)) {
-                continue;   // GOAL API never marked it finished: still "90+" over 2¼ hours after kick-off
-            }
-            Map<String, Object> s = kept.stats.get(id);
-            if (GoalData.isFinished(f) && s != null && Json.yes(s.get("final"))) {
-                continue;
-            }
-            out.add(f);
-        }
-        return out;
+        return refresher.kickOffDue(on, now);
     }
 
     // ---------------------------------------------------------------- timeline (goals, cards, shots on target...)
@@ -767,7 +546,7 @@ public class LiveService {
 
     /** Clear Data (Settings): forget every game and its live data held here, then save that (nothing). */
     /** Writes what's held to the live tables (LiveState.save), with the last refresh's time. */
-    private void save() {
+    void save() {
         kept.save(lastRefresh);
     }
 
