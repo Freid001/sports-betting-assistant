@@ -330,7 +330,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiAnswerMapStringObject"
+                $ref: "#/components/schemas/ApiAnswerLiveState"
           description: OK
       summary: Games being followed
       tags:
@@ -353,7 +353,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiAnswerMapStringObject"
+                $ref: "#/components/schemas/ApiAnswerLiveState"
           description: OK
       summary: Load today's games
       tags:
@@ -384,7 +384,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiAnswerMapStringObject"
+                $ref: "#/components/schemas/ApiAnswerLiveState"
           description: OK
       summary: Follow or stop following a game
       tags:
@@ -655,7 +655,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiAnswerMapStringObject"
+                $ref: "#/components/schemas/ApiAnswerLiveState"
           description: OK
       summary: Tick games to follow
       tags:
@@ -1935,6 +1935,17 @@ components:
           $ref: "#/components/schemas/Meta"
           description: "When the data was fetched, where from, calls spent, warnings:\
             \ only what applies"
+    ApiAnswerLiveState:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/LiveState"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
     ApiAnswerMapStringListString:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
@@ -2219,6 +2230,21 @@ components:
         title:
           type: string
           example: Sky Bet
+    CallsUsage:
+      type: object
+      properties:
+        checkedAt:
+          type: string
+          description: When GOAL API last said
+        limit:
+          type: string
+          example: 1000
+        remaining:
+          type: string
+          example: 973
+        reset:
+          type: string
+          description: When the allowance starts again
     Capability:
       type: object
       properties:
@@ -2455,6 +2481,26 @@ components:
           description: The drives
           items:
             type: string
+    Following:
+      type: object
+      properties:
+        away:
+          type: string
+          example: Chelsea
+        eventId:
+          type: string
+        gameId:
+          type: integer
+          format: int64
+          example: 60
+        home:
+          type: string
+          example: Arsenal
+        kickoff:
+          type: string
+        tournament:
+          type: string
+          example: epl
     Game:
       type: object
       properties:
@@ -2862,6 +2908,69 @@ components:
         point:
           type: string
           example: HT
+    LiveFixture:
+      type: object
+      properties:
+        away:
+          type: string
+          example: Chelsea
+        awayScore:
+          type: string
+          example: 0
+        awayTeamGoalId:
+          type: string
+        date:
+          type: string
+          example: 2026-11-21
+        elapsed:
+          type: string
+        eventId:
+          type: string
+          description: "Its odds event, if matched"
+        extra:
+          type: string
+        gameId:
+          type: integer
+          format: int64
+          description: Our game id (the pages' id)
+        home:
+          type: string
+          example: Arsenal
+        homeScore:
+          type: string
+          example: 1
+        homeTeamGoalId:
+          type: string
+        htAway:
+          type: string
+        htHome:
+          type: string
+        id:
+          type: string
+          description: GOAL API's fixture id
+        kickoff:
+          type: string
+          description: ISO-8601 UTC
+        leagueId:
+          type: string
+        live:
+          type: boolean
+        minute:
+          type: string
+          description: "\"6\", \"HT\", \"Not Started\"..."
+        period:
+          type: string
+        saved:
+          type: boolean
+          description: Stats are saved for it
+        status:
+          type: string
+          example: LIVE
+        tournament:
+          type: string
+          example: epl
+        updatedAt:
+          type: string
     LivePoint:
       type: object
       description: In-play prices at one point in a match
@@ -2890,6 +2999,52 @@ components:
           type: object
           additionalProperties:
             $ref: "#/components/schemas/LivePoint"
+    LiveState:
+      type: object
+      description: Live Stats now
+      properties:
+        configured:
+          type: boolean
+          description: A GOAL API key is saved
+        fixtures:
+          type: array
+          description: "Today's games, by kick-off"
+          items:
+            $ref: "#/components/schemas/LiveFixture"
+        following:
+          type: array
+          items:
+            $ref: "#/components/schemas/Following"
+        lastRefresh:
+          type: string
+          description: When games were last refreshed
+        listedAt:
+          type: string
+          description: When today's games were last loaded
+        maxGames:
+          type: integer
+          format: int32
+          example: 20
+        refreshMinutes:
+          type: integer
+          format: int32
+          example: 2
+        reserveCalls:
+          type: integer
+          format: int32
+          example: 50
+        tracked:
+          type: array
+          description: Ticked games (GOAL API fixture ids)
+          items:
+            type: string
+        usage:
+          $ref: "#/components/schemas/CallsUsage"
+        warning:
+          type: string
+        watching:
+          type: boolean
+          description: A ticked game is being refreshed
     Market:
       type: object
       description: "A market: its key and its prices"

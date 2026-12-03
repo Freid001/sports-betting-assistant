@@ -56,6 +56,63 @@ public final class LiveAnswers {
         public static final Highlights NONE = new Highlights(null, null, null);
     }
 
+    // ---------------------------------------------------------------- the followed games
+
+    /** GOAL API calls as it last said them (all null until it has). */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record CallsUsage(@Schema(example = "1000") String limit, @Schema(example = "973") String remaining,
+                             @Schema(description = "When the allowance starts again") String reset,
+                             @Schema(description = "When GOAL API last said") String checkedAt) {
+    }
+
+    /** A game followed from its match page: our game, its odds event, competition, kick-off and teams. */
+    public record Following(@Schema(example = "60") Long gameId, String eventId,
+                            @Schema(example = "epl") String tournament, String kickoff,
+                            @Schema(example = "Arsenal") String home, @Schema(example = "Chelsea") String away) {
+    }
+
+    /**
+     * One of today's games, as GOAL API lists it (its values as text, as it sends them), with whether stats are saved
+     * for it, its odds event and our game id. A part GOAL API didn't give is left out.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record LiveFixture(@Schema(description = "GOAL API's fixture id") String id,
+                              @Schema(example = "epl") String tournament, String leagueId,
+                              @Schema(example = "2026-11-21") String date,
+                              @Schema(description = "ISO-8601 UTC") String kickoff,
+                              @Schema(example = "Arsenal") String home, @Schema(example = "Chelsea") String away,
+                              String homeTeamGoalId, String awayTeamGoalId,
+                              @Schema(example = "1") String homeScore, @Schema(example = "0") String awayScore,
+                              @Schema(example = "LIVE") String status, boolean live,
+                              @Schema(description = "\"6\", \"HT\", \"Not Started\"...") String minute,
+                              String elapsed, String extra, String period, String htHome, String htAway,
+                              String updatedAt,
+                              @Schema(description = "Stats are saved for it") boolean saved,
+                              @Schema(description = "Its odds event, if matched") String eventId,
+                              @Schema(description = "Our game id (the pages' id)") Long gameId) {
+    }
+
+    /** Live Stats now: settings, GOAL API calls, the last refresh, and the games ticked, followed and listed today. */
+    @Schema(description = "Live Stats now")
+    public record LiveState(@Schema(description = "A GOAL API key is saved") boolean configured,
+                            @Schema(example = "2") int refreshMinutes,
+                            @Schema(example = "20") int maxGames,
+                            @Schema(example = "50") int reserveCalls,
+                            CallsUsage usage,
+                            @Schema(description = "When games were last refreshed") String lastRefresh,
+                            @Schema(description = "When today's games were last loaded") String listedAt,
+                            @Schema(description = "A ticked game is being refreshed") boolean watching,
+                            String warning,
+                            @Schema(description = "Ticked games (GOAL API fixture ids)") List<String> tracked,
+                            List<Following> following,
+                            @Schema(description = "Today's games, by kick-off") List<LiveFixture> fixtures) {
+        public LiveState {
+            tracked = tracked == null ? List.of() : List.copyOf(tracked);
+            following = following == null ? List.of() : List.copyOf(following);
+            fixtures = fixtures == null ? List.of() : List.copyOf(fixtures);
+        }
+    }
+
     // ---------------------------------------------------------------- commentary
 
     /** One commentary line: the clock, which half, the minute shown, an order key, the side, the player, the kind. */

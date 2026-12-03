@@ -181,30 +181,32 @@ public class LiveService {
     // ---------------------------------------------------------------- what the pages read
 
     /** Everything the pop-up and the list need. No API calls. */
-    public synchronized Map<String, Object> state() {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("configured", api.configured());
-        out.put("refreshMinutes", refreshMinutes());
-        out.put("maxGames", maxGames);
-        out.put("reserveCalls", reserve);
-        out.put("usage", api.usage());
-        out.put("lastRefresh", JsonMaps.text(lastRefresh));
-        out.put("listedAt", JsonMaps.text(kept.lastList));
-        out.put("watching", !refresher.active(Instant.now()).isEmpty());
-        out.put("warning", kept.warning);
-        out.put("tracked", new ArrayList<>(kept.tracked));
-        out.put("following", kept.following.stream().map(fixturesPart::followed).flatMap(Optional::stream).toList());
-        List<Map<String, Object>> list = new ArrayList<>();
+    public synchronized LiveAnswers.LiveState state() {
+        Map<String, Object> usage = api.usage();
+        List<LiveAnswers.LiveFixture> fixtures = new ArrayList<>();
         for (Map<String, Object> f : kept.fixtures.values()) {
-            Map<String, Object> copy = new LinkedHashMap<>(f);
-            copy.put("saved", kept.snapshots.containsKey(String.valueOf(f.get("id"))));
-            copy.put("eventId", fixturesPart.eventId(String.valueOf(f.get("id"))));
-            copy.put("gameId", games.game(GameRepository.GOAL, String.valueOf(f.get("id"))).orElse(null));   // our game (the pages' id)
-            list.add(copy);
+            String id = String.valueOf(f.get("id"));
+            fixtures.add(new LiveAnswers.LiveFixture(id, text(f, "tournament"), text(f, "leagueId"), text(f, "date"),
+                    text(f, "kickoff"), text(f, "home"), text(f, "away"), text(f, "homeTeamGoalId"), text(f, "awayTeamGoalId"),
+                    text(f, "homeScore"), text(f, "awayScore"), text(f, "status"), JsonMaps.yes(f.get("live")),
+                    text(f, "minute"), text(f, "elapsed"), text(f, "extra"), text(f, "period"), text(f, "htHome"),
+                    text(f, "htAway"), text(f, "updatedAt"), kept.snapshots.containsKey(id), fixturesPart.eventId(id),
+                    games.game(GameRepository.GOAL, id).orElse(null)));   // gameId: our game (the pages' id)
         }
-        list.sort(Comparator.comparing(f -> String.valueOf(f.get("kickoff"))));
-        out.put("fixtures", list);
-        return out;
+        fixtures.sort(Comparator.comparing(f -> String.valueOf(f.kickoff())));
+        return new LiveAnswers.LiveState(api.configured(), refreshMinutes(), maxGames, reserve,
+                usage == null ? new LiveAnswers.CallsUsage(null, null, null, null)
+                        : new LiveAnswers.CallsUsage(text(usage, "limit"), text(usage, "remaining"), text(usage, "reset"), text(usage, "checkedAt")),
+                JsonMaps.text(lastRefresh), JsonMaps.text(kept.lastList), !refresher.active(Instant.now()).isEmpty(), kept.warning,
+                new ArrayList<>(kept.tracked),
+                kept.following.stream().map(fixturesPart::followed).flatMap(Optional::stream)
+                        .map(w -> new LiveAnswers.Following((Long) w.get("gameId"), text(w, "eventId"), text(w, "tournament"),
+                                text(w, "kickoff"), text(w, "home"), text(w, "away"))).toList(),
+                fixtures);
+    }
+
+    private static String text(Map<String, Object> m, String key) {
+        return JsonMaps.text(m.get(key));
     }
 
     /** Reads a game's official events again (see refreshOfficial) and saves them; then the game as match() gives it. */
@@ -235,7 +237,7 @@ public class LiveService {
     // ---------------------------------------------------------------- pop-up actions
 
     /** Today's games in our competitions: 1 call per competition, reused for 3 hours. */
-    public synchronized Map<String, Object> loadFixtures(boolean force) {
+    public synchronized LiveAnswers.LiveState loadFixtures(boolean force) {
         if (force || kept.lastList == null || kept.lastList.plus(LIST_TTL).isBefore(Instant.now())) {
             LocalDate today = LocalDate.now(UK);
             Map<String, String> params = Map.of("from", today.toString(), "to", today.toString());
@@ -259,7 +261,7 @@ public class LiveService {
     }
 
     /** Saves the ticked games (unknown ids are ignored, at most max-games). Refreshes now if any is on. */
-    public Map<String, Object> track(List<String> ids) {
+    public LiveAnswers.LiveState track(List<String> ids) {
         boolean refreshNow;
         synchronized (this) {
             List<String> before = new ArrayList<>(kept.tracked);
@@ -289,7 +291,7 @@ public class LiveService {
      * GOAL API (1 call per competition and day) and ticked, then refreshed and saved at 30', HT, 60', 80' and FT.
      * A game GOAL API already lists is ticked straight away. id: our game id (games.id), or The Odds API's id for it.
      */
-    public Map<String, Object> follow(String id) {
+    public LiveAnswers.LiveState follow(String id) {
         boolean refreshNow;
         synchronized (this) {
             long game = fixturesPart.gameOf(id);
@@ -315,7 +317,7 @@ public class LiveService {
     }
 
     /** Stops following a game (from the match page): unticks it, or forgets it if it isn't listed yet. */
-    public synchronized Map<String, Object> unfollow(String id) {
+    public synchronized LiveAnswers.LiveState unfollow(String id) {
         fixturesPart.gameByAny(id).ifPresent(game -> {
             kept.following.remove(game);
             String known = fixturesPart.fixtureOf(game);

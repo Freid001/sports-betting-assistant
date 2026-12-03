@@ -55,26 +55,26 @@ public class LiveStatsController {
 
     @Operation(summary = "Games being followed", description = "The followed games, their scores, and the GOAL API calls left. No calls.")
     @GetMapping
-    public ApiAnswer<Map<String, Object>> state() {
+    public ApiAnswer<LiveAnswers.LiveState> state() {
         return ApiAnswer.of(live.state());
     }
 
     @Operation(summary = "Load today's games", description = "1 GOAL API call per competition, reused for 3 hours.", parameters = {@Parameter(name = "force", description = "Load again even if loaded recently", example = "false")})
     @PostMapping("/fixtures")
-    public ApiAnswer<Map<String, Object>> fixtures(@RequestParam(defaultValue = "false") boolean force) {
+    public ApiAnswer<LiveAnswers.LiveState> fixtures(@RequestParam(defaultValue = "false") boolean force) {
         return ApiAnswer.of(live.loadFixtures(force));
     }
 
     @Operation(summary = "Tick games to follow", description = "Saves the list of followed games.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "GOAL API fixture ids", content = @Content(mediaType = "application/json", schema = @Schema(implementation = Track.class), examples = @ExampleObject(value = "{\"ids\": [\"cmr8a1\", \"cmr8a2\"]}"))))
     @PostMapping("/track")
-    public ApiAnswer<Map<String, Object>> track(@RequestBody Track body) {
+    public ApiAnswer<LiveAnswers.LiveState> track(@RequestBody Track body) {
         return ApiAnswer.of(live.track(body == null || body.ids() == null ? List.of() : body.ids()));
     }
 
     /** Follow (on=true) or stop following a game from the match page (eventId: its Odds API id); ticked on match day. */
     @Operation(summary = "Follow or stop following a game", description = "The match page's play button: followed on match day, refreshed straight away if it has kicked off. 404 for a game we don't know.", parameters = {@Parameter(name = "eventId", description = "Our game id, or The Odds API's", example = "60"), @Parameter(name = "on", description = "true: follow; false: stop", example = "true")})
     @PostMapping("/follow")
-    public ApiAnswer<Map<String, Object>> follow(@RequestParam String eventId, @RequestParam(defaultValue = "true") boolean on) {
+    public ApiAnswer<LiveAnswers.LiveState> follow(@RequestParam String eventId, @RequestParam(defaultValue = "true") boolean on) {
         try {
             return ApiAnswer.of(on ? live.follow(eventId) : live.unfollow(eventId));
         } catch (IllegalArgumentException e) {
