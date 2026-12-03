@@ -1481,7 +1481,7 @@ public class LiveServiceTest {
                 Map.of("eventId", "e3", "home", "Arsenal", "away", "Everton"),
                 Map.of("eventId", "nope", "home", "A", "away", "B"));
 
-        Map<String, Object> out = live.postMatch(games);
+        Map<String, Object> out = asMap(live.postMatch(games));
 
         assertThat(api.callsTo("/fixtures/date/")).isEqualTo(1);       // one list call for the day
         assertThat(api.callsTo("/statistics")).isEqualTo(2);           // one stats call per game found
@@ -1491,7 +1491,7 @@ public class LiveServiceTest {
                 .containsExactly("HT", "FT");
         assertThat((List<Object>) asMap(live.state()).get("tracked")).isEmpty();   // loaded, not followed
 
-        Map<String, Object> again = live.postMatch(games.subList(0, 1));
+        Map<String, Object> again = asMap(live.postMatch(games.subList(0, 1)));
         assertThat(again).containsEntry("loaded", 0).containsEntry("skipped", 1);
         assertThat(api.callsTo("/statistics")).isEqualTo(2);           // no second stats call
     }

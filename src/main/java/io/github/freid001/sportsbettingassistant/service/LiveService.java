@@ -396,7 +396,7 @@ public class LiveService {
      * (finished games have none). list: [{eventId, home, away}] (the names only for the message).
      * Returns {loaded, skipped, missing:[names], calls}.
      */
-    public synchronized Map<String, Object> postMatch(List<Map<String, Object>> list) {
+    public synchronized LiveAnswers.PostMatchDone postMatch(List<Map<String, Object>> list) {
         int loaded = 0, skipped = 0, calls = 0;
         List<String> missing = new ArrayList<>();
         Set<String> days = new LinkedHashSet<>();
@@ -438,12 +438,7 @@ public class LiveService {
             }
         }
         save();
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("loaded", loaded);
-        out.put("skipped", skipped);
-        out.put("missing", missing);
-        out.put("calls", calls);
-        return out;
+        return new LiveAnswers.PostMatchDone(loaded, skipped, missing, calls);
     }
 
     // ---------------------------------------------------------------- the refresh

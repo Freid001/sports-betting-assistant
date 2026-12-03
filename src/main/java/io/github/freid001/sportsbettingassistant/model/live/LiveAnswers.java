@@ -113,6 +113,18 @@ public final class LiveAnswers {
         }
     }
 
+    // ---------------------------------------------------------------- post-match
+
+    /** Post-match stats for many finished games: loaded now, already saved, not found (by name), GOAL API calls spent. */
+    @Schema(description = "Post-match stats loaded")
+    public record PostMatchDone(@Schema(example = "3") int loaded, @Schema(example = "1") int skipped,
+                                @Schema(example = "[\"Arsenal v Chelsea\"]") List<String> missing,
+                                @Schema(example = "4") int calls) {
+        public PostMatchDone {
+            missing = missing == null ? List.of() : List.copyOf(missing);
+        }
+    }
+
     // ---------------------------------------------------------------- commentary
 
     /** One commentary line: the clock, which half, the minute shown, an order key, the side, the player, the kind. */

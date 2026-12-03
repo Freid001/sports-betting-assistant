@@ -591,7 +591,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiAnswerMapStringObject"
+                $ref: "#/components/schemas/ApiAnswerPostMatchDone"
           description: OK
       summary: Post-match stats for finished games
       tags:
@@ -2050,6 +2050,17 @@ components:
           $ref: "#/components/schemas/Meta"
           description: "When the data was fetched, where from, calls spent, warnings:\
             \ only what applies"
+    ApiAnswerPostMatchDone:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/PostMatchDone"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
     ApiAnswerQuota:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
@@ -2508,6 +2519,9 @@ components:
           type: string
           example: Chelsea
         eventId:
+          type: string
+          example: 60
+        gameId:
           type: string
           example: 60
         home:
@@ -3359,6 +3373,28 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Game"
+    PostMatchDone:
+      type: object
+      description: Post-match stats loaded
+      properties:
+        calls:
+          type: integer
+          format: int32
+          example: 4
+        loaded:
+          type: integer
+          format: int32
+          example: 3
+        missing:
+          type: array
+          example:
+          - Arsenal v Chelsea
+          items:
+            type: string
+        skipped:
+          type: integer
+          format: int32
+          example: 1
     Price:
       type: object
       description: One price in a market

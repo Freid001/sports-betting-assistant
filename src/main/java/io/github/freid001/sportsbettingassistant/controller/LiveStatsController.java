@@ -85,10 +85,11 @@ public class LiveStatsController {
     /** Post-Match for many finished games at once: body {"games": [{eventId, home, away}]}. */
     @Operation(summary = "Post-match stats for finished games", description = "Many games at once.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "The games", content = @Content(mediaType = "application/json", schema = @Schema(implementation = PostMatch.class), examples = @ExampleObject(value = "{\"games\": [{\"eventId\": \"60\", \"home\": \"Arsenal\", \"away\": \"Chelsea\"}]}"))))
     @PostMapping("/post-match")
-    public ApiAnswer<Map<String, Object>> postMatch(@RequestBody PostMatch body) {
+    public ApiAnswer<LiveAnswers.PostMatchDone> postMatch(@RequestBody PostMatch body) {
         List<Map<String, Object>> games = new ArrayList<>();
         for (PostMatch.Game g : body == null || body.games() == null ? List.<PostMatch.Game>of() : body.games()) {
             Map<String, Object> game = new LinkedHashMap<>();
+            game.put("gameId", g.gameId());
             game.put("eventId", g.eventId());
             game.put("home", g.home());
             game.put("away", g.away());
@@ -201,8 +202,9 @@ public class LiveStatsController {
     /** Finished games to read the post-match stats of. */
     public record PostMatch(List<Game> games) {
 
-        /** A finished game: its id (ours, or The Odds API's) and the teams as the page names them. */
-        public record Game(@Schema(example = "60") String eventId, @Schema(example = "Arsenal") String home,
+        /** A finished game: our id (or eventId: ours, or The Odds API's) and the teams as the page names them. */
+        public record Game(@Schema(example = "60") String gameId, @Schema(example = "60") String eventId,
+                           @Schema(example = "Arsenal") String home,
                            @Schema(example = "Chelsea") String away) {
         }
     }

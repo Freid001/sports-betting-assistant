@@ -4,7 +4,7 @@
 - [x] 2. Commentary (`Commentary`, `CommentaryLine`)
 - [x] 3. Followed games: state, fixtures, track, follow (`LiveState`, `LiveFixture`, `Following`, `CallsUsage`)
 - [ ] 4. A game's live stats, snapshots and timeline (`/match/{id}`, `/match/{id}/events`)
-- [ ] 5. Post-match and replay
+- [x] 5. Post-match (`PostMatchDone`); replay answers the game as group 4 does
 
 ## Finish
 
