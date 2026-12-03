@@ -129,7 +129,7 @@
       var teams = teamsByComp[m.compKey];
       var ht = F.findTeam(teams, m.home_team, m.home_team_id), at = F.findTeam(teams, m.away_team, m.away_team_id);
       if (!ht || !at || ht.id == null || at.id == null) { results[m.id] = 'none'; return null; }   // badge only: no results
-      return MatchStats.loadViews(ht, at).then(function (v) {
+      return MatchStats.loadViews(ht, at, m.commence_time).then(function (v) {
         results[m.id] = ValueCheck.analyse(m, v.homeVenue, v.awayVenue, F.stake() || ValueCheck.DEFAULT_STAKE) || 'none';
         // the prediction log (before kick-off only): scored against the result later, for the accuracy report
         if (results[m.id] !== 'none' && new Date(m.commence_time) > new Date()) ValueCheck.log(ValueCheck.record(m, results[m.id], ht.id, at.id));

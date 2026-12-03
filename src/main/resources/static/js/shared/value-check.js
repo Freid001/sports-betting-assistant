@@ -22,7 +22,13 @@ window.ValueCheck = (function () {
   var DEFAULT_STAKE = 5;    // used when the Stake box is empty
   var last = null;          // last render arguments, so a stake change can redraw
 
-  function mean(arr, f) { return arr.length ? arr.reduce(function (t, v) { return t + f(v); }, 0) / arr.length : null; }
+  /** The average of f over the games, each counted by its weight w (spec 001: recent games count most; none: 1 each). */
+  function mean(arr, f) {
+    if (!arr || !arr.length) return null;
+    var wt = function (v) { return typeof v.w === 'number' ? v.w : 1; };
+    var total = arr.reduce(function (t, v) { return t + wt(v); }, 0);
+    return total > 0 ? arr.reduce(function (t, v) { return t + wt(v) * f(v); }, 0) / total : null;
+  }
   var pois = F.pois, pmf = F.pmf, grid = F.grid, chanceTag = F.chanceTag, tagBadge = F.tagBadge;   // shared (football-data.js)
 
   // ---- Team profile from the squad's season stats (GOAL API, saved by Refresh Matches) ----
@@ -375,7 +381,7 @@ window.ValueCheck = (function () {
 
   // ---- The prediction log (scored against results later: the accuracy report) ----
 
-  var MODEL_VERSION = '2026-11-27';   // change when the model changes, so the report can compare versions
+  var MODEL_VERSION = '2026-12-03';   // change when the model changes (the report compares versions). v3: spec 001
 
   /**
    * A pre-match prediction to log: our chances, the bookmaker's (margin removed) and prices, and the Recommended
@@ -757,6 +763,6 @@ window.ValueCheck = (function () {
                         PENALTY_RATE: PENALTY_RATE, MODEL_WEIGHT: MODEL_WEIGHT, MAX_RELATIVE: MAX_RELATIVE, MAX_NUDGE: MAX_NUDGE,
                         ANY_VENUE_HOME: ANY_VENUE_HOME, SHOT_WEIGHT: SHOT_WEIGHT, KEEPER_WEIGHT: KEEPER_WEIGHT }, fitView: fitView, chances: chances, settle: settle, report: report, MODEL_VERSION: MODEL_VERSION, analyse: analyse, confidenceBadge: confidenceBadge, pair: pair, goalRate: goalRate,
            tagBadge: tagBadge, verdictBadge: verdictBadge, recommend: recommend, byRecommendation: byRecommendation,
-           label: label, money: money,
+           label: label, money: money, assess: assess,
            DEFAULT_STAKE: DEFAULT_STAKE };
 })();

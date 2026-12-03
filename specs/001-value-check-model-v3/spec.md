@@ -63,7 +63,7 @@ bookmakers actually build it in, so long shots aren't made to look like value.
    23.9%** (even split: 48.3% / 27.6% / 24.1%). The margin is still 3.6%.
 2. **Given** odds 1.25 / 6.0 / 15.0 and a model of 60% / 20% / 20% at Medium confidence, **When** checked, **Then**
    the 15.0 shot is **7.0%, +4.4%: Fair Price** (was 7.7%, +16.1%, Great Value). The draw is 18.2%, +9.0%, Good
-   Value. The favourite is 74.9%, −6.4%, Poor Price.
+   Value. The favourite is 74.9%, −6.4%, Small Cost (likely, slightly short).
 3. **Given** odds 2.0 / 3.5 / 4.0 and a model of 60% / 22% / 18% at Medium, **Then** home is **53.7%, +7.3%: Good
    Value** (was 53.3%, +6.6%: the verdict holds).
 4. **Given** a two-way market at 1.91 / 1.91, **Then** both are 50%. **Given** 1.8 / 2.0, **then** 52.8% / 47.2%.

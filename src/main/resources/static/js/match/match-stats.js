@@ -32,6 +32,45 @@ window.MatchStats = (function () {
       .map(function (m) { return view(m, teamId); });
   }
 
+  // ---- Which games feed the goals model (spec 001: every game in the last year, recent ones counting most) ----
+  var DECAY = 0.0065;          // per day: a game's weight halves about every 107 days (the Dixon-Coles model's rate)
+  var YEAR_DAYS = 365;         // older games aren't used at all
+  var VENUE_MIN = 5;           // fewer home games (home side) or away games (away side) than this: any venue
+  var SHOWN = 10;              // the Goals profile still shows the last 10, unweighted
+
+  /** How much a game played at utcDate counts for a match kicking off at kickoff: e^(-0.0065 x days before). */
+  function weight(utcDate, kickoff) {
+    var days = (Date.parse(kickoff) - Date.parse(utcDate)) / 86400000;
+    return Math.exp(-DECAY * Math.max(0, days));
+  }
+
+  /**
+   * The games the goals model uses, from each team's finished games (newest first): every one in the year before
+   * kick-off, each with its weight w; the home side's home games and the away side's away games when both have 5+,
+   * else every game at any venue (the model then adds home advantage back). homeShown / awayShown: the last 10 of
+   * those, for the Goals profile. Without a kick-off time: as if it were the day after the newest game.
+   */
+  function modelViews(homeAll, awayAll, kickoff) {
+    var ref = kickoff && !isNaN(Date.parse(kickoff)) ? kickoff : (function () {
+      var newest = homeAll.concat(awayAll).reduce(function (t, v) { return v.m && v.m.utcDate > t ? v.m.utcDate : t; }, '');
+      return newest && !isNaN(Date.parse(newest)) ? new Date(Date.parse(newest) + 86400000).toISOString() : new Date().toISOString();
+    })();
+    var year = function (list) {
+      return list.filter(function (v) {
+        if (!v.m || !v.m.utcDate) return false;
+        var days = (Date.parse(ref) - Date.parse(v.m.utcDate)) / 86400000;
+        return days >= 0 && days <= YEAR_DAYS;
+      }).map(function (v) { return Object.assign({}, v, { w: weight(v.m.utcDate, ref) }); });
+    };
+    var homeYear = year(homeAll), awayYear = year(awayAll);
+    var homeVenue = homeYear.filter(function (v) { return v.home; }), awayVenue = awayYear.filter(function (v) { return !v.home; });
+    var anyVenue = homeVenue.length < VENUE_MIN || awayVenue.length < VENUE_MIN;
+    if (anyVenue) { homeVenue = homeYear; awayVenue = awayYear; }
+    homeVenue.anyVenue = anyVenue;   // the model adds home advantage back
+    return { homeVenue: homeVenue, awayVenue: awayVenue, anyVenue: anyVenue,
+             homeShown: homeVenue.slice(0, SHOWN), awayShown: awayVenue.slice(0, SHOWN) };
+  }
+
   /** Goals profile over a list of match views. */
   function profile(views) {
     var n = views.length;
@@ -245,21 +284,20 @@ window.MatchStats = (function () {
       profileOf(homeTeam), profileOf(awayTeam)
     ]).then(function (lists) {
       var homeAll = finished(lists[0], homeTeam.id), awayAll = finished(lists[1], awayTeam.id);
-      var homeVenue = homeAll.filter(function (v) { return v.home; }).slice(0, 10);
-      var awayVenue = awayAll.filter(function (v) { return !v.home; }).slice(0, 10);
+      var mv = modelViews(homeAll, awayAll, ev && ev.commence_time);
+      var homeVenue = mv.homeVenue, awayVenue = mv.awayVenue;
       var profiles = [lists[2], lists[3]];
-      // Too few home/away games? Fall back to all venues.
-      var venueNote = '';
-      if (homeVenue.length < 5 || awayVenue.length < 5) {
-        homeVenue = homeAll.slice(0, 10); awayVenue = awayAll.slice(0, 10);
-        homeVenue.anyVenue = true;   // the model adds home advantage back
-        venueNote = 'last ' + Math.min(homeVenue.length, awayVenue.length) + ' games, any venue';
-      } else {
-        venueNote = 'last ' + homeVenue.length + ' home games for ' + (homeTeam.shortName || homeTeam.name) +
-                    ', last ' + awayVenue.length + ' away games for ' + (awayTeam.shortName || awayTeam.name);
+      // the Goals profile: the last 10 of the model's games (too few home/away games: any venue)
+      var venueNote = mv.anyVenue
+        ? 'last ' + Math.min(mv.homeShown.length, mv.awayShown.length) + ' games, any venue'
+        : 'last ' + mv.homeShown.length + ' home games for ' + (homeTeam.shortName || homeTeam.name) +
+          ', last ' + mv.awayShown.length + ' away games for ' + (awayTeam.shortName || awayTeam.name);
+      if (homeVenue.length > mv.homeShown.length || awayVenue.length > mv.awayShown.length) {
+        venueNote += '. The value check uses all ' + homeVenue.length + ' and ' + awayVenue.length +
+                     ' from the last year, recent ones counting most';
       }
       homeVenue.profile = profiles[0]; awayVenue.profile = profiles[1];   // season shots, keepers, injuries
-      var hp = profile(homeVenue), ap = profile(awayVenue);
+      var hp = profile(mv.homeShown), ap = profile(mv.awayShown);
       if (window.ValueCheck) {
         ValueCheck.render(document.getElementById('valueCheck'), ev, homeVenue, awayVenue);
       }
@@ -370,23 +408,19 @@ window.MatchStats = (function () {
   }
 
   /**
-   * Home team's recent home games and away team's recent away games (falls back to any venue if too few).
+   * The games the goals model uses (modelViews: the year before kickoff, weighted; any venue if too few).
    * Resolves to { homeAll, awayAll, homeVenue, awayVenue, anyVenue } from the saved results.
    */
-  function loadViews(homeTeam, awayTeam) {
+  function loadViews(homeTeam, awayTeam, kickoff) {
     return Promise.all([
       getJson('/api/football/data/teams/' + homeTeam.id + '/matches'),
       getJson('/api/football/data/teams/' + awayTeam.id + '/matches'),
       profileOf(homeTeam), profileOf(awayTeam)
     ]).then(function (lists) {
       var homeAll = finished(lists[0], homeTeam.id), awayAll = finished(lists[1], awayTeam.id);
-      var homeVenue = homeAll.filter(function (v) { return v.home; }).slice(0, 10);
-      var awayVenue = awayAll.filter(function (v) { return !v.home; }).slice(0, 10);
-      var anyVenue = homeVenue.length < 5 || awayVenue.length < 5;
-      if (anyVenue) { homeVenue = homeAll.slice(0, 10); awayVenue = awayAll.slice(0, 10); }
-      homeVenue.profile = lists[2]; awayVenue.profile = lists[3];
-      homeVenue.anyVenue = anyVenue;   // the model adds home advantage back
-      return { homeAll: homeAll, awayAll: awayAll, homeVenue: homeVenue, awayVenue: awayVenue, anyVenue: anyVenue };
+      var mv = modelViews(homeAll, awayAll, kickoff);
+      mv.homeVenue.profile = lists[2]; mv.awayVenue.profile = lists[3];
+      return { homeAll: homeAll, awayAll: awayAll, homeVenue: mv.homeVenue, awayVenue: mv.awayVenue, anyVenue: mv.anyVenue };
     });
   }
 
@@ -403,5 +437,5 @@ window.MatchStats = (function () {
     }).catch(function () { return null; });
   }
 
-  return { render: render, loadViews: loadViews };
+  return { render: render, loadViews: loadViews, modelViews: modelViews, weight: weight };
 })();

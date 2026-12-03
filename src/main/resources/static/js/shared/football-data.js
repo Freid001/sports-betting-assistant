@@ -91,9 +91,27 @@ window.Football = (function () {
   }
 
   /** Margin-free implied chances for a set of decimal prices. */
+  /**
+   * The bookmaker's own chances, with its margin taken out by Shin's method (spec 001): bookmakers build more of their
+   * margin into long shots (the favourite-longshot bias), so an even split leaves outsiders looking likelier than they
+   * are. Finds the share z for which p = (sqrt(z^2 + 4(1-z) pi^2 / PI) - z) / (2(1-z)) adds up to 1, where pi = 1/odds
+   * and PI is their total. Prices adding up to 100% or less (no margin) are just scaled. margin: PI - 1, as before.
+   */
   function fairChances(prices) {
-    var s = prices.reduce(function (t, p) { return t + 1 / p; }, 0);
-    return { chances: prices.map(function (p) { return 1 / p / s; }), margin: s - 1 };
+    var pi = prices.map(function (p) { return 1 / p; });
+    var s = pi.reduce(function (t, x) { return t + x; }, 0);
+    if (s <= 1) return { chances: pi.map(function (x) { return x / s; }), margin: s - 1 };
+    var shin = function (z) {
+      return pi.map(function (x) { return (Math.sqrt(z * z + 4 * (1 - z) * x * x / s) - z) / (2 * (1 - z)); });
+    };
+    var sum = function (z) { return shin(z).reduce(function (t, x) { return t + x; }, 0); };
+    var lo = 0, hi = 0.5;   // the total falls as z rises: halve the range until it's 1
+    for (var i = 0; i < 100 && hi - lo > 1e-14; i++) {
+      var z = (lo + hi) / 2;
+      if (sum(z) > 1) lo = z; else hi = z;
+    }
+    var p = shin((lo + hi) / 2), t = p.reduce(function (a, b) { return a + b; }, 0);
+    return { chances: p.map(function (x) { return x / t; }), margin: s - 1 };
   }
 
   /** Standard bookmaker fractions, used to show decimal odds the way UK bookies do (1.36 -> 4/11). */

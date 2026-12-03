@@ -5,22 +5,22 @@
 
 ## Phase 1: Shin's method (US2, P1)
 
-- [ ] T001 [US2] Tests in `src/test/js/value-check.test.js`: Shin chances for 2.0/3.5/4.0, 1.25/6.0/15.0, 1.91/1.91,
+- [x] T001 [US2] Tests in `src/test/js/value-check.test.js`: Shin chances for 2.0/3.5/4.0, 1.25/6.0/15.0, 1.91/1.91,
       1.8/2.0 and a no-margin set (spec US2 1, 4, 5); the margin is still Π−1
-- [ ] T002 [US2] Tests: the long shot reads Fair Price (+4.4%), and home stays Good Value (+7.3%) (spec US2 2–3)
-- [ ] T003 [US2] `fairChances` by Shin's method in `src/main/resources/static/js/shared/football-data.js`
-- [ ] T004 [US2] Run the script tests. Fix any old test whose expected chances assumed the even split (update its
+- [x] T002 [US2] Tests: the long shot reads Fair Price (+4.4%), and home stays Good Value (+7.3%) (spec US2 2–3)
+- [x] T003 [US2] `fairChances` by Shin's method in `src/main/resources/static/js/shared/football-data.js`
+- [x] T004 [US2] Run the script tests. Fix any old test whose expected chances assumed the even split (update its
       numbers, noting why)
 
 ## Phase 2: Weighted games and confidence (US1, US3)
 
-- [ ] T005 [US3] Tests: weights at 0 / 30 / 107 / 200 / 365 days, and the weighted mean 1.86 (spec US3)
-- [ ] T006 [US1] Tests: 14 games each gives High, 6 v 25 gives Low, a game over 365 days is dropped (spec US1)
-- [ ] T007 [US3] Tests: venue rule over the year, any-venue fallback with ×1.15, profile still on the last 10
-- [ ] T008 [US3] `modelViews()` in `match/match-stats.js`, used by both the match page and `loadViews`
-- [ ] T009 [US3] Weighted mean in `value-check.js` `model()`. `MODEL_VERSION = '2026-12-03'`
-- [ ] T010 [US3] The match page's note: "N home games for X (last year, recent ones count most)"
-- [ ] T011 Run the script tests
+- [x] T005 [US3] Tests: weights at 0 / 30 / 107 / 200 / 365 days, and the weighted mean 1.86 (spec US3)
+- [x] T006 [US1] Tests: 14 games each gives High, 6 v 25 gives Low, a game over 365 days is dropped (spec US1)
+- [x] T007 [US3] Tests: venue rule over the year, any-venue fallback with ×1.15, profile still on the last 10
+- [x] T008 [US3] `modelViews()` in `match/match-stats.js`, used by both the match page and `loadViews`
+- [x] T009 [US3] Weighted mean in `value-check.js` `model()`. `MODEL_VERSION = '2026-12-03'`
+- [x] T010 [US3] The match page's note: "N home games for X (last year, recent ones count most)"
+- [x] T011 Run the script tests
 
 ## Phase 3: A team's games and season-only tables (Java)
 

@@ -10,7 +10,7 @@ const OTHER = { id: 9, name: 'Other FC', shortName: 'Other' };
 
 let day = 1;
 function game(home, away, hg, ag, comp, ht) {
-  return { id: day, status: 'FINISHED', utcDate: '2026-10-' + String(day++).padStart(2, '0') + 'T15:00:00Z', competition: comp || PL,
+  return { id: day, status: 'FINISHED', utcDate: new Date(Date.UTC(2026, 9, 1, 15) + (day++ - 1) * 86400000).toISOString(), competition: comp || PL,   // from 1 Oct 2026, a day apart
            homeTeam: home, awayTeam: away, score: { fullTime: { home: hg, away: ag }, halfTime: ht || { home: 0, away: 0 } } };
 }
 const homeGames = n => Array.from({ length: n }, (_, i) => game(SPURS, OTHER, 2, i % 2, PL, { home: 1, away: 0 }));
