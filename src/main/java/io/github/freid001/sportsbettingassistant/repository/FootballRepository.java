@@ -18,6 +18,7 @@ import org.springframework.stereotype.Repository;
 
 import io.github.clockworkcastle.quartermaster.json.Json;
 import io.github.clockworkcastle.quartermaster.repository.Store;
+import io.github.clockworkcastle.quartermaster.repository.Sql;
 
 /**
  * Football stats in proper tables: competitions, teams (with badges and country), which teams are in which

@@ -6,7 +6,7 @@ import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import io.github.clockworkcastle.quartermaster.repository.Store;
-import io.github.freid001.sportsbettingassistant.repository.Sql;
+import io.github.clockworkcastle.quartermaster.repository.Sql;
 
 /**
  * Tests' direct SQL (setting rows up, checking what was saved), through JdbcClient as the repositories do: the

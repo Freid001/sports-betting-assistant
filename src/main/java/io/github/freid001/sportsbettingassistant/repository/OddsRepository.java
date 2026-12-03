@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import io.github.clockworkcastle.quartermaster.repository.Store;
+import io.github.clockworkcastle.quartermaster.repository.Sql;
 import io.github.freid001.sportsbettingassistant.model.odds.Bookmaker;
 import io.github.freid001.sportsbettingassistant.model.odds.LivePoint;
 import io.github.freid001.sportsbettingassistant.model.odds.Market;

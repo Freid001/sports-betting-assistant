@@ -93,7 +93,7 @@ behaviour exactly; finer locks would need their own proof. **Next on the list:**
 ### B15. All SQL through JdbcClient, in repositories (3 Dec 2026)
 **Decided:** the repositories run SQL with Spring's `JdbcClient` (`db.sql(...)`) over the template's data source, so
 it joins `store.transaction` and follows a moved database file. A small `Sql` helper keeps values stored exactly as
-before (true/false as 1/0, times as ISO-8601 text). `SqlPlacementTest` keeps SQL in `repository/` and the old
+before (true/false as 1/0, times as ISO-8601 text; moved into Quartermaster in 0.3.0). `SqlPlacementTest` keeps SQL in `repository/` and the old
 `store.update / query / first` out. **Why:** one way to run SQL instead of two, and the template can now drop its
 deprecated helpers. **Left for later:** rows as records, with the vendor-model change.
 

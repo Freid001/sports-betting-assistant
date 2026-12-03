@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 import io.github.clockworkcastle.quartermaster.json.Json;
 import io.github.clockworkcastle.quartermaster.repository.Store;
+import io.github.clockworkcastle.quartermaster.repository.Sql;
 
 /** League tables: GOAL API's own (standings), or one worked out from the saved results. Part of {@link FootballRepository}. */
 final class StandingsTables {
