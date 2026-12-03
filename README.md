@@ -4,7 +4,9 @@ A personal web app for betting research. It compares **Sky Bet's odds** with cha
 **team stats**, shows which prices look like value, and follows **live match stats** during games.
 
 It is **read-only**: it never logs into a bookmaker and never places bets. Bets are placed by hand.
-It follows the "Betting Framework Spec" (kept in the Claude project *Gambling*).
+It follows the "Betting Framework Spec" (kept in the Claude project *Gambling*). What it must do is in
+[`specs/`](specs/README.md), one file per feature; why it's built this way is in [`docs/decisions.md`](docs/decisions.md); the
+rules for working on it (people or AI) are in [`CLAUDE.md`](CLAUDE.md).
 
 Built on the **[Java Local App Template](https://github.com/Freid001/java-local-app-template)**, which gives it its
 Setup and Settings pages, storage (one SQLite file you choose), API keys, themes, UI kit and desktop start. This repo
