@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import io.github.clockworkcastle.quartermaster.repository.Store;
@@ -38,9 +39,11 @@ public class GameRepository {
     private static final Logger log = LoggerFactory.getLogger(GameRepository.class);
 
     private final Store store;
+    private final JdbcClient db;   // the SQL (Sql: values stored as before)
 
     public GameRepository(Store store) {
         this.store = store;
+        this.db = JdbcClient.create(store.dataSource());
     }
 
     // ---------------------------------------------------------------- teams
@@ -59,17 +62,14 @@ public class GameRepository {
     }
 
     private Optional<Long> findTeam(String source, String code, String name) {
-        Optional<Long> saved = store.first("SELECT team_id FROM team_names WHERE source = ? AND name = ?",
-                rs -> rs.getLong(1), source, name);
+        Optional<Long> saved = Sql.first(db.sql("SELECT team_id FROM team_names WHERE source = ? AND name = ?").params(Sql.values(source, name)).query(Sql.map(rs -> rs.getLong(1))).list());
         if (saved.isPresent()) {
             return saved;
         }
-        List<Object[]> pool = store.query("SELECT t.id, t.name, t.short_name, t.tla FROM teams t "
-                + "JOIN competition_teams c ON c.team_id = t.id WHERE c.competition = ?",
-                rs -> new Object[] {rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)}, code);
+        List<Object[]> pool = db.sql("SELECT t.id, t.name, t.short_name, t.tla FROM teams t "
+                + "JOIN competition_teams c ON c.team_id = t.id WHERE c.competition = ?").params(Sql.values(code)).query(Sql.map(rs -> new Object[] {rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)})).list();
         if (pool.isEmpty()) {   // a competition whose teams aren't saved: every team
-            pool = store.query("SELECT id, name, short_name, tla FROM teams",
-                    rs -> new Object[] {rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)});
+            pool = db.sql("SELECT id, name, short_name, tla FROM teams").query(Sql.map(rs -> new Object[] {rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)})).list();
         }
         Long best = null;
         int bestScore = 1, alike = 0;   // alike: teams with the best score (more than one: can't tell)
@@ -90,7 +90,7 @@ public class GameRepository {
             log.info("No team for {} name \"{}\" in {}", source, name, code);
             return Optional.empty();
         }
-        store.update("INSERT OR REPLACE INTO team_names (source, name, team_id) VALUES (?, ?, ?)", source, name, best);
+        db.sql("INSERT OR REPLACE INTO team_names (source, name, team_id) VALUES (?, ?, ?)").params(Sql.values(source, name, best)).update();
         return Optional.of(best);
     }
 
@@ -99,19 +99,17 @@ public class GameRepository {
     /** The game an API's id is for, if it's been linked. */
     public Optional<Long> game(String source, String sourceId) {
         return sourceId == null ? Optional.empty()
-                : store.first("SELECT game_id FROM game_sources WHERE source = ? AND source_id = ?", rs -> rs.getLong(1),
-                        source, sourceId);
+                : Sql.first(db.sql("SELECT game_id FROM game_sources WHERE source = ? AND source_id = ?").params(Sql.values(source, sourceId)).query(Sql.map(rs -> rs.getLong(1))).list());
     }
 
     /** An API's id for a game, if known. */
     public Optional<String> sourceId(long gameId, String source) {
-        return store.first("SELECT source_id FROM game_sources WHERE game_id = ? AND source = ? LIMIT 1",
-                rs -> rs.getString(1), gameId, source);
+        return Sql.first(db.sql("SELECT source_id FROM game_sources WHERE game_id = ? AND source = ? LIMIT 1").params(Sql.values(gameId, source)).query(Sql.map(rs -> rs.getString(1))).list());
     }
 
     /** A game: {id, competition, kickoffAt, homeTeamId, awayTeamId, status, homeGoals, awayGoals, htHome, htAway}. */
     public Optional<Map<String, Object>> get(long gameId) {
-        return store.first("SELECT * FROM games WHERE id = ?", rs -> {
+        return Sql.first(db.sql("SELECT * FROM games WHERE id = ?").params(Sql.values(gameId)).query(Sql.map(rs -> {
             Map<String, Object> g = new LinkedHashMap<>();
             g.put("id", rs.getLong("id"));
             g.put("competition", rs.getString("competition"));
@@ -124,7 +122,7 @@ public class GameRepository {
             g.put("htHome", Store.longOrNull(rs, "ht_home"));
             g.put("htAway", Store.longOrNull(rs, "ht_away"));
             return g;
-        }, gameId);
+        })).list());
     }
 
     /**
@@ -148,12 +146,10 @@ public class GameRepository {
         long[] id = {0};
         store.transaction(() -> {
             id[0] = find(source, homeTeamId, awayTeamId, instant(kickoff)).orElseGet(() -> {
-                store.update("INSERT INTO games (competition, kickoff_at, home_team_id, away_team_id) VALUES (?, ?, ?, ?)",
-                        code, instant(kickoff).toString(), homeTeamId, awayTeamId);
-                return store.first("SELECT last_insert_rowid()", rs -> rs.getLong(1)).orElseThrow();
+                db.sql("INSERT INTO games (competition, kickoff_at, home_team_id, away_team_id) VALUES (?, ?, ?, ?)").params(Sql.values(code, instant(kickoff).toString(), homeTeamId, awayTeamId)).update();
+                return Sql.first(db.sql("SELECT last_insert_rowid()").query(Sql.map(rs -> rs.getLong(1))).list()).orElseThrow();
             });
-            store.update("INSERT OR REPLACE INTO game_sources (source, source_id, game_id) VALUES (?, ?, ?)",
-                    source, sourceId, id[0]);
+            db.sql("INSERT OR REPLACE INTO game_sources (source, source_id, game_id) VALUES (?, ?, ?)").params(Sql.values(source, sourceId, id[0])).update();
         });
         return Optional.of(id[0]);
     }
@@ -174,9 +170,8 @@ public class GameRepository {
      */
     Optional<Long> find(String source, long homeTeamId, long awayTeamId, Instant kickoff) {
         List<Object[]> near = new ArrayList<>();
-        for (Object[] g : store.query("SELECT id, kickoff_at FROM games g WHERE home_team_id = ? AND away_team_id = ? "
-                + "AND NOT EXISTS (SELECT 1 FROM game_sources s WHERE s.game_id = g.id AND s.source = ?)",
-                rs -> new Object[] {rs.getLong(1), rs.getString(2)}, homeTeamId, awayTeamId, source)) {
+        for (Object[] g : db.sql("SELECT id, kickoff_at FROM games g WHERE home_team_id = ? AND away_team_id = ? "
+                + "AND NOT EXISTS (SELECT 1 FROM game_sources s WHERE s.game_id = g.id AND s.source = ?)").params(Sql.values(homeTeamId, awayTeamId, source)).query(Sql.map(rs -> new Object[] {rs.getLong(1), rs.getString(2)})).list()) {
             Instant at = instant((String) g[1]);
             if (at != null && Duration.between(at, kickoff).abs().compareTo(SAME_GAME) <= 0) {
                 near.add(new Object[] {g[0], Duration.between(at, kickoff).abs()});
@@ -188,8 +183,7 @@ public class GameRepository {
     /** Another API id for a game already known (GOAL API's fixture id next to its apiId, say). */
     public void alsoKnownAs(long gameId, String source, String sourceId) {
         if (sourceId != null && !sourceId.isBlank()) {
-            store.update("INSERT OR REPLACE INTO game_sources (source, source_id, game_id) VALUES (?, ?, ?)",
-                    source, sourceId, gameId);
+            db.sql("INSERT OR REPLACE INTO game_sources (source, source_id, game_id) VALUES (?, ?, ?)").params(Sql.values(source, sourceId, gameId)).update();
         }
     }
 
@@ -201,9 +195,8 @@ public class GameRepository {
      */
     public int linkOddsEvents() {
         int n = 0;
-        for (String[] e : store.query("SELECT id, sport, kickoff_at, home_team, away_team FROM odds_events e "
-                + "WHERE NOT EXISTS (SELECT 1 FROM game_sources s WHERE s.source = 'odds' AND s.source_id = e.id)",
-                rs -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5)})) {
+        for (String[] e : db.sql("SELECT id, sport, kickoff_at, home_team, away_team FROM odds_events e "
+                + "WHERE NOT EXISTS (SELECT 1 FROM game_sources s WHERE s.source = 'odds' AND s.source_id = e.id)").query(Sql.map(rs -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5)})).list()) {
             String code = Competitions.CODES.get(e[1].startsWith("soccer_") ? e[1].substring("soccer_".length()) : e[1]);
             if (code != null && linkByNames(ODDS, e[0], code, e[2], e[3], e[4]).isPresent()) {
                 n++;
