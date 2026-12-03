@@ -23,7 +23,7 @@ class ClassSizeTest {
 
     /** Still to be split, with the most lines each may have (their size when listed; lower it as they shrink). */
     static final Map<String, Integer> STILL_TO_SPLIT = Map.of(
-            "LiveService.java", 1049,         // split-live-service: being split, one job per step
+            "LiveService.java", 802,          // split-live-service: being split, one job per step
             "FootballRepository.java", 779,
             "OddsCacheService.java", 730,
             "GoalStats.java", 655);

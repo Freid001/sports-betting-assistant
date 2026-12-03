@@ -8,8 +8,8 @@
 - [x] 2.1 `LiveState`: the in-memory maps, `save()`, `load()`, `prune()`, `onCleared` (in `service/`, package-private, beside `LiveService`: the parts use its package-private members, and `LiveServiceTest` stays unchanged; `lastRefresh` and `clock` stay on `LiveService`, which the test sets)
 - [x] 2.2 `LiveCommentary`: `commentary`, `keepCommentary`, `commentaryMoments`, `phase` (plus `commentaryDue`, `quietHalfTime`; `LiveService` keeps one-line hand-offs for the test and the controller)
 - [x] 2.3 `LiveLineups`: `lineups`, `fetchLineups`, `highlights`, `keepersFor` (already their own class, `GoalMedia`; `LiveService` only hands off to it: nothing to move)
-- [ ] 2.4 `LiveFixtures`: `loadDay`, `put`, `link`, `team`, `savedFixture`, `saveResult` and the id look-ups (`gameByAny`, `gameOf`, `fixtureOf`, `tournamentOf`, `eventId`, `followed`); `loadFixtures` stays on `LiveService` (public, the pop-up's)
-- [ ] 2.5 `LiveFollowing`: `track`, `follow`, `unfollow`, `addTracked`, `pickedUp`
+- [x] 2.4 `LiveFixtures`: `loadDay`, `put`, `link`, `team`, `savedFixture`, `saveResult` and the id look-ups (`gameByAny`, `gameOf`, `fixtureOf`, `tournamentOf`, `eventId`, `followed`); `loadFixtures` stays on `LiveService` (public, the pop-up's)
+- [ ] 2.5 `LiveFollowing`: `addTracked`, `pickedUp`, `matchMinute`, `followedBy`, `resolveFollowing` (`track`, `follow`, `unfollow` stay on `LiveService`: public, and they start a refresh); with it `LiveTimeline`: `addEvents`, `behind`, `refreshOfficial` and GOAL API's feeds
 - [ ] 2.6 `LiveRefresher`: `tick`, `refresh`, `active`, `announce`, `unmatched`, snapshots
 - [ ] 2.7 `LiveService` is now the facade; drop it from the exceptions list
 
