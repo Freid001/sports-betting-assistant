@@ -259,6 +259,7 @@ src/main/resources/
                 page's cards), live/ (Live Stats, commentary, in-play, goal alerts)
                 (pages are built from the template's kit: UI, Cards and Footers, and its notify / progress pop-ups)
 src/test/java/  JUnit tests (support/FakeServer.java stands in for the APIs)
+docs/           decisions.md (why it's like this), openapi.yaml (the app's API, kept current by OpenApiFileTest)
 src/test/js/    Node tests (on the template's loader and small fake browser)
 ```
 
@@ -273,6 +274,8 @@ node --test --experimental-test-coverage "src/test/js/*.test.js"   # page script
 ```
 
 - Java coverage report: `target/site/jacoco/index.html` (open it after `mvn test`).
+- `docs/openapi.yaml` is the app's API as built: `OpenApiFileTest` starts the app and fails if the API has changed,
+  rewriting the file so the change is committed with the code (the first run after an API change fails once).
 - API clients are tested against a small fake web server, so tests never call the real APIs or use credits.
 - The JavaScript tests run the real page scripts in a small fake browser with Node's built-in test runner,
   so there is nothing to install. They use the template's test loader and load its kit (app.js, ui.js, cards.js) from

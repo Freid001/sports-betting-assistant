@@ -1,0 +1,2338 @@
+openapi: 3.1.0
+info:
+  description: The URLs Sports Betting Assistant's pages get their data from. Errors
+    are ProblemDetails (application/problem+json).
+  title: Sports Betting Assistant API
+servers:
+- description: Generated server url
+  url: http://sportsbetting.localhost:8517
+tags:
+- description: "Refresh Matches (GOAL API: teams, results, fixtures, tables, scorers,\
+    \ squads) and the saved stats the match pages read. Reading is free: only Refresh\
+    \ Matches and a first head to head call GOAL API."
+  name: Match stats
+- description: "Favourite teams: kept when the data is cleared. Their games come first\
+    \ and can be refreshed on their own."
+  name: Favourites
+- description: "Bookmaker odds from The Odds API, saved locally: refreshing costs\
+    \ credits (500 a month free), reading is free."
+  name: Odds
+- description: Saved predictions.
+  name: Predictions
+- description: "Setup and Settings: API keys, theme and mode, where the data is kept,\
+    \ and the app's own settings."
+  name: Settings
+- description: "For building the app: whether its files changed since it started."
+  name: Debugging
+- description: Where each capability (odds today; stats and live later) comes from.
+  name: Capabilities
+- description: "Following games live (GOAL API): scores, stats, timeline, commentary,\
+    \ line-ups and highlights. Reading what's saved is free; refreshes use GOAL API\
+    \ calls."
+  name: Live
+- description: "The Football page: my tournaments, their games with saved odds, team\
+    \ crests, and refreshing odds."
+  name: Football
+paths:
+  /api/app/status:
+    get:
+      description: "When it started and whether a restart is needed to pick up changed\
+        \ files (checked at most every 10 seconds). Answers e.g. {\"startedAt\": \"\
+        2026-12-02T19:00:00Z\", \"restartNeeded\": false}."
+      operationId: status
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: Has the app changed since it started?
+      tags:
+      - Debugging
+  /api/capabilities:
+    get:
+      description: "Today: odds. No calls are made."
+      operationId: capabilities
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Capability"
+          description: OK
+      summary: Where each capability comes from
+      tags:
+      - Capabilities
+  /api/football/data/competitions/{code}/matches:
+    get:
+      description: No calls.
+      operationId: competitionMatches
+      parameters:
+      - description: The competition code
+        example: PL
+        in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      - description: SCHEDULED (fixtures) or FINISHED (results)
+        example: FINISHED
+        in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          default: SCHEDULED
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: A competition's fixtures or results
+      tags:
+      - Match stats
+  /api/football/data/competitions/{code}/scorers:
+    get:
+      description: "Goals, assists, penalties and games played."
+      operationId: scorers
+      parameters:
+      - description: The competition code
+        example: PL
+        in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: Top scorers
+      tags:
+      - Match stats
+  /api/football/data/competitions/{code}/standings:
+    get:
+      description: "GOAL API's saved table, else worked out from the saved results.\
+        \ No calls."
+      operationId: standings
+      parameters:
+      - description: "The competition code, e.g. PL, BL1, CL"
+        example: PL
+        in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: League table
+      tags:
+      - Match stats
+  /api/football/data/matches/{id}/head2head:
+    get:
+      description: "Previous meetings of the two teams: 1 GOAL API call the first\
+        \ time, then the saved copy for a week."
+      operationId: headToHead
+      parameters:
+      - description: The fixture's id
+        example: 119
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: Head to head
+      tags:
+      - Match stats
+  /api/football/data/teams/{id}/matches:
+    get:
+      description: From the saved results. No calls.
+      operationId: teamMatches
+      parameters:
+      - description: The team's id
+        example: 57
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: A team's recent results
+      tags:
+      - Match stats
+  /api/football/data/teams/{id}/squad:
+    get:
+      description: "Every player and his position, as saved by Refresh Matches. No\
+        \ calls."
+      operationId: teamSquad
+      parameters:
+      - description: The team's id
+        example: 57
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: A team's squad
+      tags:
+      - Match stats
+  /api/football/favourites:
+    get:
+      description: "In your order, with each team's names and badge."
+      operationId: get
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Teams"
+          description: OK
+      summary: Your favourite teams
+      tags:
+      - Favourites
+    put:
+      description: "Replaces the list, in this order. A team is kept by its id when\
+        \ we have it saved (its names and badge come from there), else by its name\
+        \ (a nation)."
+      operationId: save
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Teams"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Teams"
+          description: OK
+      summary: Save your favourite teams
+      tags:
+      - Favourites
+  /api/football/favourites/options:
+    get:
+      description: "Clubs from the saved results, by league, and national teams. No\
+        \ API calls."
+      operationId: options
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Groups"
+          description: OK
+      summary: Teams to choose from
+      tags:
+      - Favourites
+  /api/football/games/{sport}:
+    get:
+      description: "GOAL API's games with their saved odds, as the Football page lists\
+        \ them. Free. 404 if there's nothing to list."
+      operationId: games
+      parameters:
+      - description: The Odds API's sport key
+        example: soccer_epl
+        in: path
+        name: sport
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: days
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 30
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SavedOdds"
+          description: OK
+      summary: A tournament's games
+      tags:
+      - Football
+  /api/football/goal-api:
+    get:
+      description: "For building the app: one GET to GOAL API with your key, answering\
+        \ its JSON and the calls-left headers. Uses 1 call."
+      operationId: test
+      parameters:
+      - description: A GOAL API path
+        example: /fixtures/live
+        in: query
+        name: path
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: all
+        required: true
+        schema:
+          type: object
+          additionalProperties:
+            type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: Try a GOAL API call
+      tags:
+      - Debugging
+  /api/football/live:
+    get:
+      description: "The followed games, their scores, and the GOAL API calls left.\
+        \ No calls."
+      operationId: state
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: Games being followed
+      tags:
+      - Live
+  /api/football/live/fixtures:
+    post:
+      description: "1 GOAL API call per competition, reused for 3 hours."
+      operationId: fixtures
+      parameters:
+      - description: Load again even if loaded recently
+        example: false
+        in: query
+        name: force
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: Load today's games
+      tags:
+      - Live
+  /api/football/live/follow:
+    post:
+      description: "The match page's play button: followed on match day, refreshed\
+        \ straight away if it has kicked off. 404 for a game we don't know."
+      operationId: follow
+      parameters:
+      - description: "Our game id, or The Odds API's"
+        example: 60
+        in: query
+        name: eventId
+        required: true
+        schema:
+          type: string
+      - description: "true: follow; false: stop"
+        example: true
+        in: query
+        name: "on"
+        required: false
+        schema:
+          type: boolean
+          default: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: Follow or stop following a game
+      tags:
+      - Live
+  /api/football/live/game/{game}/lineups:
+    get:
+      description: As saved. No calls.
+      operationId: lineups
+      parameters:
+      - description: Our game id
+        example: 60
+        in: path
+        name: game
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: A game's line-ups
+      tags:
+      - Live
+    post:
+      description: 1 GOAL API call (2 if its GOAL API id isn't known yet). 409 more
+        than 90 minutes before kick-off.
+      operationId: fetchLineups
+      parameters:
+      - description: Our game id
+        example: 60
+        in: path
+        name: game
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: Fetch a game's line-ups now
+      tags:
+      - Live
+  /api/football/live/match/{id}:
+    get:
+      description: "Its latest stats and the saved snapshots (30', HT, 60', 80', FT).\
+        \ No calls."
+      operationId: match
+      parameters:
+      - description: Our game id
+        example: 60
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: A game's live stats
+      tags:
+      - Live
+  /api/football/live/match/{id}/bbc:
+    get:
+      description: "Radio or TV: {url, station, kind}, or {}. Reads bbc.co.uk only\
+        \ while the game is live."
+      operationId: bbc
+      parameters:
+      - description: Our game id
+        example: 60
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: Is the game on the BBC?
+      tags:
+      - Live
+  /api/football/live/match/{id}/commentary:
+    get:
+      description: As last read (every minute while it's live). No calls.
+      operationId: commentary
+      parameters:
+      - description: Our game id
+        example: 60
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: A game's commentary
+      tags:
+      - Live
+  /api/football/live/match/{id}/events:
+    post:
+      description: "Goals, cards, substitutions, commentary and the keepers: 4-5 GOAL\
+        \ API calls. Answers as GET /match/{id}."
+      operationId: refreshEvents
+      parameters:
+      - description: Our game id
+        example: 60
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: Read a game's events again
+      tags:
+      - Live
+  /api/football/live/match/{id}/highlights:
+    get:
+      description: "As saved: {url, title}, or {checkedAt} if none were found. No\
+        \ calls."
+      operationId: highlights
+      parameters:
+      - description: Our game id
+        example: 60
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: A finished game's highlights
+      tags:
+      - Live
+    post:
+      description: 1 GOAL API call.
+      operationId: fetchHighlights
+      parameters:
+      - description: Our game id
+        example: 60
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: Look for highlights now
+      tags:
+      - Live
+  /api/football/live/post-match:
+    post:
+      description: Many games at once.
+      operationId: postMatch
+      requestBody:
+        content:
+          application/json:
+            example:
+              games:
+              - eventId: "60"
+                home: Arsenal
+                away: Chelsea
+            schema:
+              type: string
+        description: The games
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: Post-match stats for finished games
+      tags:
+      - Live
+  /api/football/live/replay:
+    post:
+      description: Its events and commentary again from GOAL API. 404 for a game we
+        don't know; 503 if GOAL API is down.
+      operationId: replay
+      parameters:
+      - description: "Our game id, or The Odds API's"
+        example: 60
+        in: query
+        name: eventId
+        required: true
+        schema:
+          type: string
+      - description: "Goals, cards, substitutions"
+        example: true
+        in: query
+        name: events
+        required: false
+        schema:
+          type: boolean
+          default: true
+      - description: The commentary
+        example: true
+        in: query
+        name: commentary
+        required: false
+        schema:
+          type: boolean
+          default: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: Read a finished game again
+      tags:
+      - Live
+  /api/football/live/track:
+    post:
+      description: Saves the list of followed games.
+      operationId: track
+      requestBody:
+        content:
+          application/json:
+            example:
+              ids:
+              - cmr8a1
+              - cmr8a2
+            schema:
+              type: string
+        description: GOAL API fixture ids
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: Tick games to follow
+      tags:
+      - Live
+  /api/football/refresh:
+    post:
+      description: Tournaments with no games coming up are skipped for free. Costs
+        Odds API credits.
+      operationId: refresh_2
+      parameters:
+      - in: query
+        name: markets
+        required: false
+        schema:
+          type: string
+          default: "h2h,totals"
+      - in: query
+        name: bookmakers
+        required: false
+        schema:
+          type: string
+          default: skybet
+      - in: query
+        name: days
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 30
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Refreshed"
+          description: OK
+      summary: Refresh Odds for all my tournaments
+      tags:
+      - Football
+  /api/football/refresh-markets:
+    post:
+      description: "For each saved match kicking off within days: one request for\
+        \ the extra markets (BTTS, goal lines, corners, cards, player shots...). Costs\
+        \ 1 Odds API credit per market the bookmaker returns, per match."
+      operationId: refreshMarkets
+      parameters:
+      - description: "Comma-separated (blank: all configured)"
+        example: "btts,alternate_totals"
+        in: query
+        name: markets
+        required: false
+        schema:
+          type: string
+      - description: Matches kicking off within this many days
+        example: 3
+        in: query
+        name: days
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 30
+      - description: "Only these matches (blank: all)"
+        in: query
+        name: ids
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: bookmaker
+        required: false
+        schema:
+          type: string
+          default: skybet
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Extras"
+          description: OK
+      summary: Refresh the extra markets
+      tags:
+      - Football
+  /api/football/stats/estimate:
+    get:
+      description: "Competitions, those with games coming up, and squads due. No calls."
+      operationId: refreshEstimate
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+          description: OK
+      summary: What Refresh Matches would cost
+      tags:
+      - Match stats
+  /api/football/stats/refresh:
+    get:
+      description: "Running or not, steps done of total, the current step, when it\
+        \ started and finished, and any errors."
+      operationId: refreshStatus
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Status"
+          description: OK
+      summary: Refresh Matches progress
+      tags:
+      - Match stats
+    post:
+      description: "Runs in the background: GET /api/football/stats/refresh for its\
+        \ progress. Uses GOAL API calls (see /stats/estimate first)."
+      operationId: startRefresh
+      parameters:
+      - description: "Results, fixtures and tables"
+        example: true
+        in: query
+        name: results
+        required: false
+        schema:
+          type: boolean
+          default: true
+      - description: Squads of teams playing soon
+        example: true
+        in: query
+        name: squads
+        required: false
+        schema:
+          type: boolean
+          default: true
+      - description: Top scorers
+        example: true
+        in: query
+        name: players
+        required: false
+        schema:
+          type: boolean
+          default: true
+      - description: Also last season's results and any missing ones (see historyCalls
+          in /stats/estimate)
+        example: false
+        in: query
+        name: history
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Status"
+          description: OK
+      summary: Start Refresh Matches
+      tags:
+      - Match stats
+  /api/football/teams/{tournament}:
+    get:
+      description: Saved after the first call. An empty list if none are available.
+      operationId: teams
+      parameters:
+      - description: The tournament key
+        example: epl
+        in: path
+        name: tournament
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: refresh
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: Team crests for a tournament
+      tags:
+      - Football
+  /api/football/tournaments:
+    get:
+      description: "Each one's name, its sport key, and whether it has saved odds\
+        \ yet."
+      operationId: tournaments_1
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: {}
+          description: OK
+      summary: My tournaments
+      tags:
+      - Football
+  /api/odds/cache:
+    get:
+      description: Their sport keys.
+      operationId: list
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: string
+          description: OK
+      summary: Tournaments with saved odds
+      tags:
+      - Odds
+  /api/odds/cache/bookmaker:
+    get:
+      description: "Answers e.g. {\"bookmaker\": \"skybet\"}."
+      operationId: bookmaker
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Bookmaker"
+          description: OK
+      summary: The bookmaker picked
+      tags:
+      - Odds
+    post:
+      description: "For the whole app: pages and live odds. 400 for one not configured."
+      operationId: setBookmaker
+      parameters:
+      - description: The bookmaker
+        example: skybet
+        in: query
+        name: key
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Bookmaker"
+          description: OK
+      summary: Pick the bookmaker
+      tags:
+      - Odds
+  /api/odds/cache/events/{eventId}/live:
+    get:
+      description: By point in the match. No calls.
+      operationId: live
+      parameters:
+      - description: The Odds API's event id
+        in: path
+        name: eventId
+        required: true
+        schema:
+          type: string
+      - description: The bookmaker
+        example: skybet
+        in: query
+        name: bookmaker
+        required: false
+        schema:
+          type: string
+          default: skybet
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LivePoints"
+          description: OK
+      summary: Saved in-play prices for a match
+      tags:
+      - Odds
+  /api/odds/cache/extra-markets:
+    get:
+      description: The bookmakers you can pick and the extra markets each offers.
+      operationId: extraMarkets
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: string
+          description: OK
+      summary: Bookmakers and their extra markets
+      tags:
+      - Odds
+  /api/odds/cache/list-matches:
+    post:
+      description: "The Odds API's events list: free. Saved without odds. At most\
+        \ every 30 minutes unless force."
+      operationId: listMatches
+      parameters:
+      - description: Within this many days
+        example: 30
+        in: query
+        name: days
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 30
+      - description: Even if listed recently
+        example: false
+        in: query
+        name: force
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Listed"
+          description: OK
+      summary: List the matches coming up
+      tags:
+      - Odds
+  /api/odds/cache/quota:
+    get:
+      description: From The Odds API's free /sports call.
+      operationId: quota
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Quota"
+          description: OK
+      summary: Credits left this month
+      tags:
+      - Odds
+  /api/odds/cache/refresh-all:
+    post:
+      description: Those with games coming up. Costs markets x 1 credit per tournament.
+      operationId: refreshAll
+      parameters:
+      - description: Comma-separated
+        example: "h2h,totals"
+        in: query
+        name: markets
+        required: false
+        schema:
+          type: string
+          default: "h2h,totals"
+      - description: Comma-separated
+        example: skybet
+        in: query
+        name: bookmakers
+        required: false
+        schema:
+          type: string
+          default: skybet
+      - description: Games within this many days
+        example: 30
+        in: query
+        name: days
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 30
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Refreshed"
+          description: OK
+      summary: Refresh odds for every tournament
+      tags:
+      - Odds
+  /api/odds/cache/tournaments:
+    get:
+      description: The configured ones less those switched off in Settings.
+      operationId: tournaments
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: string
+          description: OK
+      summary: My tournaments
+      tags:
+      - Odds
+  /api/odds/cache/tournaments/all:
+    get:
+      description: "Whether it's on (Settings' Competitions) and how many teams it\
+        \ has (0: not known)."
+      operationId: allTournaments
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Tournament"
+          description: OK
+      summary: Every configured tournament
+      tags:
+      - Odds
+  /api/odds/cache/{sport}:
+    get:
+      description: 404 if nothing's saved yet.
+      operationId: read
+      parameters:
+      - description: The sport key
+        example: soccer_epl
+        in: path
+        name: sport
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SavedOdds"
+          description: OK
+      summary: A tournament's saved odds
+      tags:
+      - Odds
+  /api/odds/cache/{sport}/events/{eventId}/live:
+    post:
+      description: Saved under the point in the match. 1 credit per market returned.
+      operationId: refreshLive
+      parameters:
+      - description: The sport key
+        example: soccer_epl
+        in: path
+        name: sport
+        required: true
+        schema:
+          type: string
+      - description: The Odds API's event id
+        in: path
+        name: eventId
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: bookmaker
+        required: false
+        schema:
+          type: string
+          default: skybet
+      - in: query
+        name: point
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Live"
+          description: OK
+      summary: In-play prices now
+      tags:
+      - Odds
+  /api/odds/cache/{sport}/events/{eventId}/live-test:
+    post:
+      description: "For building the app: not saved. 1 credit per market returned."
+      operationId: testLive
+      parameters:
+      - description: The sport key
+        example: soccer_epl
+        in: path
+        name: sport
+        required: true
+        schema:
+          type: string
+      - description: The Odds API's event id
+        in: path
+        name: eventId
+        required: true
+        schema:
+          type: string
+      - description: Comma-separated
+        example: "h2h,btts"
+        in: query
+        name: markets
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: bookmaker
+        required: false
+        schema:
+          type: string
+          default: skybet
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Live"
+          description: OK
+      summary: Try in-play prices
+      tags:
+      - Odds
+  /api/odds/cache/{sport}/events/{eventId}/markets:
+    post:
+      description: For building the app. 1 credit.
+      operationId: availableMarkets
+      parameters:
+      - description: The sport key
+        example: soccer_epl
+        in: path
+        name: sport
+        required: true
+        schema:
+          type: string
+      - description: The Odds API's event id
+        in: path
+        name: eventId
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: regions
+        required: false
+        schema:
+          type: string
+          default: uk
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/MarketsOffered"
+          description: OK
+      summary: Which markets each bookmaker has for a match
+      tags:
+      - Odds
+  /api/odds/cache/{sport}/refresh:
+    post:
+      description: Costs markets x 1 credit (up to 10 bookmakers are one region).
+      operationId: refresh_1
+      parameters:
+      - description: The sport key
+        example: soccer_epl
+        in: path
+        name: sport
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: markets
+        required: false
+        schema:
+          type: string
+          default: "h2h,totals"
+      - in: query
+        name: bookmakers
+        required: false
+        schema:
+          type: string
+          default: skybet
+      - in: query
+        name: days
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 30
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SavedOdds"
+          description: OK
+      summary: Refresh a tournament's odds
+      tags:
+      - Odds
+  /api/predictions:
+    get:
+      operationId: all
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Predictions"
+          description: OK
+      summary: All saved predictions
+      tags:
+      - Predictions
+    post:
+      operationId: save_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Saved"
+          description: OK
+      summary: Save a prediction
+      tags:
+      - Predictions
+  /api/settings:
+    get:
+      description: "The API keys (set or not: never the keys themselves), whether\
+        \ the app is set up, the theme and mode, the themes to pick from, and the\
+        \ app's own settings (appSettings)."
+      operationId: get_1
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+          description: OK
+      summary: Everything Settings shows
+      tags:
+      - Settings
+  /api/settings/app/{key}:
+    post:
+      description: A setting the app declares (listed in GET /api/settings appSettings).
+      operationId: change
+      parameters:
+      - description: The setting's key
+        example: live-refresh
+        in: path
+        name: key
+        required: true
+        schema:
+          type: string
+      - description: "on / off, or one of its options (several: comma-separated)"
+        example: 2
+        in: query
+        name: value
+        required: false
+        schema:
+          type: string
+          default: ""
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AppSettingValue"
+          description: OK
+      summary: Change one of the app's own settings
+      tags:
+      - Settings
+  /api/settings/competitions:
+    post:
+      description: Those switched off are left out of the pages and refreshes.
+      operationId: competitions
+      parameters:
+      - description: "Sport keys, comma-separated (blank: all on)"
+        example: soccer_uefa_nations_league
+        in: query
+        name: "off"
+        required: false
+        schema:
+          type: string
+          default: ""
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: Switch competitions off
+      tags:
+      - Settings
+  /api/settings/keys/{name}:
+    post:
+      description: "The key is tried first: one that doesn't work isn't saved (422\
+        \ with the reason). A blank key removes it."
+      operationId: saveKey
+      parameters:
+      - description: "The API, as listed in GET /api/settings keys"
+        example: goal-api
+        in: path
+        name: name
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            example:
+              key: your-api-key
+            schema:
+              $ref: "#/components/schemas/NewKey"
+        description: "The key (blank: remove it)"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/KeySaved"
+          description: OK
+      summary: Save or remove an API key
+      tags:
+      - Settings
+  /api/settings/keys/{name}/check:
+    post:
+      description: "One cheap call to the API with the saved key: whether it works,\
+        \ why not, and the calls or credits left if the API says."
+      operationId: checkKey
+      parameters:
+      - description: The API
+        example: odds-api
+        in: path
+        name: name
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/KeyCheck"
+          description: OK
+      summary: Check a saved API key works
+      tags:
+      - Settings
+  /api/settings/mode:
+    post:
+      description: Auto follows the computer's setting.
+      operationId: mode
+      parameters:
+      - description: "light, dark or auto"
+        example: auto
+        in: query
+        name: key
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ModePicked"
+          description: OK
+      summary: "Pick light, dark or auto"
+      tags:
+      - Settings
+  /api/settings/odds:
+    post:
+      description: "Off: no odds are fetched and no Odds API credits spent; saved\
+        \ odds still show."
+      operationId: odds
+      parameters:
+      - description: true or false
+        example: true
+        in: query
+        name: "on"
+        required: true
+        schema:
+          type: boolean
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: Bookmaker on or off
+      tags:
+      - Settings
+  /api/settings/refresh:
+    post:
+      description: "What Refresh Odds fetches: the match result, and the extra markets\
+        \ for all games or favourites only."
+      operationId: refresh
+      requestBody:
+        content:
+          application/json:
+            example:
+              matchResult: true
+              scope: favs
+              markets:
+              - btts
+            schema:
+              type: string
+        description: "The options (scope: off, favs or all)"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+          description: OK
+      summary: Refresh Odds options
+      tags:
+      - Settings
+  /api/settings/reset:
+    post:
+      description: Every setting back to its default. The API keys and data stay.
+      operationId: reset
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Reset"
+          description: OK
+      summary: Reset Default Settings
+      tags:
+      - Settings
+  /api/settings/storage:
+    get:
+      description: "The database file in use, whether it exists, its size, and the\
+        \ suggested place for a new one."
+      operationId: storage
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/StorageStatus"
+          description: OK
+      summary: Where the data is kept
+      tags:
+      - Settings
+    post:
+      description: "A .db file: a new one gets a copy of the data and is used from\
+        \ now on."
+      operationId: moveStorage
+      requestBody:
+        content:
+          application/json:
+            example:
+              path: C:\Users\me\Documents\My App\my-app.db
+            schema:
+              $ref: "#/components/schemas/NewPlace"
+        description: The file's full path
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Moved"
+          description: OK
+      summary: Keep the data in this file
+      tags:
+      - Settings
+  /api/settings/storage/clear:
+    post:
+      description: "Empties the data now. Settings, API keys and what the app keeps\
+        \ (e.g. favourites) stay."
+      operationId: clearData
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/StorageStatus"
+          description: OK
+      summary: Clear Data
+      tags:
+      - Settings
+  /api/settings/storage/delete:
+    post:
+      description: "Everything goes, settings and API keys too, and Setup starts again.\
+        \ The page asks first."
+      operationId: deleteStorage
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Deleted"
+          description: OK
+      summary: Delete Local Storage
+      tags:
+      - Settings
+  /api/settings/storage/folders:
+    get:
+      description: "A folder's subfolders and .db files, for the in-app folder browser."
+      operationId: storageFolders
+      parameters:
+      - description: "The folder (blank: your home folder)"
+        in: query
+        name: dir
+        required: false
+        schema:
+          type: string
+          default: ""
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Folders"
+          description: OK
+      summary: Browse folders
+      tags:
+      - Settings
+    post:
+      description: The folder browser's New Folder.
+      operationId: newStorageFolder
+      parameters:
+      - in: query
+        name: dir
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: name
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/NewFolder"
+          description: OK
+      summary: Make a new folder
+      tags:
+      - Settings
+  /api/settings/storage/places:
+    get:
+      description: "Setup's suggestions: Documents (recommended) and OneDrive if this\
+        \ computer has it."
+      operationId: storagePlaces
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Places"
+          description: OK
+      summary: Quick places for the data
+      tags:
+      - Settings
+  /api/settings/theme:
+    post:
+      description: The colour every page uses.
+      operationId: theme
+      parameters:
+      - description: "A theme's key, from GET /api/settings themes"
+        example: black
+        in: query
+        name: key
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ThemePicked"
+          description: OK
+      summary: Pick the theme
+      tags:
+      - Settings
+components:
+  schemas:
+    AppSettingValue:
+      type: object
+      description: "One of the app's own settings, as it is now"
+      properties:
+        key:
+          type: string
+          example: live-refresh
+        value:
+          description: "On | Off: true / false; one of a few: its value; any of a\
+            \ few: the values picked"
+          example: 2
+    Bookmaker:
+      type: object
+      description: A bookmaker's markets for one match
+      properties:
+        key:
+          type: string
+          example: skybet
+        markets:
+          type: array
+          items:
+            $ref: "#/components/schemas/Market"
+        title:
+          type: string
+          example: Sky Bet
+    Capability:
+      type: object
+      properties:
+        capability:
+          type: string
+          example: odds
+        provider:
+          type: string
+          example: The Odds API
+        ready:
+          type: boolean
+          description: "Its key is saved, so it can be asked"
+    Deleted:
+      type: object
+      description: "Everything deleted: where it's kept now (in memory), and Setup\
+        \ again"
+      properties:
+        chosen:
+          type: boolean
+          description: A place has been chosen
+        file:
+          type: string
+          description: "The database file (null: in memory, nothing saved to a file\
+            \ yet)"
+        modified:
+          type: string
+          description: When it last changed
+        next:
+          type: string
+          description: "The file used from the next start, if it's different"
+        ready:
+          type: boolean
+        registry:
+          type: string
+          description: Where the place is remembered
+          example: System Registry
+        registryKey:
+          type: string
+          description: Its key there (or file)
+        size:
+          type: integer
+          format: int64
+          description: "Its size in bytes (-1: none)"
+        suggested:
+          type: string
+          description: The suggested place for a new one
+    Extras:
+      type: object
+      description: Extra markets fetched for a tournament
+      properties:
+        bookmaker:
+          type: string
+          example: skybet
+        credits:
+          type: integer
+          format: int32
+          example: 12
+        errors:
+          type: integer
+          format: int32
+          example: 0
+        lastError:
+          type: string
+        markets:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int32
+          description: Market -> how many matches it came back for
+        matches:
+          type: integer
+          format: int32
+          example: 4
+        sport:
+          type: string
+          example: soccer_epl
+        stopped:
+          type: string
+          description: "Why it stopped early, if it did"
+    Folders:
+      type: object
+      description: A folder's subfolders and .db files (the in-app folder browser)
+      properties:
+        dir:
+          type: string
+        files:
+          type: array
+          description: Its .db files
+          items:
+            type: string
+        folders:
+          type: array
+          items:
+            type: string
+        home:
+          type: string
+          description: Your home folder
+        parent:
+          type: string
+          description: "Its parent (null: a drive's top)"
+        roots:
+          type: array
+          description: The drives
+          items:
+            type: string
+    GameOdds:
+      type: object
+      description: A game with its saved odds
+      properties:
+        awayName:
+          type: string
+          example: Chelsea
+        away_team_id:
+          type: integer
+          format: int64
+        bookmakers:
+          type: array
+          items:
+            $ref: "#/components/schemas/Bookmaker"
+        competitionName:
+          type: string
+          example: EPL
+        extrasFetchedAt:
+          type: object
+          additionalProperties:
+            type: string
+          description: Bookmaker -> when its extra markets were fetched
+        game_id:
+          type: integer
+          format: int64
+          example: 191
+        homeName:
+          type: string
+          example: Arsenal
+        home_team_id:
+          type: integer
+          format: int64
+        id:
+          type: string
+          description: Our game id (the provider's id if no game is matched)
+          example: 191
+        kickoffAt:
+          type: string
+          description: ISO-8601 UTC
+          example: 2026-11-21T15:00:00Z
+        oddsId:
+          type: string
+          description: "The odds provider's id for it, null if it isn't matched to\
+            \ one"
+        result:
+          type: string
+          description: A finished game's score
+          example: 2–1
+        sportKey:
+          type: string
+          description: Our tournament key
+          example: soccer_epl
+    Group:
+      type: object
+      properties:
+        label:
+          type: string
+          example: Premier League
+        teams:
+          type: array
+          items:
+            $ref: "#/components/schemas/Team"
+    Groups:
+      type: object
+      properties:
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/Group"
+    KeyCheck:
+      type: object
+      description: Whether a saved key works
+      properties:
+        left:
+          type: string
+          description: "Calls or credits left, if the API says"
+          example: 99
+        message:
+          type: string
+          example: "Works: 99 calls left today"
+        ok:
+          type: boolean
+    KeySaved:
+      type: object
+      description: "A key saved (or removed), and whether the app is set up now"
+      properties:
+        checkCost:
+          type: string
+          description: What checking the key costs
+          example: Free
+        ending:
+          type: string
+          description: Its last 4 characters
+          example: 46f6
+        getKey:
+          type: string
+          description: Where to get a key
+        key:
+          type: string
+          description: "The key itself, for its masked box (Show reveals it). Local\
+            \ only: the app is on this computer"
+        label:
+          type: string
+          example: GOAL API
+        name:
+          type: string
+          example: goal-api
+        plans:
+          type: array
+          description: The API's plans
+          items:
+            type: string
+        plansUrl:
+          type: string
+        preview:
+          type: string
+          description: "Its first and last 4, to tell keys apart"
+          example: 7f3a…46f6
+        ready:
+          type: boolean
+          description: "Set up: storage chosen and every key in"
+        set:
+          type: boolean
+          description: A key is saved
+        uses:
+          type: array
+          description: What the app uses it for
+          items:
+            type: string
+    Listed:
+      type: object
+      description: One tournament in the free match list
+      properties:
+        events:
+          type: integer
+          format: int32
+          example: 10
+        sport:
+          type: string
+          example: soccer_epl
+        status:
+          type: string
+          example: listed
+    Live:
+      type: object
+      description: In-play prices just fetched
+      properties:
+        asked:
+          type: array
+          description: The markets asked for
+          items:
+            type: string
+        bookmaker:
+          type: string
+          example: skybet
+        credits:
+          type: integer
+          format: int32
+          example: 3
+        eventId:
+          type: string
+        fetchedAt:
+          type: string
+        markets:
+          type: array
+          items:
+            $ref: "#/components/schemas/Market"
+        point:
+          type: string
+          example: HT
+    LivePoint:
+      type: object
+      description: In-play prices at one point in a match
+      properties:
+        credits:
+          type: integer
+          format: int32
+          example: 3
+        fetchedAt:
+          type: string
+          description: ISO-8601 UTC
+        markets:
+          type: array
+          items:
+            $ref: "#/components/schemas/Market"
+    LivePoints:
+      type: object
+      description: Saved in-play prices for a match
+      properties:
+        bookmaker:
+          type: string
+          example: skybet
+        eventId:
+          type: string
+        points:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/LivePoint"
+    Market:
+      type: object
+      description: "A market: its key and its prices"
+      properties:
+        key:
+          type: string
+          description: "h2h (the match result), totals, spreads, btts, alternate_totals,\
+            \ player_goal_scorer_anytime..."
+          example: h2h
+        prices:
+          type: array
+          items:
+            $ref: "#/components/schemas/Price"
+        updatedAt:
+          type: string
+          description: "When the bookmaker last changed it (ISO-8601 UTC), if known"
+          example: 2026-11-21T14:02:11Z
+    MarketsOffered:
+      type: object
+      description: Which markets each bookmaker has for a match
+      properties:
+        away:
+          type: string
+          example: Chelsea
+        bookmakers:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          description: Bookmaker -> its markets
+        credits:
+          type: integer
+          format: int32
+          example: 1
+        eventId:
+          type: string
+        home:
+          type: string
+          example: Arsenal
+        sport:
+          type: string
+    ModePicked:
+      type: object
+      properties:
+        mode:
+          type: string
+          description: "light, dark or auto"
+          example: auto
+    Moved:
+      type: object
+      description: The data moved to (or opened from) a file; then where it's kept
+        now
+      properties:
+        chosen:
+          type: boolean
+          description: A place has been chosen
+        copied:
+          type: boolean
+          description: The data was copied into a new file
+        existing:
+          type: boolean
+          description: "The file was there already (opened, not overwritten)"
+        file:
+          type: string
+          description: "The database file (null: in memory, nothing saved to a file\
+            \ yet)"
+        modified:
+          type: string
+          description: When it last changed
+        next:
+          type: string
+          description: "The file used from the next start, if it's different"
+        old:
+          type: string
+          description: "The old file (kept), if copied"
+        opened:
+          type: boolean
+          description: Opened now
+        ready:
+          type: boolean
+        registry:
+          type: string
+          description: Where the place is remembered
+          example: System Registry
+        registryKey:
+          type: string
+          description: Its key there (or file)
+        restart:
+          type: boolean
+          description: It takes effect after a restart
+        size:
+          type: integer
+          format: int64
+          description: "Its size in bytes (-1: none)"
+        suggested:
+          type: string
+          description: The suggested place for a new one
+    NewFolder:
+      type: object
+      properties:
+        dir:
+          type: string
+          description: The new folder
+    NewKey:
+      type: object
+      description: "A new API key: blank removes it"
+      properties:
+        key:
+          type: string
+          example: your-api-key
+    NewPlace:
+      type: object
+      description: A .db file to keep the data in
+      properties:
+        path:
+          type: string
+          example: C:\Users\me\Documents\My App\my-app.db
+    Place:
+      type: object
+      description: A suggested place for the data
+      properties:
+        exists:
+          type: boolean
+          description: A file's there already
+        file:
+          type: string
+        name:
+          type: string
+          example: Documents
+    Places:
+      type: object
+      properties:
+        places:
+          type: array
+          items:
+            $ref: "#/components/schemas/Place"
+    Predictions:
+      type: object
+      properties:
+        predictions:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+    Price:
+      type: object
+      description: One price in a market
+      properties:
+        description:
+          type: string
+          description: "The player, in player markets"
+          example: Bukayo Saka
+        name:
+          type: string
+          description: "What it's on: a team, Draw, Over, Under, Yes, No"
+          example: Arsenal
+        point:
+          type: number
+          format: double
+          description: "The line: goals for totals, the handicap for spreads"
+          example: 2.5
+        price:
+          type: number
+          format: double
+          description: "Decimal odds, above 1"
+          example: 1.8
+    Quota:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          description: The Odds API answered
+        remaining:
+          type: string
+          example: 481
+        used:
+          type: string
+          example: 19
+    Refreshed:
+      type: object
+      description: One tournament in a Refresh Odds
+      properties:
+        credits:
+          type: integer
+          format: int32
+          example: 2
+        events:
+          type: integer
+          format: int32
+          example: 10
+        sport:
+          type: string
+          example: soccer_epl
+        status:
+          type: string
+          example: refreshed
+    Reset:
+      type: object
+      properties:
+        reset:
+          type: boolean
+    Saved:
+      type: object
+      properties:
+        saved:
+          type: boolean
+    SavedOdds:
+      type: object
+      description: A tournament's saved odds and its games
+      properties:
+        bookmakers:
+          type: string
+          example: skybet
+        creditsUsed:
+          type: string
+          example: 2
+        days:
+          type: integer
+          format: int64
+          example: 30
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/GameOdds"
+        fetchedAt:
+          type: string
+          description: ISO-8601 UTC; null if odds haven't been fetched yet
+        markets:
+          type: string
+          example: "h2h,totals"
+        sport:
+          type: string
+          example: soccer_epl
+    Status:
+      type: object
+      properties:
+        done:
+          type: integer
+          format: int32
+        errors:
+          type: array
+          items:
+            type: string
+        finishedAt:
+          type: string
+        running:
+          type: boolean
+        startedAt:
+          type: string
+        step:
+          type: string
+        total:
+          type: integer
+          format: int32
+    StorageStatus:
+      type: object
+      description: Where the data is kept
+      properties:
+        chosen:
+          type: boolean
+          description: A place has been chosen
+        file:
+          type: string
+          description: "The database file (null: in memory, nothing saved to a file\
+            \ yet)"
+        modified:
+          type: string
+          description: When it last changed
+        next:
+          type: string
+          description: "The file used from the next start, if it's different"
+        registry:
+          type: string
+          description: Where the place is remembered
+          example: System Registry
+        registryKey:
+          type: string
+          description: Its key there (or file)
+        size:
+          type: integer
+          format: int64
+          description: "Its size in bytes (-1: none)"
+        suggested:
+          type: string
+          description: The suggested place for a new one
+    Team:
+      type: object
+      description: "A team: a favourite, or one to choose from"
+      properties:
+        crest:
+          type: string
+          description: Its badge's address
+          example: https://crests.football-data.org/57.png
+        id:
+          type: integer
+          format: int64
+          description: "Our team id (null: a nation with no saved team)"
+          example: 57
+        name:
+          type: string
+          example: Arsenal FC
+        shortName:
+          type: string
+          example: Arsenal
+        tla:
+          type: string
+          example: ARS
+        type:
+          type: string
+          description: club or international
+          example: club
+    Teams:
+      type: object
+      properties:
+        teams:
+          type: array
+          items:
+            $ref: "#/components/schemas/Team"
+    ThemePicked:
+      type: object
+      properties:
+        theme:
+          type: string
+          example: black
+    Tournament:
+      type: object
+      properties:
+        key:
+          type: string
+          description: The Odds API's sport key
+          example: soccer_epl
+        name:
+          type: string
+          example: Premier League
+        "on":
+          type: boolean
+          description: On in Settings' Competitions
+        teams:
+          type: integer
+          format: int32
+          description: "How many teams it has (0: not known)"
+          example: 20
