@@ -7,7 +7,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -19,7 +18,6 @@ import org.springframework.stereotype.Repository;
 
 import io.github.clockworkcastle.quartermaster.json.Json;
 import io.github.clockworkcastle.quartermaster.repository.Store;
-import io.github.freid001.sportsbettingassistant.model.TeamNames;
 
 /**
  * Football stats in proper tables: competitions, teams (with badges and country), which teams are in which
@@ -35,12 +33,74 @@ public class FootballRepository {
     private final JdbcClient db;   // the SQL (Sql: values stored as before)
     private final GameRepository games;
     private final PlayerRepository players;
+    private final SquadTables squads;          // squads, and scorers found elsewhere
+    private final HeadToHeadTables headToHead;  // previous meetings
+    private final StandingsTables standings;    // league tables
 
     public FootballRepository(Store store) {
         this.store = store;
         this.db = JdbcClient.create(store.dataSource());
         this.games = new GameRepository(store);
         this.players = new PlayerRepository(store);
+        this.squads = new SquadTables(store, db, players);
+        this.headToHead = new HeadToHeadTables(store, db, this::matchTeams);
+        this.standings = new StandingsTables(store, db, this);
+    }
+
+    // ---------------------------------------------------------------- league tables (StandingsTables)
+
+    /** Saves GOAL API's own table for a competition. */
+    public void saveStandings(String code, List<Map<String, Object>> rows) {
+        standings.save(code, rows);
+    }
+
+    /** A competition's table, as the pages read it, if it can be made. */
+    public Optional<String> standingsJson(String code) {
+        return standings.json(code);
+    }
+
+    // ---------------------------------------------------------------- squads (SquadTables)
+
+    /** Saves a team's squad (see SquadTables.saveSquad). */
+    public void saveSquad(long teamId, String apiJson) {
+        squads.saveSquad(teamId, apiJson);
+    }
+
+    /** {"squad":[...]} by name, if saved. */
+    public Optional<String> squadJson(long teamId) {
+        return squads.squadJson(teamId);
+    }
+
+    /** Top scorers of these teams missing from their saved squads, not looked up lately. */
+    public List<Map<String, Object>> scorersMissingFromSquads(List<Long> teamIds) {
+        return squads.scorersMissingFromSquads(teamIds);
+    }
+
+    /** Adds a player found elsewhere to a team's squad (null: not found), and notes the look-up. */
+    public void addToSquad(long teamId, String scorerName, Map<String, Object> player) {
+        squads.addToSquad(teamId, scorerName, player);
+    }
+
+    /** When a team's squad was last saved with its players' games and goals. */
+    public Optional<Instant> squadSavedAt(long teamId) {
+        return squads.squadSavedAt(teamId);
+    }
+
+    // ---------------------------------------------------------------- head to head (HeadToHeadTables)
+
+    /** Saves head to head for a game: the totals and the last few meetings. */
+    public void saveHeadToHead(long gameId, String apiJson) {
+        headToHead.save(gameId, apiJson);
+    }
+
+    /** When head to head was last fetched for a game, if it has been. */
+    public Optional<Instant> headToHeadSavedAt(long gameId) {
+        return headToHead.savedAt(gameId);
+    }
+
+    /** {"aggregates":{...}, "matches":[...]} as the match page reads it, if saved. */
+    public Optional<String> headToHeadJson(long gameId) {
+        return headToHead.json(gameId);
     }
 
     // ---------------------------------------------------------------- saving API answers
@@ -113,96 +173,6 @@ public class FootballRepository {
         });
     }
 
-    /**
-     * Saves a /teams/{id} answer's squad: every player, his position and season (replaces that team's squad, but keeps
-     * the players we found elsewhere in GOAL API, see addToSquad; one the squad now lists is the same player).
-     */
-    public void saveSquad(long teamId, String apiJson) {
-        Map<String, Object> body = Json.parse(apiJson);
-        store.transaction(() -> {
-            db.sql("DELETE FROM player_season_stats WHERE team_id = ? AND player_id IN "
-                    + "(SELECT player_id FROM team_players WHERE team_id = ? AND looked_up = 0)").params(Sql.values(teamId, teamId)).update();
-            db.sql("DELETE FROM team_players WHERE team_id = ? AND looked_up = 0").params(Sql.values(teamId)).update();
-            for (Map<String, Object> p : Json.maps(body.get("squad"))) {
-                long apiId = Json.number(p.get("id"));
-                String name = Json.text(p.get("name"));
-                if (apiId < 0 || name == null) {
-                    continue;
-                }
-                long id = players.link(PlayerRepository.GOAL, String.valueOf(apiId), teamId, name);
-                players.saveAtTeam(teamId, id, name, position(p), Json.map(p.get("stats")), false);
-            }
-            store.markRefreshed("squad/" + teamId, Instant.now());
-            store.markRefreshed("squad-photos/" + teamId, Instant.now());
-        });
-    }
-
-    /** {"squad":[{"id","name","position","games","goals","shots","stats"}]} by name, if saved (id: our player id). */
-    public Optional<String> squadJson(long teamId) {
-        if (store.refreshedAt("squad/" + teamId).isEmpty()) {
-            return Optional.empty();
-        }
-        return Optional.of(Json.write(Map.of("squad", players.squad(teamId))));
-    }
-
-    /**
-     * Top scorers (in the saved scorer lists) of these teams who aren't in their team's saved squad: GOAL API files
-     * some players (often internationals, e.g. Cole Palmer under England) under another team. [{teamId, teamName,
-     * name}], skipping ones looked up in the last 3 days (since the squad was last saved).
-     */
-    public List<Map<String, Object>> scorersMissingFromSquads(List<Long> teamIds) {
-        List<Map<String, Object>> out = new ArrayList<>();
-        Instant recently = Instant.now().minus(Duration.ofDays(3));
-        for (long teamId : teamIds) {
-            if (store.refreshedAt("squad/" + teamId).isEmpty()) {
-                continue;
-            }
-            Instant saved = store.refreshedAt("squad/" + teamId).orElse(Instant.EPOCH);
-            String teamName = Sql.first(db.sql("SELECT name FROM teams WHERE id = ?").params(Sql.values(teamId)).query(Sql.map(rs -> rs.getString(1))).list()).orElse(null);
-            for (String[] who : db.sql("SELECT DISTINCT p.name, (SELECT x.source_id FROM player_sources x WHERE "
-                    + "x.player_id = p.id AND x.source = 'goal' LIMIT 1) FROM scorers s JOIN players p ON p.id = s.player_id "
-                    + "WHERE s.team_id = ? AND NOT EXISTS (SELECT 1 FROM team_players t WHERE t.team_id = s.team_id "
-                    + "AND t.player_id = s.player_id)").params(Sql.values(teamId)).query(Sql.map(rs -> new String[] {rs.getString(1), rs.getString(2)})).list()) {
-                String name = who[0];
-                boolean looked = store.refreshedAt(lookupName(teamId, name))
-                        .map(t -> t.isAfter(recently) && !t.isBefore(saved)).orElse(false);
-                if (!looked) {
-                    Map<String, Object> m = new LinkedHashMap<>();
-                    m.put("teamId", teamId);
-                    m.put("teamName", teamName);
-                    m.put("name", name);
-                    m.put("apiId", who[1]);   // GOAL API's player id for him (the scorer table's playerKey): the look-up's
-                    out.add(m);
-                }
-            }
-        }
-        return out;
-    }
-
-    /**
-     * Adds a player found elsewhere in GOAL API to a team's saved squad (position, season stats if they're his club
-     * season), and notes that he was looked up (found or not) so he isn't looked up again for 3 days.
-     */
-    public void addToSquad(long teamId, String scorerName, Map<String, Object> player) {
-        store.transaction(() -> {
-            if (player != null) {
-                long id = players.link(PlayerRepository.GOAL, String.valueOf(Json.number(player.get("id"))), teamId, scorerName);
-                players.saveAtTeam(teamId, id, scorerName, Json.text(player.get("position")), Json.map(player.get("stats")), true);
-            }
-            store.markRefreshed(lookupName(teamId, scorerName), Instant.now());
-        });
-    }
-
-    /**
-     * Player lookups (see addToSquad); v2: another team's numbers are no longer kept as his club season; v3: a name
-     * matched by its initial alone at another club is no one (migration 10 cleared the ones looked up before).
-     */
-    private static final String LOOKUP = "player-lookup-v3/";
-
-    private static String lookupName(long teamId, String name) {
-        return LOOKUP + teamId + "/" + plainName(name);
-    }
-
     /** A time as GOAL API gives it ("2026-11-30T09:12:00Z", or "2026-11-30 09:12:00": UTC), or null. */
     static Instant when(String v) {
         if (v == null || v.isBlank()) {
@@ -226,11 +196,6 @@ public class FootballRepository {
         }
         return Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("\\p{M}", "")
                 .toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
-    }
-
-    /** When a team's squad was last saved with its players' games and goals (older squads count as not saved). */
-    public Optional<Instant> squadSavedAt(long teamId) {
-        return store.refreshedAt("squad-photos/" + teamId);
     }
 
     /** A count from the API (number or text), or null. */
@@ -362,25 +327,6 @@ public class FootballRepository {
         return t.isPresent() ? t : Sql.first(db.sql("SELECT t.* FROM teams t WHERE " + same + " LIMIT 1").params(Sql.values(name, name)).query(Sql.map(FootballRepository::team)).list());
     }
 
-    /**
-     * Saves a league table (replaces that competition's). Rows: teamId, teamName, position, played, won, draw,
-     * lost, goalsFor, goalsAgainst, points, group.
-     */
-    public void saveStandings(String code, List<Map<String, Object>> rows) {
-        store.transaction(() -> {
-            db.sql("DELETE FROM standings WHERE competition = ?").params(Sql.values(code)).update();
-            for (Map<String, Object> r : rows) {
-                // the team is in teams (its name there, not copied here)
-                db.sql("INSERT OR IGNORE INTO teams (id, name) VALUES (?, ?)").params(Sql.values(r.get("teamId"),
-                        r.get("teamName") == null ? String.valueOf(r.get("teamId")) : r.get("teamName"))).update();
-                db.sql("INSERT OR REPLACE INTO standings (competition, team_id, position, played, won, draw, "
-                        + "lost, goals_for, goals_against, points, grp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").params(Sql.values(code, r.get("teamId"), r.get("position"), r.get("played"), r.get("won"),
-                        r.get("draw"), r.get("lost"), r.get("goalsFor"), r.get("goalsAgainst"), r.get("points"), r.get("group"))).update();
-            }
-            store.markRefreshed("standings/" + code, Instant.now());
-        });
-    }
-
     /** {"teams":[{id, name, shortName, tla, crest, area:{name}}]} for a competition, if its crests were saved. */
     public Optional<String> teamsJson(String code) {
         if (store.refreshedAt("teams/" + code).isEmpty()) {
@@ -457,101 +403,6 @@ public class FootballRepository {
         return list.isEmpty() ? Optional.empty() : Optional.of(Json.write(Map.of("matches", list)));
     }
 
-    /**
-     * A league table: GOAL API's own if saved, else worked out from saved results (league / group games only,
-     * not knockouts), in football-data.org's standings format: points, then goal difference, then goals scored.
-     */
-    public Optional<String> standingsJson(String code) {
-        Optional<String> saved = savedStandingsJson(code);
-        if (saved.isPresent()) {
-            return saved;
-        }
-        if (store.refreshedAt(matchesName(code, "FINISHED")).isEmpty()) {
-            return Optional.empty();
-        }
-        String since = seasonFrom(code);   // this season's games only (last season's are kept for the goals model)
-        String games = "SELECT %s AS team_id, %s AS gf, %s AS ga FROM games WHERE competition = ? AND status = 'FINISHED' "
-                + "AND kickoff_at >= '" + since + "' "
-                + "AND home_goals IS NOT NULL AND away_goals IS NOT NULL "
-                + "AND (stage IS NULL OR stage IN ('REGULAR_SEASON', 'LEAGUE_STAGE', 'GROUP_STAGE'))";
-        List<Map<String, Object>> table = db.sql("WITH r AS ("
-                + games.formatted("home_team_id", "home_goals", "away_goals") + " UNION ALL "
-                + games.formatted("away_team_id", "away_goals", "home_goals") + ") "
-                + "SELECT r.team_id, t.name, t.short_name, COUNT(*) AS played, SUM(gf > ga) AS won, SUM(gf = ga) AS draw, "
-                + "SUM(gf < ga) AS lost, SUM(CASE WHEN gf > ga THEN 3 WHEN gf = ga THEN 1 ELSE 0 END) AS points, "
-                + "SUM(gf) AS goals_for, SUM(ga) AS goals_against, SUM(gf - ga) AS goal_difference "
-                + "FROM r LEFT JOIN teams t ON t.id = r.team_id GROUP BY r.team_id "
-                + "ORDER BY points DESC, goal_difference DESC, goals_for DESC, t.name").params(Sql.values(code, code)).query(Sql.map(rs -> {
-                    Map<String, Object> row = new LinkedHashMap<>();
-                    Map<String, Object> team = new LinkedHashMap<>();
-                    team.put("id", rs.getLong("team_id"));
-                    team.put("name", rs.getString("name"));
-                    team.put("shortName", rs.getString("short_name"));
-                    row.put("position", 0);
-                    row.put("team", team);
-                    row.put("playedGames", rs.getInt("played"));
-                    row.put("won", rs.getInt("won"));
-                    row.put("draw", rs.getInt("draw"));
-                    row.put("lost", rs.getInt("lost"));
-                    row.put("points", rs.getInt("points"));
-                    row.put("goalsFor", rs.getInt("goals_for"));
-                    row.put("goalsAgainst", rs.getInt("goals_against"));
-                    row.put("goalDifference", rs.getInt("goal_difference"));
-                    return row;
-                })).list();
-        for (int i = 0; i < table.size(); i++) {
-            table.get(i).put("position", i + 1);
-        }
-        Map<String, Object> total = new LinkedHashMap<>();
-        total.put("type", "TOTAL");
-        total.put("table", table);
-        Map<String, Object> comp = new LinkedHashMap<>();
-        comp.put("code", code);
-        comp.put("name", competitionName(code));
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("competition", comp);
-        out.put("calculated", true);
-        out.put("standings", List.of(total));
-        return Optional.of(Json.write(out));
-    }
-
-    /** GOAL API's own table for a competition (same shape as above), if one was saved. */
-    private Optional<String> savedStandingsJson(String code) {
-        List<Map<String, Object>> table = db.sql("SELECT s.*, t.name, t.short_name FROM standings s "
-                + "LEFT JOIN teams t ON t.id = s.team_id WHERE s.competition = ? ORDER BY s.grp, s.position").params(Sql.values(code)).query(Sql.map(rs -> {
-                    Map<String, Object> row = new LinkedHashMap<>();
-                    Map<String, Object> team = new LinkedHashMap<>();
-                    team.put("id", rs.getLong("team_id"));
-                    String name = rs.getString("name");
-                    team.put("name", name);
-                    team.put("shortName", rs.getString("short_name") != null ? rs.getString("short_name") : name);
-                    row.put("position", rs.getInt("position"));
-                    row.put("team", team);
-                    row.put("playedGames", rs.getInt("played"));
-                    row.put("won", rs.getInt("won"));
-                    row.put("draw", rs.getInt("draw"));
-                    row.put("lost", rs.getInt("lost"));
-                    row.put("points", rs.getInt("points"));
-                    row.put("goalsFor", rs.getInt("goals_for"));
-                    row.put("goalsAgainst", rs.getInt("goals_against"));
-                    row.put("goalDifference", rs.getInt("goals_for") - rs.getInt("goals_against"));
-                    return row;
-                })).list();
-        if (table.isEmpty()) {
-            return Optional.empty();
-        }
-        Map<String, Object> total = new LinkedHashMap<>();
-        total.put("type", "TOTAL");
-        total.put("table", table);
-        Map<String, Object> comp = new LinkedHashMap<>();
-        comp.put("code", code);
-        comp.put("name", competitionName(code));
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("competition", comp);
-        out.put("standings", List.of(total));
-        return Optional.of(Json.write(out));
-    }
-
     /** A scorer table saved before its update time was kept: to read once more (Refresh Matches). */
     public boolean scorersNeedReread(String code) {
         return store.refreshedAt("scorers/" + code).isPresent() && store.refreshedAt("scorers-read-v2/" + code).isEmpty();
@@ -592,99 +443,6 @@ public class FootballRepository {
         // then goes by the squads' own seasons)
         out.put("updatedAt", store.refreshedAt("scorers-updated/" + code).map(Instant::toString).orElse(null));
         return Optional.of(Json.write(out));
-    }
-
-    // ---------------------------------------------------------------- head to head
-
-    /**
-     * Saves head to head for a game ({"aggregates":{...},"matches":[...]}): the totals and the last few meetings,
-     * each meeting's teams as this game's two teams (GOAL API names them its own way).
-     */
-    public void saveHeadToHead(long gameId, String apiJson) {
-        Map<String, Object> body = Json.parse(apiJson);
-        Map<String, Object> agg = Json.map(body.get("aggregates"));
-        long[] teams = matchTeams(gameId).orElse(null);
-        store.transaction(() -> {
-            db.sql("DELETE FROM head_to_head_games WHERE game_id = ?").params(Sql.values(gameId)).update();
-            db.sql("INSERT OR REPLACE INTO head_to_head (game_id, number_of_matches, total_goals, fetched_at) "
-                    + "VALUES (?, ?, ?, ?)").params(Sql.values(gameId, whole(agg.get("numberOfMatches")), whole(agg.get("totalGoals")), Instant.now())).update();
-            int position = 0;
-            for (Map<String, Object> m : Json.maps(body.get("matches"))) {
-                Long home = teams == null ? null : which(teams, shortName(Json.map(m.get("homeTeam"))));
-                Long away = home == null ? null : home == teams[0] ? teams[1] : teams[0];
-                if (home == null) {
-                    continue;   // neither of the two teams by that name
-                }
-                Map<String, Object> ft = Json.map(Json.map(m.get("score")).get("fullTime"));
-                db.sql("INSERT INTO head_to_head_games (game_id, position, played_at, competition_name, home_team_id, "
-                        + "away_team_id, home_goals, away_goals) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").params(Sql.values(gameId, position++,
-                        Json.text(m.get("utcDate")), Json.text(Json.map(m.get("competition")).get("name")), home, away,
-                        whole(ft.get("home")), whole(ft.get("away")))).update();
-            }
-        });
-    }
-
-    /** Which of a game's two teams a name is (the more alike), or null if it's like neither. */
-    private Long which(long[] teams, String name) {
-        int best = 0;
-        Long out = null;
-        for (long t : teams) {
-            int score = Sql.first(db.sql("SELECT name, short_name, tla FROM teams WHERE id = ?").params(Sql.values(t)).query(Sql.map(rs -> Math.max(
-                    Math.max(TeamNames.similar(name, rs.getString(1)),
-                            TeamNames.similar(name, rs.getString(2))),
-                    name != null && name.equalsIgnoreCase(rs.getString(3)) ? 3 : 0))).list()).orElse(0);
-            if (score > best) {
-                best = score;
-                out = t;
-            }
-        }
-        return out;
-    }
-
-    /** When head to head was last fetched for a game, if it has been. */
-    public Optional<Instant> headToHeadSavedAt(long gameId) {
-        return Sql.first(db.sql("SELECT fetched_at FROM head_to_head WHERE game_id = ?").params(Sql.values(gameId)).query(Sql.map(rs -> Store.instant(rs.getString(1)))).list());
-    }
-
-    /** {"aggregates":{numberOfMatches, totalGoals}, "matches":[...]} as the match page reads it, if saved. */
-    public Optional<String> headToHeadJson(long gameId) {
-        return Sql.first(db.sql("SELECT * FROM head_to_head WHERE game_id = ?").params(Sql.values(gameId)).query(Sql.map(rs -> {
-            Map<String, Object> agg = new LinkedHashMap<>();
-            agg.put("numberOfMatches", Store.longOrNull(rs, "number_of_matches"));
-            agg.put("totalGoals", Store.longOrNull(rs, "total_goals"));
-            return agg;
-        })).list()).map(agg -> {
-            List<Map<String, Object>> meetings = db.sql("SELECT m.*, COALESCE(h.short_name, h.name) AS home, "
-                    + "COALESCE(a.short_name, a.name) AS away FROM head_to_head_games m LEFT JOIN teams h ON h.id = m.home_team_id "
-                    + "LEFT JOIN teams a ON a.id = m.away_team_id WHERE m.game_id = ? ORDER BY m.position").params(Sql.values(gameId)).query(Sql.map(rs -> {
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("utcDate", rs.getString("played_at"));
-                m.put("status", "FINISHED");
-                m.put("competition", nameOnly(rs.getString("competition_name")));
-                Map<String, Object> home = nameOnly(rs.getString("home")), away = nameOnly(rs.getString("away"));
-                home.put("id", Store.longOrNull(rs, "home_team_id"));
-                away.put("id", Store.longOrNull(rs, "away_team_id"));
-                m.put("homeTeam", home);
-                m.put("awayTeam", away);
-                m.put("score", Map.of("fullTime", goals(Store.longOrNull(rs, "home_goals"), Store.longOrNull(rs, "away_goals"))));
-                return m;
-            })).list();
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("aggregates", agg);
-            out.put("matches", meetings);
-            return Json.write(out);
-        });
-    }
-
-    private static String shortName(Map<String, Object> team) {
-        String s = Json.text(team.get("shortName"));
-        return s != null ? s : Json.text(team.get("name"));
-    }
-
-    private static Map<String, Object> nameOnly(String name) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("name", name);
-        return m;
     }
 
     /** The countries of a competition's teams (from its crest list), e.g. to find which leagues they play in. */
@@ -735,7 +493,7 @@ public class FootballRepository {
         return t;
     }
 
-    private static Map<String, Object> goals(Long home, Long away) {
+    static Map<String, Object> goals(Long home, Long away) {
         Map<String, Object> g = new LinkedHashMap<>();
         g.put("home", home);
         g.put("away", away);
@@ -752,12 +510,12 @@ public class FootballRepository {
         return t;
     }
 
-    private String competitionName(String code) {
+    String competitionName(String code) {
         return Sql.first(db.sql("SELECT COALESCE(name, code) FROM competitions WHERE code = ?").params(Sql.values(code)).query(Sql.map(rs -> rs.getString(1))).list())
                 .orElse(code);
     }
 
-    private static Long whole(Object o) {
+    static Long whole(Object o) {
         long n = Json.number(o);
         return o == null || n == -1 && !"-1".equals(String.valueOf(o)) ? null : n;
     }

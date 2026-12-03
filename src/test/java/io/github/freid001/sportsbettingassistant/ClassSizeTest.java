@@ -22,10 +22,7 @@ class ClassSizeTest {
     static final int MAX_LINES = 600;
 
     /** Still to be split, with the most lines each may have (their size when listed; lower it as they shrink). */
-    static final Map<String, Integer> STILL_TO_SPLIT = Map.of(
-            "FootballRepository.java", 768,
-            "OddsCacheService.java", 730,
-            "GoalStats.java", 655);
+    static final Map<String, Integer> STILL_TO_SPLIT = Map.of();
 
     @Test
     void noClassIsOver600Lines() throws IOException {

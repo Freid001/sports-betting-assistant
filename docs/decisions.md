@@ -96,3 +96,22 @@ it joins `store.transaction` and follows a moved database file. A small `Sql` he
 before (true/false as 1/0, times as ISO-8601 text). `SqlPlacementTest` keeps SQL in `repository/` and the old
 `store.update / query / first` out. **Why:** one way to run SQL instead of two, and the template can now drop its
 deprecated helpers. **Left for later:** rows as records, with the vendor-model change.
+
+### B16. Odds in our own records, The Odds API as an adapter (3 Dec 2026)
+**Decided:** odds come through an `OddsProvider` port in `model/odds` and are held, saved and served as our records:
+`Match` (kick-off in ISO-8601 UTC), `Bookmaker`, `Market`, `Price` (decimal odds above 1; anything else is left
+out). `vendor/theoddsapi/TheOddsApiOdds` is the only code that knows The Odds API's paths, field names and quota
+headers; a refusal is an `OddsRefused` (an `IllegalStateException`, so a page gets a 503 saying why). The pages read
+our names (`kickoffAt`, `homeName`, `awayName`, `sportKey`, `competitionName`, `prices`, `updatedAt`,
+`extrasFetchedAt`); `game_id` and the team ids keep their names. `VendorBoundaryTest` keeps the vendor's names out
+of the rest of the Java and the page scripts. `OddsCacheService` became a small front with four parts (refresh,
+extra markets, live, reads), like LiveService (B14). The odds tables keep their columns, so no migration.
+**Why:** B9 and the template's D14 (our own model, vendors as adapters); odds first as the smallest model.
+**Next:** stats (`own-data-model-stats`), then live.
+
+### B17. Every class under 600 lines (3 Dec 2026)
+**Done:** the last big classes were split like LiveService (B14): a front keeping its public methods, with
+package-private parts. `FootballRepository` (768 lines, now 526): `SquadTables`, `HeadToHeadTables`,
+`StandingsTables`. `GoalStats` (655, now 458): `GoalShapes` (reading GOAL API's answers) and `GoalPlayers` (squads,
+players found by name). `ClassSizeTest`'s still-to-split list is empty, so any class over 600 lines now fails the
+build. **Why:** small classes are easier to read and change, for people and for Claude.

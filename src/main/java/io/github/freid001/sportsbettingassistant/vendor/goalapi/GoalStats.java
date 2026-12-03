@@ -1,5 +1,15 @@
 package io.github.freid001.sportsbettingassistant.vendor.goalapi;
 
+import static io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalShapes.competition;
+import static io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalShapes.data;
+import static io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalShapes.first;
+import static io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalShapes.goals;
+import static io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalShapes.league;
+import static io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalShapes.team;
+import static io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalShapes.teamId;
+import static io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalShapes.utc;
+import static io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalShapes.whole;
+
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -9,10 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.TreeMap;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,7 +27,6 @@ import org.springframework.stereotype.Service;
 
 import io.github.clockworkcastle.quartermaster.json.Json;
 import io.github.clockworkcastle.quartermaster.repository.Store;
-import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 
@@ -45,11 +51,18 @@ public class GoalStats {
     private final GoalApiClient api;
     private final FootballRepository tables;
     private final Store store;
+    private final GoalPlayers players;   // squads and players found by name
 
     public GoalStats(GoalApiClient api, FootballRepository tables, Store store) {
         this.api = api;
         this.tables = tables;
         this.store = store;
+        this.players = new GoalPlayers(this::get, tables);
+    }
+
+    /** Finished, for results: full time, after extra time or after penalties (90-minute score saved). */
+    static boolean finished(String status) {
+        return GoalShapes.finished(status);
     }
 
     public boolean configured() {
@@ -74,12 +87,6 @@ public class GoalStats {
             teams.add(team(id, name, badge, Json.text(t.get("country"))));
         }
         tables.saveTeams(code, Json.write(Map.of("competition", competition(code), "teams", teams)));
-    }
-
-    /** Finished, for results: full time, after extra time or after penalties (90-minute score saved). */
-    static boolean finished(String status) {
-        return status != null && (status.equalsIgnoreCase("FINISHED") || status.equalsIgnoreCase("AFTER_ET")
-                || status.equalsIgnoreCase("AFTER_PEN"));
     }
 
     /** This season starts on 1 July (European football): July 2026 to June 2027 is "2026/2027". */
@@ -321,62 +328,6 @@ public class GoalStats {
     }
 
     /**
-     * A team's squad: every player, his position and his season so far (games, goals, shots) (1 call). False if we
-     * don't know the team's GOAL API id.
-     */
-    public boolean saveSquad(long teamId) {
-        Optional<String> goalId = tables.goalId(teamId);
-        if (goalId.isEmpty()) {
-            return false;
-        }
-        List<Map<String, Object>> squad = new ArrayList<>();
-        for (Map<String, Object> p : data(get("/teams/" + goalId.get() + "/players", Map.of("limit", String.valueOf(PAGE))))) {
-            Long id = whole(p.get("apiId"));
-            String name = Json.text(p.get("name"));
-            if (id == null || name == null) {
-                continue;
-            }
-            Map<String, Object> player = new LinkedHashMap<>();
-            player.put("id", id);
-            player.put("name", name);
-            player.put("position", Json.text(p.get("type")));   // "Forwards", "Midfielders"...
-            player.put("games", whole(p.get("matchPlayed")));   // this season so far, for goals per game
-            player.put("goals", whole(p.get("goals")));
-            player.put("shots", whole(p.get("shotsTotal")));
-            player.put("stats", playerStats(p));
-            squad.add(player);
-        }
-        tables.saveSquad(teamId, Json.write(Map.of("squad", squad)));
-        return true;
-    }
-
-    /** The season stats GOAL API gives for a player (the ones it filled in), for the match page's player pop-up. */
-    static final List<String> PLAYER_STATS = List.of("number", "age", "isCaptain", "injured", "matchPlayed", "minutes",
-            "rating", "goals", "assists", "shotsTotal", "penScored", "penMissed", "penWon", "woodworks", "keyPasses", "passes",
-            "passesAccuracy", "crossesTotal", "dribbleAttempts", "dribbleSucc", "duelsTotal", "duelsWon", "tackles",
-            "interceptions", "blocks", "clearances", "foulsCommitted", "dispossessed", "penCommitted", "yellowCards",
-            "redCards", "substituteOut", "substitutesOnBench", "saves", "insideBoxSaves", "goalsConceded");
-
-    static Map<String, Object> playerStats(Map<String, Object> p) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        for (String k : PLAYER_STATS) {
-            String v = Json.text(p.get(k));
-            if (v != null && !v.isBlank()) {
-                out.put(k, v);
-            }
-        }
-        String team = Json.text(Json.map(p.get("team")).get("name"));
-        if (team != null) {
-            out.put("filedUnder", team);   // the team GOAL API has him at (e.g. England for some internationals)
-        }
-        String image = Json.text(p.get("image"));
-        if (image != null && image.startsWith("https://media.goal-api.com/")) {
-            out.put("image", image);       // his photo on GOAL API's image server, for the player pop-up
-        }
-        return out;
-    }
-
-    /**
      * A top scorer missing from his club's squad (GOAL API files some players under another team, e.g. Cole Palmer
      * under England): finds him by name (1 call) and adds his position, games, goals and shots to the club's squad.
      * Prefers a result at that club; else the one with that exact name, but then only who he is (position, photo,
@@ -391,64 +342,15 @@ public class GoalStats {
      * only the one with that id is him (never another with his name or initial); none: nobody.
      */
     public boolean findPlayer(long teamId, String teamName, String name, String apiId) {
-        String want = FootballRepository.plainName(name), club = FootballRepository.plainName(teamName);
-        // the search takes plain letters only (no accents: "Z. Tripić" is refused), and an initial ("Z. Tripic")
-        // finds nothing, so a name with one is looked up by surname
-        String[] parts = want.split(" ");
-        boolean initial = parts.length > 1 && parts[0].matches("[a-z]\\.?");
-        String query = (initial ? want.substring(want.indexOf(' ') + 1) : want).replaceAll("[^a-z0-9' -]", " ").trim();
-        if (query.isEmpty()) {
-            tables.addToSquad(teamId, name, null);
-            return false;
-        }
-        List<Map<String, Object>> found = data(get("/players/search", Map.of("q", query)));
-        Map<String, Object> best = null;
-        for (Map<String, Object> p : found) {
-            if (apiId != null && !apiId.isBlank()) {   // his id: exactly him, whatever the name says
-                if (apiId.equals(String.valueOf(whole(p.get("apiId"))))) {
-                    best = p;
-                    break;
-                }
-                continue;
-            }
-            if (!sameName(want, FootballRepository.plainName(Json.text(p.get("name"))))) {
-                continue;
-            }
-            String team = FootballRepository.plainName(Json.text(Json.map(p.get("team")).get("name")));
-            if (best == null || (!club.isEmpty() && (team.contains(club) || club.contains(team)))) {
-                best = p;
-            }
-        }
-        Map<String, Object> player = null;
-        Long id = best == null ? null : whole(best.get("apiId"));
-        String bestTeam = best == null ? "" : FootballRepository.plainName(Json.text(Json.map(best.get("team")).get("name")));
-        boolean bestAtClub = !club.isEmpty() && !bestTeam.isEmpty() && (bestTeam.contains(club) || club.contains(bestTeam));
-        if (id != null && apiId == null && !bestAtClub && !want.equals(FootballRepository.plainName(Json.text(best.get("name"))))) {
-            // only his initial matches, and at another club: not him (the scorer table's "D. Ballard" of Leyton Orient,
-            // Dom, isn't Daniel Ballard of Northern Ireland), so nobody
-            id = null;
-        }
-        if (id != null) {
-            String team = bestTeam;
-            boolean atClub = bestAtClub;
-            player = new LinkedHashMap<>();
-            player.put("id", id);
-            player.put("name", name);   // the scorer list's spelling, so the page matches him
-            player.put("position", Json.text(best.get("type")));
-            Map<String, Object> stats = playerStats(best);
-            if (atClub) {
-                player.put("games", whole(best.get("matchPlayed")));
-                player.put("goals", whole(best.get("goals")));
-                player.put("shots", whole(best.get("shotsTotal")));
-            } else {
-                // filed under another team (e.g. England): those numbers are his games for them, not his club season
-                // (Morgan Rogers: 7 games, 1 shot for England, 5 goals for Chelsea), so keep only who he is
-                stats.keySet().retainAll(Set.of("number", "age", "isCaptain", "injured", "filedUnder", "image"));
-            }
-            player.put("stats", stats);
-        }
-        tables.addToSquad(teamId, name, player);
-        return player != null;
+        return players.findPlayer(teamId, teamName, name, apiId);
+    }
+
+    /**
+     * A team's squad: every player, his position and his season so far (games, goals, shots) (1 call). False if we
+     * don't know the team's GOAL API id.
+     */
+    public boolean saveSquad(long teamId) {
+        return players.saveSquad(teamId);
     }
 
     /**
@@ -547,109 +449,10 @@ public class GoalStats {
         return id == null || name == null ? null : team(id, name, badge, null);
     }
 
-    /** A team as the tables save it: the full name from the badge ("Sheffield Wednesday"), GOAL API's as short name. */
-    static Map<String, Object> team(long id, String name, String badge, String country) {
-        Map<String, Object> t = new LinkedHashMap<>();
-        t.put("id", id);
-        t.put("name", badge == null ? name : fullName(badge, name));
-        t.put("shortName", name);
-        t.put("crest", badge);
-        if (country != null) {
-            t.put("area", Map.of("name", country));
-        }
-        return t;
-    }
-
-    /** GOAL API's numeric team id, or the number in its badge's file name ("3085_fulham.jpg" -> 3085). */
-    static Long teamId(Object apiId, String badge) {
-        Long id = whole(apiId);
-        if (id != null || badge == null) {
-            return id;
-        }
-        Matcher m = Pattern.compile("/(\\d+)_[^/]*$").matcher(badge);
-        return m.find() ? Long.valueOf(m.group(1)) : null;
-    }
-
-    /** "https://.../3099_sheffield-wednesday.jpg" -> "Sheffield Wednesday" (or the given name if there is no slug). */
-    static String fullName(String badge, String name) {
-        String file = badge.substring(badge.lastIndexOf('/') + 1).replaceFirst("\\.[A-Za-z]+$", "");
-        String slug = file.replaceFirst("^\\d+_", "");
-        if (slug.isBlank() || slug.equals(file)) {
-            return name;
-        }
-        StringBuilder out = new StringBuilder();
-        for (String w : slug.split("-")) {
-            if (!w.isEmpty()) {
-                out.append(out.length() == 0 ? "" : " ").append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
-            }
-        }
-        return out.length() == 0 ? name : out.toString();
-    }
-
-    /** Kick-off as "2026-11-23T20:00:00Z". */
-    private static String utc(Map<String, Object> m) {
-        String k = Json.text(m.get("kickoffUtc"));
-        try {
-            if (k != null) {
-                return Instant.parse(k).toString();
-            }
-            String date = Json.text(m.get("matchDate")), time = Json.text(m.get("matchTime"));
-            return date == null ? null : date + "T" + (time != null && time.matches("\\d{2}:\\d{2}") ? time : "00:00") + ":00Z";
-        } catch (RuntimeException e) {
-            return null;
-        }
-    }
-
-    private static Map<String, Object> competition(String code) {
-        Map<String, Object> c = new LinkedHashMap<>();
-        c.put("name", Competitions.NAMES.getOrDefault(code, code));
-        c.put("type", Competitions.type(code));
-        return c;
-    }
-
-    private static Map<String, Object> goals(Long home, Long away) {
-        Map<String, Object> g = new LinkedHashMap<>();
-        g.put("home", home);
-        g.put("away", away);
-        return g;
-    }
-
-    private static Long first(Map<String, Object> m, String key, String fallback) {
-        Long v = whole(m.get(key));
-        return v != null ? v : whole(m.get(fallback));
-    }
-
-    /** A whole number from GOAL API's text ("4"), or null. */
-    static Long whole(Object o) {
-        if (o instanceof Number n) {
-            return n.longValue();
-        }
-        String s = Json.text(o);
-        if (s == null) {
-            return null;
-        }
-        try {
-            return Long.valueOf(s.trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
-
-    private static String league(String code) {
-        String id = Competitions.GOAL_LEAGUES.get(code);
-        if (id == null) {
-            throw new IllegalArgumentException("No GOAL API league for " + code);
-        }
-        return id;
-    }
-
     private Map<String, Object> get(String path, Map<String, String> params) {
         Map<String, Object> body = api.getJson(path, params);
         store.saveUsage("goal-api", api.usage());
         return body;
     }
 
-    private static List<Map<String, Object>> data(Map<String, Object> body) {
-        return Json.maps(body.get("data"));
-    }
 }

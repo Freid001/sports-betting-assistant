@@ -293,13 +293,13 @@ public class GoalStatsTest {
 
     @Test
     void idsAndNamesComeFromTheBadgeWhenNeeded() {
-        assertThat(GoalStats.teamId(null, "https://media.goal-api.com/badges/3085_fulham.jpg")).isEqualTo(3085L);
-        assertThat(GoalStats.teamId("164", null)).isEqualTo(164L);
-        assertThat(GoalStats.teamId(null, "https://b/logo.png")).isNull();
-        assertThat(GoalStats.fullName("https://b/3099_sheffield-wednesday.jpg", "Sheffield Wed")).isEqualTo("Sheffield Wednesday");
-        assertThat(GoalStats.fullName("https://b/3099.jpg", "Sheffield Wed")).isEqualTo("Sheffield Wed");
-        assertThat(GoalStats.whole("4")).isEqualTo(4L);
-        assertThat(GoalStats.whole("")).isNull();
+        assertThat(GoalShapes.teamId(null, "https://media.goal-api.com/badges/3085_fulham.jpg")).isEqualTo(3085L);
+        assertThat(GoalShapes.teamId("164", null)).isEqualTo(164L);
+        assertThat(GoalShapes.teamId(null, "https://b/logo.png")).isNull();
+        assertThat(GoalShapes.fullName("https://b/3099_sheffield-wednesday.jpg", "Sheffield Wed")).isEqualTo("Sheffield Wednesday");
+        assertThat(GoalShapes.fullName("https://b/3099.jpg", "Sheffield Wed")).isEqualTo("Sheffield Wed");
+        assertThat(GoalShapes.whole("4")).isEqualTo(4L);
+        assertThat(GoalShapes.whole("")).isNull();
     }
 
     @Test

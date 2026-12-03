@@ -97,7 +97,7 @@ public class PlayerRepository {
     }
 
     /**
-     * Saves who a player is and his season at a team, from GOAL API's fields as GoalStats.playerStats gives them
+     * Saves who a player is and his season at a team, from GOAL API's fields as GoalShapes.playerStats gives them
      * (text): position, age and photo on the player; shirt, captain, injured and the team he's filed under on his
      * team; every number as a stat (replacing his stats at that team).
      */
