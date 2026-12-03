@@ -81,6 +81,8 @@ public class LiveService {
     private final int refreshMinutes, maxGames, reserve;
     /** Everything held in memory, and its saved copy (LiveState). */
     private final LiveState kept;
+    /** The commentary: read, kept, its moments (LiveCommentary). */
+    private final LiveCommentary comments;
 
     /** How long after a bet window's minute it's still saved (a refresh can come a few minutes late). */
     static final int WINDOW_GRACE = 5;
@@ -134,6 +136,7 @@ public class LiveService {
         this.maxGames = props.maxGames();
         this.reserve = props.reserveCalls();
         this.kept = new LiveState(api, store, saved, games);
+        this.comments = new LiveCommentary(api, kept, reserve, this::commentaryEvery);
         this.media = new GoalMedia(api, store, mediaRepository, games, this::goalFixture, this::finishedFixture);
         lastRefresh = kept.load();
     }
@@ -976,7 +979,7 @@ public class LiveService {
 
     /** Tests: the commentary as if just read (lines in MatchTimeline.commentaryLines' shape). */
     void useCommentary(String id, List<Map<String, Object>> lines) {
-        kept.commentary.put(id, lines);
+        comments.use(id, lines);
     }
 
     private static int statTotal(Map<String, Object> s, String label) {
@@ -1085,8 +1088,8 @@ public class LiveService {
             }
             if (withCommentary) {
                 Map<String, Object> body = api.getJson("/fixtures/" + id + "/commentary", Map.of());
-                keepCommentary(id, body);
-                official.addAll(commentaryMoments(id, body));
+                comments.keep(id, body);
+                official.addAll(comments.moments(id, body));
             }
         } catch (RuntimeException e) {
             log.warn("GOAL API events for {} failed: {}", id, e.getMessage());
@@ -1121,100 +1124,20 @@ public class LiveService {
 
     // ---------------------------------------------------------------- commentary (every minute)
 
-    /** Reads the commentary of each live game in {@code on} that's due (1 call a game), unless calls are running low. */
+    /** Reads the commentary of each live game in {@code on} that's due: LiveCommentary.due. */
     void commentaryDue(List<Map<String, Object>> on, Instant now) {
-        for (Map<String, Object> f0 : on) {
-            String id = String.valueOf(f0.get("id"));
-            Map<String, Object> f = kept.fixtures.getOrDefault(id, f0);
-            if (!Json.yes(f.get("live"))) {
-                continue;
-            }
-            Instant last = kept.lastCommentary.get(id);
-            Duration every = commentaryEvery();
-            if (every == null) {
-                return;   // Live Commentary: Off
-            }
-            if (last != null && last.plus(every).isAfter(now)) {
-                continue;
-            }
-            if (quietHalfTime(id, f, last, now)) {
-                continue;
-            }
-            long left = api.remaining();
-            if (left >= 0 && left - 1 < reserve) {
-                return;   // the stats refresh says so in its warning
-            }
-            kept.lastCommentary.put(id, now);
-            try {
-                Map<String, Object> body = api.getJson("/fixtures/" + id + "/commentary", Map.of());
-                keepCommentary(id, body);
-                List<Map<String, Object>> moments = commentaryMoments(id, body);
-                List<Map<String, Object>> list = kept.timeline.computeIfAbsent(id, k -> new ArrayList<>());
-                list.removeIf(e -> "commentary".equals(e.get("info")));
-                list.addAll(moments);
-                list.sort(Comparator.comparingInt(e -> GoalData.num(Json.text(e.get("order")))));
-            } catch (RuntimeException e) {
-                log.warn("GOAL API commentary for {} failed: {}", id, e.getMessage());
-            }
-        }
+        comments.due(on, now);
     }
 
-    /**
-     * Half time, and the game was already read since it began (last: when it was last read)? Then nothing changes
-     * until the second half: no calls. The first read at half time saves the HT bet window and the first half's end.
-     */
+    /** Half time and already read since it began: no calls until the second half (LiveCommentary.quietHalfTime). */
     boolean quietHalfTime(String id, Map<String, Object> f, Instant last, Instant now) {
-        if (!GoalData.isHalfTime(f)) {
-            kept.halfTimeFrom.remove(id);
-            return false;
-        }
-        Instant from = kept.halfTimeFrom.computeIfAbsent(id, k -> now);
-        return last != null && !last.isBefore(from);
-    }
-
-    private List<Map<String, Object>> commentaryMoments(String id, Map<String, Object> body) {
-        Map<String, Object> fx = kept.fixtures.get(id);
-        return MatchTimeline.commentary(body, fx == null ? null : Json.text(fx.get("home")), fx == null ? null : Json.text(fx.get("away")));
+        return comments.quietHalfTime(id, f, last, now);
     }
 
 
-    /** 1 while the first half is being played or it's half time, else 2 (for the lines read now). */
-    static int phase(Map<String, Object> f) {
-        if (f == null) {
-            return 2;
-        }
-        String period = String.valueOf(f.get("period")).toUpperCase(Locale.ROOT);
-        if (GoalData.isHalfTime(f) || period.contains("FIRST") || period.contains("1ST")) {
-            return 1;
-        }
-        if (period.contains("SECOND") || period.contains("2ND") || GoalData.isFinished(f)) {
-            return 2;
-        }
-        int el = GoalData.num(Json.text(f.get("elapsed")));
-        return Json.yes(f.get("live")) && el > 0 && el <= 45 ? 1 : 2;
-    }
-
-    private void keepCommentary(String id, Map<String, Object> body) {
-        Map<String, Object> fx = kept.fixtures.get(id);
-        List<Map<String, Object>> lines = MatchTimeline.commentaryLines(body,
-                fx == null ? null : Json.text(fx.get("home")), fx == null ? null : Json.text(fx.get("away")),
-                phase(fx), kept.commentaryHalves.computeIfAbsent(id, k -> new HashMap<>()));
-        if (!lines.isEmpty() || !kept.commentary.containsKey(id)) {   // an empty answer mid-game: keep what we had
-            kept.commentary.put(id, lines);
-            kept.commentaryAt.put(id, Instant.now());
-        }
-    }
-
-    /** The Commentary card: {lines (oldest first), updatedAt, everySeconds}. No API call. */
+    /** The Commentary card: {lines (oldest first), updatedAt, everySeconds, off}. No API call. */
     public synchronized Map<String, Object> commentary(String id) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("lines", kept.commentary.getOrDefault(id, List.of()));
-        Instant at = kept.commentaryAt.get(id);
-        out.put("updatedAt", at == null ? null : at.toString());
-        Duration every = commentaryEvery();
-        out.put("everySeconds", every == null ? 0 : every.toSeconds());
-        out.put("off", every == null);
-        return out;
+        return comments.card(id);
     }
 
 

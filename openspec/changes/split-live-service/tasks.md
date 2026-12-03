@@ -5,8 +5,8 @@
 
 ## 2. Move one job at a time (each step: move, `.\run test` green, commit)
 
-- [ ] 2.1 `LiveState`: the in-memory maps, `save()`, `load()`, `prune()`, `onCleared` (in `service/`, package-private, beside `LiveService`: the parts use its package-private members, and `LiveServiceTest` stays unchanged; `lastRefresh` and `clock` stay on `LiveService`, which the test sets)
-- [ ] 2.2 `LiveCommentary`: `commentary`, `keepCommentary`, `commentaryMoments`, `phase`
+- [x] 2.1 `LiveState`: the in-memory maps, `save()`, `load()`, `prune()`, `onCleared` (in `service/`, package-private, beside `LiveService`: the parts use its package-private members, and `LiveServiceTest` stays unchanged; `lastRefresh` and `clock` stay on `LiveService`, which the test sets)
+- [ ] 2.2 `LiveCommentary`: `commentary`, `keepCommentary`, `commentaryMoments`, `phase` (plus `commentaryDue`, `quietHalfTime`; `LiveService` keeps one-line hand-offs for the test and the controller)
 - [ ] 2.3 `LiveLineups`: `lineups`, `fetchLineups`, `highlights`, `keepersFor`
 - [ ] 2.4 `LiveFixtures`: `loadFixtures`, `loadDay`, `link`, `team`, `savedFixture`
 - [ ] 2.5 `LiveFollowing`: `track`, `follow`, `unfollow`, `addTracked`, `pickedUp`
