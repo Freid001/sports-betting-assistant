@@ -453,7 +453,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiAnswerMapStringObject"
+                $ref: "#/components/schemas/ApiAnswerLiveMatch"
           description: OK
       summary: A game's live stats
       tags:
@@ -521,7 +521,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiAnswerMapStringObject"
+                $ref: "#/components/schemas/ApiAnswerLiveMatch"
           description: OK
       summary: Read a game's events again
       tags:
@@ -630,7 +630,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiAnswerMapStringObject"
+                $ref: "#/components/schemas/ApiAnswerLiveMatch"
           description: OK
       summary: Read a finished game again
       tags:
@@ -1924,6 +1924,17 @@ components:
           $ref: "#/components/schemas/Meta"
           description: "When the data was fetched, where from, calls spent, warnings:\
             \ only what applies"
+    ApiAnswerLiveMatch:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/LiveMatch"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
     ApiAnswerLivePoints:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
@@ -2985,6 +2996,31 @@ components:
           example: epl
         updatedAt:
           type: string
+    LiveMatch:
+      type: object
+      description: A game's live stats
+      properties:
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimelineEvent"
+        fixture:
+          $ref: "#/components/schemas/LiveFixture"
+          description: "null: a game GOAL API hasn't listed"
+        lastRefresh:
+          type: string
+        refreshMinutes:
+          type: integer
+          format: int32
+          example: 2
+        snapshots:
+          type: array
+          items:
+            $ref: "#/components/schemas/Snapshot"
+        stats:
+          $ref: "#/components/schemas/LiveStats"
+        tracked:
+          type: boolean
     LivePoint:
       type: object
       description: In-play prices at one point in a match
@@ -3059,6 +3095,33 @@ components:
         watching:
           type: boolean
           description: A ticked game is being refreshed
+    LiveStats:
+      type: object
+      properties:
+        awayPlayers:
+          type: array
+          items:
+            $ref: "#/components/schemas/Shooter"
+        final:
+          description: The final stats
+        homePlayers:
+          type: array
+          items:
+            $ref: "#/components/schemas/Shooter"
+        minute: {}
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatRow"
+        stale:
+          type: boolean
+          description: "GOAL API sent none: the last ones kept"
+        subs:
+          description: "[home, away]"
+        updatedAt:
+          type: string
+        xg:
+          description: "[home, away]"
     Market:
       type: object
       description: "A market: its key and its prices"
@@ -3560,6 +3623,40 @@ components:
         updatedAt:
           type: string
           description: "When GOAL API last updated it (null: not said)"
+    Shooter:
+      type: object
+      properties:
+        goals:
+          type: integer
+          format: int32
+          example: 1
+        name:
+          type: string
+          example: Bukayo Saka
+        onTarget:
+          type: integer
+          format: int32
+          example: 2
+        shots:
+          type: integer
+          format: int32
+          example: 4
+    Snapshot:
+      type: object
+      properties:
+        awayScore: {}
+        homeScore: {}
+        period:
+          type: string
+          example: HT
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatRow"
+        savedAt:
+          type: string
+        xg:
+          description: "[home, away]"
     SquadPlayer:
       type: object
       description: A squad player
@@ -3616,6 +3713,16 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Standing"
+    StatRow:
+      type: object
+      properties:
+        away:
+          example: 2
+        home:
+          example: 5
+        label:
+          type: string
+          example: Shots on target
     Status:
       type: object
       properties:
@@ -3761,6 +3868,46 @@ components:
         theme:
           type: string
           example: black
+    TimelineEvent:
+      type: object
+      properties:
+        assist:
+          type: string
+        at:
+          type: string
+        clock:
+          type: string
+        elapsed:
+          type: integer
+          format: int32
+        half:
+          type: integer
+          format: int32
+        info:
+          type: string
+        kind:
+          type: string
+          example: goal
+        minute:
+          type: string
+          example: 23'
+        order:
+          type: integer
+          format: int64
+        player:
+          type: string
+        score:
+          type: string
+          example: 1–0
+        sec:
+          type: integer
+          format: int32
+        side:
+          type: string
+          example: home
+        source:
+          type: string
+          example: api
     Tournament:
       type: object
       properties:

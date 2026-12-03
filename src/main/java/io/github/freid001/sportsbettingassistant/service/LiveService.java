@@ -185,13 +185,7 @@ public class LiveService {
         Map<String, Object> usage = api.usage();
         List<LiveAnswers.LiveFixture> fixtures = new ArrayList<>();
         for (Map<String, Object> f : kept.fixtures.values()) {
-            String id = String.valueOf(f.get("id"));
-            fixtures.add(new LiveAnswers.LiveFixture(id, text(f, "tournament"), text(f, "leagueId"), text(f, "date"),
-                    text(f, "kickoff"), text(f, "home"), text(f, "away"), text(f, "homeTeamGoalId"), text(f, "awayTeamGoalId"),
-                    text(f, "homeScore"), text(f, "awayScore"), text(f, "status"), JsonMaps.yes(f.get("live")),
-                    text(f, "minute"), text(f, "elapsed"), text(f, "extra"), text(f, "period"), text(f, "htHome"),
-                    text(f, "htAway"), text(f, "updatedAt"), kept.snapshots.containsKey(id), fixturesPart.eventId(id),
-                    games.game(GameRepository.GOAL, id).orElse(null)));   // gameId: our game (the pages' id)
+            fixtures.add(fixture(f));
         }
         fixtures.sort(Comparator.comparing(f -> String.valueOf(f.kickoff())));
         return new LiveAnswers.LiveState(api.configured(), refreshMinutes(), maxGames, reserve,
@@ -205,12 +199,23 @@ public class LiveService {
                 fixtures);
     }
 
+    /** A listed game as the pages read it, with whether stats are saved for it, its odds event and our game id. */
+    private LiveAnswers.LiveFixture fixture(Map<String, Object> f) {
+        String id = String.valueOf(f.get("id"));
+        return new LiveAnswers.LiveFixture(id, text(f, "tournament"), text(f, "leagueId"), text(f, "date"),
+                text(f, "kickoff"), text(f, "home"), text(f, "away"), text(f, "homeTeamGoalId"), text(f, "awayTeamGoalId"),
+                text(f, "homeScore"), text(f, "awayScore"), text(f, "status"), JsonMaps.yes(f.get("live")),
+                text(f, "minute"), text(f, "elapsed"), text(f, "extra"), text(f, "period"), text(f, "htHome"),
+                text(f, "htAway"), text(f, "updatedAt"), kept.snapshots.containsKey(id), fixturesPart.eventId(id),
+                games.game(GameRepository.GOAL, id).orElse(null));   // gameId: our game (the pages' id)
+    }
+
     private static String text(Map<String, Object> m, String key) {
         return JsonMaps.text(m.get(key));
     }
 
     /** Reads a game's official events again (see refreshOfficial) and saves them; then the game as match() gives it. */
-    public synchronized Map<String, Object> refreshEvents(String id) {
+    public synchronized LiveAnswers.LiveMatch refreshEvents(String id) {
         if (!kept.fixtures.containsKey(id)) {
             throw new IllegalArgumentException("No such game: " + id);
         }
@@ -222,16 +227,20 @@ public class LiveService {
     }
 
     /** One game's summary and its latest stats (null if none yet). */
-    public synchronized Map<String, Object> match(String id) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("fixture", kept.fixtures.get(id));
-        out.put("tracked", kept.tracked.contains(id));
-        out.put("stats", kept.stats.get(id));
-        out.put("snapshots", refresher.snapshotList(id));
-        out.put("events", kept.timeline.getOrDefault(id, List.of()));
-        out.put("lastRefresh", JsonMaps.text(lastRefresh));
-        out.put("refreshMinutes", refreshMinutes());
-        return out;
+    public synchronized LiveAnswers.LiveMatch match(String id) {
+        Map<String, Object> f = kept.fixtures.get(id);
+        Map<String, Object> st = kept.stats.get(id);
+        return new LiveAnswers.LiveMatch(f == null ? null : fixture(f), kept.tracked.contains(id),
+                st == null ? null : new LiveAnswers.LiveStats(LiveRecords.rows(st.get("rows")), st.get("xg"), st.get("subs"),
+                        LiveRecords.shooters(st.get("homePlayers")), LiveRecords.shooters(st.get("awayPlayers")), text(st, "updatedAt"), st.get("minute"),
+                        st.get("final"), st.containsKey("stale") ? JsonMaps.yes(st.get("stale")) : null),
+                refresher.snapshotList(id).stream().map(p -> new LiveAnswers.Snapshot(text(p, "period"), p.get("homeScore"),
+                        p.get("awayScore"), p.get("xg"), LiveRecords.rows(p.get("rows")), text(p, "savedAt"))).toList(),
+                kept.timeline.getOrDefault(id, List.of()).stream().map(e -> new LiveAnswers.TimelineEvent(text(e, "kind"),
+                        text(e, "side"), text(e, "player"), text(e, "assist"), text(e, "info"), text(e, "score"), text(e, "minute"),
+                        LiveRecords.whole(e, "half"), LiveRecords.whole(e, "elapsed"), e.get("order") == null ? null : JsonMaps.number(e.get("order")),
+                        text(e, "source"), text(e, "at"), text(e, "clock"), LiveRecords.whole(e, "sec"))).toList(),
+                JsonMaps.text(lastRefresh), refreshMinutes());
     }
 
     // ---------------------------------------------------------------- pop-up actions
@@ -344,7 +353,7 @@ public class LiveService {
      * scores, then its stats (1 call), saved as HT and FT snapshots and kept 14 days. The game is ticked.
      * eventId: The Odds API's id for the game.
      */
-    public synchronized Map<String, Object> replay(String eventId) {
+    public synchronized LiveAnswers.LiveMatch replay(String eventId) {
         return replay(eventId, true, true);
     }
 
@@ -353,7 +362,7 @@ public class LiveService {
      * (3 calls: who scored, who was booked) and its commentary (1). A game Refresh Matches saved as finished needs no
      * look-up (its GOAL API id and scores are saved); otherwise its day's games are read first (1 call).
      */
-    public synchronized Map<String, Object> replay(String eventId, boolean events, boolean withCommentary) {
+    public synchronized LiveAnswers.LiveMatch replay(String eventId, boolean events, boolean withCommentary) {
         long game = fixturesPart.gameOf(eventId);
         String tournament = fixturesPart.tournamentOf(game);
         Map<String, Object> g = games.get(game).orElseThrow();
@@ -533,12 +542,10 @@ public class LiveService {
         return comments.quietHalfTime(id, f, last, now);
     }
 
-
     /** The Commentary card: {lines (oldest first), updatedAt, everySeconds, off}. No API call. */
     public synchronized LiveAnswers.Commentary commentary(String id) {
         return comments.card(id);
     }
-
 
     // ---------------------------------------------------------------- saved copy
 
@@ -554,7 +561,6 @@ public class LiveService {
         lastRefresh = null;
         save();
     }
-
 
     public static Double statNumber(String v) {
         try {
@@ -573,7 +579,6 @@ public class LiveService {
                 : v == Math.rint(v) ? String.valueOf(v.longValue()) : String.valueOf(v);
         return unit == null ? n : n + unit;
     }
-
 
 
 }

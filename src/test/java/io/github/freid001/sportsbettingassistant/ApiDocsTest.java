@@ -36,6 +36,7 @@ class ApiDocsTest {
         List<String> undocumented = new ArrayList<>();
         List<String> notAnswers = new ArrayList<>();
         Set<String> stillHandBuilt = new TreeSet<>();
+        List<String> loose = new ArrayList<>();
         int apis = 0;
         for (var bean : scan.findCandidateComponents("io.github.freid001.sportsbettingassistant")) {
             Class<?> c = Class.forName(bean.getBeanClassName());
@@ -65,11 +66,15 @@ class ApiDocsTest {
                 } else if (!ApiAnswer.class.equals(m.getReturnType())) {
                     notAnswers.add(name + " " + path + ": " + m.getGenericReturnType().getTypeName());
                 }
+                if (m.getGenericReturnType().getTypeName().contains("ApiAnswer<java.util.Map<java.lang.String, java.lang.Object>>")) {
+                    loose.add(name + " " + path);   // data with no documented shape (live-records, B23)
+                }
             }
         }
         assertThat(apis).as("found the API").isGreaterThan(0);
         assertThat(undocumented).as("give each an @Operation summary, and its controller a @Tag").isEmpty();
         assertThat(notAnswers).as("answer ApiAnswer.of(record): no String, ResponseEntity<String>, List or Map").isEmpty();
+        assertThat(loose).as("answer a record, not a Map<String, Object>").isEmpty();
         assertThat(stillHandBuilt).as("moved to ApiAnswer: take it off STILL_TO_MOVE").containsExactlyInAnyOrderElementsOf(STILL_TO_MOVE);
     }
 }

@@ -3,6 +3,7 @@ package io.github.freid001.sportsbettingassistant.model.live;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -110,6 +111,60 @@ public final class LiveAnswers {
             tracked = tracked == null ? List.of() : List.copyOf(tracked);
             following = following == null ? List.of() : List.copyOf(following);
             fixtures = fixtures == null ? List.of() : List.copyOf(fixtures);
+        }
+    }
+
+    // ---------------------------------------------------------------- a game's live stats
+
+    /** One stat row: its label and each side's value (as GOAL API gave it, or as saved). */
+    public record StatRow(@Schema(example = "Shots on target") String label,
+                          @Schema(example = "5") Object home, @Schema(example = "2") Object away) {
+    }
+
+    /** A player who has had a shot. */
+    public record Shooter(@Schema(example = "Bukayo Saka") String name, @Schema(example = "4") int shots,
+                          @Schema(example = "2") int onTarget, @Schema(example = "1") int goals) {
+    }
+
+    /**
+     * A game's latest stats: the rows (xG estimate first), xG and substitutions per side, the players with shots, the
+     * minute, whether they're the final ones, and stale when GOAL API sent none and the last ones are kept.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record LiveStats(List<StatRow> rows,
+                            @Schema(description = "[home, away]") Object xg,
+                            @Schema(description = "[home, away]") Object subs,
+                            List<Shooter> homePlayers, List<Shooter> awayPlayers,
+                            String updatedAt, Object minute,
+                            @JsonProperty("final") @Schema(description = "The final stats") Object fin,
+                            @Schema(description = "GOAL API sent none: the last ones kept") Boolean stale) {
+    }
+
+    /** The stats saved at a point in the game (30', HT, 60', 80', FT) with the score then. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Snapshot(@Schema(example = "HT") String period, Object homeScore, Object awayScore,
+                           @Schema(description = "[home, away]") Object xg, List<StatRow> rows, String savedAt) {
+    }
+
+    /**
+     * A moment in the game's timeline (goal, card, sub, kick-off, a commentary moment...): which side, who, the score
+     * then, the minute shown, and keys that order it; source: api (GOAL API's feed), seen (worked out from the stats).
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record TimelineEvent(@Schema(example = "goal") String kind, @Schema(example = "home") String side,
+                                String player, String assist, String info, @Schema(example = "1–0") String score,
+                                @Schema(example = "23'") String minute, Integer half, Integer elapsed, Long order,
+                                @Schema(example = "api") String source, String at, String clock, Integer sec) {
+    }
+
+    /** A game's live stats: its fixture, whether it's ticked, its latest stats, its saved points and its timeline. */
+    @Schema(description = "A game's live stats")
+    public record LiveMatch(@Schema(description = "null: a game GOAL API hasn't listed") LiveFixture fixture,
+                            boolean tracked, LiveStats stats, List<Snapshot> snapshots, List<TimelineEvent> events,
+                            String lastRefresh, @Schema(example = "2") int refreshMinutes) {
+        public LiveMatch {
+            snapshots = snapshots == null ? List.of() : List.copyOf(snapshots);
+            events = events == null ? List.of() : List.copyOf(events);
         }
     }
 

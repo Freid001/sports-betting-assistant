@@ -360,7 +360,7 @@ public class LiveServiceTest {
         api.answers.put("/fixtures/g1/statistics", statsWithHalves());
         odds("e1", ko, "Tottenham Hotspur", "Ipswich Town");
         LiveService live = service(api, 20);
-        live.replay("e1", false, false);
+        asMap(live.replay("e1", false, false));
         int before = api.calls.size();
 
         assertThat(jsonMap(live.highlights("g1", false))).doesNotContainKey("url");
@@ -552,7 +552,7 @@ public class LiveServiceTest {
         int before = api.calls.size();
         live.tick();                                                // within 5 minutes: no new calls
         assertThat(api.calls).hasSize(before);
-        assertThat(live.match("g1").get("stats")).isNotNull();
+        assertThat(asMap(live.match("g1")).get("stats")).isNotNull();
     }
 
     @Test
@@ -884,7 +884,7 @@ public class LiveServiceTest {
         live.track(List.of("g1"));
         waitFor(() -> api.callsTo("/statistics") == 1);
         assertThat(api.callsTo("/statistics")).isEqualTo(1);
-        assertThat(String.valueOf(((Map<?, ?>) live.match("g1").get("stats")).get("final"))).isEqualTo("true");
+        assertThat(String.valueOf(((Map<?, ?>) asMap(live.match("g1")).get("stats")).get("final"))).isEqualTo("true");
         assertThat(asMap(live.state()).get("watching")).isEqualTo(false);   // nothing left to refresh
     }
 
@@ -913,7 +913,7 @@ public class LiveServiceTest {
         live.track(List.of("g1"));
         waitFor(() -> asMap(live.state()).get("lastRefresh") != null);
         assertThat(String.valueOf(asMap(live.state()).get("warning"))).startsWith("Last refresh had errors");
-        assertThat(live.match("g1").get("stats")).isNull();
+        assertThat(asMap(live.match("g1")).get("stats")).isNull();
     }
 
     @Test
@@ -930,7 +930,7 @@ public class LiveServiceTest {
 
     @Test
     void unknownGameHasNoData() {
-        Map<String, Object> m = service(new FakeApi(), 20).match("nope");
+        Map<String, Object> m = asMap(service(new FakeApi(), 20).match("nope"));
         assertThat(m.get("fixture")).isNull();
         assertThat(m.get("tracked")).isEqualTo(false);
         assertThat(m.get("stats")).isNull();
@@ -965,7 +965,7 @@ public class LiveServiceTest {
         live.track(List.of("g1"));
         waitFor(() -> asMap(live.state()).get("lastRefresh") != null);
         assertThat(String.valueOf(asMap(live.state()).get("warning"))).contains("Last refresh had errors");
-        assertThat(live.match("g1").get("stats")).isNotNull();
+        assertThat(asMap(live.match("g1")).get("stats")).isNotNull();
     }
 
     @Test
@@ -1033,7 +1033,7 @@ public class LiveServiceTest {
         FakeApi fresh = new FakeApi();
         LiveService restarted = service(fresh, 20);
         @SuppressWarnings("unchecked")
-        Map<String, Object> stats = (Map<String, Object>) restarted.match("g1").get("stats");
+        Map<String, Object> stats = (Map<String, Object>) asMap(restarted.match("g1")).get("stats");
         assertThat(stats.get("xg")).isEqualTo(List.of(1.34, 0.79));
         assertThat((List<Map<String, Object>>) stats.get("rows")).extracting(r -> r.get("label"))
                 .startsWith("xG (est.)", "Shots", "Shots on target");
@@ -1123,7 +1123,7 @@ public class LiveServiceTest {
         odds("e1", ko, "Tottenham Hotspur", "Ipswich Town");
         LiveService live = service(api, 20);
 
-        Map<String, Object> m = live.replay("e1");
+        Map<String, Object> m = asMap(live.replay("e1"));
 
         // not saved as finished yet: the day's games to find it, the stats, then goals, cards, subs and the commentary
         // (no line-ups: they only name the keeper on saves spotted while it's played)
@@ -1153,7 +1153,7 @@ public class LiveServiceTest {
         api.answers.put("/fixtures/g1/statistics", statsWithHalves());
         LiveService live = service(api, 20);
 
-        Map<String, Object> m = live.replay("e1", false, false);
+        Map<String, Object> m = asMap(live.replay("e1", false, false));
 
         assertThat(api.calls).as("no day look-up, no feeds").containsExactly("/fixtures/g1/statistics");
         Map<String, Object> f = (Map<String, Object>) m.get("fixture");
@@ -1162,7 +1162,7 @@ public class LiveServiceTest {
         List<Map<String, Object>> snaps = (List<Map<String, Object>>) m.get("snapshots");
         assertThat(snaps).extracting(x -> x.get("period")).containsExactly("HT", "FT");   // both halves, one call
         assertThat(snaps.get(0).get("homeScore")).isEqualTo("1");
-        assertThat(live.match("g1")).isNotNull();
+        assertThat(asMap(live.match("g1"))).isNotNull();
         assertThat(api.calls).as("opening its page again: no hidden calls").hasSize(1);
     }
 
@@ -1180,7 +1180,7 @@ public class LiveServiceTest {
         live.setSettings(settings);
         settings.setLiveCommentary(false);
         settings.setLiveRefreshMinutes(0);   // (Data Refresh off doesn't matter here: Post-Match is by hand)
-        live.replay("e1", false, true);
+        asMap(live.replay("e1", false, true));
         assertThat(api.calls).as("Live Commentary off: no commentary call").containsExactly("/fixtures/g1/statistics");
     }
 
@@ -1212,7 +1212,7 @@ public class LiveServiceTest {
         List<Map<String, Object>> fixtures = (List<Map<String, Object>>) asMap(restarted.state()).get("fixtures");
         assertThat(fixtures).extracting(x -> x.get("id")).containsExactly("g1");
         assertThat(fixtures.get(0).get("saved")).isEqualTo(true);
-        List<Map<String, Object>> snaps = (List<Map<String, Object>>) restarted.match("g1").get("snapshots");
+        List<Map<String, Object>> snaps = (List<Map<String, Object>>) asMap(restarted.match("g1")).get("snapshots");
         assertThat(snaps).extracting(x -> x.get("period")).containsExactly("HT", "FT");
         assertThat((List<Map<String, Object>>) snaps.get(1).get("rows")).isNotEmpty();
     }
@@ -1224,11 +1224,11 @@ public class LiveServiceTest {
         odds("e2", ko, "Arsenal", "Chelsea");            // Arsenal isn't a saved team: no game
         odds("e3", ko, "Chelsea", "Leeds United");       // a game, but GOAL API doesn't list it that day
         LiveService live = service(api, 20);
-        Assertions.assertThatThrownBy(() -> live.replay("nope"))
+        Assertions.assertThatThrownBy(() -> asMap(live.replay("nope")))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("isn't matched");
-        Assertions.assertThatThrownBy(() -> live.replay("e2"))
+        Assertions.assertThatThrownBy(() -> asMap(live.replay("e2")))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("isn't matched");
-        Assertions.assertThatThrownBy(() -> live.replay("e3"))
+        Assertions.assertThatThrownBy(() -> asMap(live.replay("e3")))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Couldn't find this game on 2026-11-21");
     }
 
@@ -1254,7 +1254,7 @@ public class LiveServiceTest {
         api.answers.put("/fixtures/g1/statistics", statsWithHalves());
         odds("e1", ko, "Tottenham Hotspur", "Ipswich Town");
         LiveService live = service(api, 20);
-        live.replay("e1");
+        asMap(live.replay("e1"));
 
         assertThat(Db.query(store, "SELECT source, source_id FROM game_sources ORDER BY source", rs -> rs.getString(1) + " " + rs.getString(2)))
                 .containsExactly("goal g1", "odds e1");                            // one game, seen by both APIs
@@ -1354,7 +1354,7 @@ public class LiveServiceTest {
         live.follow("e1");                                    // no scheduled tick runs in the test: only follow's own
         waitFor(() -> api.callsTo("/statistics") == 1);
         assertThat(api.callsTo("/fixtures/date/")).isEqualTo(1);
-        assertThat(live.match("g1").get("stats")).isNotNull();
+        assertThat(asMap(live.match("g1")).get("stats")).isNotNull();
     }
 
     @Test
@@ -1412,9 +1412,9 @@ public class LiveServiceTest {
         live.loadFixtures(true);
         live.track(List.of("g1"));
         waitFor(() -> api.callsTo("/statistics") == 1);
-        waitFor(() -> !((List<?>) live.match("g1").get("snapshots")).isEmpty());
+        waitFor(() -> !((List<?>) asMap(live.match("g1")).get("snapshots")).isEmpty());
 
-        List<Map<String, Object>> snaps = (List<Map<String, Object>>) live.match("g1").get("snapshots");
+        List<Map<String, Object>> snaps = (List<Map<String, Object>>) asMap(live.match("g1")).get("snapshots");
         assertThat(snaps).extracting(x -> x.get("period")).containsExactly("30");
         assertThat(snaps.get(0).get("homeScore")).isEqualTo("1");
         assertThat((List<Object>) snaps.get(0).get("rows")).isNotEmpty();
@@ -1437,10 +1437,10 @@ public class LiveServiceTest {
         live.loadFixtures(true);
         live.track(List.of("g1"));                                     // picked up at 88'
         waitFor(() -> api.callsTo("/statistics") == 1);
-        waitFor(() -> live.match("g1").get("stats") != null);
+        waitFor(() -> asMap(live.match("g1")).get("stats") != null);
 
         // its stats are the latest (LIVE), but HT and 80' weren't reached while it was followed: not saved
-        assertThat((List<Object>) live.match("g1").get("snapshots")).isEmpty();
+        assertThat((List<Object>) asMap(live.match("g1")).get("snapshots")).isEmpty();
         assertThat(live.followedBy("g1", "80")).isFalse();
         assertThat(live.followedBy("g1", "HT")).isFalse();
     }
@@ -1487,7 +1487,7 @@ public class LiveServiceTest {
         assertThat(api.callsTo("/statistics")).isEqualTo(2);           // one stats call per game found
         assertThat(out).containsEntry("loaded", 2).containsEntry("calls", 3);
         assertThat((List<String>) out.get("missing")).containsExactly("Arsenal v Everton", "A v B");
-        assertThat((List<Map<String, Object>>) live.match("g1").get("snapshots")).extracting(x -> x.get("period"))
+        assertThat((List<Map<String, Object>>) asMap(live.match("g1")).get("snapshots")).extracting(x -> x.get("period"))
                 .containsExactly("HT", "FT");
         assertThat((List<Object>) asMap(live.state()).get("tracked")).isEmpty();   // loaded, not followed
 

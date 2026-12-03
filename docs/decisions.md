@@ -158,3 +158,13 @@ vendor answers still read as maps (GOAL API's, The Odds API's errors) go through
 parses and writes, whole numbers as `Long` as before, and the same never-throwing readers (`text`, `map`, `maps`,
 `number`, `yes`). **Why:** official tools first (D20); the readers are what's left of our own, and they go when the
 vendors' answers are read into records (B21's `live-records`, then the stats adapters).
+
+### B23. Live Stats answers are records (3 Dec 2026)
+**Done:** `live-records` (B21's second half), a group at a time, each green: line-ups, highlights and BBC coverage;
+commentary; the followed games (`LiveState`, `LiveFixture`); a game's live stats, snapshots and timeline
+(`LiveMatch`); post-match. All in `model/live/LiveAnswers`, built from the live code's saved maps where it answers
+(`LiveService`, `LiveRecords`), with the JSON the pages read (a part that doesn't apply is left out). GOAL API's
+values that come as text stay text; the few that vary between a fresh answer and a saved one (a stat row's values,
+xG, the score at a snapshot) are `Object`, documented. `ApiDocsTest` now also refuses an answer whose data is a
+`Map<String, Object>`. **Why:** every answer's shape documented and checked; the maps inside the live code can go
+later, one part at a time.

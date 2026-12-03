@@ -6,7 +6,7 @@ Following today's games: live stats, commentary, line-ups, highlights, BBC and a
 ## Requirements
 
 ### Requirement: Live answers in the app's format
-Every Live Stats endpoint SHALL answer `{"data": ...}` (D21) and take typed request bodies (`Track`, `PostMatch`); errors SHALL be Problem Details: 404 for a game not known, 409 for line-ups asked too early, 503 when GOAL API doesn't answer.
+Every Live Stats endpoint SHALL answer `{"data": ...}` (D21) with a record (`LiveAnswers`, not a map) and take typed request bodies (`Track`, `PostMatch`); errors SHALL be Problem Details: 404 for a game not known, 409 for line-ups asked too early, 503 when GOAL API doesn't answer.
 
 Checked by: `LiveStatsControllerTest`, `ApiDocsTest`
 

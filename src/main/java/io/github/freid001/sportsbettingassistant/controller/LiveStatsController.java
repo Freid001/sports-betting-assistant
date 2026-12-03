@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.github.clockworkcastle.quartermaster.api.ApiAnswer;
-import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.freid001.sportsbettingassistant.model.live.LiveAnswers;
 import io.github.freid001.sportsbettingassistant.service.LiveService;
 import io.github.freid001.sportsbettingassistant.vendor.bbc.BbcScraper;
@@ -100,7 +99,7 @@ public class LiveStatsController {
 
     @Operation(summary = "Read a finished game again", description = "Its events and commentary again from GOAL API. 404 for a game we don't know; 503 if GOAL API is down.", parameters = {@Parameter(name = "eventId", description = "Our game id, or The Odds API's", example = "60"), @Parameter(name = "events", description = "Goals, cards, substitutions", example = "true"), @Parameter(name = "commentary", description = "The commentary", example = "true")})
     @PostMapping("/replay")
-    public ApiAnswer<Map<String, Object>> replay(@RequestParam String eventId, @RequestParam(defaultValue = "true") boolean events,
+    public ApiAnswer<LiveAnswers.LiveMatch> replay(@RequestParam String eventId, @RequestParam(defaultValue = "true") boolean events,
                                                  @RequestParam(defaultValue = "true") boolean commentary) {
         try {
             return ApiAnswer.of(live.replay(eventId, events, commentary));
@@ -113,7 +112,7 @@ public class LiveStatsController {
 
     @Operation(summary = "A game's live stats", description = "Its latest stats and the saved snapshots (30', HT, 60', 80', FT). No calls.", parameters = {@Parameter(name = "id", description = "Our game id", example = "60")})
     @GetMapping("/match/{id}")
-    public ApiAnswer<Map<String, Object>> match(@PathVariable String id) {
+    public ApiAnswer<LiveAnswers.LiveMatch> match(@PathVariable String id) {
         return ApiAnswer.of(live.match(id));
     }
 
@@ -123,7 +122,7 @@ public class LiveStatsController {
      */
     @Operation(summary = "Read a game's events again", description = "Goals, cards, substitutions, commentary and the keepers: 4-5 GOAL API calls. Answers as GET /match/{id}.", parameters = {@Parameter(name = "id", description = "Our game id", example = "60")})
     @PostMapping("/match/{id}/events")
-    public ApiAnswer<Map<String, Object>> refreshEvents(@PathVariable String id) {
+    public ApiAnswer<LiveAnswers.LiveMatch> refreshEvents(@PathVariable String id) {
         return ApiAnswer.of(live.refreshEvents(id));
     }
 
@@ -190,9 +189,12 @@ public class LiveStatsController {
         if (bbc == null) {
             return ApiAnswer.of(LiveAnswers.BbcCoverage.NONE);
         }
-        Map<String, Object> f = JsonMaps.map(live.match(id).get("fixture"));
-        boolean on = JsonMaps.yes(f.get("live")) && !GoalData.isFinished(f);
-        return ApiAnswer.of(bbc.coverage(id, JsonMaps.text(f.get("home")), JsonMaps.text(f.get("away")), JsonMaps.text(f.get("kickoff")), on));
+        LiveAnswers.LiveFixture f = live.match(id).fixture();
+        if (f == null) {
+            return ApiAnswer.of(bbc.coverage(id, null, null, null, false));
+        }
+        boolean on = f.live() && !GoalData.isFinished(Map.of("status", String.valueOf(f.status())));
+        return ApiAnswer.of(bbc.coverage(id, f.home(), f.away(), f.kickoff(), on));
     }
 
     /** The games to follow, by GOAL API's fixture id. */
