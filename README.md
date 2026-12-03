@@ -8,7 +8,7 @@ It follows the "Betting Framework Spec" (kept in the Claude project *Gambling*).
 [`openspec/specs`](openspec/specs), one folder per capability (work in progress in [`openspec/changes`](openspec/changes)); why it's built this way is in [`docs/decisions.md`](docs/decisions.md); the
 rules for working on it (people or AI) are in [`CLAUDE.md`](CLAUDE.md).
 
-Built on the **[Java Local App Template](https://github.com/Freid001/java-local-app-template)**, which gives it its
+Built on the **[Quartermaster](https://github.com/clockworkcastle/quartermaster)**, which gives it its
 Setup and Settings pages, storage (one SQLite file you choose), API keys, themes, UI kit and desktop start. This repo
 holds only the betting parts.
 
@@ -51,7 +51,7 @@ Requires **Java 25+** and **Maven 3.8+**. Node.js 22+ is only needed to run the 
 
 0. **Install the template** it's built on, once (and again after changing it):
    ```bash
-   git clone https://github.com/Freid001/java-local-app-template
+   git clone https://github.com/clockworkcastle/quartermaster java-local-app-template
    cd java-local-app-template && mvn install
    ```
 1. **Get free API keys** (see [Data sources](#data-sources-and-limits)):
@@ -94,7 +94,7 @@ mvn package -Pinstaller
 
 makes `target\dist\Sports Betting Assistant-1.0.0.msi` (the version is `app.version` in `pom.xml`).
 
-All three are built by the template's parent POM (`java-local-app-parent`, installed by `mvn install` in the
+All three are built by the template's parent POM (`quartermaster-parent`, installed by `mvn install` in the
 template's folder) with the JDK's own `jpackage`: this app's `pom.xml` only sets its name, version, installer id and
 icon.
 
@@ -204,7 +204,7 @@ read from indexed tables instead of parsing JSON.
 
 Every page is a Thymeleaf template with plain JavaScript; there is no front-end build step. The page head, top bar,
 styles, UI kit (`UI.block`, `UI.box`, `UI.toggle`...), Setup and Settings are the template's: see
-[its README](https://github.com/Freid001/java-local-app-template#how-the-ui-is-built). This app adds its pieces to them:
+[its README](https://github.com/clockworkcastle/quartermaster#how-the-ui-is-built). This app adds its pieces to them:
 
 - **Its pages** in the top bar, and **its pieces** of the template's pages: `config/BettingUi.java` (`NavItem`s and `UiSlot`s).
 - **Its additions to every page's head and top bar** (its styles, the Stake bar): `templates/betting/page.html`.

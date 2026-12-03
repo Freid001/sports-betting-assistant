@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import io.github.freid001.localapp.json.Json;
+import io.github.clockworkcastle.quartermaster.json.Json;
 
 /**
  * Reading GOAL API's answers for a live game: a fixture's summary (score, minute, status, stoppage time), its match

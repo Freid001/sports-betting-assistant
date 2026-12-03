@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
-import io.github.freid001.localapp.json.Json;
+import io.github.clockworkcastle.quartermaster.json.Json;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
 import io.github.freid001.sportsbettingassistant.service.TeamLogoService;

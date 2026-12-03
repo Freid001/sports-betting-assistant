@@ -23,8 +23,8 @@ import org.springframework.core.env.Environment;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-import io.github.freid001.localapp.json.Json;
-import io.github.freid001.localapp.repository.Store;
+import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.config.FootballProperties;
 import io.github.freid001.sportsbettingassistant.config.OddsApiProperties;
 import io.github.freid001.sportsbettingassistant.model.Competitions;

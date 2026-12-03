@@ -31,9 +31,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import io.github.freid001.localapp.debug.ApiCalls;
-import io.github.freid001.localapp.json.Json;
-import io.github.freid001.localapp.repository.Store;
+import io.github.clockworkcastle.quartermaster.debug.ApiCalls;
+import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.config.GoalApiProperties;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;

@@ -13,11 +13,12 @@
     this parent) in ~/.m2. The icon: packaging/icon.ico.
   -->
   <parent>
-    <groupId>io.github.freid001</groupId>
-    <artifactId>java-local-app-parent</artifactId>
+    <groupId>io.github.clockworkcastle</groupId>
+    <artifactId>quartermaster-parent</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <relativePath />
   </parent>
+  <groupId>io.github.freid001</groupId>
   <artifactId>sports-betting-assistant</artifactId>
   <version>0.0.1-SNAPSHOT</version>
   <name>Sports Betting Assistant</name>

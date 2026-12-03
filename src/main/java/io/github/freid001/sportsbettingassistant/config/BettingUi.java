@@ -3,8 +3,8 @@ package io.github.freid001.sportsbettingassistant.config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import io.github.freid001.localapp.model.NavItem;
-import io.github.freid001.localapp.model.UiSlot;
+import io.github.clockworkcastle.quartermaster.model.NavItem;
+import io.github.clockworkcastle.quartermaster.model.UiSlot;
 
 /**
  * The app's pieces in the template's pages (templates/betting/*.html): its pages in the top bar, the Stake bar on its

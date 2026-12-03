@@ -25,7 +25,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-import io.github.freid001.localapp.debug.ApiCalls;
+import io.github.clockworkcastle.quartermaster.debug.ApiCalls;
 
 /**
  * A scraper, not an API: it reads BBC Sport's public web pages, so it can break whenever the BBC changes them (then

@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import io.github.freid001.localapp.json.Json;
+import io.github.clockworkcastle.quartermaster.json.Json;
 
 /**
  * The Timeline's events for a game: worked out refresh by refresh from the score, the team counts and the players'

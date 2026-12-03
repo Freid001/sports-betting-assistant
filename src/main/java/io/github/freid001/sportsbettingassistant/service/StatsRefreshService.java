@@ -17,8 +17,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 
-import io.github.freid001.localapp.debug.ApiCalls;
-import io.github.freid001.localapp.repository.Store;
+import io.github.clockworkcastle.quartermaster.debug.ApiCalls;
+import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.config.GoalApiProperties;
 import io.github.freid001.sportsbettingassistant.config.StatsProperties;
 import io.github.freid001.sportsbettingassistant.model.Competitions;

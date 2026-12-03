@@ -14,8 +14,8 @@ import java.util.TreeSet;
 
 import org.springframework.stereotype.Repository;
 
-import io.github.freid001.localapp.json.Json;
-import io.github.freid001.localapp.repository.Store;
+import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.clockworkcastle.quartermaster.repository.Store;
 
 /**
  * The saved odds (The Odds API): matches (odds_events), their prices (odds_prices, bookmakers), each Refresh Odds

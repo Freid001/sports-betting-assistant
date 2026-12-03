@@ -7,8 +7,8 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-import io.github.freid001.localapp.AppInfo;
-import io.github.freid001.localapp.model.NavItem;
+import io.github.clockworkcastle.quartermaster.AppInfo;
+import io.github.clockworkcastle.quartermaster.model.NavItem;
 import io.github.freid001.sportsbettingassistant.config.BettingUi;
 
 class HomeControllerTest {

@@ -14,8 +14,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-import io.github.freid001.localapp.debug.ApiCalls;
-import io.github.freid001.localapp.json.Json;
+import io.github.clockworkcastle.quartermaster.debug.ApiCalls;
+import io.github.clockworkcastle.quartermaster.json.Json;
 import io.github.freid001.sportsbettingassistant.config.GoalApiProperties;
 import io.github.freid001.sportsbettingassistant.service.SettingsService;
 

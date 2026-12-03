@@ -13,19 +13,19 @@ import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
 
-import io.github.freid001.localapp.model.SettingsApi;
-import io.github.freid001.localapp.model.AppSetting;
-import io.github.freid001.localapp.model.SettingsDefaults;
-import io.github.freid001.localapp.model.Theme;
-import io.github.freid001.localapp.repository.Store;
-import io.github.freid001.localapp.service.ApiKeys;
-import io.github.freid001.localapp.service.AppSettings;
-import io.github.freid001.localapp.service.Settings;
-import io.github.freid001.localapp.service.SetupState;
+import io.github.clockworkcastle.quartermaster.model.SettingsApi;
+import io.github.clockworkcastle.quartermaster.model.AppSetting;
+import io.github.clockworkcastle.quartermaster.model.SettingsDefaults;
+import io.github.clockworkcastle.quartermaster.model.Theme;
+import io.github.clockworkcastle.quartermaster.repository.Store;
+import io.github.clockworkcastle.quartermaster.service.ApiKeys;
+import io.github.clockworkcastle.quartermaster.service.AppSettings;
+import io.github.clockworkcastle.quartermaster.service.Settings;
+import io.github.clockworkcastle.quartermaster.service.SetupState;
 import io.github.freid001.sportsbettingassistant.config.BettingApis;
 
 /**
- * The Sports Betting Assistant's settings, on the template's (io.github.freid001.localapp.settings): its two API keys,
+ * The Sports Betting Assistant's settings, on the template's (io.github.clockworkcastle.quartermaster.settings): its two API keys,
  * what Refresh Odds fetches and the competitions switched off; and, declared (the template saves, draws and resets
  * them): the Stake Bar, Animations, Sounds, Data Refresh, the bet windows, Live Odds and Commentary. Their defaults can
  * be changed in application.yaml's settings.defaults. The theme, Reset Default Settings and whether the app is set
