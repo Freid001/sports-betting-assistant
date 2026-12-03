@@ -25,6 +25,7 @@ import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.sportsbettingassistant.support.FakeServer;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
+import io.github.freid001.sportsbettingassistant.support.Db;
 
 /** Saving odds to files, reading them back, and refreshing only tournaments that have fixtures. */
 class OddsCacheServiceTest {
@@ -256,7 +257,7 @@ class OddsCacheServiceTest {
         // Match result first, then the extra markets; and when "all markets" were fetched
         assertThat(json.indexOf("\"key\":\"h2h\"")).isLessThan(json.indexOf("\"key\":\"btts\""));
         assertThat(json).contains("{\"name\":\"Over\",\"price\":1.9,\"point\":2.5}").contains("\"extras_fetched_at\":{\"skybet\":\"20");
-        assertThat(store.query("SELECT market FROM odds_extra_fetch_markets WHERE event_id = 'e1' AND bookmaker = 'skybet' "
+        assertThat(Db.query(store, "SELECT market FROM odds_extra_fetch_markets WHERE event_id = 'e1' AND bookmaker = 'skybet' "
                 + "ORDER BY market", rs -> rs.getString(1))).containsExactly("alternate_totals", "btts");   // what came back
     }
 
@@ -277,7 +278,7 @@ class OddsCacheServiceTest {
         assertThat(json).contains("\"price\":2.0").doesNotContain("\"price\":1.8")   // match result replaced
                 .contains("\"key\":\"btts\"")                                          // extra markets kept
                 .doesNotContain("\"id\":\"e2\"");                                       // started match gone
-        assertThat(store.first("SELECT COUNT(*) FROM odds_extra_fetches WHERE event_id = 'e2'", rs -> rs.getInt(1))).contains(0);
+        assertThat(Db.first(store, "SELECT COUNT(*) FROM odds_extra_fetches WHERE event_id = 'e2'", rs -> rs.getInt(1))).contains(0);
     }
 
     @Test
@@ -430,7 +431,7 @@ class OddsCacheServiceTest {
         assertThat(points.get("HT").get("fetchedAt")).isEqualTo(live.get("fetchedAt"));
         assertThat(String.valueOf(points.get("HT").get("markets"))).contains("Tottenham Hotspur").contains("1.36");
         assertThat((Map<?, ?>) cache.live("e2", "skybet").get("points")).isEmpty();
-        assertThat(store.first("SELECT COUNT(*) FROM odds_prices", rs -> rs.getInt(1)).orElse(0)).isZero();
+        assertThat(Db.first(store, "SELECT COUNT(*) FROM odds_prices", rs -> rs.getInt(1)).orElse(0)).isZero();
     }
 
     @Test
@@ -456,8 +457,8 @@ class OddsCacheServiceTest {
 
     /** Spurs and Ipswich as saved teams, so saved odds events are linked to their game. */
     private void spursAndIpswich() {
-        store.update("INSERT INTO teams (id, name, short_name) VALUES (1, 'Tottenham Hotspur', 'Tottenham'), (2, 'Ipswich Town', 'Ipswich')");
-        store.update("INSERT INTO competition_teams (competition, team_id) VALUES ('PL', 1), ('PL', 2)");
+        Db.update(store, "INSERT INTO teams (id, name, short_name) VALUES (1, 'Tottenham Hotspur', 'Tottenham'), (2, 'Ipswich Town', 'Ipswich')");
+        Db.update(store, "INSERT INTO competition_teams (competition, team_id) VALUES ('PL', 1), ('PL', 2)");
     }
 
     /** GOAL API's game g1 seen as the same game as odds event e1 (as Live Stats links it). */

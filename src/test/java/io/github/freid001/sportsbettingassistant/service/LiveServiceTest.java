@@ -34,6 +34,7 @@ import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.MatchTimeline;
+import io.github.freid001.sportsbettingassistant.support.Db;
 
 /** Live Stats: xG estimate, stats layout, and when GOAL API calls are (and aren't) made. */
 public class LiveServiceTest {
@@ -51,14 +52,14 @@ public class LiveServiceTest {
         Object[][] teams = {{1, "Tottenham Hotspur", "Tottenham"}, {2, "Ipswich Town", "Ipswich"}, {3, "Chelsea", "Chelsea"},
                 {4, "Leeds United", "Leeds"}};
         for (Object[] t : teams) {
-            store.update("INSERT INTO teams (id, name, short_name) VALUES (?, ?, ?)", t);
-            store.update("INSERT INTO competition_teams (competition, team_id) VALUES ('PL', ?)", t[0]);
+            Db.update(store, "INSERT INTO teams (id, name, short_name) VALUES (?, ?, ?)", t);
+            Db.update(store, "INSERT INTO competition_teams (competition, team_id) VALUES ('PL', ?)", t[0]);
         }
     }
 
     /** A Premier League game in the saved odds (The Odds API's names), linked to its game as Refresh Odds does. */
     private void odds(String eventId, Instant kickoff, String home, String away) {
-        store.update("INSERT INTO odds_events (id, sport, kickoff_at, home_team, away_team) VALUES (?, 'soccer_epl', ?, ?, ?)",
+        Db.update(store, "INSERT INTO odds_events (id, sport, kickoff_at, home_team, away_team) VALUES (?, 'soccer_epl', ?, ?, ?)",
                 eventId, kickoff.toString(), home, away);
         new GameRepository(store).linkOddsEvents();
     }
@@ -987,7 +988,7 @@ public class LiveServiceTest {
         waitFor(() -> live.state().get("lastRefresh") != null);
         Object readAt = live.commentary("g1").get("updatedAt");
         // a Full time line saved by an earlier version, as "FT": mended to the stoppage time played when loaded
-        store.update("INSERT INTO live_commentary (game_id, seq, clock, half, minute, sort_order, side, player, kind, text) "
+        Db.update(store, "INSERT INTO live_commentary (game_id, seq, clock, half, minute, sort_order, side, player, kind, text) "
                 + "SELECT game_id, 99, '90:30', 2, 'FT', 299999, NULL, NULL, 'other', 'Full time' FROM live_commentary LIMIT 1");
 
         LiveService restarted = service(new FakeApi(), 20);   // (it used to be in memory only: a restart lost it)
@@ -1135,9 +1136,9 @@ public class LiveServiceTest {
         FakeApi api = new FakeApi();
         Instant ko = Instant.now().minus(Duration.ofDays(2));
         odds("e1", ko, "Tottenham Hotspur", "Ipswich Town");
-        long game = store.first("SELECT game_id FROM game_sources WHERE source = 'odds'", rs -> rs.getLong(1)).orElseThrow();
+        long game = Db.first(store, "SELECT game_id FROM game_sources WHERE source = 'odds'", rs -> rs.getLong(1)).orElseThrow();
         // Refresh Matches saved it finished, with GOAL API's id and the scores
-        store.update("UPDATE games SET status = 'FINISHED', home_goals = 2, away_goals = 0, ht_home = 1, ht_away = 0 WHERE id = ?", game);
+        Db.update(store, "UPDATE games SET status = 'FINISHED', home_goals = 2, away_goals = 0, ht_home = 1, ht_away = 0 WHERE id = ?", game);
         new GameRepository(store).alsoKnownAs(game, GameRepository.GOAL, "g1");
         api.answers.put("/fixtures/g1/statistics", statsWithHalves());
         LiveService live = service(api, 20);
@@ -1160,8 +1161,8 @@ public class LiveServiceTest {
         FakeApi api = new FakeApi();
         Instant ko = Instant.now().minus(Duration.ofDays(2));
         odds("e1", ko, "Tottenham Hotspur", "Ipswich Town");
-        long game = store.first("SELECT game_id FROM game_sources WHERE source = 'odds'", rs -> rs.getLong(1)).orElseThrow();
-        store.update("UPDATE games SET status = 'FINISHED', home_goals = 2, away_goals = 0 WHERE id = ?", game);
+        long game = Db.first(store, "SELECT game_id FROM game_sources WHERE source = 'odds'", rs -> rs.getLong(1)).orElseThrow();
+        Db.update(store, "UPDATE games SET status = 'FINISHED', home_goals = 2, away_goals = 0 WHERE id = ?", game);
         new GameRepository(store).alsoKnownAs(game, GameRepository.GOAL, "g1");
         api.answers.put("/fixtures/g1/statistics", statsWithHalves());
         LiveService live = service(api, 20);
@@ -1178,8 +1179,8 @@ public class LiveServiceTest {
         FakeApi api = new FakeApi();
         Instant ko = Instant.now().minus(Duration.ofDays(2));
         odds("e1", ko, "Tottenham Hotspur", "Ipswich Town");
-        long game = store.first("SELECT game_id FROM game_sources WHERE source = 'odds'", rs -> rs.getLong(1)).orElseThrow();
-        store.update("UPDATE games SET status = 'FINISHED', home_goals = 2, away_goals = 0 WHERE id = ?", game);
+        long game = Db.first(store, "SELECT game_id FROM game_sources WHERE source = 'odds'", rs -> rs.getLong(1)).orElseThrow();
+        Db.update(store, "UPDATE games SET status = 'FINISHED', home_goals = 2, away_goals = 0 WHERE id = ?", game);
         new GameRepository(store).alsoKnownAs(game, GameRepository.GOAL, "g1");
         api.answers.put("/fixtures/g1/statistics", statsWithHalves());
         service(api, 20).replay("e1", false, true);
@@ -1229,7 +1230,7 @@ public class LiveServiceTest {
         api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(finishedSpurs("g1", ko)));
         LiveService live = service(api, 20);
         live.loadFixtures(true);   // today's games (what the Football list shows scores from)
-        assertThat(store.first("SELECT status || ' ' || home_goals || '-' || away_goals FROM games", rs -> rs.getString(1)))
+        assertThat(Db.first(store, "SELECT status || ' ' || home_goals || '-' || away_goals FROM games", rs -> rs.getString(1)))
                 .contains("FINISHED 2-0");
         assertThat(api.callsTo("/statistics")).as("just the list: no stats call for it").isZero();
     }
@@ -1245,11 +1246,11 @@ public class LiveServiceTest {
         LiveService live = service(api, 20);
         live.replay("e1");
 
-        assertThat(store.query("SELECT source, source_id FROM game_sources ORDER BY source", rs -> rs.getString(1) + " " + rs.getString(2)))
+        assertThat(Db.query(store, "SELECT source, source_id FROM game_sources ORDER BY source", rs -> rs.getString(1) + " " + rs.getString(2)))
                 .containsExactly("goal g1", "odds e1");                            // one game, seen by both APIs
-        assertThat(store.first("SELECT status || ' ' || home_goals || '-' || away_goals || ' HT ' || ht_home || '-' || ht_away "
+        assertThat(Db.first(store, "SELECT status || ' ' || home_goals || '-' || away_goals || ' HT ' || ht_home || '-' || ht_away "
                 + "FROM games", rs -> rs.getString(1))).contains("FINISHED 2-0 HT 1-0");
-        assertThat(store.query("SELECT source || ' ' || name || ' ' || team_id FROM team_names ORDER BY source, name", rs -> rs.getString(1)))
+        assertThat(Db.query(store, "SELECT source || ' ' || name || ' ' || team_id FROM team_names ORDER BY source, name", rs -> rs.getString(1)))
                 .containsExactly("goal Ipswich 2", "goal Tottenham 1", "odds Ipswich Town 2", "odds Tottenham Hotspur 1");
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> fixtures = (List<Map<String, Object>>) live.state().get("fixtures");
@@ -1259,7 +1260,7 @@ public class LiveServiceTest {
     @Test
     void aGoalApiGameIsMatchedByItsTeamsGoalApiIdsWhenTheyAreKnown() {
         FakeApi api = new FakeApi();
-        store.update("INSERT INTO goal_teams (goal_id, team_id) VALUES ('cSpurs', 1), ('cTown', 2)");
+        Db.update(store, "INSERT INTO goal_teams (goal_id, team_id) VALUES ('cSpurs', 1), ('cTown', 2)");
         Instant ko = Instant.now().minus(Duration.ofDays(1));
         String date = LocalDate.ofInstant(ko, ZoneId.of("Europe/London")).toString();
         Map<String, Object> f = new LinkedHashMap<>(finishedSpurs("g1", ko));
@@ -1270,8 +1271,8 @@ public class LiveServiceTest {
         api.answers.put("/fixtures/date/" + date, data(f));
         odds("e1", ko, "Tottenham Hotspur", "Ipswich Town");
         service(api, 20).replay("e1");
-        assertThat(store.first("SELECT game_id FROM game_sources WHERE source = 'goal'", rs -> rs.getLong(1)))
-                .isEqualTo(store.first("SELECT game_id FROM game_sources WHERE source = 'odds'", rs -> rs.getLong(1)));
+        assertThat(Db.first(store, "SELECT game_id FROM game_sources WHERE source = 'goal'", rs -> rs.getLong(1)))
+                .isEqualTo(Db.first(store, "SELECT game_id FROM game_sources WHERE source = 'odds'", rs -> rs.getLong(1)));
     }
 
     @Test

@@ -29,6 +29,7 @@ import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStatsTest;
 import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
+import io.github.freid001.sportsbettingassistant.support.Db;
 
 /** Refresh Matches (which GOAL API calls it makes), league tables worked out from results, and a team's results. */
 class StatsRefreshServiceTest {
@@ -296,7 +297,7 @@ class StatsRefreshServiceTest {
         assertThat(api.count(PL + "/results")).isEqualTo(1);
         // a game kicked off 3 hours ago, but GOAL API's results came without it (it publishes them late); the
         // competition still has its game in 3 days
-        store.update("INSERT INTO games (competition, kickoff_at, home_team_id, away_team_id, status) SELECT competition, ?, "
+        Db.update(store, "INSERT INTO games (competition, kickoff_at, home_team_id, away_team_id, status) SELECT competition, ?, "
                         + "away_team_id, home_team_id, 'SCHEDULED' FROM games WHERE competition = 'PL' LIMIT 1",
                 Instant.now().minus(Duration.ofHours(3)).toString());
         assertThat(stats.estimate()).as("its results are still due").containsEntry("statsCalls", 3L);
@@ -305,7 +306,7 @@ class StatsRefreshServiceTest {
         waitUntilDone(stats);
         assertThat(api.count(PL + "/results")).as("asked again").isEqualTo(2);
         // played 4 days ago and still nothing (e.g. abandoned): given up on
-        store.update("UPDATE games SET kickoff_at = ? WHERE id = (SELECT MAX(id) FROM games WHERE competition = 'PL')",
+        Db.update(store, "UPDATE games SET kickoff_at = ? WHERE id = (SELECT MAX(id) FROM games WHERE competition = 'PL')",
                 Instant.now().minus(Duration.ofDays(4)).toString());
         assertThat(stats.estimate()).containsEntry("statsCalls", 0L);
     }

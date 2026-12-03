@@ -25,6 +25,7 @@ import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
 import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
+import io.github.freid001.sportsbettingassistant.support.Db;
 
 /** The match page's data: read from the tables, "Not saved yet" when missing, head to head on demand. */
 class FootballStatsControllerTest {
@@ -124,7 +125,7 @@ class FootballStatsControllerTest {
         assertThat(controller.headToHead(game).getBody()).isEqualTo(first);
         assertThat(api.count(H2H_PATH)).isEqualTo(1);
 
-        store.update("UPDATE head_to_head SET fetched_at = ?", Instant.now().minus(Duration.ofDays(8)));
+        Db.update(store, "UPDATE head_to_head SET fetched_at = ?", Instant.now().minus(Duration.ofDays(8)));
         controller.headToHead(game);                                  // a week later: fetched again
         assertThat(api.count(H2H_PATH)).isEqualTo(2);
     }
@@ -135,12 +136,12 @@ class FootballStatsControllerTest {
         api.answer(H2H_PATH, 200, H2H);
         api.answer(H2H_PATH, 429, "{\"message\":\"slow down\"}");
         controller.headToHead(game);
-        store.update("UPDATE head_to_head SET fetched_at = ?", Instant.now().minus(Duration.ofDays(8)));
+        Db.update(store, "UPDATE head_to_head SET fetched_at = ?", Instant.now().minus(Duration.ofDays(8)));
         assertThat(controller.headToHead(game).getStatusCode().value()).isEqualTo(200);
         assertThat(controller.headToHead(game).getBody()).contains("\"numberOfMatches\":2");
 
         // nothing saved and the API refuses: an error; a fixture we don't know: no meetings, no call
-        store.update("DELETE FROM head_to_head");
+        Db.update(store, "DELETE FROM head_to_head");
         assertThat(controller.headToHead(game).getStatusCode().value()).isEqualTo(503);
         long calls = api.requests.size();
         assertThat(controller.headToHead(6).getBody()).contains("\"numberOfMatches\":0");

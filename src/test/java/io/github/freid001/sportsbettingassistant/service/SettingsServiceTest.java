@@ -17,6 +17,7 @@ import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.support.FakeServer;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
+import io.github.freid001.sportsbettingassistant.support.Db;
 
 class SettingsServiceTest {
 
@@ -160,15 +161,15 @@ class SettingsServiceTest {
         assertThat(settings.betWindows()).containsExactly("80");
         assertThat(settings.liveOdds()).as("YAML's off").isFalse();
         // saved in the database, not just fallbacks
-        assertThat(store.first("SELECT value FROM settings WHERE name = 'live-refresh'", rs -> rs.getString(1))).contains("5");
-        assertThat(store.first("SELECT value FROM settings WHERE name = 'theme'", rs -> rs.getString(1))).contains("blue");
+        assertThat(Db.first(store, "SELECT value FROM settings WHERE name = 'live-refresh'", rs -> rs.getString(1))).contains("5");
+        assertThat(Db.first(store, "SELECT value FROM settings WHERE name = 'theme'", rs -> rs.getString(1))).contains("blue");
         assertThat(settings.apiKey("goal-api")).isEqualTo("pasted-key-abcd");
     }
 
     @Test
     void aNewDatabaseGetsTheDefaultsSavedIn() {
-        assertThat(store.first("SELECT value FROM settings WHERE name = 'live-refresh'", rs -> rs.getString(1))).contains("2");
-        assertThat(store.first("SELECT COUNT(*) FROM setting_values WHERE setting = 'bet-windows'", rs -> rs.getInt(1))).contains(3);
+        assertThat(Db.first(store, "SELECT value FROM settings WHERE name = 'live-refresh'", rs -> rs.getString(1))).contains("2");
+        assertThat(Db.first(store, "SELECT COUNT(*) FROM setting_values WHERE setting = 'bet-windows'", rs -> rs.getInt(1))).contains(3);
         // one with settings already: left as it is
         settings.setLiveRefreshMinutes(10);
         settings = new SettingsService(store, new MockEnvironment().withProperty("settings.defaults.live-refresh", "1"));

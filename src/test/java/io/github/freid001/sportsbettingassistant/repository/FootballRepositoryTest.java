@@ -14,6 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
+import io.github.freid001.sportsbettingassistant.support.Db;
 
 /** Answers saved into tables (in football-data.org's shapes, which GoalStats builds) and read back as the pages use them. */
 class FootballRepositoryTest {
@@ -78,7 +79,7 @@ class FootballRepositoryTest {
         assertThat(tables.matchesJson("PL", "SCHEDULED").orElseThrow()).isEqualTo("{\"matches\":[]}");
         String done = tables.matchesJson("PL", "FINISHED").orElseThrow();
         assertThat(done).contains("\"fullTime\":{\"home\":2,\"away\":1}").contains("\"matchday\":3").doesNotContain("referees");
-        assertThat(store.query("SELECT COUNT(*) FROM games", rs -> rs.getLong(1))).containsExactly(1L);
+        assertThat(Db.query(store, "SELECT COUNT(*) FROM games", rs -> rs.getLong(1))).containsExactly(1L);
         assertThat(tables.teamResults(73).orElseThrow()).contains("\"id\":" + gameId(1));
     }
 
@@ -119,8 +120,8 @@ class FootballRepositoryTest {
     @Test
     void headToHeadKeepsTheTotalsAndLastMeetingsApartFromThisSeasonsMatches() {
         // this season's Arsenal v Spurs is game 9; head to head is its teams' past meetings
-        store.update("INSERT INTO teams (id, name, short_name) VALUES (57, 'Arsenal FC', 'Arsenal'), (73, 'Tottenham Hotspur FC', 'Tottenham')");
-        store.update("INSERT INTO games (id, competition, kickoff_at, home_team_id, away_team_id) VALUES (9, 'PL', '2026-11-29T15:00:00Z', 57, 73)");
+        Db.update(store, "INSERT INTO teams (id, name, short_name) VALUES (57, 'Arsenal FC', 'Arsenal'), (73, 'Tottenham Hotspur FC', 'Tottenham')");
+        Db.update(store, "INSERT INTO games (id, competition, kickoff_at, home_team_id, away_team_id) VALUES (9, 'PL', '2026-11-29T15:00:00Z', 57, 73)");
         assertThat(tables.headToHeadSavedAt(9)).isEmpty();
         assertThat(tables.headToHeadJson(9)).isEmpty();
         tables.saveHeadToHead(9, "{\"aggregates\":{\"numberOfMatches\":2,\"totalGoals\":5},\"matches\":["

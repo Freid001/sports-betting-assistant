@@ -15,6 +15,7 @@ import org.junit.jupiter.api.io.TempDir;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
+import io.github.freid001.sportsbettingassistant.support.Db;
 
 /** Favourites: the team list for the pop-up, and saving favourites so they survive a restart. */
 class FavouritesControllerTest {
@@ -101,7 +102,7 @@ class FavouritesControllerTest {
         controller().save(new FavouritesController.Teams(List.of(pick(spurs, "Tottenham Hotspur FC"), pick(null, "Wales"),
                 pick(null, null))));   // (the last: no id, no name: skipped)
         // a saved team by its id (its name and crest come from teams), a nation with no saved team by its name
-        assertThat(store.query("SELECT COALESCE(team_id, name) FROM favourites ORDER BY position", rs -> rs.getString(1)))
+        assertThat(Db.query(store, "SELECT COALESCE(team_id, name) FROM favourites ORDER BY position", rs -> rs.getString(1)))
                 .containsExactly(String.valueOf(spurs), "Wales");
 
         store.close();                                   // restart: reopen the same database file

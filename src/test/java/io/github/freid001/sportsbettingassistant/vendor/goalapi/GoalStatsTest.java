@@ -21,6 +21,7 @@ import io.github.freid001.sportsbettingassistant.repository.PlayerRepository;
 import io.github.freid001.sportsbettingassistant.support.FakeServer;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
+import io.github.freid001.sportsbettingassistant.support.Db;
 
 /** GOAL API's answers turned into the tables' shapes: teams, results, fixtures, tables, scorers, squads, head to head. */
 public class GoalStatsTest {
@@ -157,7 +158,7 @@ public class GoalStatsTest {
         api.answer(PL + "/results", 200, page.toString());
         api.answer(PL + "/results", 200, "{\"data\":[],\"pagination\":{\"hasMore\":false}}");
         assertThat(goal.saveResults("PL")).isEqualTo(2);
-        store.update("DELETE FROM refreshes WHERE name LIKE 'results-full/%'");   // as before the marker existed
+        Db.update(store, "DELETE FROM refreshes WHERE name LIKE 'results-full/%'");   // as before the marker existed
 
         api.answer(PL + "/results", 200, page.toString());
         api.answer(PL + "/results", 200, "{\"data\":[],\"pagination\":{\"hasMore\":false}}");
@@ -176,16 +177,16 @@ public class GoalStatsTest {
         api.answer(PL + "/results", 200, "{\"data\":[" + game(5, "2026/2027", "FINISHED", "A", 1, "B", 2, "2026-08-21T19:00:00Z", "0-2", "0-1")
                 + "],\"pagination\":{\"hasMore\":false}}");
         assertThat(goal.saveResults("PL")).isEqualTo(2);
-        assertThat(store.first("SELECT COUNT(*) FROM games", rs -> rs.getInt(1))).contains(101);   // both pages: 100 + 1
+        assertThat(Db.first(store, "SELECT COUNT(*) FROM games", rs -> rs.getInt(1))).contains(101);   // both pages: 100 + 1
         assertThat(tables.teamResults(1).orElseThrow()).contains("\"utcDate\":\"2026-11-01T15:00:00Z\"");   // the newest 30
-        assertThat(store.first("SELECT kickoff_at FROM games WHERE id = ?", rs -> rs.getString(1), gameId(5))).contains("2026-08-21T19:00:00Z");
+        assertThat(Db.first(store, "SELECT kickoff_at FROM games WHERE id = ?", rs -> rs.getString(1), gameId(5))).contains("2026-08-21T19:00:00Z");
         assertThat(api.last().query()).contains("offset=100");
 
         // the next refresh: the newest page reaches games already saved, so the rest isn't downloaded again
         api.answer(PL + "/results", 200, page.toString());
         assertThat(goal.saveResults("PL")).isEqualTo(1);
         assertThat(api.last().query()).contains("offset=0");
-        assertThat(store.first("SELECT COUNT(*) FROM games", rs -> rs.getInt(1))).contains(101);   // the older game kept
+        assertThat(Db.first(store, "SELECT COUNT(*) FROM games", rs -> rs.getInt(1))).contains(101);   // the older game kept
     }
 
     /** Our id for the game GOAL API numbers apiId (games have ids of their own). */
@@ -320,8 +321,8 @@ public class GoalStatsTest {
         api.answer("/players/search", 200, "{\"data\":[{\"apiId\":\"71915\",\"name\":\"Daniel Ballard\",\"type\":\"Defenders\","
                 + "\"age\":\"27\",\"team\":{\"name\":\"Northern Ireland\"}}]}");
         assertThat(goal.findPlayer(9, "Leyton Orient", "D. Ballard")).isFalse();
-        assertThat(store.query("SELECT COUNT(*) FROM team_players WHERE team_id = 9", rs -> rs.getInt(1))).containsExactly(0);
-        assertThat(store.query("SELECT COUNT(*) FROM player_sources WHERE source = 'goal' AND source_id = '71915'", rs -> rs.getInt(1)))
+        assertThat(Db.query(store, "SELECT COUNT(*) FROM team_players WHERE team_id = 9", rs -> rs.getInt(1))).containsExactly(0);
+        assertThat(Db.query(store, "SELECT COUNT(*) FROM player_sources WHERE source = 'goal' AND source_id = '71915'", rs -> rs.getInt(1)))
                 .containsExactly(0);
 
         // his whole name, filed under his country: him (who he is, not his country's numbers)
@@ -365,7 +366,7 @@ public class GoalStatsTest {
     }
 
     private long savedGames() {
-        return store.first("SELECT COUNT(*) FROM games WHERE competition = 'PL' AND status = 'FINISHED'", rs -> rs.getLong(1)).orElse(0L);
+        return Db.first(store, "SELECT COUNT(*) FROM games WHERE competition = 'PL' AND status = 'FINISHED'", rs -> rs.getLong(1)).orElse(0L);
     }
 
     @Test
