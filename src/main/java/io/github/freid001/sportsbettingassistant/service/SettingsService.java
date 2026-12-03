@@ -13,7 +13,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
 
-import io.github.freid001.localapp.model.ApiKey;
+import io.github.freid001.localapp.model.SettingsApi;
 import io.github.freid001.localapp.model.AppSetting;
 import io.github.freid001.localapp.model.SettingsDefaults;
 import io.github.freid001.localapp.model.Theme;
@@ -143,7 +143,7 @@ public class SettingsService {
         keys.set(name, value);
     }
 
-    public Map<String, Object> keyStatus(String name) {
+    public SettingsApi.KeyStatus keyStatus(String name) {
         return keys.status(name);
     }
 

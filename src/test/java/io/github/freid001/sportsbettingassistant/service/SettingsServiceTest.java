@@ -3,7 +3,6 @@ package io.github.freid001.sportsbettingassistant.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -40,13 +39,15 @@ class SettingsServiceTest {
     @Test
     void keysAreSavedShownOnlyInPartAndRemoved() {
         assertThat(settings.apiKey("odds-api")).isEmpty();
-        assertThat(settings.keyStatus("odds-api")).containsEntry("set", false);
+        assertThat(settings.keyStatus("odds-api").set()).isFalse();
 
         settings.setApiKey("odds-api", "  pasted-key-abcd  ");
         assertThat(settings.apiKey("odds-api")).isEqualTo("pasted-key-abcd");
-        assertThat(settings.keyStatus("odds-api")).containsEntry("set", true).containsEntry("ending", "abcd")
-                .containsEntry("key", "pasted-key-abcd")   // for the Settings page's masked box
-                .containsEntry("getKey", "https://dash.the-odds-api.com/api-subscriptions");
+        var st = settings.keyStatus("odds-api");
+        assertThat(st.set()).isTrue();
+        assertThat(st.ending()).isEqualTo("abcd");
+        assertThat(st.key()).isEqualTo("pasted-key-abcd");   // for the Settings page's masked box
+        assertThat(st.getKey()).isEqualTo("https://dash.the-odds-api.com/api-subscriptions");
 
         settings.setApiKey("odds-api", "");
         assertThat(settings.apiKey("odds-api")).isEmpty();
