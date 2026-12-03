@@ -56,6 +56,30 @@ public final class LiveAnswers {
         public static final Highlights NONE = new Highlights(null, null, null);
     }
 
+    // ---------------------------------------------------------------- commentary
+
+    /** One commentary line: the clock, which half, the minute shown, an order key, the side, the player, the kind. */
+    public record CommentaryLine(@Schema(example = "23:14") String clock,
+                                 @Schema(example = "1") int half,
+                                 @Schema(example = "24'") String minute,
+                                 @Schema(description = "Sorts the lines: half x 100,000 + seconds") int sec,
+                                 @Schema(description = "home or away (null: neither)", example = "home") String side,
+                                 @Schema(example = "Bukayo Saka") String player,
+                                 @Schema(description = "goal, card, corner, shot... or other", example = "shot") String kind,
+                                 @Schema(example = "Shot on target") String text) {
+    }
+
+    /** The Commentary card: the lines (oldest first), when last read, how often it's read (off: not at all). */
+    @Schema(description = "A game's commentary")
+    public record Commentary(List<CommentaryLine> lines,
+                             @Schema(description = "When last read (null: never)") String updatedAt,
+                             @Schema(example = "60") long everySeconds,
+                             @Schema(description = "Commentary is off in Settings") boolean off) {
+        public Commentary {
+            lines = lines == null ? List.of() : List.copyOf(lines);
+        }
+    }
+
     // ---------------------------------------------------------------- BBC
 
     /** Whether BBC has the game on radio or TV: where, or how often it was checked and whether that's given up. */

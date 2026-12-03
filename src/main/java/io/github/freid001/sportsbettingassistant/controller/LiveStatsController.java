@@ -129,7 +129,7 @@ public class LiveStatsController {
     /** The game's commentary as last read (every minute while it's live): no API call. */
     @Operation(summary = "A game's commentary", description = "As last read (every minute while it's live). No calls.", parameters = {@Parameter(name = "id", description = "Our game id", example = "60")})
     @GetMapping("/match/{id}/commentary")
-    public ApiAnswer<Map<String, Object>> commentary(@PathVariable String id) {
+    public ApiAnswer<LiveAnswers.Commentary> commentary(@PathVariable String id) {
         return ApiAnswer.of(live.commentary(id));
     }
 

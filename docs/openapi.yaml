@@ -498,7 +498,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiAnswerMapStringObject"
+                $ref: "#/components/schemas/ApiAnswerCommentary"
           description: OK
       summary: A game's commentary
       tags:
@@ -1704,6 +1704,17 @@ components:
           $ref: "#/components/schemas/Meta"
           description: "When the data was fetched, where from, calls spent, warnings:\
             \ only what applies"
+    ApiAnswerCommentary:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/Commentary"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
     ApiAnswerCompetitionsOff:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
@@ -2220,6 +2231,55 @@ components:
         ready:
           type: boolean
           description: "Its key is saved, so it can be asked"
+    Commentary:
+      type: object
+      description: A game's commentary
+      properties:
+        everySeconds:
+          type: integer
+          format: int64
+          example: 60
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommentaryLine"
+        "off":
+          type: boolean
+          description: Commentary is off in Settings
+        updatedAt:
+          type: string
+          description: "When last read (null: never)"
+    CommentaryLine:
+      type: object
+      properties:
+        clock:
+          type: string
+          example: 23:14
+        half:
+          type: integer
+          format: int32
+          example: 1
+        kind:
+          type: string
+          description: "goal, card, corner, shot... or other"
+          example: shot
+        minute:
+          type: string
+          example: 24'
+        player:
+          type: string
+          example: Bukayo Saka
+        sec:
+          type: integer
+          format: int32
+          description: "Sorts the lines: half x 100,000 + seconds"
+        side:
+          type: string
+          description: "home or away (null: neither)"
+          example: home
+        text:
+          type: string
+          example: Shot on target
     CompetitionName:
       type: object
       properties:

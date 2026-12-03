@@ -15,6 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
+import io.github.freid001.sportsbettingassistant.model.live.LiveAnswers;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.MatchTimeline;
@@ -125,15 +126,15 @@ final class LiveCommentary {
     }
 
     /** The Commentary card: {lines (oldest first), updatedAt, everySeconds}. No API call. */
-    Map<String, Object> card(String id) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("lines", kept.commentary.getOrDefault(id, List.of()));
+    LiveAnswers.Commentary card(String id) {
+        List<LiveAnswers.CommentaryLine> lines = kept.commentary.getOrDefault(id, List.of()).stream()
+                .map(l -> new LiveAnswers.CommentaryLine(JsonMaps.text(l.get("clock")), (int) JsonMaps.number(l.get("half")),
+                        JsonMaps.text(l.get("minute")), (int) JsonMaps.number(l.get("sec")), JsonMaps.text(l.get("side")),
+                        JsonMaps.text(l.get("player")), JsonMaps.text(l.get("kind")), JsonMaps.text(l.get("text"))))
+                .toList();
         Instant at = kept.commentaryAt.get(id);
-        out.put("updatedAt", at == null ? null : at.toString());
         Duration every = this.every.get();
-        out.put("everySeconds", every == null ? 0 : every.toSeconds());
-        out.put("off", every == null);
-        return out;
+        return new LiveAnswers.Commentary(lines, at == null ? null : at.toString(), every == null ? 0 : every.toSeconds(), every == null);
     }
 
     /** Tests: the commentary as if just read (lines in MatchTimeline.commentaryLines' shape). */

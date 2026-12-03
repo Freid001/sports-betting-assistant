@@ -538,7 +538,7 @@ public class LiveService {
 
 
     /** The Commentary card: {lines (oldest first), updatedAt, everySeconds, off}. No API call. */
-    public synchronized Map<String, Object> commentary(String id) {
+    public synchronized LiveAnswers.Commentary commentary(String id) {
         return comments.card(id);
     }
 
