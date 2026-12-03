@@ -14,6 +14,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import io.github.clockworkcastle.quartermaster.json.Json;
@@ -31,11 +32,13 @@ import io.github.freid001.sportsbettingassistant.model.TeamNames;
 public class FootballRepository {
 
     private final Store store;
+    private final JdbcClient db;   // the SQL (Sql: values stored as before)
     private final GameRepository games;
     private final PlayerRepository players;
 
     public FootballRepository(Store store) {
         this.store = store;
+        this.db = JdbcClient.create(store.dataSource());
         this.games = new GameRepository(store);
         this.players = new PlayerRepository(store);
     }
@@ -66,13 +69,12 @@ public class FootballRepository {
                 games.alsoKnownAs(game.get(), GameRepository.GOAL, Json.text(m.get("goalId")));
                 Map<String, Object> score = Json.map(m.get("score"));
                 Map<String, Object> ft = Json.map(score.get("fullTime")), ht = Json.map(score.get("halfTime"));
-                store.update("UPDATE games SET competition = ?, kickoff_at = ?, status = ?, stage = ?, grp = ?, matchday = ?, "
+                db.sql("UPDATE games SET competition = ?, kickoff_at = ?, status = ?, stage = ?, grp = ?, matchday = ?, "
                         + "home_team_id = ?, away_team_id = ?, home_goals = ?, away_goals = ?, ht_home = ?, ht_away = ? "
-                        + "WHERE id = ?",
-                        code, Json.text(m.get("utcDate")), Json.text(m.get("status")), Json.text(m.get("stage")),
+                        + "WHERE id = ?").params(Sql.values(code, Json.text(m.get("utcDate")), Json.text(m.get("status")), Json.text(m.get("stage")),
                         Json.text(m.get("group")), whole(m.get("matchday")), homeId, awayId,
                         whole(ft.get("home")), whole(ft.get("away")), whole(ht.get("home")), whole(ht.get("away")),
-                        game.get());
+                        game.get())).update();
             }
             store.markRefreshed(matchesName(code, status), Instant.now());
         });
@@ -88,7 +90,7 @@ public class FootballRepository {
             }
             store.markRefreshed("scorers-read-v2/" + code, Instant.now());   // read since its update time is kept
             saveCompetition(code, Json.map(body.get("competition")));
-            store.update("DELETE FROM scorers WHERE competition = ?", code);
+            db.sql("DELETE FROM scorers WHERE competition = ?").params(Sql.values(code)).update();
             for (Map<String, Object> s : Json.maps(body.get("scorers"))) {
                 Map<String, Object> player = Json.map(s.get("player")), team = Json.map(s.get("team"));
                 long playerId = Json.number(player.get("id"));
@@ -102,10 +104,10 @@ public class FootballRepository {
                 }
                 // GOAL API's playerKey is his player id (as in the squads): him by it, never by his name
                 long id = players.scorer(String.valueOf(playerId), name);
-                store.update("UPDATE players SET position = COALESCE(position, ?) WHERE id = ?", position(player), id);
-                store.update("INSERT OR REPLACE INTO scorers (competition, player_id, team_id, goals, assists, penalties, games) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?)", code, id, whole(team.get("id")), whole(s.get("goals")),
-                        whole(s.get("assists")), whole(s.get("penalties")), whole(s.get("playedMatches")));
+                db.sql("UPDATE players SET position = COALESCE(position, ?) WHERE id = ?").params(Sql.values(position(player), id)).update();
+                db.sql("INSERT OR REPLACE INTO scorers (competition, player_id, team_id, goals, assists, penalties, games) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?)").params(Sql.values(code, id, whole(team.get("id")), whole(s.get("goals")),
+                        whole(s.get("assists")), whole(s.get("penalties")), whole(s.get("playedMatches")))).update();
             }
             store.markRefreshed("scorers/" + code, Instant.now());
         });
@@ -118,9 +120,9 @@ public class FootballRepository {
     public void saveSquad(long teamId, String apiJson) {
         Map<String, Object> body = Json.parse(apiJson);
         store.transaction(() -> {
-            store.update("DELETE FROM player_season_stats WHERE team_id = ? AND player_id IN "
-                    + "(SELECT player_id FROM team_players WHERE team_id = ? AND looked_up = 0)", teamId, teamId);
-            store.update("DELETE FROM team_players WHERE team_id = ? AND looked_up = 0", teamId);
+            db.sql("DELETE FROM player_season_stats WHERE team_id = ? AND player_id IN "
+                    + "(SELECT player_id FROM team_players WHERE team_id = ? AND looked_up = 0)").params(Sql.values(teamId, teamId)).update();
+            db.sql("DELETE FROM team_players WHERE team_id = ? AND looked_up = 0").params(Sql.values(teamId)).update();
             for (Map<String, Object> p : Json.maps(body.get("squad"))) {
                 long apiId = Json.number(p.get("id"));
                 String name = Json.text(p.get("name"));
@@ -156,11 +158,11 @@ public class FootballRepository {
                 continue;
             }
             Instant saved = store.refreshedAt("squad/" + teamId).orElse(Instant.EPOCH);
-            String teamName = store.first("SELECT name FROM teams WHERE id = ?", rs -> rs.getString(1), teamId).orElse(null);
-            for (String[] who : store.query("SELECT DISTINCT p.name, (SELECT x.source_id FROM player_sources x WHERE "
+            String teamName = Sql.first(db.sql("SELECT name FROM teams WHERE id = ?").params(Sql.values(teamId)).query(Sql.map(rs -> rs.getString(1))).list()).orElse(null);
+            for (String[] who : db.sql("SELECT DISTINCT p.name, (SELECT x.source_id FROM player_sources x WHERE "
                     + "x.player_id = p.id AND x.source = 'goal' LIMIT 1) FROM scorers s JOIN players p ON p.id = s.player_id "
                     + "WHERE s.team_id = ? AND NOT EXISTS (SELECT 1 FROM team_players t WHERE t.team_id = s.team_id "
-                    + "AND t.player_id = s.player_id)", rs -> new String[] {rs.getString(1), rs.getString(2)}, teamId)) {
+                    + "AND t.player_id = s.player_id)").params(Sql.values(teamId)).query(Sql.map(rs -> new String[] {rs.getString(1), rs.getString(2)})).list()) {
                 String name = who[0];
                 boolean looked = store.refreshedAt(lookupName(teamId, name))
                         .map(t -> t.isAfter(recently) && !t.isBefore(saved)).orElse(false);
@@ -240,31 +242,29 @@ public class FootballRepository {
     /** Teams with a saved fixture (SCHEDULED or TIMED) kicking off between now and {@code days} from now. */
     public List<Long> teamsPlayingWithin(int days) {
         Instant now = Instant.now();
-        return store.query("SELECT DISTINCT t FROM (SELECT home_team_id AS t, kickoff_at, status FROM games UNION ALL "
+        return db.sql("SELECT DISTINCT t FROM (SELECT home_team_id AS t, kickoff_at, status FROM games UNION ALL "
                         + "SELECT away_team_id, kickoff_at, status FROM games) WHERE t IS NOT NULL AND status IN ('SCHEDULED', 'TIMED') "
-                        + "AND kickoff_at >= ? AND kickoff_at <= ? ORDER BY t",
-                rs -> rs.getLong(1), now.toString(), now.plus(Duration.ofDays(days)).toString());
+                        + "AND kickoff_at >= ? AND kickoff_at <= ? ORDER BY t").params(Sql.values(now.toString(), now.plus(Duration.ofDays(days)).toString())).query(Sql.map(rs -> rs.getLong(1))).list();
     }
 
     /** Whether GOAL API's game apiId is already saved as finished (its score won't change). */
     public boolean savedFinished(long apiId) {
-        return store.first("SELECT 1 FROM game_sources s JOIN games g ON g.id = s.game_id WHERE s.source = 'goal-number' "
-                + "AND s.source_id = ? AND g.status = 'FINISHED'", rs -> rs.getInt(1), String.valueOf(apiId)).isPresent();
+        return Sql.first(db.sql("SELECT 1 FROM game_sources s JOIN games g ON g.id = s.game_id WHERE s.source = 'goal-number' "
+                + "AND s.source_id = ? AND g.status = 'FINISHED'").params(Sql.values(String.valueOf(apiId))).query(Sql.map(rs -> rs.getInt(1))).list()).isPresent();
     }
 
     /** How many top scorers (any competition's list) these teams have. */
     public int scorersOf(List<Long> teamIds) {
         int n = 0;
         for (long teamId : teamIds) {
-            n += store.first("SELECT COUNT(DISTINCT player_id) FROM scorers WHERE team_id = ?", rs -> rs.getInt(1), teamId).orElse(0);
+            n += Sql.first(db.sql("SELECT COUNT(DISTINCT player_id) FROM scorers WHERE team_id = ?").params(Sql.values(teamId)).query(Sql.map(rs -> rs.getInt(1))).list()).orElse(0);
         }
         return n;
     }
 
     /** Whether a competition has a saved game kicking off between these times (finished or not). */
     public boolean playedBetween(String code, Instant from, Instant to) {
-        return store.first("SELECT 1 FROM games WHERE competition = ? AND kickoff_at > ? AND kickoff_at <= ? LIMIT 1",
-                rs -> rs.getInt(1), code, from.toString(), to.toString()).isPresent();
+        return Sql.first(db.sql("SELECT 1 FROM games WHERE competition = ? AND kickoff_at > ? AND kickoff_at <= ? LIMIT 1").params(Sql.values(code, from.toString(), to.toString())).query(Sql.map(rs -> rs.getInt(1))).list()).isPresent();
     }
 
     /**
@@ -272,24 +272,21 @@ public class FootballRepository {
      * (not finished, postponed or cancelled): its result is still to come from GOAL API.
      */
     public boolean awaitingResult(String code, Instant from, Instant to) {
-        return store.first("SELECT 1 FROM games WHERE competition = ? AND kickoff_at > ? AND kickoff_at <= ? "
-                        + "AND status IN ('SCHEDULED', 'TIMED', 'IN_PLAY', 'PAUSED', 'LIVE') LIMIT 1",
-                rs -> rs.getInt(1), code, from.toString(), to.toString()).isPresent();
+        return Sql.first(db.sql("SELECT 1 FROM games WHERE competition = ? AND kickoff_at > ? AND kickoff_at <= ? "
+                        + "AND status IN ('SCHEDULED', 'TIMED', 'IN_PLAY', 'PAUSED', 'LIVE') LIMIT 1").params(Sql.values(code, from.toString(), to.toString())).query(Sql.map(rs -> rs.getInt(1))).list()).isPresent();
     }
 
     /** How many finished games are saved for a competition (its results so far this season). */
     public int finishedGames(String code) {
-        List<Integer> n = store.query("SELECT COUNT(*) FROM games WHERE competition = ? AND status = 'FINISHED'",
-                rs -> rs.getInt(1), code);
+        List<Integer> n = db.sql("SELECT COUNT(*) FROM games WHERE competition = ? AND status = 'FINISHED'").params(Sql.values(code)).query(Sql.map(rs -> rs.getInt(1))).list();
         return n.isEmpty() ? 0 : n.get(0);
     }
 
     /** Competitions with a saved fixture (SCHEDULED or TIMED) kicking off between now and {@code days} from now. */
     public List<String> competitionsPlayingWithin(int days) {
         Instant now = Instant.now();
-        return store.query("SELECT DISTINCT competition FROM games WHERE status IN ('SCHEDULED', 'TIMED') "
-                        + "AND kickoff_at >= ? AND kickoff_at <= ? ORDER BY competition",
-                rs -> rs.getString(1), now.toString(), now.plus(Duration.ofDays(days)).toString());
+        return db.sql("SELECT DISTINCT competition FROM games WHERE status IN ('SCHEDULED', 'TIMED') "
+                        + "AND kickoff_at >= ? AND kickoff_at <= ? ORDER BY competition").params(Sql.values(now.toString(), now.plus(Duration.ofDays(days)).toString())).query(Sql.map(rs -> rs.getString(1))).list();
     }
 
     /** A player's role: "position" (e.g. "Attacker"), or "section" (e.g. "Centre-Forward") when position is empty. */
@@ -303,11 +300,10 @@ public class FootballRepository {
         Map<String, Object> body = Json.parse(apiJson);
         store.transaction(() -> {
             saveCompetition(code, Json.map(body.get("competition")));
-            store.update("DELETE FROM competition_teams WHERE competition = ?", code);
+            db.sql("DELETE FROM competition_teams WHERE competition = ?").params(Sql.values(code)).update();
             for (Map<String, Object> t : Json.maps(body.get("teams"))) {
                 if (saveTeam(t, Json.text(Json.map(t.get("area")).get("name")))) {
-                    store.update("INSERT OR IGNORE INTO competition_teams (competition, team_id) VALUES (?, ?)",
-                            code, Json.number(t.get("id")));
+                    db.sql("INSERT OR IGNORE INTO competition_teams (competition, team_id) VALUES (?, ?)").params(Sql.values(code, Json.number(t.get("id")))).update();
                 }
             }
             store.markRefreshed("teams/" + code, Instant.now());
@@ -315,9 +311,8 @@ public class FootballRepository {
     }
 
     private void saveCompetition(String code, Map<String, Object> c) {
-        store.update("INSERT INTO competitions (code, name, type) VALUES (?, ?, ?) ON CONFLICT(code) DO UPDATE SET "
-                + "name = COALESCE(excluded.name, name), type = COALESCE(excluded.type, type)",
-                code, Json.text(c.get("name")), Json.text(c.get("type")));
+        db.sql("INSERT INTO competitions (code, name, type) VALUES (?, ?, ?) ON CONFLICT(code) DO UPDATE SET "
+                + "name = COALESCE(excluded.name, name), type = COALESCE(excluded.type, type)").params(Sql.values(code, Json.text(c.get("name")), Json.text(c.get("type")))).update();
     }
 
     /** Adds or updates a team (keeps what we already know if this answer leaves something out). */
@@ -327,11 +322,10 @@ public class FootballRepository {
         if (id < 0 || name == null) {
             return false;
         }
-        store.update("INSERT INTO teams (id, name, short_name, tla, crest, country) VALUES (?, ?, ?, ?, ?, ?) "
+        db.sql("INSERT INTO teams (id, name, short_name, tla, crest, country) VALUES (?, ?, ?, ?, ?, ?) "
                 + "ON CONFLICT(id) DO UPDATE SET name = excluded.name, short_name = COALESCE(excluded.short_name, short_name), "
                 + "tla = COALESCE(excluded.tla, tla), crest = COALESCE(excluded.crest, crest), "
-                + "country = COALESCE(excluded.country, country)",
-                id, name, Json.text(t.get("shortName")), Json.text(t.get("tla")), Json.text(t.get("crest")), country);
+                + "country = COALESCE(excluded.country, country)").params(Sql.values(id, name, Json.text(t.get("shortName")), Json.text(t.get("tla")), Json.text(t.get("crest")), country)).update();
         return true;
     }
 
@@ -341,31 +335,31 @@ public class FootballRepository {
 
     /** Remembers a team's GOAL API id (e.g. "cmr7hvaw63yv...") for our id. */
     public void saveGoalId(String goalId, long teamId) {
-        store.update("INSERT OR REPLACE INTO goal_teams (goal_id, team_id) VALUES (?, ?)", goalId, teamId);
+        db.sql("INSERT OR REPLACE INTO goal_teams (goal_id, team_id) VALUES (?, ?)").params(Sql.values(goalId, teamId)).update();
     }
 
     /** Our team id for a GOAL API team id, if that team was saved. */
     public Optional<Long> teamIdForGoal(String goalId) {
         return goalId == null ? Optional.empty()
-                : store.first("SELECT team_id FROM goal_teams WHERE goal_id = ?", rs -> rs.getLong(1), goalId);
+                : Sql.first(db.sql("SELECT team_id FROM goal_teams WHERE goal_id = ?").params(Sql.values(goalId)).query(Sql.map(rs -> rs.getLong(1))).list());
     }
 
     /** A team's GOAL API id, if known. */
     public Optional<String> goalId(long teamId) {
-        return store.first("SELECT goal_id FROM goal_teams WHERE team_id = ? LIMIT 1", rs -> rs.getString(1), teamId);
+        return Sql.first(db.sql("SELECT goal_id FROM goal_teams WHERE team_id = ? LIMIT 1").params(Sql.values(teamId)).query(Sql.map(rs -> rs.getString(1))).list());
     }
 
     /** A saved fixture's home and away team ids. */
     public Optional<long[]> matchTeams(long matchId) {
-        return store.first("SELECT home_team_id, away_team_id FROM games WHERE id = ?", rs -> new long[] {rs.getLong(1), rs.getLong(2)}, matchId);
+        return Sql.first(db.sql("SELECT home_team_id, away_team_id FROM games WHERE id = ?").params(Sql.values(matchId)).query(Sql.map(rs -> new long[] {rs.getLong(1), rs.getLong(2)})).list());
     }
 
     /** A team by GOAL API's name for it ("Manchester City"), preferring the competition's own teams. */
     public Optional<Map<String, Object>> teamByName(String code, String name) {
         String same = "(LOWER(t.short_name) = LOWER(?) OR LOWER(t.name) = LOWER(?))";
-        Optional<Map<String, Object>> t = store.first("SELECT t.* FROM teams t JOIN competition_teams c ON c.team_id = t.id "
-                + "WHERE c.competition = ? AND " + same + " LIMIT 1", FootballRepository::team, code, name, name);
-        return t.isPresent() ? t : store.first("SELECT t.* FROM teams t WHERE " + same + " LIMIT 1", FootballRepository::team, name, name);
+        Optional<Map<String, Object>> t = Sql.first(db.sql("SELECT t.* FROM teams t JOIN competition_teams c ON c.team_id = t.id "
+                + "WHERE c.competition = ? AND " + same + " LIMIT 1").params(Sql.values(code, name, name)).query(Sql.map(FootballRepository::team)).list());
+        return t.isPresent() ? t : Sql.first(db.sql("SELECT t.* FROM teams t WHERE " + same + " LIMIT 1").params(Sql.values(name, name)).query(Sql.map(FootballRepository::team)).list());
     }
 
     /**
@@ -374,15 +368,14 @@ public class FootballRepository {
      */
     public void saveStandings(String code, List<Map<String, Object>> rows) {
         store.transaction(() -> {
-            store.update("DELETE FROM standings WHERE competition = ?", code);
+            db.sql("DELETE FROM standings WHERE competition = ?").params(Sql.values(code)).update();
             for (Map<String, Object> r : rows) {
                 // the team is in teams (its name there, not copied here)
-                store.update("INSERT OR IGNORE INTO teams (id, name) VALUES (?, ?)", r.get("teamId"),
-                        r.get("teamName") == null ? String.valueOf(r.get("teamId")) : r.get("teamName"));
-                store.update("INSERT OR REPLACE INTO standings (competition, team_id, position, played, won, draw, "
-                        + "lost, goals_for, goals_against, points, grp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        code, r.get("teamId"), r.get("position"), r.get("played"), r.get("won"),
-                        r.get("draw"), r.get("lost"), r.get("goalsFor"), r.get("goalsAgainst"), r.get("points"), r.get("group"));
+                db.sql("INSERT OR IGNORE INTO teams (id, name) VALUES (?, ?)").params(Sql.values(r.get("teamId"),
+                        r.get("teamName") == null ? String.valueOf(r.get("teamId")) : r.get("teamName"))).update();
+                db.sql("INSERT OR REPLACE INTO standings (competition, team_id, position, played, won, draw, "
+                        + "lost, goals_for, goals_against, points, grp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").params(Sql.values(code, r.get("teamId"), r.get("position"), r.get("played"), r.get("won"),
+                        r.get("draw"), r.get("lost"), r.get("goalsFor"), r.get("goalsAgainst"), r.get("points"), r.get("group"))).update();
             }
             store.markRefreshed("standings/" + code, Instant.now());
         });
@@ -393,35 +386,34 @@ public class FootballRepository {
         if (store.refreshedAt("teams/" + code).isEmpty()) {
             return Optional.empty();
         }
-        List<Map<String, Object>> teams = store.query("SELECT t.* FROM teams t JOIN competition_teams c ON c.team_id = t.id "
-                + "WHERE c.competition = ? ORDER BY t.name", rs -> {
+        List<Map<String, Object>> teams = db.sql("SELECT t.* FROM teams t JOIN competition_teams c ON c.team_id = t.id "
+                + "WHERE c.competition = ? ORDER BY t.name").params(Sql.values(code)).query(Sql.map(rs -> {
                     Map<String, Object> t = team(rs);
                     Map<String, Object> area = new LinkedHashMap<>();
                     area.put("name", rs.getString("country"));
                     t.put("area", area);
                     return t;
-                }, code);
+                })).list();
         return Optional.of(Json.write(Map.of("teams", teams)));
     }
 
     /** Every saved team, from all competitions. */
     public List<Map<String, Object>> allTeams() {
-        List<Map<String, Object>> teams = store.query("SELECT * FROM teams ORDER BY name", rs -> {
+        List<Map<String, Object>> teams = db.sql("SELECT * FROM teams ORDER BY name").query(Sql.map(rs -> {
             Map<String, Object> t = team(rs);
             Map<String, Object> area = new LinkedHashMap<>();
             area.put("name", rs.getString("country"));
             t.put("area", area);
             return t;
-        });
+        })).list();
         return teams;
     }
 
     /** Clubs (or countries) that have played in a competition, for the Favourites list. */
     public List<Map<String, Object>> teamsPlayingIn(String code) {
         String since = seasonFrom(code);   // this season's (last season's relegated clubs aren't in it now)
-        return store.query("SELECT * FROM teams WHERE id IN (SELECT home_team_id FROM games WHERE competition = ? AND kickoff_at >= ? "
-                + "UNION SELECT away_team_id FROM games WHERE competition = ? AND kickoff_at >= ?) ORDER BY name",
-                FootballRepository::team, code, since, code, since);
+        return db.sql("SELECT * FROM teams WHERE id IN (SELECT home_team_id FROM games WHERE competition = ? AND kickoff_at >= ? "
+                + "UNION SELECT away_team_id FROM games WHERE competition = ? AND kickoff_at >= ?) ORDER BY name").params(Sql.values(code, since, code, since)).query(Sql.map(FootballRepository::team)).list();
     }
 
     /** {"matches":[...]} for a competition and status (FINISHED or SCHEDULED), if they were saved. */
@@ -439,8 +431,7 @@ public class FootballRepository {
 
     /** How many finished games of a competition are saved from this time on (ISO-8601), e.g. this season's. */
     public long finishedSince(String code, String since) {
-        return store.first("SELECT COUNT(*) FROM games WHERE competition = ? AND status = 'FINISHED' AND kickoff_at >= ?",
-                rs -> rs.getLong(1), code, since).orElse(0L);
+        return Sql.first(db.sql("SELECT COUNT(*) FROM games WHERE competition = ? AND status = 'FINISHED' AND kickoff_at >= ?").params(Sql.values(code, since)).query(Sql.map(rs -> rs.getLong(1))).list()).orElse(0L);
     }
 
     /**
@@ -448,8 +439,7 @@ public class FootballRepository {
      * Out of season, that's still the season just played. "" with no results (everything counts).
      */
     String seasonFrom(String code) {
-        String newest = store.first("SELECT MAX(kickoff_at) FROM games WHERE competition = ? AND status = 'FINISHED'",
-                rs -> rs.getString(1), code).orElse(null);
+        String newest = Sql.first(db.sql("SELECT MAX(kickoff_at) FROM games WHERE competition = ? AND status = 'FINISHED'").params(Sql.values(code)).query(Sql.map(rs -> rs.getString(1))).list()).orElse(null);
         if (newest == null || newest.length() < 7) {
             return "";
         }
@@ -484,14 +474,14 @@ public class FootballRepository {
                 + "AND kickoff_at >= '" + since + "' "
                 + "AND home_goals IS NOT NULL AND away_goals IS NOT NULL "
                 + "AND (stage IS NULL OR stage IN ('REGULAR_SEASON', 'LEAGUE_STAGE', 'GROUP_STAGE'))";
-        List<Map<String, Object>> table = store.query("WITH r AS ("
+        List<Map<String, Object>> table = db.sql("WITH r AS ("
                 + games.formatted("home_team_id", "home_goals", "away_goals") + " UNION ALL "
                 + games.formatted("away_team_id", "away_goals", "home_goals") + ") "
                 + "SELECT r.team_id, t.name, t.short_name, COUNT(*) AS played, SUM(gf > ga) AS won, SUM(gf = ga) AS draw, "
                 + "SUM(gf < ga) AS lost, SUM(CASE WHEN gf > ga THEN 3 WHEN gf = ga THEN 1 ELSE 0 END) AS points, "
                 + "SUM(gf) AS goals_for, SUM(ga) AS goals_against, SUM(gf - ga) AS goal_difference "
                 + "FROM r LEFT JOIN teams t ON t.id = r.team_id GROUP BY r.team_id "
-                + "ORDER BY points DESC, goal_difference DESC, goals_for DESC, t.name", rs -> {
+                + "ORDER BY points DESC, goal_difference DESC, goals_for DESC, t.name").params(Sql.values(code, code)).query(Sql.map(rs -> {
                     Map<String, Object> row = new LinkedHashMap<>();
                     Map<String, Object> team = new LinkedHashMap<>();
                     team.put("id", rs.getLong("team_id"));
@@ -508,7 +498,7 @@ public class FootballRepository {
                     row.put("goalsAgainst", rs.getInt("goals_against"));
                     row.put("goalDifference", rs.getInt("goal_difference"));
                     return row;
-                }, code, code);
+                })).list();
         for (int i = 0; i < table.size(); i++) {
             table.get(i).put("position", i + 1);
         }
@@ -527,8 +517,8 @@ public class FootballRepository {
 
     /** GOAL API's own table for a competition (same shape as above), if one was saved. */
     private Optional<String> savedStandingsJson(String code) {
-        List<Map<String, Object>> table = store.query("SELECT s.*, t.name, t.short_name FROM standings s "
-                + "LEFT JOIN teams t ON t.id = s.team_id WHERE s.competition = ? ORDER BY s.grp, s.position", rs -> {
+        List<Map<String, Object>> table = db.sql("SELECT s.*, t.name, t.short_name FROM standings s "
+                + "LEFT JOIN teams t ON t.id = s.team_id WHERE s.competition = ? ORDER BY s.grp, s.position").params(Sql.values(code)).query(Sql.map(rs -> {
                     Map<String, Object> row = new LinkedHashMap<>();
                     Map<String, Object> team = new LinkedHashMap<>();
                     team.put("id", rs.getLong("team_id"));
@@ -546,7 +536,7 @@ public class FootballRepository {
                     row.put("goalsAgainst", rs.getInt("goals_against"));
                     row.put("goalDifference", rs.getInt("goals_for") - rs.getInt("goals_against"));
                     return row;
-                }, code);
+                })).list();
         if (table.isEmpty()) {
             return Optional.empty();
         }
@@ -572,9 +562,9 @@ public class FootballRepository {
         if (store.refreshedAt("scorers/" + code).isEmpty()) {
             return Optional.empty();
         }
-        List<Map<String, Object>> list = store.query("SELECT s.*, p.name AS player, p.position, t.name AS team_name, "
+        List<Map<String, Object>> list = db.sql("SELECT s.*, p.name AS player, p.position, t.name AS team_name, "
                 + "t.short_name AS team_short FROM scorers s JOIN players p ON p.id = s.player_id "
-                + "LEFT JOIN teams t ON t.id = s.team_id WHERE s.competition = ? ORDER BY s.goals DESC, p.name", rs -> {
+                + "LEFT JOIN teams t ON t.id = s.team_id WHERE s.competition = ? ORDER BY s.goals DESC, p.name").params(Sql.values(code)).query(Sql.map(rs -> {
                     Map<String, Object> s = new LinkedHashMap<>();
                     Map<String, Object> player = new LinkedHashMap<>();
                     player.put("id", rs.getLong("player_id"));   // our player id: the same in the squads
@@ -591,7 +581,7 @@ public class FootballRepository {
                     s.put("penalties", Store.longOrNull(rs, "penalties"));
                     s.put("playedMatches", Store.longOrNull(rs, "games"));
                     return s;
-                }, code);
+                })).list();
         Map<String, Object> out = new LinkedHashMap<>();
         Map<String, Object> comp = new LinkedHashMap<>();
         comp.put("code", code);
@@ -615,9 +605,9 @@ public class FootballRepository {
         Map<String, Object> agg = Json.map(body.get("aggregates"));
         long[] teams = matchTeams(gameId).orElse(null);
         store.transaction(() -> {
-            store.update("DELETE FROM head_to_head_games WHERE game_id = ?", gameId);
-            store.update("INSERT OR REPLACE INTO head_to_head (game_id, number_of_matches, total_goals, fetched_at) "
-                    + "VALUES (?, ?, ?, ?)", gameId, whole(agg.get("numberOfMatches")), whole(agg.get("totalGoals")), Instant.now());
+            db.sql("DELETE FROM head_to_head_games WHERE game_id = ?").params(Sql.values(gameId)).update();
+            db.sql("INSERT OR REPLACE INTO head_to_head (game_id, number_of_matches, total_goals, fetched_at) "
+                    + "VALUES (?, ?, ?, ?)").params(Sql.values(gameId, whole(agg.get("numberOfMatches")), whole(agg.get("totalGoals")), Instant.now())).update();
             int position = 0;
             for (Map<String, Object> m : Json.maps(body.get("matches"))) {
                 Long home = teams == null ? null : which(teams, shortName(Json.map(m.get("homeTeam"))));
@@ -626,10 +616,10 @@ public class FootballRepository {
                     continue;   // neither of the two teams by that name
                 }
                 Map<String, Object> ft = Json.map(Json.map(m.get("score")).get("fullTime"));
-                store.update("INSERT INTO head_to_head_games (game_id, position, played_at, competition_name, home_team_id, "
-                        + "away_team_id, home_goals, away_goals) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", gameId, position++,
+                db.sql("INSERT INTO head_to_head_games (game_id, position, played_at, competition_name, home_team_id, "
+                        + "away_team_id, home_goals, away_goals) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").params(Sql.values(gameId, position++,
                         Json.text(m.get("utcDate")), Json.text(Json.map(m.get("competition")).get("name")), home, away,
-                        whole(ft.get("home")), whole(ft.get("away")));
+                        whole(ft.get("home")), whole(ft.get("away")))).update();
             }
         });
     }
@@ -639,10 +629,10 @@ public class FootballRepository {
         int best = 0;
         Long out = null;
         for (long t : teams) {
-            int score = store.first("SELECT name, short_name, tla FROM teams WHERE id = ?", rs -> Math.max(
+            int score = Sql.first(db.sql("SELECT name, short_name, tla FROM teams WHERE id = ?").params(Sql.values(t)).query(Sql.map(rs -> Math.max(
                     Math.max(TeamNames.similar(name, rs.getString(1)),
                             TeamNames.similar(name, rs.getString(2))),
-                    name != null && name.equalsIgnoreCase(rs.getString(3)) ? 3 : 0), t).orElse(0);
+                    name != null && name.equalsIgnoreCase(rs.getString(3)) ? 3 : 0))).list()).orElse(0);
             if (score > best) {
                 best = score;
                 out = t;
@@ -653,20 +643,20 @@ public class FootballRepository {
 
     /** When head to head was last fetched for a game, if it has been. */
     public Optional<Instant> headToHeadSavedAt(long gameId) {
-        return store.first("SELECT fetched_at FROM head_to_head WHERE game_id = ?", rs -> Store.instant(rs.getString(1)), gameId);
+        return Sql.first(db.sql("SELECT fetched_at FROM head_to_head WHERE game_id = ?").params(Sql.values(gameId)).query(Sql.map(rs -> Store.instant(rs.getString(1)))).list());
     }
 
     /** {"aggregates":{numberOfMatches, totalGoals}, "matches":[...]} as the match page reads it, if saved. */
     public Optional<String> headToHeadJson(long gameId) {
-        return store.first("SELECT * FROM head_to_head WHERE game_id = ?", rs -> {
+        return Sql.first(db.sql("SELECT * FROM head_to_head WHERE game_id = ?").params(Sql.values(gameId)).query(Sql.map(rs -> {
             Map<String, Object> agg = new LinkedHashMap<>();
             agg.put("numberOfMatches", Store.longOrNull(rs, "number_of_matches"));
             agg.put("totalGoals", Store.longOrNull(rs, "total_goals"));
             return agg;
-        }, gameId).map(agg -> {
-            List<Map<String, Object>> meetings = store.query("SELECT m.*, COALESCE(h.short_name, h.name) AS home, "
+        })).list()).map(agg -> {
+            List<Map<String, Object>> meetings = db.sql("SELECT m.*, COALESCE(h.short_name, h.name) AS home, "
                     + "COALESCE(a.short_name, a.name) AS away FROM head_to_head_games m LEFT JOIN teams h ON h.id = m.home_team_id "
-                    + "LEFT JOIN teams a ON a.id = m.away_team_id WHERE m.game_id = ? ORDER BY m.position", rs -> {
+                    + "LEFT JOIN teams a ON a.id = m.away_team_id WHERE m.game_id = ? ORDER BY m.position").params(Sql.values(gameId)).query(Sql.map(rs -> {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("utcDate", rs.getString("played_at"));
                 m.put("status", "FINISHED");
@@ -678,7 +668,7 @@ public class FootballRepository {
                 m.put("awayTeam", away);
                 m.put("score", Map.of("fullTime", goals(Store.longOrNull(rs, "home_goals"), Store.longOrNull(rs, "away_goals"))));
                 return m;
-            }, gameId);
+            })).list();
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("aggregates", agg);
             out.put("matches", meetings);
@@ -699,19 +689,18 @@ public class FootballRepository {
 
     /** The countries of a competition's teams (from its crest list), e.g. to find which leagues they play in. */
     public List<String> countries(String code) {
-        return store.query("SELECT DISTINCT t.country FROM teams t JOIN competition_teams c ON c.team_id = t.id "
-                + "WHERE c.competition = ? AND t.country IS NOT NULL", rs -> rs.getString(1), code);
+        return db.sql("SELECT DISTINCT t.country FROM teams t JOIN competition_teams c ON c.team_id = t.id "
+                + "WHERE c.competition = ? AND t.country IS NOT NULL").params(Sql.values(code)).query(Sql.map(rs -> rs.getString(1))).list();
     }
 
     // ---------------------------------------------------------------- helpers
 
     private List<Map<String, Object>> matches(String where, Object... args) {
-        return store.query("SELECT m.*, c.name AS comp_name, c.type AS comp_type, "
+        return db.sql("SELECT m.*, c.name AS comp_name, c.type AS comp_type, "
                 + "h.name AS h_name, h.short_name AS h_short, h.tla AS h_tla, h.crest AS h_crest, "
                 + "a.name AS a_name, a.short_name AS a_short, a.tla AS a_tla, a.crest AS a_crest "
                 + "FROM games m LEFT JOIN competitions c ON c.code = m.competition "
-                + "LEFT JOIN teams h ON h.id = m.home_team_id LEFT JOIN teams a ON a.id = m.away_team_id " + where,
-                FootballRepository::match, args);
+                + "LEFT JOIN teams h ON h.id = m.home_team_id LEFT JOIN teams a ON a.id = m.away_team_id " + where).params(Sql.values(args)).query(Sql.map(FootballRepository::match)).list();
     }
 
     private static Map<String, Object> match(ResultSet rs) throws SQLException {
@@ -764,7 +753,7 @@ public class FootballRepository {
     }
 
     private String competitionName(String code) {
-        return store.first("SELECT COALESCE(name, code) FROM competitions WHERE code = ?", rs -> rs.getString(1), code)
+        return Sql.first(db.sql("SELECT COALESCE(name, code) FROM competitions WHERE code = ?").params(Sql.values(code)).query(Sql.map(rs -> rs.getString(1))).list())
                 .orElse(code);
     }
 

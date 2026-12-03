@@ -23,7 +23,7 @@ class ClassSizeTest {
 
     /** Still to be split, with the most lines each may have (their size when listed; lower it as they shrink). */
     static final Map<String, Integer> STILL_TO_SPLIT = Map.of(
-            "FootballRepository.java", 779,
+            "FootballRepository.java", 768,
             "OddsCacheService.java", 730,
             "GoalStats.java", 655);
 
