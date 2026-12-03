@@ -2,13 +2,13 @@ package io.github.freid001.sportsbettingassistant.controller;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,7 +17,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.github.clockworkcastle.quartermaster.api.ApiAnswer;
-import io.github.clockworkcastle.quartermaster.json.Json;
+import io.github.clockworkcastle.quartermaster.api.Items;
+import io.github.freid001.sportsbettingassistant.model.stats.StatsAnswers;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.service.StatsRefreshService;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
@@ -71,8 +72,8 @@ public class FootballStatsController {
     /** What Refresh Matches would cost now (no calls): competitions, those with games, squads due. */
     @Operation(summary = "What Refresh Matches would cost", description = "Competitions, those with games coming up, and squads due. No calls.")
     @GetMapping("/stats/estimate")
-    public ApiAnswer<Map<String, Object>> refreshEstimate() {
-        return ApiAnswer.of(refresh.estimate());   // a record in part 2 (stats)
+    public ApiAnswer<StatsRefreshService.Estimate> refreshEstimate() {
+        return ApiAnswer.of(refresh.estimate());
     }
 
     // ---- Data for the match page ----
@@ -80,43 +81,43 @@ public class FootballStatsController {
     /** A team's recent results, from the saved competition results (no calls). */
     @Operation(summary = "A team's recent results", description = "From the saved results. No calls.", parameters = {@Parameter(name = "id", description = "The team's id", example = "57")})
     @GetMapping("/data/teams/{id}/matches")
-    public ResponseEntity<String> teamMatches(@PathVariable long id) {
-        return tables.teamResults(id).map(Json::ok).orElseGet(FootballStatsController::notSaved);
+    public ApiAnswer<Items<StatsAnswers.Match>> teamMatches(@PathVariable long id) {
+        return ApiAnswer.of(Items.of(tables.teamResults(id).orElseThrow(FootballStatsController::notSaved)));
     }
 
     /** A team's squad: every player and his position (saved by Refresh Matches; no calls). */
     @Operation(summary = "A team's squad", description = "Every player and his position, as saved by Refresh Matches. No calls.", parameters = {@Parameter(name = "id", description = "The team's id", example = "57")})
     @GetMapping("/data/teams/{id}/squad")
-    public ResponseEntity<String> teamSquad(@PathVariable long id) {
-        return tables.squadJson(id).map(Json::ok).orElseGet(FootballStatsController::notSaved);
+    public ApiAnswer<Items<StatsAnswers.SquadPlayer>> teamSquad(@PathVariable long id) {
+        return ApiAnswer.of(Items.of(tables.squad(id).orElseThrow(FootballStatsController::notSaved)));
     }
 
     /** A competition's fixtures (SCHEDULED) or results (FINISHED), e.g. CL. */
     @Operation(summary = "A competition's fixtures or results", description = "No calls.", parameters = {@Parameter(name = "code", description = "The competition code", example = "PL"), @Parameter(name = "status", description = "SCHEDULED (fixtures) or FINISHED (results)", example = "FINISHED")})
     @GetMapping("/data/competitions/{code}/matches")
-    public ResponseEntity<String> competitionMatches(@PathVariable String code,
-                                                     @RequestParam(defaultValue = "SCHEDULED") String status) {
+    public ApiAnswer<Items<StatsAnswers.Match>> competitionMatches(@PathVariable String code,
+                                                                   @RequestParam(defaultValue = "SCHEDULED") String status) {
         checkCode(code);
         if (!STATUSES.contains(status)) {
             throw new IllegalArgumentException("status must be FINISHED or SCHEDULED");
         }
-        return tables.matchesJson(code, status).map(Json::ok).orElseGet(FootballStatsController::notSaved);
+        return ApiAnswer.of(Items.of(tables.competitionMatches(code, status).orElseThrow(FootballStatsController::notSaved)));
     }
 
     /** League table, e.g. PL, BL1, CL: GOAL API's saved table, else worked out from the saved results (no call). */
     @Operation(summary = "League table", description = "GOAL API's saved table, else worked out from the saved results. No calls.", parameters = {@Parameter(name = "code", description = "The competition code, e.g. PL, BL1, CL", example = "PL")})
     @GetMapping("/data/competitions/{code}/standings")
-    public ResponseEntity<String> standings(@PathVariable String code) {
+    public ApiAnswer<StatsAnswers.Standings> standings(@PathVariable String code) {
         checkCode(code);
-        return tables.standingsJson(code).map(Json::ok).orElseGet(FootballStatsController::notSaved);
+        return ApiAnswer.of(tables.standings(code).orElseThrow(FootballStatsController::notSaved));
     }
 
     /** Top scorers in a competition (goals, assists, penalties, games played). */
     @Operation(summary = "Top scorers", description = "Goals, assists, penalties and games played.", parameters = {@Parameter(name = "code", description = "The competition code", example = "PL")})
     @GetMapping("/data/competitions/{code}/scorers")
-    public ResponseEntity<String> scorers(@PathVariable String code) {
+    public ApiAnswer<StatsAnswers.Scorers> scorers(@PathVariable String code) {
         checkCode(code);
-        return tables.scorersJson(code).map(Json::ok).orElseGet(() -> Json.ok("{\"scorers\":[]}"));
+        return ApiAnswer.of(tables.scorers(code).orElseGet(StatsAnswers.Scorers::none));   // optional: empty, not an error
     }
 
     /**
@@ -125,28 +126,27 @@ public class FootballStatsController {
      */
     @Operation(summary = "Head to head", description = "Previous meetings of the two teams: 1 GOAL API call the first time, then the saved copy for a week.", parameters = {@Parameter(name = "id", description = "The fixture's id", example = "119")})
     @GetMapping("/data/matches/{id}/head2head")
-    public ResponseEntity<String> headToHead(@PathVariable long id) {
+    public ApiAnswer<StatsAnswers.HeadToHead> headToHead(@PathVariable long id) {
         Optional<Instant> saved = tables.headToHeadSavedAt(id);
         if (saved.isPresent() && saved.get().isAfter(Instant.now().minus(H2H_KEEP))) {
-            return Json.ok(tables.headToHeadJson(id).orElseThrow());
+            return ApiAnswer.of(tables.headToHead(id).orElseThrow());
         }
         try {
             if (goal.configured() && goal.saveHeadToHead(id)) {
-                return Json.ok(tables.headToHeadJson(id).orElseThrow());
+                return ApiAnswer.of(tables.headToHead(id).orElseThrow());
             }
         } catch (RuntimeException e) {
             if (saved.isEmpty()) {
-                return Json.message(503, e.getMessage());
+                throw new IllegalStateException(e.getMessage(), e);   // 503: GOAL API didn't answer and nothing's saved
             }
         }
-        return saved.isPresent() ? Json.ok(tables.headToHeadJson(id).orElseThrow())
-                : Json.ok("{\"aggregates\":{\"numberOfMatches\":0},\"matches\":[]}");
+        return ApiAnswer.of(saved.isPresent() ? tables.headToHead(id).orElseThrow() : StatsAnswers.HeadToHead.none());
     }
 
     /** 404 telling the page to click Refresh Matches. */
-    private static ResponseEntity<String> notSaved() {
-        return Json.response(HttpStatus.NOT_FOUND,
-                "{\"message\":\"Refresh Matches\",\"notSaved\":true}");
+    private static ErrorResponseException notSaved() {
+        return new ErrorResponseException(HttpStatus.NOT_FOUND,
+                ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Nothing saved yet: Refresh Matches"), null);
     }
 
     private static void checkCode(String code) {

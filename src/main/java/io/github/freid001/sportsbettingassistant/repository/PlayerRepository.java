@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.repository;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Repository;
 import io.github.clockworkcastle.quartermaster.json.Json;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.clockworkcastle.quartermaster.repository.Sql;
+import io.github.freid001.sportsbettingassistant.model.stats.StatsAnswers;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
 
 /**
@@ -126,7 +128,7 @@ public class PlayerRepository {
      * A team's players as the pages read them: [{id, name, position, games, goals, shots, stats}] by name, stats as
      * GOAL API gave them (text: numbers, plus number, age, isCaptain, injured, filedUnder, image).
      */
-    public List<Map<String, Object>> squad(long teamId) {
+    public List<StatsAnswers.SquadPlayer> squad(long teamId) {
         List<Map<String, Object>> list = db.sql("SELECT p.id, p.name, p.position, p.age, p.image, t.shirt, t.captain, "
                 + "t.injured, t.filed_under FROM team_players t JOIN players p ON p.id = t.player_id WHERE t.team_id = ? "
                 + "ORDER BY p.name").params(Sql.values(teamId)).query(Sql.map(rs -> {
@@ -156,11 +158,17 @@ public class PlayerRepository {
                 st.put(rs.getString(1), text(rs.getDouble(2)));
                 return null;
             })).list();
-            p.put("games", whole(st.get("matchPlayed")));
-            p.put("goals", whole(st.get("goals")));
-            p.put("shots", whole(st.get("shotsTotal")));
         }
-        return list;
+        List<StatsAnswers.SquadPlayer> out = new ArrayList<>();
+        for (Map<String, Object> p : list) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> st = (Map<String, Object>) p.get("stats");
+            Map<String, String> stats = new LinkedHashMap<>();
+            st.forEach((k, v) -> stats.put(k, String.valueOf(v)));
+            out.add(new StatsAnswers.SquadPlayer((Long) p.get("id"), (String) p.get("name"), (String) p.get("position"), stats,
+                    whole(st.get("matchPlayed")), whole(st.get("goals")), whole(st.get("shotsTotal"))));
+        }
+        return out;
     }
 
     private static void putText(Map<String, Object> m, String k, Object v) {

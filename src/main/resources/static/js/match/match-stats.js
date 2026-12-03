@@ -26,7 +26,7 @@ window.MatchStats = (function () {
   }
 
   function finished(list, teamId) {
-    return (list.matches || [])
+    return (list.items || [])
       .filter(function (m) { return m.status === 'FINISHED' && m.score && m.score.fullTime && m.score.fullTime.home !== null; })
       .sort(function (a, b) { return b.utcDate.localeCompare(a.utcDate); })
       .map(function (m) { return view(m, teamId); });
@@ -118,7 +118,7 @@ window.MatchStats = (function () {
 
   /** Most recent league (not cup) a team played in, e.g. {code:'PL', name:'Premier League'}. */
   function domesticLeague(list) {
-    var m = (list.matches || []).filter(function (x) { return x.competition && x.competition.type === 'LEAGUE'; })
+    var m = (list.items || []).filter(function (x) { return x.competition && x.competition.type === 'LEAGUE'; })
       .sort(function (a, b) { return b.utcDate.localeCompare(a.utcDate); })[0];
     return m ? m.competition : null;
   }
@@ -153,7 +153,7 @@ window.MatchStats = (function () {
     // The team's squad (saved by Refresh Matches) fills in positions the scorer tables leave out, and gives the
     // odds a team and position for players who haven't scored yet
     var squad = getJson('/api/football/data/teams/' + team.id + '/squad').then(function (d) {
-      return (d.squad || []).map(function (p) {
+      return (d.items || []).map(function (p) {
         // games / goals: his season so far (GOAL API's squad list; null in squads saved before these were kept)
         // id: our player id, the same as in the scorer tables (so a scorer and his squad entry are one player)
         return { id: p.id, name: p.name, position: F.positionName(p.position), games: p.games, goals: p.goals, assists: p.assists,
@@ -431,7 +431,7 @@ window.MatchStats = (function () {
   function profileOf(team) {
     if (!window.ValueCheck || !ValueCheck.teamProfile) return Promise.resolve(null);
     return getJson('/api/football/data/teams/' + team.id + '/squad').then(function (d) {
-      return ValueCheck.teamProfile((d.squad || []).map(function (p) {
+      return ValueCheck.teamProfile((d.items || []).map(function (p) {
         return { name: p.name, position: F.positionName(p.position), stats: p.stats };
       }));
     }).catch(function () { return null; });

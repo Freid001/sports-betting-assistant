@@ -21,17 +21,14 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * The API docs (Swagger UI): every /api/... URL has a summary, is in a named group (not "xyz-controller"), and answers
- * Quartermaster's format, {"data": ..., "meta": ...} (ApiAnswer, D21): never JSON put together by hand. The Stats and
- * Live Stats ones still to move (the api-answers change, parts 2 and 3) are listed: the list only shrinks, and one
+ * Quartermaster's format, {"data": ..., "meta": ...} (ApiAnswer, D21): never JSON put together by hand. The Live Stats
+ * ones still to move (the api-answers change, part 3) are listed: the list only shrinks, and one
  * that has moved must come off it.
  */
 class ApiDocsTest {
 
-    /** Part 2 (stats in our own records) and part 3 (Live Stats): still hand-built JSON. */
+    /** Part 3 (Live Stats): still hand-built JSON. */
     private static final Set<String> STILL_TO_MOVE = Set.of(
-            "FootballStatsController.teamMatches", "FootballStatsController.teamSquad",
-            "FootballStatsController.competitionMatches", "FootballStatsController.standings",
-            "FootballStatsController.scorers", "FootballStatsController.headToHead",
             "LiveStatsController.state", "LiveStatsController.fixtures", "LiveStatsController.track",
             "LiveStatsController.follow", "LiveStatsController.postMatch", "LiveStatsController.replay",
             "LiveStatsController.match", "LiveStatsController.refreshEvents", "LiveStatsController.commentary",

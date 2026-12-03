@@ -76,7 +76,7 @@ function results(id, n, lose) {
       homeTeam: { id: home ? id : 99, name: home ? 'Us' : 'Them' }, awayTeam: { id: home ? 99 : id, name: home ? 'Them' : 'Us' },
       score: { fullTime: { home: home !== !!lose ? 1 : 0, away: home !== !!lose ? 0 : 1 }, halfTime: { home: 0, away: 0 } }, competition: { code: 'EL1' } });
   }
-  return { matches };
+  return { data: { items: matches } };
 }
 function withHistory(n, noOdds, extra) {
   const ev = noOdds ? game({ kickoffAt: new Date(Date.now() + 20 * HOUR).toISOString() }) : game({ kickoffAt: new Date(Date.now() + 20 * HOUR).toISOString(), bookmakers: [{ key: 'skybet', title: 'Sky Bet',

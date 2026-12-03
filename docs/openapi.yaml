@@ -89,7 +89,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerItemsMatch"
           description: OK
       summary: A competition's fixtures or results
       tags:
@@ -111,7 +111,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerScorers"
           description: OK
       summary: Top scorers
       tags:
@@ -134,7 +134,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerStandings"
           description: OK
       summary: League table
       tags:
@@ -158,7 +158,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerHeadToHead"
           description: OK
       summary: Head to head
       tags:
@@ -181,7 +181,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerItemsMatch"
           description: OK
       summary: A team's recent results
       tags:
@@ -205,7 +205,7 @@ paths:
           content:
             '*/*':
               schema:
-                type: string
+                $ref: "#/components/schemas/ApiAnswerItemsSquadPlayer"
           description: OK
       summary: A team's squad
       tags:
@@ -749,7 +749,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiAnswerMapStringObject"
+                $ref: "#/components/schemas/ApiAnswerEstimate"
           description: OK
       summary: What Refresh Matches would cost
       tags:
@@ -840,7 +840,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiAnswerJsonNode"
+                $ref: "#/components/schemas/ApiAnswerTeams"
           description: OK
       summary: Team crests for a tournament
       tags:
@@ -1660,6 +1660,17 @@ paths:
       - Settings
 components:
   schemas:
+    Aggregates:
+      type: object
+      properties:
+        numberOfMatches:
+          type: integer
+          format: int64
+          example: 4
+        totalGoals:
+          type: integer
+          format: int64
+          example: 10
     ApiAnswerAppSettingValue:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
@@ -1704,6 +1715,17 @@ components:
           $ref: "#/components/schemas/Meta"
           description: "When the data was fetched, where from, calls spent, warnings:\
             \ only what applies"
+    ApiAnswerEstimate:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/Estimate"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
     ApiAnswerFolders:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
@@ -1721,6 +1743,17 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/Groups"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerHeadToHead:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/HeadToHead"
           description: "The answer: always an object (a list is in data.items)"
         meta:
           $ref: "#/components/schemas/Meta"
@@ -1759,12 +1792,34 @@ components:
           $ref: "#/components/schemas/Meta"
           description: "When the data was fetched, where from, calls spent, warnings:\
             \ only what applies"
+    ApiAnswerItemsMatch:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/ItemsMatch"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
     ApiAnswerItemsRefreshed:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
       properties:
         data:
           $ref: "#/components/schemas/ItemsRefreshed"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerItemsSquadPlayer:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/ItemsSquadPlayer"
           description: "The answer: always an object (a list is in data.items)"
         meta:
           $ref: "#/components/schemas/Meta"
@@ -1787,17 +1842,6 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/ItemsTournament"
-          description: "The answer: always an object (a list is in data.items)"
-        meta:
-          $ref: "#/components/schemas/Meta"
-          description: "When the data was fetched, where from, calls spent, warnings:\
-            \ only what applies"
-    ApiAnswerJsonNode:
-      type: object
-      description: "An answer: the data, and what's known about it (meta, if anything)"
-      properties:
-        data:
-          $ref: "#/components/schemas/JsonNode"
           description: "The answer: always an object (a list is in data.items)"
         meta:
           $ref: "#/components/schemas/Meta"
@@ -2006,6 +2050,28 @@ components:
           $ref: "#/components/schemas/Meta"
           description: "When the data was fetched, where from, calls spent, warnings:\
             \ only what applies"
+    ApiAnswerScorers:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/Scorers"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerStandings:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/Standings"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
     ApiAnswerStatus:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
@@ -2098,6 +2164,15 @@ components:
         ready:
           type: boolean
           description: "Its key is saved, so it can be asked"
+    CompetitionName:
+      type: object
+      properties:
+        code:
+          type: string
+          example: PL
+        name:
+          type: string
+          example: Premier League
     CompetitionsOff:
       type: object
       properties:
@@ -2142,6 +2217,69 @@ components:
         suggested:
           type: string
           description: The suggested place for a new one
+    Estimate:
+      type: object
+      description: What Refresh Matches would cost now
+      properties:
+        active:
+          type: integer
+          format: int64
+          description: Competitions with games in the next 30 days
+        calls:
+          type: integer
+          format: int64
+          description: All of it
+        competitions:
+          type: integer
+          format: int32
+          example: 6
+        fixturesCalls:
+          type: integer
+          format: int64
+          description: Fixture lists due (over 6 hours old)
+        gamesKnown:
+          type: boolean
+          description: "Fixtures are saved, so which competitions have games is known"
+        historyCalls:
+          type: integer
+          format: int64
+          description: "History, if ticked"
+        historyLeagues:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistoryLeague"
+        otherCalls:
+          type: integer
+          format: int64
+        otherLeagues:
+          type: integer
+          format: int32
+          description: Other leagues the clubs play in
+        players:
+          type: integer
+          format: int32
+        reserveCalls:
+          type: integer
+          format: int32
+          description: Calls kept spare for live games
+        resultsMax:
+          type: boolean
+          description: statsCalls is the most it can be
+        squads:
+          type: integer
+          format: int32
+          description: Squads due
+        squadsMax:
+          type: boolean
+          description: squads is the most it can be
+        statsCalls:
+          type: integer
+          format: int64
+          description: "Tables, top scorers and results"
+        teamsCalls:
+          type: integer
+          format: int64
+          description: Teams lists due (once a season)
     Extras:
       type: object
       description: Extra markets fetched for a tournament
@@ -2258,6 +2396,17 @@ components:
           type: string
           description: Our tournament key
           example: soccer_epl
+    Goals:
+      type: object
+      properties:
+        away:
+          type: integer
+          format: int64
+          example: 1
+        home:
+          type: integer
+          format: int64
+          example: 2
     Group:
       type: object
       properties:
@@ -2275,6 +2424,31 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Group"
+    HeadToHead:
+      type: object
+      description: Head to head
+      properties:
+        aggregates:
+          $ref: "#/components/schemas/Aggregates"
+        matches:
+          type: array
+          items:
+            $ref: "#/components/schemas/Meeting"
+    HistoryLeague:
+      type: object
+      properties:
+        calls:
+          type: integer
+          format: int64
+          example: 4
+        code:
+          type: string
+          example: PL
+        done:
+          type: boolean
+        name:
+          type: string
+          example: Premier League
     ItemsCapability:
       type: object
       description: A list
@@ -2299,6 +2473,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Listed"
+    ItemsMatch:
+      type: object
+      description: A list
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Match"
     ItemsRefreshed:
       type: object
       description: A list
@@ -2307,6 +2489,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Refreshed"
+    ItemsSquadPlayer:
+      type: object
+      description: A list
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SquadPlayer"
     ItemsString:
       type: object
       description: A list
@@ -2556,6 +2746,100 @@ components:
           example: Arsenal
         sport:
           type: string
+    Match:
+      type: object
+      description: A result or a fixture
+      properties:
+        awayTeam:
+          $ref: "#/components/schemas/MatchTeam"
+        competition:
+          $ref: "#/components/schemas/MatchCompetition"
+        group:
+          type: string
+          example: GROUP_A
+        homeTeam:
+          $ref: "#/components/schemas/MatchTeam"
+        id:
+          type: integer
+          format: int64
+          description: Our game id
+          example: 191
+        matchday:
+          type: integer
+          format: int64
+          example: 12
+        score:
+          $ref: "#/components/schemas/Score"
+        stage:
+          type: string
+          example: REGULAR_SEASON
+        status:
+          type: string
+          description: "SCHEDULED, TIMED, LIVE, FINISHED..."
+          example: FINISHED
+        utcDate:
+          type: string
+          description: "The kick-off, ISO-8601 UTC"
+          example: 2026-11-21T15:00:00Z
+    MatchCompetition:
+      type: object
+      properties:
+        code:
+          type: string
+          example: PL
+        name:
+          type: string
+          example: Premier League
+        type:
+          type: string
+          description: LEAGUE or CUP
+          example: LEAGUE
+    MatchTeam:
+      type: object
+      properties:
+        crest:
+          type: string
+          description: Its badge's address
+        id:
+          type: integer
+          format: int64
+          description: Our team id
+          example: 57
+        name:
+          type: string
+          example: Arsenal FC
+        shortName:
+          type: string
+          example: Arsenal
+        tla:
+          type: string
+          example: ARS
+    Meeting:
+      type: object
+      properties:
+        awayTeam:
+          $ref: "#/components/schemas/MeetingTeam"
+        competition:
+          $ref: "#/components/schemas/NameOnly"
+        homeTeam:
+          $ref: "#/components/schemas/MeetingTeam"
+        score:
+          $ref: "#/components/schemas/Score"
+        status:
+          type: string
+          example: FINISHED
+        utcDate:
+          type: string
+    MeetingTeam:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 57
+        name:
+          type: string
+          example: Arsenal
     Meta:
       type: object
       description: "What's known about the data: only the parts that apply"
@@ -2633,6 +2917,12 @@ components:
         suggested:
           type: string
           description: The suggested place for a new one
+    NameOnly:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Premier League
     NewFolder:
       type: object
       properties:
@@ -2829,6 +3119,119 @@ components:
         sport:
           type: string
           example: soccer_epl
+    Score:
+      type: object
+      properties:
+        fullTime:
+          $ref: "#/components/schemas/Goals"
+        halfTime:
+          $ref: "#/components/schemas/Goals"
+    Scorer:
+      type: object
+      properties:
+        assists:
+          type: integer
+          format: int64
+          example: 4
+        goals:
+          type: integer
+          format: int64
+          example: 9
+        penalties:
+          type: integer
+          format: int64
+          example: 2
+        playedMatches:
+          type: integer
+          format: int64
+          example: 12
+        player:
+          $ref: "#/components/schemas/ScorerPlayer"
+        team:
+          $ref: "#/components/schemas/TeamName"
+    ScorerPlayer:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 7
+        name:
+          type: string
+          example: Bukayo Saka
+        position:
+          type: string
+          description: null until the next Refresh Matches
+          example: Offence
+    Scorers:
+      type: object
+      description: Top scorers
+      properties:
+        competition:
+          $ref: "#/components/schemas/CompetitionName"
+        scorers:
+          type: array
+          items:
+            $ref: "#/components/schemas/Scorer"
+        updatedAt:
+          type: string
+          description: "When GOAL API last updated it (null: not said)"
+    SquadPlayer:
+      type: object
+      description: A squad player
+      properties:
+        games:
+          type: integer
+          format: int64
+          example: 12
+        goals:
+          type: integer
+          format: int64
+          example: 5
+        id:
+          type: integer
+          format: int64
+          description: Our player id
+          example: 7
+        name:
+          type: string
+          example: Bukayo Saka
+        position:
+          type: string
+          example: Offence
+        shots:
+          type: integer
+          format: int64
+          example: 30
+        stats:
+          type: object
+          additionalProperties:
+            type: string
+          description: "His season stats and details (shirt number, age, injured...),\
+            \ as text"
+    Standing:
+      type: object
+      properties:
+        table:
+          type: array
+          items:
+            $ref: "#/components/schemas/TableRow"
+        type:
+          type: string
+          example: TOTAL
+    Standings:
+      type: object
+      description: A league table
+      properties:
+        calculated:
+          type: boolean
+          description: Worked out from the saved results (no table saved)
+        competition:
+          $ref: "#/components/schemas/CompetitionName"
+        standings:
+          type: array
+          items:
+            $ref: "#/components/schemas/Standing"
     Status:
       type: object
       properties:
@@ -2881,6 +3284,47 @@ components:
         suggested:
           type: string
           description: The suggested place for a new one
+    TableRow:
+      type: object
+      properties:
+        draw:
+          type: integer
+          format: int32
+          example: 1
+        goalDifference:
+          type: integer
+          format: int32
+          example: 15
+        goalsAgainst:
+          type: integer
+          format: int32
+          example: 10
+        goalsFor:
+          type: integer
+          format: int32
+          example: 25
+        lost:
+          type: integer
+          format: int32
+          example: 2
+        playedGames:
+          type: integer
+          format: int32
+          example: 12
+        points:
+          type: integer
+          format: int32
+          example: 28
+        position:
+          type: integer
+          format: int32
+          example: 1
+        team:
+          $ref: "#/components/schemas/TeamName"
+        won:
+          type: integer
+          format: int32
+          example: 9
     Team:
       type: object
       description: "A team: a favourite, or one to choose from"
@@ -2907,6 +3351,19 @@ components:
           type: string
           description: club or international
           example: club
+    TeamName:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 57
+        name:
+          type: string
+          example: Arsenal FC
+        shortName:
+          type: string
+          example: Arsenal
     Teams:
       type: object
       properties:

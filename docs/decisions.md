@@ -135,3 +135,11 @@ early say why in `meta.warnings`. `game_id`, `home_team_id` and `away_team_id` a
 page (`Football.allItems`). Settings' Refresh Odds options are a record (`RefreshOptions`). `ApiDocsTest` fails any
 `/api` URL not answering `ApiAnswer`, except the Stats and Live Stats ones still to move (parts 2 and 3), a list that
 only shrinks. **Why:** one shape for every answer, documented in the API file; vendor shapes go with parts 2 and 3.
+
+### B20. Stats answers are records, with the names the pages read (3 Dec 2026)
+**Decided:** part 2 of `api-answers`: the stats endpoints answer records (`model/stats/StatsAnswers`: matches,
+tables, scorers, squads, head to head, crests; `StatsRefreshService.Estimate`), read by the repositories straight from
+the rows instead of written as JSON. The field names are the ones the match page has always read (football-data.org's
+`utcDate`, `homeTeam`, `score.fullTime`, `playedGames`...), kept rather than renamed to the odds names (`kickoffAt`,
+`homeName`), so the page scripts barely changed: a list is now in `data.items`, and nothing saved is a 404 Problem
+Detail. **Why:** typed, documented answers now at low risk; renaming can follow one field at a time.

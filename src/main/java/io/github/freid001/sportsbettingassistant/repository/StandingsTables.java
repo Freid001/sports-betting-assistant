@@ -1,16 +1,16 @@
 package io.github.freid001.sportsbettingassistant.repository;
 
 import java.time.Instant;
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-import io.github.clockworkcastle.quartermaster.json.Json;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.clockworkcastle.quartermaster.repository.Sql;
+import io.github.freid001.sportsbettingassistant.model.stats.StatsAnswers;
 
 /** League tables: GOAL API's own (standings), or one worked out from the saved results. Part of {@link FootballRepository}. */
 final class StandingsTables {
@@ -48,8 +48,8 @@ final class StandingsTables {
      * A league table: GOAL API's own if saved, else worked out from saved results (league / group games only,
      * not knockouts), in football-data.org's standings format: points, then goal difference, then goals scored.
      */
-    Optional<String> json(String code) {
-        Optional<String> saved = savedStandingsJson(code);
+    Optional<StatsAnswers.Standings> table(String code) {
+        Optional<StatsAnswers.Standings> saved = savedTable(code);
         if (saved.isPresent()) {
             return saved;
         }
@@ -61,81 +61,39 @@ final class StandingsTables {
                 + "AND kickoff_at >= '" + since + "' "
                 + "AND home_goals IS NOT NULL AND away_goals IS NOT NULL "
                 + "AND (stage IS NULL OR stage IN ('REGULAR_SEASON', 'LEAGUE_STAGE', 'GROUP_STAGE'))";
-        List<Map<String, Object>> table = db.sql("WITH r AS ("
+        List<StatsAnswers.TableRow> rows = db.sql("WITH r AS ("
                 + games.formatted("home_team_id", "home_goals", "away_goals") + " UNION ALL "
                 + games.formatted("away_team_id", "away_goals", "home_goals") + ") "
                 + "SELECT r.team_id, t.name, t.short_name, COUNT(*) AS played, SUM(gf > ga) AS won, SUM(gf = ga) AS draw, "
                 + "SUM(gf < ga) AS lost, SUM(CASE WHEN gf > ga THEN 3 WHEN gf = ga THEN 1 ELSE 0 END) AS points, "
                 + "SUM(gf) AS goals_for, SUM(ga) AS goals_against, SUM(gf - ga) AS goal_difference "
                 + "FROM r LEFT JOIN teams t ON t.id = r.team_id GROUP BY r.team_id "
-                + "ORDER BY points DESC, goal_difference DESC, goals_for DESC, t.name").params(Sql.values(code, code)).query(Sql.map(rs -> {
-                    Map<String, Object> row = new LinkedHashMap<>();
-                    Map<String, Object> team = new LinkedHashMap<>();
-                    team.put("id", rs.getLong("team_id"));
-                    team.put("name", rs.getString("name"));
-                    team.put("shortName", rs.getString("short_name"));
-                    row.put("position", 0);
-                    row.put("team", team);
-                    row.put("playedGames", rs.getInt("played"));
-                    row.put("won", rs.getInt("won"));
-                    row.put("draw", rs.getInt("draw"));
-                    row.put("lost", rs.getInt("lost"));
-                    row.put("points", rs.getInt("points"));
-                    row.put("goalsFor", rs.getInt("goals_for"));
-                    row.put("goalsAgainst", rs.getInt("goals_against"));
-                    row.put("goalDifference", rs.getInt("goal_difference"));
-                    return row;
-                })).list();
-        for (int i = 0; i < table.size(); i++) {
-            table.get(i).put("position", i + 1);
+                + "ORDER BY points DESC, goal_difference DESC, goals_for DESC, t.name").params(Sql.values(code, code)).query(Sql.map(rs ->
+                    new StatsAnswers.TableRow(0, new StatsAnswers.TeamName(rs.getLong("team_id"), rs.getString("name"), rs.getString("short_name")),
+                            rs.getInt("played"), rs.getInt("won"), rs.getInt("draw"), rs.getInt("lost"), rs.getInt("points"),
+                            rs.getInt("goals_for"), rs.getInt("goals_against"), rs.getInt("goal_difference")))).list();
+        List<StatsAnswers.TableRow> table = new ArrayList<>();
+        for (int i = 0; i < rows.size(); i++) {
+            table.add(rows.get(i).at(i + 1));
         }
-        Map<String, Object> total = new LinkedHashMap<>();
-        total.put("type", "TOTAL");
-        total.put("table", table);
-        Map<String, Object> comp = new LinkedHashMap<>();
-        comp.put("code", code);
-        comp.put("name", tables.competitionName(code));
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("competition", comp);
-        out.put("calculated", true);
-        out.put("standings", List.of(total));
-        return Optional.of(Json.write(out));
+        return Optional.of(new StatsAnswers.Standings(new StatsAnswers.CompetitionName(code, tables.competitionName(code)), true,
+                List.of(new StatsAnswers.Standing("TOTAL", table))));
     }
 
     /** GOAL API's own table for a competition (same shape as above), if one was saved. */
-    private Optional<String> savedStandingsJson(String code) {
-        List<Map<String, Object>> table = db.sql("SELECT s.*, t.name, t.short_name FROM standings s "
+    private Optional<StatsAnswers.Standings> savedTable(String code) {
+        List<StatsAnswers.TableRow> table = db.sql("SELECT s.*, t.name, t.short_name FROM standings s "
                 + "LEFT JOIN teams t ON t.id = s.team_id WHERE s.competition = ? ORDER BY s.grp, s.position").params(Sql.values(code)).query(Sql.map(rs -> {
-                    Map<String, Object> row = new LinkedHashMap<>();
-                    Map<String, Object> team = new LinkedHashMap<>();
-                    team.put("id", rs.getLong("team_id"));
                     String name = rs.getString("name");
-                    team.put("name", name);
-                    team.put("shortName", rs.getString("short_name") != null ? rs.getString("short_name") : name);
-                    row.put("position", rs.getInt("position"));
-                    row.put("team", team);
-                    row.put("playedGames", rs.getInt("played"));
-                    row.put("won", rs.getInt("won"));
-                    row.put("draw", rs.getInt("draw"));
-                    row.put("lost", rs.getInt("lost"));
-                    row.put("points", rs.getInt("points"));
-                    row.put("goalsFor", rs.getInt("goals_for"));
-                    row.put("goalsAgainst", rs.getInt("goals_against"));
-                    row.put("goalDifference", rs.getInt("goals_for") - rs.getInt("goals_against"));
-                    return row;
+                    return new StatsAnswers.TableRow(rs.getInt("position"),
+                            new StatsAnswers.TeamName(rs.getLong("team_id"), name, rs.getString("short_name") != null ? rs.getString("short_name") : name),
+                            rs.getInt("played"), rs.getInt("won"), rs.getInt("draw"), rs.getInt("lost"), rs.getInt("points"),
+                            rs.getInt("goals_for"), rs.getInt("goals_against"), rs.getInt("goals_for") - rs.getInt("goals_against"));
                 })).list();
         if (table.isEmpty()) {
             return Optional.empty();
         }
-        Map<String, Object> total = new LinkedHashMap<>();
-        total.put("type", "TOTAL");
-        total.put("table", table);
-        Map<String, Object> comp = new LinkedHashMap<>();
-        comp.put("code", code);
-        comp.put("name", tables.competitionName(code));
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("competition", comp);
-        out.put("standings", List.of(total));
-        return Optional.of(Json.write(out));
+        return Optional.of(new StatsAnswers.Standings(new StatsAnswers.CompetitionName(code, tables.competitionName(code)), null,
+                List.of(new StatsAnswers.Standing("TOTAL", table))));
     }
 }

@@ -18,9 +18,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.ErrorResponseException;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
-
 import io.github.clockworkcastle.quartermaster.api.ApiAnswer;
 import io.github.clockworkcastle.quartermaster.api.Items;
 import io.github.clockworkcastle.quartermaster.api.Meta;
@@ -30,6 +27,7 @@ import io.github.freid001.sportsbettingassistant.service.TeamLogoService;
 import io.github.freid001.sportsbettingassistant.model.odds.OddsAnswers;
 import io.github.freid001.sportsbettingassistant.model.odds.OddsIds;
 import io.github.freid001.sportsbettingassistant.model.odds.SavedOdds;
+import io.github.freid001.sportsbettingassistant.model.stats.StatsAnswers;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -58,10 +56,9 @@ public class FootballController {
     @Operation(summary = "Team crests for a tournament", description = "Saved after the first call. An empty list if none are available.", parameters = {@Parameter(name = "tournament", description = "The tournament key", example = "epl")})
     @GetMapping("/api/football/teams/{tournament}")
     @ResponseBody
-    public ApiAnswer<JsonNode> teams(@PathVariable String tournament,
-                                     @RequestParam(defaultValue = "false") boolean refresh) {
-        String body = logos.teams(OddsIds.safe(tournament), refresh).orElse("{\"teams\":[]}");
-        return ApiAnswer.of(JsonMapper.shared().readTree(body));   // GOAL API's teams for now: our own records in part 2
+    public ApiAnswer<StatsAnswers.Teams> teams(@PathVariable String tournament,
+                                               @RequestParam(defaultValue = "false") boolean refresh) {
+        return ApiAnswer.of(logos.teams(OddsIds.safe(tournament), refresh).orElse(new StatsAnswers.Teams(List.of(), null)));
     }
 
     @GetMapping("/football")

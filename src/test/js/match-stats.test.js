@@ -40,8 +40,8 @@ const scorers = { competition: { name: 'Premier League' }, scorers: [
 
 test('league match: form, one league row, goals profile from home/away games, key players, head-to-head totals', async () => {
   const { box, $, w } = page({
-    '/api/football/data/teams/1/matches': { matches: homeGames(6) },
-    '/api/football/data/teams/2/matches': { matches: awayGames(6) },
+    '/api/football/data/teams/1/matches': { data: { items: homeGames(6) } },
+    '/api/football/data/teams/2/matches': { data: { items: awayGames(6) } },
     '/api/football/data/competitions/PL/standings': table([
       { position: 1, points: 28, playedGames: 12, goalDifference: 15, team: { id: 1 } },
       { position: 18, points: 9, playedGames: 12, goalDifference: -10, team: { id: 2 } }]),
@@ -74,11 +74,11 @@ test('league match: form, one league row, goals profile from home/away games, ke
 
 test('squad players outside the top-scorer list get their own goals and games, for goalscorer verdicts', async () => {
   const { $, w } = page({
-    '/api/football/data/teams/1/matches': { matches: homeGames(6) },
-    '/api/football/data/teams/2/matches': { matches: awayGames(6) },
+    '/api/football/data/teams/1/matches': { data: { items: homeGames(6) } },
+    '/api/football/data/teams/2/matches': { data: { items: awayGames(6) } },
     // the server gives a player the same id in the squad and the scorer tables (Kane: 10)
-    '/api/football/data/teams/1/squad': { squad: [{ id: 10, name: 'H. Kane', position: 'Forwards', games: 9, goals: 9 },
-      { id: 11, name: 'Richarlison', position: 'Forwards', games: 8, goals: 3 }, { id: 12, name: 'Bench', position: 'Defenders', games: 0, goals: 0 }] },
+    '/api/football/data/teams/1/squad': { data: { items: [{ id: 10, name: 'H. Kane', position: 'Forwards', games: 9, goals: 9 },
+      { id: 11, name: 'Richarlison', position: 'Forwards', games: 8, goals: 3 }, { id: 12, name: 'Bench', position: 'Defenders', games: 0, goals: 0 }] } },
     '/api/football/data/competitions/PL/standings': table([{ position: 1, points: 28, playedGames: 12, goalDifference: 15, team: { id: 1 } }]),
     '/api/football/data/competitions/PL/scorers': { scorers: [{ player: { id: 10, name: 'Kane' }, team: { id: 1 }, goals: 9 }] }
   }, event('epl', 'Premier League'), SPURS, IPSWICH);
@@ -91,8 +91,8 @@ test('squad players outside the top-scorer list get their own goals and games, f
 test('cup match with few home/away games: any-venue note, a cup row, and individual head-to-head results', async () => {
   const meetings = [game(SPURS, IPSWICH, 3, 1, CL), game(IPSWICH, SPURS, 0, 0, CL)];
   const { $ } = page({
-    '/api/football/data/teams/1/matches': { matches: homeGames(3).concat(awayGames(0)) },
-    '/api/football/data/teams/2/matches': { matches: awayGames(2) },
+    '/api/football/data/teams/1/matches': { data: { items: homeGames(3).concat(awayGames(0)) } },
+    '/api/football/data/teams/2/matches': { data: { items: awayGames(2) } },
     '/api/football/data/competitions/PL/standings': table([{ position: 3, points: 20, playedGames: 12, goalDifference: 0, team: { id: 1 } }]),
     '/api/football/data/competitions/CL/standings': { competition: { name: 'UEFA Champions League' },
       standings: [{ type: 'TOTAL', group: 'GROUP_B', table: [{ position: 2, points: 7, playedGames: 4, goalDifference: 3, team: { id: 1 } }] }] },
@@ -137,7 +137,7 @@ test('nothing saved yet asks for Refresh Matches; other errors are shown', async
   assert.equal(notSaved.$('form').textContent, 'Refresh Matches');
 
   const broken = page({ '/api/football/data/teams/1/matches': { status: 500, body: {} },
-                        '/api/football/data/teams/2/matches': { matches: [] } },
+                        '/api/football/data/teams/2/matches': { data: { items: [] } } },
     event('epl', 'Premier League'), SPURS, IPSWICH);
   await settle();
   assert.match(broken.box.textContent, /Couldn't load stats: HTTP 500/);
@@ -145,8 +145,8 @@ test('nothing saved yet asks for Refresh Matches; other errors are shown', async
 
 test('form shows the last 8 games at most', async () => {
   const { $ } = page({
-    '/api/football/data/teams/1/matches': { matches: homeGames(12) },
-    '/api/football/data/teams/2/matches': { matches: awayGames(3) }
+    '/api/football/data/teams/1/matches': { data: { items: homeGames(12) } },
+    '/api/football/data/teams/2/matches': { data: { items: awayGames(3) } }
   }, event('epl', 'Premier League'), SPURS, IPSWICH);
   await settle();
   const rows = $('form').querySelectorAll('tbody tr');
@@ -156,8 +156,8 @@ test('form shows the last 8 games at most', async () => {
 
 test('head to head: fixture not found, not saved, or no meetings; and no scorers', async () => {
   const base = {
-    '/api/football/data/teams/1/matches': { matches: homeGames(5) },
-    '/api/football/data/teams/2/matches': { matches: awayGames(5) },
+    '/api/football/data/teams/1/matches': { data: { items: homeGames(5) } },
+    '/api/football/data/teams/2/matches': { data: { items: awayGames(5) } },
     '/api/football/data/competitions/PL/standings': { status: 404, body: {} },
     '/api/football/data/competitions/PL/scorers': { scorers: [] }
   };
@@ -185,8 +185,8 @@ test('head to head: fixture not found, not saved, or no meetings; and no scorers
 
 test('loadViews gives home games at home and away games away, or any venue when there are too few', async () => {
   const routes = {
-    '/api/football/data/teams/1/matches': { matches: homeGames(6).concat([{ status: 'SCHEDULED', utcDate: '2026-12-01', homeTeam: SPURS, awayTeam: OTHER, score: {} }]) },
-    '/api/football/data/teams/2/matches': { matches: awayGames(6) }
+    '/api/football/data/teams/1/matches': { data: { items: homeGames(6).concat([{ status: 'SCHEDULED', utcDate: '2026-12-01', homeTeam: SPURS, awayTeam: OTHER, score: {} }]) } },
+    '/api/football/data/teams/2/matches': { data: { items: awayGames(6) } }
   };
   const w = load(['football-data.js', 'match-stats.js'], { routes });
   const v = await w.MatchStats.loadViews(SPURS, IPSWICH);
@@ -195,7 +195,7 @@ test('loadViews gives home games at home and away games away, or any venue when 
   assert.ok(v.homeVenue.every(x => x.home));
   assert.ok(v.awayVenue.every(x => !x.home));
 
-  routes['/api/football/data/teams/2/matches'] = { matches: awayGames(2) };
+  routes['/api/football/data/teams/2/matches'] = { data: { items: awayGames(2) } };
   const again = load(['football-data.js', 'match-stats.js'], { routes });   // (a new page: the saved games are asked for once a page)
   const few = await again.MatchStats.loadViews(SPURS, IPSWICH);
   assert.equal(few.anyVenue, true);
@@ -203,17 +203,17 @@ test('loadViews gives home games at home and away games away, or any venue when 
 
 test('a scorer whose own club season (the squad) says otherwise: the squad\'s goals win (GOAL API\'s scorer table can name the wrong player); filed under another team: the scorer table stays', async () => {
   const { w } = page({
-    '/api/football/data/teams/1/matches': { matches: homeGames(6) },
-    '/api/football/data/teams/2/matches': { matches: awayGames(6) },
+    '/api/football/data/teams/1/matches': { data: { items: homeGames(6) } },
+    '/api/football/data/teams/2/matches': { data: { items: awayGames(6) } },
     '/api/football/data/competitions/PL/standings': table([
       { position: 1, points: 28, playedGames: 12, goalDifference: 15, team: { id: 1 } },
       { position: 18, points: 9, playedGames: 12, goalDifference: -10, team: { id: 2 } }]),
     '/api/football/data/competitions/PL/scorers': { competition: { name: 'Premier League' }, scorers: [
       { player: { id: 28, name: 'Aaron Connolly' }, team: { id: 1 }, goals: 8 },
       { player: { id: 34, name: 'D. Ballard' }, team: { id: 1 }, goals: 15, assists: 4 }] },
-    '/api/football/data/teams/1/squad': { squad: [
+    '/api/football/data/teams/1/squad': { data: { items: [
       { id: 28, name: 'Aaron Connolly', position: 'Forward', games: 6, goals: 1, assists: 0, stats: { matchPlayed: '6', goals: '1', shotsTotal: '8' } },
-      { id: 34, name: 'D. Ballard', position: 'Defender', games: 15, goals: 15, stats: { filedUnder: 'Northern Ireland' } }] },
+      { id: 34, name: 'D. Ballard', position: 'Defender', games: 15, goals: 15, stats: { filedUnder: 'Northern Ireland' } }] } },
     '/api/football/data/matches/77/head2head': { aggregates: { numberOfMatches: 0, totalGoals: 0 }, matches: [] }
   }, event('epl', 'Premier League', 77), SPURS, IPSWICH);
   await settle(); await settle();
@@ -227,8 +227,8 @@ test('a scorer table GOAL API last updated over 60 days ago is last season\'s: i
   const old = new Date(Date.now() - 200 * 24 * 3600000).toISOString(), fresh = new Date(Date.now() - 2 * 24 * 3600000).toISOString();
   const run = async (updatedAt) => {
     const { w } = page({
-      '/api/football/data/teams/1/matches': { matches: homeGames(6) },
-      '/api/football/data/teams/2/matches': { matches: awayGames(6) },
+      '/api/football/data/teams/1/matches': { data: { items: homeGames(6) } },
+      '/api/football/data/teams/2/matches': { data: { items: awayGames(6) } },
       '/api/football/data/competitions/PL/standings': table([
         { position: 1, points: 28, playedGames: 12, goalDifference: 15, team: { id: 1 } },
         { position: 18, points: 9, playedGames: 12, goalDifference: -10, team: { id: 2 } }]),

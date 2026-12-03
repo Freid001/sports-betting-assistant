@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import static io.github.freid001.sportsbettingassistant.support.Records.asMap;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
@@ -32,6 +33,7 @@ import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient
 import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.TheOddsApiOdds;
 import static io.github.freid001.sportsbettingassistant.support.JsonOf.json;
 import io.github.freid001.sportsbettingassistant.support.Db;
+import io.github.freid001.sportsbettingassistant.support.StatsJson;
 
 /** Refresh Matches (which GOAL API calls it makes), league tables worked out from results, and a team's results. */
 class StatsRefreshServiceTest {
@@ -138,7 +140,7 @@ class StatsRefreshServiceTest {
     @SuppressWarnings("unchecked")
     void leagueTableIsWorkedOutFromResults() throws Exception {
         savedResults();
-        Map<String, Object> out = new BasicJsonParser().parseMap(tables.standingsJson("PL").orElseThrow());
+        Map<String, Object> out = new BasicJsonParser().parseMap(StatsJson.standingsJson(tables, "PL").orElseThrow());
         Map<String, Object> total = (Map<String, Object>) ((List<Object>) out.get("standings")).get(0);
         List<Map<String, Object>> table = (List<Map<String, Object>>) total.get("table");
 
@@ -151,18 +153,18 @@ class StatsRefreshServiceTest {
 
     @Test
     void noSavedResultsMeansNoTable() {
-        assertThat(tables.standingsJson("BL1")).isEmpty();
+        assertThat(StatsJson.standingsJson(tables, "BL1")).isEmpty();
     }
 
     @Test
     @SuppressWarnings("unchecked")
     void aTeamsResultsComeNewestFirst() throws Exception {
         savedResults();
-        String json = tables.teamResults(1).orElseThrow();
+        String json = StatsJson.teamResults(tables, 1).orElseThrow();
         List<Map<String, Object>> matches = (List<Map<String, Object>>) new BasicJsonParser().parseMap(json).get("matches");
         assertThat(matches).extracting(m -> m.get("utcDate"))
                 .containsExactly("2026-09-13T14:00:00Z", "2026-09-06T14:00:00Z", "2026-08-30T14:00:00Z", "2026-08-16T14:00:00Z");
-        assertThat(tables.teamResults(99)).isEmpty();
+        assertThat(StatsJson.teamResults(tables, 99)).isEmpty();
     }
 
     @Test
@@ -216,14 +218,14 @@ class StatsRefreshServiceTest {
     @Test
     void theEstimateCountsCompetitionsThenTheOnesWithGamesOnceMatchesAreSaved() throws Exception {
         // nothing saved yet (after Clear Data): which have games isn't known, so stats counts every competition
-        assertThat(stats.estimate()).containsEntry("competitions", 1).containsEntry("active", 1L)
+        assertThat(asMap(stats.estimate())).containsEntry("competitions", 1).containsEntry("active", 1L)
                 .containsEntry("squads", 20).containsEntry("players", 0).containsEntry("gamesKnown", false).containsEntry("calls", 29L)
                 .containsEntry("statsCalls", 7L).containsEntry("resultsMax", true).containsEntry("squadsMax", true);   // the most: 5 pages of results, 20 clubs (no top scorers looked up)   // squads: the 20 clubs, guessed
         premierLeagueHasFixtures();
         premierLeagueAnswers(goalTeams("England", "England"));
         stats.start();
         waitUntilDone(stats);
-        Map<String, Object> e = stats.estimate();
+        Map<String, Object> e = asMap(stats.estimate());
         // its results were just fetched and nothing has finished since: none needed
         assertThat(e).containsEntry("competitions", 1).containsEntry("active", 0L).containsEntry("gamesKnown", true);
         assertThat(api.count(PL + "/teams")).as("estimating makes no calls").isEqualTo(1);
@@ -252,7 +254,7 @@ class StatsRefreshServiceTest {
         api.answer("/teams/g2/players", 200, EMPTY);
         stats.start();
         waitUntilDone(stats);
-        Map<String, Object> e = stats.estimate();
+        Map<String, Object> e = asMap(stats.estimate());
         // nothing: teams once a season, fixtures fetched under 6 hours ago, no game finished since the results, squads
         // just fetched
         assertThat(e).containsEntry("gamesKnown", true).containsEntry("teamsCalls", 0L).containsEntry("fixturesCalls", 0L)
@@ -265,7 +267,7 @@ class StatsRefreshServiceTest {
                 + "\"utcDate\":\"" + played + "\",\"status\":\"FINISHED\",\"homeTeam\":{\"id\":1,\"name\":\"A\"},"
                 + "\"awayTeam\":{\"id\":2,\"name\":\"B\"},\"score\":{\"fullTime\":{\"home\":1,\"away\":0}}}]}");
         store.markRefreshed("matches/PL/FINISHED", Instant.now().minus(Duration.ofDays(1)));   // (saving marked it now)
-        assertThat(stats.estimate()).containsEntry("statsCalls", 3L).containsEntry("calls", 3L);
+        assertThat(asMap(stats.estimate())).containsEntry("statsCalls", 3L).containsEntry("calls", 3L);
     }
 
     @Test
@@ -301,7 +303,7 @@ class StatsRefreshServiceTest {
         Db.update(store, "INSERT INTO games (competition, kickoff_at, home_team_id, away_team_id, status) SELECT competition, ?, "
                         + "away_team_id, home_team_id, 'SCHEDULED' FROM games WHERE competition = 'PL' LIMIT 1",
                 Instant.now().minus(Duration.ofHours(3)).toString());
-        assertThat(stats.estimate()).as("its results are still due").containsEntry("statsCalls", 3L);
+        assertThat(asMap(stats.estimate())).as("its results are still due").containsEntry("statsCalls", 3L);
         premierLeagueAnswers(goalTeams("England", "England"));
         stats.start();
         waitUntilDone(stats);
@@ -309,7 +311,7 @@ class StatsRefreshServiceTest {
         // played 4 days ago and still nothing (e.g. abandoned): given up on
         Db.update(store, "UPDATE games SET kickoff_at = ? WHERE id = (SELECT MAX(id) FROM games WHERE competition = 'PL')",
                 Instant.now().minus(Duration.ofDays(4)).toString());
-        assertThat(stats.estimate()).containsEntry("statsCalls", 0L);
+        assertThat(asMap(stats.estimate())).containsEntry("statsCalls", 0L);
     }
 
     @Test
@@ -322,7 +324,7 @@ class StatsRefreshServiceTest {
         waitUntilDone(stats);
         // 7 hours on: the fixtures are due again, the teams aren't (same season)
         store.markRefreshed("matches/PL/SCHEDULED", Instant.now().minus(Duration.ofHours(7)));
-        assertThat(stats.estimate()).containsEntry("teamsCalls", 0L).containsEntry("fixturesCalls", 1L);
+        assertThat(asMap(stats.estimate())).containsEntry("teamsCalls", 0L).containsEntry("fixturesCalls", 1L);
         premierLeagueAnswers(goalTeams("England", "England"));
         stats.start();
         waitUntilDone(stats);
@@ -330,7 +332,7 @@ class StatsRefreshServiceTest {
         assertThat(api.count(PL + "/teams")).isEqualTo(1);
         // teams fetched last season: due again
         store.markRefreshed("teams/PL", GoalStats.seasonStart(LocalDate.now()).minus(Duration.ofDays(1)));
-        assertThat(stats.estimate()).containsEntry("teamsCalls", 1L);
+        assertThat(asMap(stats.estimate())).containsEntry("teamsCalls", 1L);
     }
 
     @Test
@@ -356,7 +358,7 @@ class StatsRefreshServiceTest {
         premierLeagueAnswers(goalTeams("England", "England"));
         stats.start(StatsRefreshService.Parts.ALL);
         waitUntilDone(stats);
-        assertThat(stats.estimate()).containsEntry("players", 0);
+        assertThat(asMap(stats.estimate())).containsEntry("players", 0);
         assertThat(api.count("/players/search")).as("no look-ups by name").isZero();
     }
 
@@ -388,7 +390,7 @@ class StatsRefreshServiceTest {
                 + match(1, 9, 1, 0, "REGULAR_SEASON", "2026-08-16T14:00:00Z") + ","    // T1: 3 pts, +1, 1 scored
                 + match(2, 9, 3, 2, "REGULAR_SEASON", "2026-08-16T14:00:00Z") + ","    // T2: 3 pts, +1, 3 scored
                 + match(3, 9, 4, 0, "REGULAR_SEASON", "2026-08-16T14:00:00Z") + "]}"); // T3: 3 pts, +4
-        Map<String, Object> out = new BasicJsonParser().parseMap(tables.standingsJson("PL").orElseThrow());
+        Map<String, Object> out = new BasicJsonParser().parseMap(StatsJson.standingsJson(tables, "PL").orElseThrow());
         List<Map<String, Object>> table = (List<Map<String, Object>>)
                 ((Map<String, Object>) ((List<Object>) out.get("standings")).get(0)).get("table");
         assertThat(table).extracting(r -> ((Map<String, Object>) r.get("team")).get("name"))
@@ -398,8 +400,8 @@ class StatsRefreshServiceTest {
     @Test
     void aTeamsResultsAreTheSameEachTimeUntilNewOnesAreSaved() throws Exception {
         savedResults();
-        String first = tables.teamResults(1).orElseThrow();
-        assertThat(tables.teamResults(1)).contains(first);
+        String first = StatsJson.teamResults(tables, 1).orElseThrow();
+        assertThat(StatsJson.teamResults(tables, 1)).contains(first);
     }
 
     @Test
@@ -424,7 +426,7 @@ class StatsRefreshServiceTest {
         assertThat(api.count(BL1 + "/results")).isZero();
         assertThat(api.count(BL1 + "/standings")).isZero();
         assertThat(plain.status().total).isEqualTo(7);   // PL x 5 + the 2 teams' squads
-        assertThat(plain.estimate()).containsEntry("otherLeagues", 0);
+        assertThat(asMap(plain.estimate())).containsEntry("otherLeagues", 0);
     }
 
     @Test
@@ -443,8 +445,8 @@ class StatsRefreshServiceTest {
     @Test
     void damagedAnswersAreTreatedAsEmpty() throws Exception {
         tables.saveMatches("PL", "FINISHED", "{not json");
-        assertThat(tables.teamResults(1)).isEmpty();
-        assertThat(tables.standingsJson("PL")).isPresent();   // an empty table rather than an error
+        assertThat(StatsJson.teamResults(tables, 1)).isEmpty();
+        assertThat(StatsJson.standingsJson(tables, "PL")).isPresent();   // an empty table rather than an error
     }
 
     @Test
@@ -468,10 +470,10 @@ class StatsRefreshServiceTest {
         assertThat(stats.status().errors).isEmpty();
         assertThat(stats.status().total).isEqualTo(7);   // PL x 5 + the squads of teams 1 and 2 (3 and 4 play in 40 days)
         assertThat(api.count("/teams/g3/players")).isZero();
-        assertThat(tables.squadJson(1).orElseThrow()).contains("\"name\":\"Keeper One\",\"position\":\"Goalkeepers\"")
+        assertThat(StatsJson.squadJson(tables, 1).orElseThrow()).contains("\"name\":\"Keeper One\",\"position\":\"Goalkeepers\"")
                 .contains("\"name\":\"Striker One\",\"position\":\"Forwards\"").doesNotContain("no id");
-        assertThat(tables.squadJson(2)).contains("{\"squad\":[]}");
-        assertThat(tables.squadJson(3)).isEmpty();
+        assertThat(StatsJson.squadJson(tables, 2)).contains("{\"squad\":[]}");
+        assertThat(StatsJson.squadJson(tables, 3)).isEmpty();
 
         stats.start();   // a second refresh within the month: squads aren't fetched again
         waitUntilDone(stats);
@@ -487,7 +489,7 @@ class StatsRefreshServiceTest {
     void historyIsOffByDefaultAndItsCostIsShownPerLeague() {
         assertThat(StatsRefreshService.Parts.ALL.history()).as("a normal Refresh Matches doesn't fetch it").isFalse();
         assertThat(new StatsRefreshService.Parts(true, true, true).history()).isFalse();
-        Map<String, Object> e = stats.estimate();
+        Map<String, Object> e = asMap(stats.estimate());
         // nothing saved yet: last season's 380 Premier League games, 100 a call, plus the call reaching the season before
         assertThat(e).containsEntry("historyCalls", 4L).containsEntry("reserveCalls", 50);
         List<Map<String, Object>> leagues = (List<Map<String, Object>>) e.get("historyLeagues");
@@ -500,7 +502,7 @@ class StatsRefreshServiceTest {
     @SuppressWarnings("unchecked")
     void aLeagueWhoseHistoryIsFetchedCostsNothing() {
         store.markRefreshed(GoalStats.historyName("PL", LocalDate.now(UK_ZONE)), Instant.now());
-        Map<String, Object> e = stats.estimate();
+        Map<String, Object> e = asMap(stats.estimate());
         assertThat(e).containsEntry("historyCalls", 0L);
         assertThat(((List<Map<String, Object>>) e.get("historyLeagues")).get(0)).containsEntry("done", true);
     }
@@ -523,6 +525,6 @@ class StatsRefreshServiceTest {
         stats.start(new StatsRefreshService.Parts(false, false, false, true));
         waitUntilDone(stats);
         assertThat(store.refreshedAt(GoalStats.historyName("PL", LocalDate.now(UK_ZONE)))).isPresent();
-        assertThat(stats.estimate()).containsEntry("historyCalls", 0L);
+        assertThat(asMap(stats.estimate())).containsEntry("historyCalls", 0L);
     }
 }

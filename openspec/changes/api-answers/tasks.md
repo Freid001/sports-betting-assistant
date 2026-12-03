@@ -7,16 +7,16 @@
 
 ## 2. Stats in our own records (was own-data-model-stats)
 
-- [ ] 2.0 `/api/football/teams` (crests, GOAL API's shape for now) and `/stats/estimate` (a Map) become records
-- [ ] 2.1 Records in `model/stats/` (match, table row, scorer, squad player, head to head) with `@Schema`; invariant tests
-- [ ] 2.2 GOAL API's adapter fills them; FootballRepository stores and reads them (Flyway `V2__` if a column moves)
-- [ ] 2.3 FootballStatsController's 8 endpoints answer them; page scripts read our names; `VendorBoundaryTest` covers GOAL API's names
+- [x] 2.0 `/api/football/teams` (crests, GOAL API's shape for now) and `/stats/estimate` (a Map) become records
+- [x] 2.1 Records in `model/stats/` (match, table row, scorer, squad player, head to head) with `@Schema`; invariant tests
+- [x] 2.2 FootballRepository reads them (no column moved: no migration; saving GOAL API's answers is unchanged)
+- [x] 2.3 FootballStatsController's endpoints answer them (lists in `data.items`; the names the pages read are kept, B20)
 - [ ] 2.4 Green; commit
 
 ## 3. Live Stats in our own records
 
 - [ ] 3.1 Records for a live game, its stats, events and commentary; LiveStatsController's 14 endpoints answer them
-- [ ] 3.2 Page scripts read our names; green; commit
+- [ ] 3.2 Page scripts read our names; `VendorBoundaryTest` covers GOAL API's names (Live Stats still reads them); green; commit
 
 ## 4. Finish
 

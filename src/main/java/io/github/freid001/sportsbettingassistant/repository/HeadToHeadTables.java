@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import io.github.clockworkcastle.quartermaster.json.Json;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.clockworkcastle.quartermaster.repository.Sql;
+import io.github.freid001.sportsbettingassistant.model.stats.StatsAnswers;
 import io.github.freid001.sportsbettingassistant.model.TeamNames;
 
 /**
@@ -80,44 +81,21 @@ final class HeadToHeadTables {
         return Sql.first(db.sql("SELECT fetched_at FROM head_to_head WHERE game_id = ?").params(Sql.values(gameId)).query(Sql.map(rs -> Store.instant(rs.getString(1)))).list());
     }
 
-    /** {"aggregates":{numberOfMatches, totalGoals}, "matches":[...]} as the match page reads it, if saved. */
-    Optional<String> json(long gameId) {
-        return Sql.first(db.sql("SELECT * FROM head_to_head WHERE game_id = ?").params(Sql.values(gameId)).query(Sql.map(rs -> {
-            Map<String, Object> agg = new LinkedHashMap<>();
-            agg.put("numberOfMatches", Store.longOrNull(rs, "number_of_matches"));
-            agg.put("totalGoals", Store.longOrNull(rs, "total_goals"));
-            return agg;
-        })).list()).map(agg -> {
-            List<Map<String, Object>> meetings = db.sql("SELECT m.*, COALESCE(h.short_name, h.name) AS home, "
+    /** Head to head for a game, as the match page reads it (the totals and the last few meetings), if saved. */
+    Optional<StatsAnswers.HeadToHead> read(long gameId) {
+        return Sql.first(db.sql("SELECT * FROM head_to_head WHERE game_id = ?").params(Sql.values(gameId)).query(Sql.map(rs ->
+                new StatsAnswers.Aggregates(Store.longOrNull(rs, "number_of_matches"), Store.longOrNull(rs, "total_goals")))).list())
+                .map(agg -> new StatsAnswers.HeadToHead(agg, db.sql("SELECT m.*, COALESCE(h.short_name, h.name) AS home, "
                     + "COALESCE(a.short_name, a.name) AS away FROM head_to_head_games m LEFT JOIN teams h ON h.id = m.home_team_id "
-                    + "LEFT JOIN teams a ON a.id = m.away_team_id WHERE m.game_id = ? ORDER BY m.position").params(Sql.values(gameId)).query(Sql.map(rs -> {
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("utcDate", rs.getString("played_at"));
-                m.put("status", "FINISHED");
-                m.put("competition", nameOnly(rs.getString("competition_name")));
-                Map<String, Object> home = nameOnly(rs.getString("home")), away = nameOnly(rs.getString("away"));
-                home.put("id", Store.longOrNull(rs, "home_team_id"));
-                away.put("id", Store.longOrNull(rs, "away_team_id"));
-                m.put("homeTeam", home);
-                m.put("awayTeam", away);
-                m.put("score", Map.of("fullTime", FootballRepository.goals(Store.longOrNull(rs, "home_goals"), Store.longOrNull(rs, "away_goals"))));
-                return m;
-            })).list();
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("aggregates", agg);
-            out.put("matches", meetings);
-            return Json.write(out);
-        });
+                    + "LEFT JOIN teams a ON a.id = m.away_team_id WHERE m.game_id = ? ORDER BY m.position").params(Sql.values(gameId)).query(Sql.map(rs ->
+                    new StatsAnswers.Meeting(rs.getString("played_at"), "FINISHED", new StatsAnswers.NameOnly(rs.getString("competition_name")),
+                            new StatsAnswers.MeetingTeam(rs.getString("home"), Store.longOrNull(rs, "home_team_id")),
+                            new StatsAnswers.MeetingTeam(rs.getString("away"), Store.longOrNull(rs, "away_team_id")),
+                            new StatsAnswers.Score(new StatsAnswers.Goals(Store.longOrNull(rs, "home_goals"), Store.longOrNull(rs, "away_goals")), null)))).list()));
     }
 
     private static String shortName(Map<String, Object> team) {
         String s = Json.text(team.get("shortName"));
         return s != null ? s : Json.text(team.get("name"));
-    }
-
-    private static Map<String, Object> nameOnly(String name) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("name", name);
-        return m;
     }
 }

@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import io.github.clockworkcastle.quartermaster.json.Json;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.clockworkcastle.quartermaster.repository.Sql;
+import io.github.freid001.sportsbettingassistant.model.stats.StatsAnswers;
 
 /**
  * Squads: each team's players and their season (team_players, player_season_stats), and top scorers GOAL API files
@@ -60,12 +61,12 @@ final class SquadTables {
         });
     }
 
-    /** {"squad":[{"id","name","position","games","goals","shots","stats"}]} by name, if saved (id: our player id). */
-    Optional<String> squadJson(long teamId) {
+    /** A team's squad by name, if saved (id: our player id). */
+    Optional<List<StatsAnswers.SquadPlayer>> squad(long teamId) {
         if (store.refreshedAt("squad/" + teamId).isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(Json.write(Map.of("squad", players.squad(teamId))));
+        return Optional.of(players.squad(teamId));
     }
 
     /**

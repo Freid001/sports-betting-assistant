@@ -28,7 +28,7 @@ Checked by: `regressions.test.js`
 - **THEN** the regression test fails naming it and its size
 
 ### Requirement: One answer format
-Every `/api` URL SHALL answer Quartermaster's format, `{"data": ..., "meta": ...}` (`ApiAnswer`, its D21) in camelCase, with a list in `data.items`, except the Stats and Live Stats ones listed in the test as still to move, and that list SHALL only shrink.
+Every `/api` URL SHALL answer Quartermaster's format, `{"data": ..., "meta": ...}` (`ApiAnswer`, its D21) in camelCase, with a list in `data.items`, except the Live Stats ones listed in the test as still to move, and that list SHALL only shrink.
 
 Checked by: `ApiDocsTest`
 

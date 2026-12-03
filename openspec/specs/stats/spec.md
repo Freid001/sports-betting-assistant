@@ -54,6 +54,19 @@ Checked by: `FootballStatsControllerTest`, `TeamLogoServiceTest`
 - **WHEN** a match page is opened twice in a week
 - **THEN** head to head is fetched once
 
+### Requirement: Stats answers are records
+The stats endpoints (`/api/football/data/...`, `/api/football/teams/...`, `/api/football/stats/estimate`) SHALL answer records in `{"data": ...}` (`StatsAnswers`, `StatsRefreshService.Estimate`) with the names the match page reads (`utcDate`, `homeTeam`, `score.fullTime`, `playedGames`...), lists in `data.items`, and nothing saved yet SHALL be a 404 Problem Detail saying to Refresh Matches.
+
+Checked by: `FootballStatsControllerTest`, `StatsAnswersTest`, `match-stats.test.js`
+
+#### Scenario: A squad
+- **WHEN** Arsenal's squad is saved with Bukayo Saka (Offence)
+- **THEN** `/api/football/data/teams/57/squad` answers `{"data": {"items": [{"id": ..., "name": "Bukayo Saka", "position": "Offence", ...}]}}`
+
+#### Scenario: Not saved yet
+- **WHEN** the Premier League table isn't saved
+- **THEN** `/api/football/data/competitions/PL/standings` answers 404 with "Nothing saved yet: Refresh Matches"
+
 ### Requirement: History
 Refresh Matches SHALL offer History, off unless ticked, for each league it covers: last season's results and any missing games, read back to last season's start (at most 15 calls a league). The pop-up SHALL show each league's calls first, and a league already fetched SHALL cost 0.
 

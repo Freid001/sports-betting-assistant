@@ -25,6 +25,7 @@ import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * "Refresh Matches" on the Football page: fetches teams, season results, fixtures, league tables, top scorers and
@@ -271,7 +272,7 @@ public class StatsRefreshService {
      * next 30 days (table, top scorers and 1 call per 100 results, so 3 or more each) and squads due (1 each). Before any matches are saved, which competitions have games
      * and which squads are due isn't known yet (gamesKnown false): stats counts all of them, squads 0.
      */
-    public Map<String, Object> estimate() {
+    public Estimate estimate() {
         List<String> mine = mine();
         List<String> playing = tables.competitionsPlayingWithin(30);
         boolean known = !playing.isEmpty();
@@ -287,40 +288,49 @@ public class StatsRefreshService {
         // top scorers missing from their club's squad aren't looked up any more (a scorer is matched to his squad entry
         // by GOAL API's player id; the few who aren't in it keep the scorer table's goals): no calls for them
         int players = 0;
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("competitions", mine.size());
-        out.put("teamsCalls", mine.stream().filter(this::teamsDue).count());          // once a season
-        out.put("fixturesCalls", mine.stream().filter(this::fixturesDue).count());    // when more than 6 hours old
-        out.put("active", active);
-        out.put("squads", squads);
-        out.put("players", players);
-        out.put("gamesKnown", known);
-        out.put("statsCalls", statsCalls);
-        // which numbers are the most it can be rather than a count: results before a season's first download, squads
-        // while any are to be fetched (their missing top scorers aren't known until then)
-        out.put("resultsMax", !known || withGames.stream().anyMatch(c -> !seasonSaved(c)));
-        out.put("squadsMax", !known || squads > 0);
-        out.put("otherLeagues", others.size());
-        out.put("otherCalls", otherCalls);
-        out.put("calls", mine.stream().filter(this::teamsDue).count() + mine.stream().filter(this::fixturesDue).count()
-                + statsCalls + otherCalls + squads + players);
+        long teamsCalls = mine.stream().filter(this::teamsDue).count();          // once a season
+        long fixturesCalls = mine.stream().filter(this::fixturesDue).count();    // when more than 6 hours old
         // History (spec 001): last season's results and any missing ones, per league; spent only when ticked
-        List<Map<String, Object>> history = new ArrayList<>();
+        List<HistoryLeague> history = new ArrayList<>();
         long historyCalls = 0;
         for (String code : historyLeagues()) {
             long c = historyCalls(code);
             historyCalls += c;
-            Map<String, Object> h = new LinkedHashMap<>();
-            h.put("code", code);
-            h.put("name", Competitions.NAMES.getOrDefault(code, code));
-            h.put("calls", c);
-            h.put("done", c == 0);
-            history.add(h);
+            history.add(new HistoryLeague(code, Competitions.NAMES.getOrDefault(code, code), c, c == 0));
         }
-        out.put("historyLeagues", history);
-        out.put("historyCalls", historyCalls);
-        out.put("reserveCalls", reserve);
-        return out;
+        // resultsMax, squadsMax: which numbers are the most it can be rather than a count: results before a season's
+        // first download, squads while any are to be fetched (their missing top scorers aren't known until then)
+        return new Estimate(mine.size(), teamsCalls, fixturesCalls, active, squads, players, known, statsCalls,
+                !known || withGames.stream().anyMatch(c -> !seasonSaved(c)), !known || squads > 0, others.size(), otherCalls,
+                teamsCalls + fixturesCalls + statsCalls + otherCalls + squads + players, history, historyCalls, reserve);
+    }
+
+    /** One league's History: last season's results and any missing ones (done: nothing left to fetch). */
+    public record HistoryLeague(@Schema(example = "PL") String code, @Schema(example = "Premier League") String name,
+                                @Schema(example = "4") long calls, boolean done) {
+    }
+
+    /** What Refresh Matches would cost now, in GOAL API calls, part by part (see estimate). */
+    @Schema(description = "What Refresh Matches would cost now")
+    public record Estimate(@Schema(example = "6") int competitions,
+                           @Schema(description = "Teams lists due (once a season)") long teamsCalls,
+                           @Schema(description = "Fixture lists due (over 6 hours old)") long fixturesCalls,
+                           @Schema(description = "Competitions with games in the next 30 days") long active,
+                           @Schema(description = "Squads due") int squads,
+                           int players,
+                           @Schema(description = "Fixtures are saved, so which competitions have games is known") boolean gamesKnown,
+                           @Schema(description = "Tables, top scorers and results") long statsCalls,
+                           @Schema(description = "statsCalls is the most it can be") boolean resultsMax,
+                           @Schema(description = "squads is the most it can be") boolean squadsMax,
+                           @Schema(description = "Other leagues the clubs play in") int otherLeagues,
+                           long otherCalls,
+                           @Schema(description = "All of it") long calls,
+                           List<HistoryLeague> historyLeagues,
+                           @Schema(description = "History, if ticked") long historyCalls,
+                           @Schema(description = "Calls kept spare for live games") int reserveCalls) {
+        public Estimate {
+            historyLeagues = historyLeagues == null ? List.of() : List.copyOf(historyLeagues);
+        }
     }
 
     private void run(Status s, Parts parts) {

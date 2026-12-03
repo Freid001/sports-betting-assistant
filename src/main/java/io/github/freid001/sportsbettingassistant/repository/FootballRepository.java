@@ -19,6 +19,7 @@ import org.springframework.stereotype.Repository;
 import io.github.clockworkcastle.quartermaster.json.Json;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.clockworkcastle.quartermaster.repository.Sql;
+import io.github.freid001.sportsbettingassistant.model.stats.StatsAnswers;
 
 /**
  * Football stats in proper tables: competitions, teams (with badges and country), which teams are in which
@@ -56,8 +57,8 @@ public class FootballRepository {
     }
 
     /** A competition's table, as the pages read it, if it can be made. */
-    public Optional<String> standingsJson(String code) {
-        return standings.json(code);
+    public Optional<StatsAnswers.Standings> standings(String code) {
+        return standings.table(code);
     }
 
     // ---------------------------------------------------------------- squads (SquadTables)
@@ -67,9 +68,9 @@ public class FootballRepository {
         squads.saveSquad(teamId, apiJson);
     }
 
-    /** {"squad":[...]} by name, if saved. */
-    public Optional<String> squadJson(long teamId) {
-        return squads.squadJson(teamId);
+    /** A team's squad by name, if saved. */
+    public Optional<List<StatsAnswers.SquadPlayer>> squad(long teamId) {
+        return squads.squad(teamId);
     }
 
     /** Top scorers of these teams missing from their saved squads, not looked up lately. */
@@ -99,9 +100,9 @@ public class FootballRepository {
         return headToHead.savedAt(gameId);
     }
 
-    /** {"aggregates":{...}, "matches":[...]} as the match page reads it, if saved. */
-    public Optional<String> headToHeadJson(long gameId) {
-        return headToHead.json(gameId);
+    /** Head to head for a game (the totals and the last few meetings), if saved. */
+    public Optional<StatsAnswers.HeadToHead> headToHead(long gameId) {
+        return headToHead.read(gameId);
     }
 
     // ---------------------------------------------------------------- saving API answers
@@ -328,32 +329,23 @@ public class FootballRepository {
         return t.isPresent() ? t : Sql.first(db.sql("SELECT t.* FROM teams t WHERE " + same + " LIMIT 1").params(Sql.values(name, name)).query(Sql.map(FootballRepository::team)).list());
     }
 
-    /** {"teams":[{id, name, shortName, tla, crest, area:{name}}]} for a competition, if its crests were saved. */
-    public Optional<String> teamsJson(String code) {
+    /** A competition's teams with their badges, if its crests were saved. */
+    public Optional<StatsAnswers.Teams> teams(String code) {
         if (store.refreshedAt("teams/" + code).isEmpty()) {
             return Optional.empty();
         }
-        List<Map<String, Object>> teams = db.sql("SELECT t.* FROM teams t JOIN competition_teams c ON c.team_id = t.id "
-                + "WHERE c.competition = ? ORDER BY t.name").params(Sql.values(code)).query(Sql.map(rs -> {
-                    Map<String, Object> t = team(rs);
-                    Map<String, Object> area = new LinkedHashMap<>();
-                    area.put("name", rs.getString("country"));
-                    t.put("area", area);
-                    return t;
-                })).list();
-        return Optional.of(Json.write(Map.of("teams", teams)));
+        return Optional.of(new StatsAnswers.Teams(db.sql("SELECT t.* FROM teams t JOIN competition_teams c ON c.team_id = t.id "
+                + "WHERE c.competition = ? ORDER BY t.name").params(Sql.values(code)).query(Sql.map(FootballRepository::crestTeam)).list(), null));
     }
 
     /** Every saved team, from all competitions. */
-    public List<Map<String, Object>> allTeams() {
-        List<Map<String, Object>> teams = db.sql("SELECT * FROM teams ORDER BY name").query(Sql.map(rs -> {
-            Map<String, Object> t = team(rs);
-            Map<String, Object> area = new LinkedHashMap<>();
-            area.put("name", rs.getString("country"));
-            t.put("area", area);
-            return t;
-        })).list();
-        return teams;
+    public List<StatsAnswers.CrestTeam> allTeams() {
+        return db.sql("SELECT * FROM teams ORDER BY name").query(Sql.map(FootballRepository::crestTeam)).list();
+    }
+
+    private static StatsAnswers.CrestTeam crestTeam(ResultSet rs) throws SQLException {
+        return new StatsAnswers.CrestTeam(rs.getLong("id"), rs.getString("name"), rs.getString("short_name"),
+                rs.getString("tla"), rs.getString("crest"), new StatsAnswers.Area(rs.getString("country")));
     }
 
     /** Clubs (or countries) that have played in a competition, for the Favourites list. */
@@ -363,8 +355,8 @@ public class FootballRepository {
                 + "UNION SELECT away_team_id FROM games WHERE competition = ? AND kickoff_at >= ?) ORDER BY name").params(Sql.values(code, since, code, since)).query(Sql.map(FootballRepository::team)).list();
     }
 
-    /** {"matches":[...]} for a competition and status (FINISHED or SCHEDULED), if they were saved. */
-    public Optional<String> matchesJson(String code, String status) {
+    /** A competition's results (FINISHED) or fixtures (SCHEDULED), if they were saved. */
+    public Optional<List<StatsAnswers.Match>> competitionMatches(String code, String status) {
         if (store.refreshedAt(matchesName(code, status)).isEmpty()) {
             return Optional.empty();
         }
@@ -372,8 +364,8 @@ public class FootballRepository {
         String statuses = "SCHEDULED".equals(status) ? "('SCHEDULED', 'TIMED')" : "('" + status.replaceAll("[^A-Z_]", "") + "')";
         // results: this season's only (last season's are kept for the goals model, spec 001)
         String since = "SCHEDULED".equals(status) ? "" : seasonFrom(code);
-        return Optional.of(Json.write(Map.of("matches", matches(
-                "WHERE m.competition = ? AND m.status IN " + statuses + " AND m.kickoff_at >= ? ORDER BY m.kickoff_at", code, since))));
+        return Optional.of(matches("WHERE m.competition = ? AND m.status IN " + statuses + " AND m.kickoff_at >= ? ORDER BY m.kickoff_at",
+                code, since));
     }
 
     /** How many finished games of a competition are saved from this time on (ISO-8601), e.g. this season's. */
@@ -395,13 +387,13 @@ public class FootballRepository {
     }
 
     /**
-     * A team's last 120 finished matches in every saved competition, newest first, as {"matches":[...]}: the goals
-     * model takes every one from the year before kick-off (spec 001; it was the last 30).
+     * A team's last 120 finished matches in every saved competition, newest first: the goals model takes every one
+     * from the year before kick-off (spec 001; it was the last 30).
      */
-    public Optional<String> teamResults(long teamId) {
-        List<Map<String, Object>> list = matches("WHERE m.status = 'FINISHED' AND (m.home_team_id = ? OR m.away_team_id = ?) "
+    public Optional<List<StatsAnswers.Match>> teamResults(long teamId) {
+        List<StatsAnswers.Match> list = matches("WHERE m.status = 'FINISHED' AND (m.home_team_id = ? OR m.away_team_id = ?) "
                 + "ORDER BY m.kickoff_at DESC LIMIT 120", teamId, teamId);
-        return list.isEmpty() ? Optional.empty() : Optional.of(Json.write(Map.of("matches", list)));
+        return list.isEmpty() ? Optional.empty() : Optional.of(list);
     }
 
     /** A scorer table saved before its update time was kept: to read once more (Refresh Matches). */
@@ -409,41 +401,24 @@ public class FootballRepository {
         return store.refreshedAt("scorers/" + code).isPresent() && store.refreshedAt("scorers-read-v2/" + code).isEmpty();
     }
 
-    /** {"competition":{...},"scorers":[...]} most goals first, if saved. */
-    public Optional<String> scorersJson(String code) {
+    /** A competition's top scorers, most goals first, if saved. */
+    public Optional<StatsAnswers.Scorers> scorers(String code) {
         if (store.refreshedAt("scorers/" + code).isEmpty()) {
             return Optional.empty();
         }
-        List<Map<String, Object>> list = db.sql("SELECT s.*, p.name AS player, p.position, t.name AS team_name, "
+        List<StatsAnswers.Scorer> list = db.sql("SELECT s.*, p.name AS player, p.position, t.name AS team_name, "
                 + "t.short_name AS team_short FROM scorers s JOIN players p ON p.id = s.player_id "
-                + "LEFT JOIN teams t ON t.id = s.team_id WHERE s.competition = ? ORDER BY s.goals DESC, p.name").params(Sql.values(code)).query(Sql.map(rs -> {
-                    Map<String, Object> s = new LinkedHashMap<>();
-                    Map<String, Object> player = new LinkedHashMap<>();
-                    player.put("id", rs.getLong("player_id"));   // our player id: the same in the squads
-                    player.put("name", rs.getString("player"));
-                    player.put("position", rs.getString("position"));   // null until the next Refresh Matches
-                    s.put("player", player);
-                    Map<String, Object> team = new LinkedHashMap<>();
-                    team.put("id", Store.longOrNull(rs, "team_id"));
-                    team.put("name", rs.getString("team_name"));
-                    team.put("shortName", rs.getString("team_short"));
-                    s.put("team", team);
-                    s.put("goals", Store.longOrNull(rs, "goals"));
-                    s.put("assists", Store.longOrNull(rs, "assists"));
-                    s.put("penalties", Store.longOrNull(rs, "penalties"));
-                    s.put("playedMatches", Store.longOrNull(rs, "games"));
-                    return s;
-                })).list();
-        Map<String, Object> out = new LinkedHashMap<>();
-        Map<String, Object> comp = new LinkedHashMap<>();
-        comp.put("code", code);
-        comp.put("name", competitionName(code));
-        out.put("competition", comp);
-        out.put("scorers", list);
-        // when GOAL API last updated it (null: not said): a table from before this season is last season's (the page
-        // then goes by the squads' own seasons)
-        out.put("updatedAt", store.refreshedAt("scorers-updated/" + code).map(Instant::toString).orElse(null));
-        return Optional.of(Json.write(out));
+                + "LEFT JOIN teams t ON t.id = s.team_id WHERE s.competition = ? ORDER BY s.goals DESC, p.name").params(Sql.values(code)).query(Sql.map(rs ->
+                    new StatsAnswers.Scorer(
+                            // our player id (the same in the squads); position: null until the next Refresh Matches
+                            new StatsAnswers.ScorerPlayer(rs.getLong("player_id"), rs.getString("player"), rs.getString("position")),
+                            new StatsAnswers.TeamName(Store.longOrNull(rs, "team_id"), rs.getString("team_name"), rs.getString("team_short")),
+                            Store.longOrNull(rs, "goals"), Store.longOrNull(rs, "assists"), Store.longOrNull(rs, "penalties"),
+                            Store.longOrNull(rs, "games")))).list();
+        // updatedAt: when GOAL API last updated it (null: not said): a table from before this season is last season's
+        // (the page then goes by the squads' own seasons)
+        return Optional.of(new StatsAnswers.Scorers(new StatsAnswers.CompetitionName(code, competitionName(code)), list,
+                store.refreshedAt("scorers-updated/" + code).map(Instant::toString).orElse(null)));
     }
 
     /** The countries of a competition's teams (from its crest list), e.g. to find which leagues they play in. */
@@ -454,7 +429,7 @@ public class FootballRepository {
 
     // ---------------------------------------------------------------- helpers
 
-    private List<Map<String, Object>> matches(String where, Object... args) {
+    private List<StatsAnswers.Match> matches(String where, Object... args) {
         return db.sql("SELECT m.*, c.name AS comp_name, c.type AS comp_type, "
                 + "h.name AS h_name, h.short_name AS h_short, h.tla AS h_tla, h.crest AS h_crest, "
                 + "a.name AS a_name, a.short_name AS a_short, a.tla AS a_tla, a.crest AS a_crest "
@@ -462,43 +437,18 @@ public class FootballRepository {
                 + "LEFT JOIN teams h ON h.id = m.home_team_id LEFT JOIN teams a ON a.id = m.away_team_id " + where).params(Sql.values(args)).query(Sql.map(FootballRepository::match)).list();
     }
 
-    private static Map<String, Object> match(ResultSet rs) throws SQLException {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", rs.getLong("id"));
-        m.put("utcDate", rs.getString("kickoff_at"));
-        m.put("status", rs.getString("status"));
-        m.put("stage", rs.getString("stage"));
-        m.put("group", rs.getString("grp"));
-        m.put("matchday", Store.longOrNull(rs, "matchday"));
-        Map<String, Object> comp = new LinkedHashMap<>();
-        comp.put("code", rs.getString("competition"));
-        comp.put("name", rs.getString("comp_name"));
-        comp.put("type", rs.getString("comp_type"));
-        m.put("competition", comp);
-        m.put("homeTeam", side(rs, "home_team_id", "h_"));
-        m.put("awayTeam", side(rs, "away_team_id", "a_"));
-        Map<String, Object> score = new LinkedHashMap<>();
-        score.put("fullTime", goals(Store.longOrNull(rs, "home_goals"), Store.longOrNull(rs, "away_goals")));
-        score.put("halfTime", goals(Store.longOrNull(rs, "ht_home"), Store.longOrNull(rs, "ht_away")));
-        m.put("score", score);
-        return m;
+    private static StatsAnswers.Match match(ResultSet rs) throws SQLException {
+        return new StatsAnswers.Match(rs.getLong("id"), rs.getString("kickoff_at"), rs.getString("status"),
+                rs.getString("stage"), rs.getString("grp"), Store.longOrNull(rs, "matchday"),
+                new StatsAnswers.MatchCompetition(rs.getString("competition"), rs.getString("comp_name"), rs.getString("comp_type")),
+                side(rs, "home_team_id", "h_"), side(rs, "away_team_id", "a_"),
+                new StatsAnswers.Score(new StatsAnswers.Goals(Store.longOrNull(rs, "home_goals"), Store.longOrNull(rs, "away_goals")),
+                        new StatsAnswers.Goals(Store.longOrNull(rs, "ht_home"), Store.longOrNull(rs, "ht_away"))));
     }
 
-    private static Map<String, Object> side(ResultSet rs, String idColumn, String prefix) throws SQLException {
-        Map<String, Object> t = new LinkedHashMap<>();
-        t.put("id", Store.longOrNull(rs, idColumn));
-        t.put("name", rs.getString(prefix + "name"));
-        t.put("shortName", rs.getString(prefix + "short"));
-        t.put("tla", rs.getString(prefix + "tla"));
-        t.put("crest", rs.getString(prefix + "crest"));
-        return t;
-    }
-
-    static Map<String, Object> goals(Long home, Long away) {
-        Map<String, Object> g = new LinkedHashMap<>();
-        g.put("home", home);
-        g.put("away", away);
-        return g;
+    private static StatsAnswers.MatchTeam side(ResultSet rs, String idColumn, String prefix) throws SQLException {
+        return new StatsAnswers.MatchTeam(Store.longOrNull(rs, idColumn), rs.getString(prefix + "name"),
+                rs.getString(prefix + "short"), rs.getString(prefix + "tla"), rs.getString(prefix + "crest"));
     }
 
     private static Map<String, Object> team(ResultSet rs) throws SQLException {
