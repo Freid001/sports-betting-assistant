@@ -2,6 +2,7 @@ package io.github.freid001.sportsbettingassistant.repository;
 
 import java.util.List;
 
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 import io.github.clockworkcastle.quartermaster.repository.AppSchema;
@@ -528,8 +529,10 @@ public class BettingSchema implements AppSchema {
     @Override
     public void beforeClear(Store store, List<String> tables) {
         if (tables.contains("favourites") && tables.contains("teams")) {
-            store.update("UPDATE favourites SET name = COALESCE((SELECT t.name FROM teams t WHERE t.id = favourites.team_id), name), "
-                    + "team_id = NULL WHERE team_id IS NOT NULL");
+            // on Clear Data's own connection (store.connected), as the old store.update ran
+            store.connected(() -> JdbcClient.create(store.dataSource()).sql(
+                    "UPDATE favourites SET name = COALESCE((SELECT t.name FROM teams t WHERE t.id = favourites.team_id), name), "
+                    + "team_id = NULL WHERE team_id IS NOT NULL").update());
         }
     }
 }
