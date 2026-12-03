@@ -120,7 +120,7 @@ public class LiveOddsAtPoints {
             return false;
         }
         try {
-            odds.refreshLive(event.get().get("sport"), event.get().get("id"), odds.bookmaker(), p.point(), marketsFor(p));
+            odds.refreshLive(event.get().sport(), event.get().id(), odds.bookmaker(), p.point(), marketsFor(p));
             return true;
         } catch (RuntimeException e) {
             log.warn("Live odds at {} for {} v {} failed: {}", p.point(), p.home(), p.away(), e.getMessage());

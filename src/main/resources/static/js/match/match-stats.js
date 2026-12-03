@@ -284,7 +284,7 @@ window.MatchStats = (function () {
       profileOf(homeTeam), profileOf(awayTeam)
     ]).then(function (lists) {
       var homeAll = finished(lists[0], homeTeam.id), awayAll = finished(lists[1], awayTeam.id);
-      var mv = modelViews(homeAll, awayAll, ev && ev.commence_time);
+      var mv = modelViews(homeAll, awayAll, ev && ev.kickoffAt);
       var homeVenue = mv.homeVenue, awayVenue = mv.awayVenue;
       var profiles = [lists[2], lists[3]];
       // the Goals profile: the last 10 of the model's games (too few home/away games: any venue)

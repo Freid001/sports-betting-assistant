@@ -5,7 +5,6 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
@@ -21,7 +20,8 @@ import io.github.freid001.sportsbettingassistant.service.SettingsService;
 
 /**
  * Read-only client for The Odds API (https://the-odds-api.com/liveapi/guides/v4/).
- * The API key is the one saved on the Settings page; it is never sent to the browser.
+ * The API key is the one saved on the Settings page; it is never sent to the browser. The app uses it through
+ * {@link TheOddsApiOdds}, which turns its answers into our records.
  */
 @Component
 public class OddsApiClient {
@@ -29,8 +29,6 @@ public class OddsApiClient {
     /** Quota headers returned by The Odds API, passed through to the browser. */
     public static final List<String> QUOTA_HEADERS =
             List.of("x-requests-remaining", "x-requests-used", "x-requests-last");
-
-    private static final Pattern SAFE_ID = Pattern.compile("[A-Za-z0-9_]+");
 
     private final RestClient http;
     private final String apiKey;          // tests only: the app uses the Settings page's key
@@ -65,14 +63,6 @@ public class OddsApiClient {
 
     public boolean hasKey() {
         return !key().isEmpty();
-    }
-
-    /** Checks a sport key or event id before it goes into a URL path. */
-    public static String safeId(String value) {
-        if (value == null || !SAFE_ID.matcher(value).matches()) {
-            throw new IllegalArgumentException("Invalid id: " + value);
-        }
-        return value;
     }
 
     /** GET a path on The Odds API and return its JSON body, status and quota headers. */

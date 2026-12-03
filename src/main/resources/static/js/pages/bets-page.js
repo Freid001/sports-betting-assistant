@@ -25,8 +25,8 @@
     var out = [];
     var add = function (market, rows, key) {
       rows.forEach(function (r) {
-        out.push({ key: key, sport: 'Football', time: m.commence_time, event: m.home_team + ' v ' + m.away_team, where: m.comp,
-                   home: m.home_team, away: m.away_team, compKey: m.compKey, fav: isFav(m),
+        out.push({ key: key, sport: 'Football', time: m.kickoffAt, event: m.homeName + ' v ' + m.awayName, where: m.comp,
+                   home: m.homeName, away: m.awayName, compKey: m.compKey, fav: isFav(m),
                    selection: r.name, market: market, price: r.price, fair: r.fair, chance: r.ours, tag: r.tag,
                    verdict: r.verdict, ret: r.ret, confidence: a.level.name, player: key.indexOf('player_') === 0,
                    url: '/football/match/' + encodeURIComponent(m.id) });
@@ -127,12 +127,12 @@
     var todo = matches.filter(function (m) { return results[m.id] === undefined && teamsByComp[m.compKey]; });
     return Promise.all(todo.map(function (m) {
       var teams = teamsByComp[m.compKey];
-      var ht = F.findTeam(teams, m.home_team, m.home_team_id), at = F.findTeam(teams, m.away_team, m.away_team_id);
+      var ht = F.findTeam(teams, m.homeName, m.home_team_id), at = F.findTeam(teams, m.awayName, m.away_team_id);
       if (!ht || !at || ht.id == null || at.id == null) { results[m.id] = 'none'; return null; }   // badge only: no results
-      return MatchStats.loadViews(ht, at, m.commence_time).then(function (v) {
+      return MatchStats.loadViews(ht, at, m.kickoffAt).then(function (v) {
         results[m.id] = ValueCheck.analyse(m, v.homeVenue, v.awayVenue, F.stake() || ValueCheck.DEFAULT_STAKE) || 'none';
         // the prediction log (before kick-off only): scored against the result later, for the accuracy report
-        if (results[m.id] !== 'none' && new Date(m.commence_time) > new Date()) ValueCheck.log(ValueCheck.record(m, results[m.id], ht.id, at.id));
+        if (results[m.id] !== 'none' && new Date(m.kickoffAt) > new Date()) ValueCheck.log(ValueCheck.record(m, results[m.id], ht.id, at.id));
       }).catch(function () { results[m.id] = 'none'; });
     })).then(render);
   }
@@ -201,7 +201,7 @@
 
   F.loadAll().then(function (data) {
     // Upcoming games only: bets are placed before kick-off
-    matches = data.matches.filter(function (m) { return new Date(m.commence_time) > new Date(); });
+    matches = data.matches.filter(function (m) { return new Date(m.kickoffAt) > new Date(); });
     data.tournaments.forEach(function (t) { var o = el('option', null, F.title(t.name)); o.value = F.title(t.name); compSelect.appendChild(o); });
     return Promise.all(data.tournaments.filter(function (t) { return t.cached; }).map(function (t) {
       return F.loadTeams(t.name).then(function (teams) { teamsByComp[t.name] = teams; });

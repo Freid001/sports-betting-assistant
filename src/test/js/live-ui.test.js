@@ -30,7 +30,7 @@ function card(routes, st) {
   const w = load(['football-data.js', 'live.js'], { routes });
   const box = w.document.createElement('div');
   const foot = w.document.createElement('span');
-  const ev = { id: 'e1', home_team: 'Tottenham Hotspur', away_team: 'Ipswich Town', commence_time: NOW };
+  const ev = { id: 'e1', homeName: 'Tottenham Hotspur', awayName: 'Ipswich Town', kickoffAt: NOW };
   return { w, box, foot, run: () => w.Live.renderCard(box, foot, st, ev) };
 }
 
@@ -132,7 +132,7 @@ test('match card: a played game not followed offers to load its stats once (afte
     snapshots: [{ period: 'FT', homeScore: '2', awayScore: '0', rows: ROWS_FT }] };
   const w = load(['football-data.js', 'live.js'], { routes: { '/api/football/live/replay*': replayed } });
   const box = w.document.createElement('div'), foot = w.document.createElement('span');
-  const ev = { id: 'e9', sport_key: 'soccer_epl', home_team: 'Tottenham Hotspur', away_team: 'Ipswich Town', commence_time: past };
+  const ev = { id: 'e9', sportKey: 'soccer_epl', homeName: 'Tottenham Hotspur', awayName: 'Ipswich Town', kickoffAt: past };
   await w.Live.renderCard(box, foot, state(), ev);
   const btn = box.querySelector('button');
   assert.equal(btn.textContent, 'Post-Match Analysis');
@@ -273,7 +273,7 @@ test('match card: with the timeline in the page header, the Load button goes the
   const w = load(['football-data.js', 'live.js'], { routes: { '/api/football/live/replay*': replayed, '/api/football/live': state() } });
   const box = w.document.createElement('div'), foot = w.document.createElement('span'), host = w.document.createElement('div');
   w.Live.setTimelineHost(host);
-  await w.Live.renderCard(box, foot, state(), { sport_key: 'soccer_epl', home_team: 'Tottenham Hotspur', away_team: 'Ipswich Town', commence_time: past });
+  await w.Live.renderCard(box, foot, state(), { sportKey: 'soccer_epl', homeName: 'Tottenham Hotspur', awayName: 'Ipswich Town', kickoffAt: past });
   assert.equal(box.querySelector('button'), null);
   assert.deepEqual(host.querySelectorAll('button').map(b => b.textContent), ['Pre-Match', 'Post-Match Analysis'], 'played: Pre-Match, and Post-Match Analysis to load it');
   assert.ok(!host.querySelectorAll('button')[1].title, 'no hover text: the pop-up explains');
@@ -344,7 +344,7 @@ test('pointFor: the last timeline point a live game has passed', () => {
 
 test('match card: an upcoming game not followed shows Pre-Match and a play button that follows it', async () => {
   const ko = new Date(Date.now() + 3 * 86400000).toISOString();
-  const ev = { id: 'e7', sport_key: 'soccer_epl', home_team: 'Tottenham Hotspur', away_team: 'Ipswich Town', commence_time: ko };
+  const ev = { id: 'e7', sportKey: 'soccer_epl', homeName: 'Tottenham Hotspur', awayName: 'Ipswich Town', kickoffAt: ko };
   const following = { following: [{ gameId: 7, eventId: 'e7', tournament: 'epl', kickoff: ko, home: 'Tottenham', away: 'Ipswich' }] };
   const w = load(['football-data.js', 'live.js'], { routes: { '/api/football/live/follow*': state(following) } });
   const box = w.document.createElement('div'), foot = w.document.createElement('span'), host = w.document.createElement('div');
@@ -364,7 +364,7 @@ test('match card: an upcoming game not followed shows Pre-Match and a play butto
 
 test('match card: a game being played that isn\'t followed still offers the play button', async () => {
   const ko = new Date(Date.now() - 80 * 60000).toISOString();   // kicked off 80 minutes ago
-  const ev = { id: 'e8', sport_key: 'soccer_epl', home_team: 'Leeds United', away_team: 'Coventry City', commence_time: ko };
+  const ev = { id: 'e8', sportKey: 'soccer_epl', homeName: 'Leeds United', awayName: 'Coventry City', kickoffAt: ko };
   const w = load(['football-data.js', 'live.js'], { routes: { '/api/football/live/follow*': state() } });
   const box = w.document.createElement('div'), foot = w.document.createElement('span'), host = w.document.createElement('div');
   w.Live.setTimelineHost(host);
@@ -405,7 +405,7 @@ test('match card: the page hides its live cards before kick-off and on Pre-Match
   const w = load(['football-data.js', 'live.js']);
   const seen = [];
   w.onLiveCards = x => seen.push(x);
-  const ev = { sport_key: 'soccer_epl', home_team: 'A', away_team: 'B', commence_time: new Date(Date.now() + 86400000).toISOString() };
+  const ev = { sportKey: 'soccer_epl', homeName: 'A', awayName: 'B', kickoffAt: new Date(Date.now() + 86400000).toISOString() };
   await w.Live.renderCard(w.document.createElement('div'), w.document.createElement('span'), state(), ev);
   assert.deepEqual(seen, [false], 'not started: hidden');
 });
@@ -529,8 +529,8 @@ test('match card: a game being played but not followed shows the pre-match cards
   c.w.Live.setTimelineHost(host);
   const shown = [];
   c.w.onLiveCards = x => shown.push(x);
-  const ev = { id: 'e1', sport_key: 'soccer_epl', home_team: 'Tottenham Hotspur', away_team: 'Ipswich Town',
-    commence_time: new Date(Date.now() - 30 * 60000).toISOString() };
+  const ev = { id: 'e1', sportKey: 'soccer_epl', homeName: 'Tottenham Hotspur', awayName: 'Ipswich Town',
+    kickoffAt: new Date(Date.now() - 30 * 60000).toISOString() };
   await c.w.Live.renderCard(c.box, c.foot, state({ fixtures: [fx('a', { live: true, status: 'LIVE', elapsed: '30' })] }), ev);
   assert.equal(shown[shown.length - 1], false, 'only Pre-Match can be picked: its cards');
   assert.ok(host.querySelector('button[data-follow="on"]'));
@@ -568,7 +568,7 @@ test('match card: stopped following before full time, now finished: FT is offere
     state({ tracked: [], fixtures: [done] }));
   c.w.document.body.appendChild(c.box);
   await c.w.Live.renderCard(c.box, c.foot, state({ tracked: [], fixtures: [done] }),
-    { id: 'e1', sport_key: 'soccer_epl', home_team: 'Tottenham Hotspur', away_team: 'Ipswich Town', commence_time: new Date(Date.now() - 2 * 3600000).toISOString() });
+    { id: 'e1', sportKey: 'soccer_epl', homeName: 'Tottenham Hotspur', awayName: 'Ipswich Town', kickoffAt: new Date(Date.now() - 2 * 3600000).toISOString() });
   const ft = c.box.querySelector('button[data-post-match]');
   assert.ok(ft, 'FT to load');
   assert.equal(ft.textContent, 'FT');
@@ -614,7 +614,7 @@ test('GOAL API stuck at 90+ over 2¼ hours after kick-off: not live (its last sc
 
 test('Timeline: in-possession lines are left out (older games saved them)', () => {
   const w = load(['football-data.js', 'live.js']);
-  const ev = { home_team: 'Ipswich', away_team: 'Aston Villa' };
+  const ev = { homeName: 'Ipswich', awayName: 'Aston Villa' };
   const box = w.Live.timelineBox([
     { kind: 'possession', side: 'home', player: 'J Enciso', minute: "3'", order: 100300 },
     { kind: 'attack', side: 'home', player: 'E Palacios', minute: "3'", order: 100300 },
@@ -652,7 +652,7 @@ test('Post-Match Analysis: a game whose result Refresh Matches hasn\'t saved cos
   const w = load(['football-data.js', 'live.js'], { routes: { '/api/football/live': state() } });
   const box = w.document.createElement('div'), foot = w.document.createElement('span'), host = w.document.createElement('div');
   w.Live.setTimelineHost(host);
-  const ev = { id: 'e9', sport_key: 'soccer_epl', home_team: 'Tottenham Hotspur', away_team: 'Ipswich Town', commence_time: past };
+  const ev = { id: 'e9', sportKey: 'soccer_epl', homeName: 'Tottenham Hotspur', awayName: 'Ipswich Town', kickoffAt: past };
   await w.Live.renderCard(box, foot, state(), ev);   // no saved result (ev.result)
   host.querySelectorAll('button')[1].click();
   await settle();
@@ -676,7 +676,7 @@ test('Post-Match Analysis follows Settings: Live Commentary off greys out Commen
   const host = w.document.createElement('div');
   w.Live.setTimelineHost(host);
   await w.Live.renderCard(w.document.createElement('div'), w.document.createElement('span'), state(),
-    { id: 'e9', result: '2–0', sport_key: 'soccer_epl', home_team: 'Tottenham Hotspur', away_team: 'Ipswich Town', commence_time: past });
+    { id: 'e9', result: '2–0', sportKey: 'soccer_epl', homeName: 'Tottenham Hotspur', awayName: 'Ipswich Town', kickoffAt: past });
   host.querySelectorAll('button')[1].click();
   await settle();
   const pop = w.popUp(), talk = pop.querySelector('[data-pm-commentary]');

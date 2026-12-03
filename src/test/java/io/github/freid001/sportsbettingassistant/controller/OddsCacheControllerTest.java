@@ -19,6 +19,9 @@ import io.github.freid001.sportsbettingassistant.service.SettingsService;
 import io.github.freid001.sportsbettingassistant.support.FakeServer;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
+import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.TheOddsApiOdds;
+import io.github.freid001.sportsbettingassistant.model.odds.OddsAnswers;
+import org.springframework.web.ErrorResponseException;
 
 class OddsCacheControllerTest {
 
@@ -35,7 +38,7 @@ class OddsCacheControllerTest {
         MockEnvironment env = new MockEnvironment().withProperty("football.tournaments[0]", "epl")
                 .withProperty("odds-api.bookmakers.skybet", "alternate_totals,btts")   // as in application.yaml
                 .withProperty("odds-api.bookmakers.betway", "alternate_totals,btts,alternate_totals_corners,alternate_totals_cards");
-        controller = new OddsCacheController(new OddsCacheService(new OddsApiClient("k", api.url()), store, env));
+        controller = new OddsCacheController(new OddsCacheService(new TheOddsApiOdds(new OddsApiClient("k", api.url())), store, env));
     }
 
     @AfterEach
@@ -48,7 +51,7 @@ class OddsCacheControllerTest {
     void competitionsSwitchedOffInSettingsAreLeftOutOfEveryRefreshButStillListed() {
         MockEnvironment env = new MockEnvironment().withProperty("football.tournaments[0]", "epl")
                 .withProperty("football.tournaments[1]", "fifa_world_cup");
-        OddsCacheService cache = new OddsCacheService(new OddsApiClient("k", api.url()), store, env);
+        OddsCacheService cache = new OddsCacheService(new TheOddsApiOdds(new OddsApiClient("k", api.url())), store, env);
         var settings = SettingsService.on(store);
         cache.setSettings(settings);
         OddsCacheController c = new OddsCacheController(cache);
@@ -73,16 +76,18 @@ class OddsCacheControllerTest {
 
     @Test
     void readingSomethingNotSavedSays404() {
-        var res = controller.read("soccer_epl");
-        assertThat(res.getStatusCode().value()).isEqualTo(404);
-        assertThat(res.getBody()).contains("Refresh it first");
+        assertThatThrownBy(() -> controller.read("soccer_epl")).isInstanceOf(ErrorResponseException.class)
+                .satisfies(e -> {
+                    assertThat(((ErrorResponseException) e).getStatusCode().value()).isEqualTo(404);
+                    assertThat(((ErrorResponseException) e).getBody().getDetail()).contains("Refresh it first");
+                });
     }
 
     @Test
     void refreshThenReadAndList() {
         api.answer("/sports/soccer_epl/odds", 200, "[]");
-        assertThat(controller.refresh("soccer_epl", "h2h", "skybet", 30).getStatusCode().value()).isEqualTo(200);
-        assertThat(controller.read("soccer_epl").getStatusCode().value()).isEqualTo(200);
+        assertThat(controller.refresh("soccer_epl", "h2h", "skybet", 30).sport()).isEqualTo("soccer_epl");
+        assertThat(controller.read("soccer_epl").events()).isEmpty();
         assertThat(controller.list()).containsExactly("soccer_epl");
         assertThat(controller.tournaments()).containsExactly("soccer_epl");
     }
@@ -90,7 +95,7 @@ class OddsCacheControllerTest {
     @Test
     void refreshAllReturnsTheSummary() {
         api.answer("/sports", 200, "[]");
-        assertThat(controller.refreshAll("h2h", "skybet", 30).getBody()).contains("inactive");
+        assertThat(controller.refreshAll("h2h", "skybet", 30)).extracting(OddsAnswers.Refreshed::status).contains("inactive");
     }
 
     @Test

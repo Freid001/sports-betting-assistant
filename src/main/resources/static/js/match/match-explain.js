@@ -28,7 +28,7 @@
   /** What the stats model looked at for this match: recent games, shots, keepers, injuries, home advantage. */
   function statsLines(a) {
     var inp = a.model.inputs || {}, h = inp.home || {}, w = inp.away || {}, C = ValueCheck.CONSTANTS;
-    var n = [shortTeam(M.ev.home_team), shortTeam(M.ev.away_team)], any = M.views && M.views.home && M.views.home.anyVenue;
+    var n = [shortTeam(M.ev.homeName), shortTeam(M.ev.awayName)], any = M.views && M.views.home && M.views.home.anyVenue;
     var lines = [
       any ? 'Recent games at any venue (too few home / away games yet): ' + a.games + ' each, with home advantage added back (home ×' +
             C.ANY_VENUE_HOME + ', away ÷' + C.ANY_VENUE_HOME + ').'
@@ -75,8 +75,8 @@
           ' towards our stats\' ' + pcx(stats) + ', but no more than ' + (cap * 100).toFixed(1) + ' points (confidence ' + a.level.name +
           ', ' + a.games + ' games each: the stats can only move the bookmaker\'s view a little).', 'Our chance: ' + pcx(row.ours) +
           '. The verdict compares this with the odds: ' + row.verdict.text + '.']);
-        step(box, 4, 'The card', ['The Prediction card uses our view: the expected goals (' + shortTeam(M.ev.home_team) + ' ' +
-          a.view.lh.toFixed(2) + ' – ' + a.view.la.toFixed(2) + ' ' + shortTeam(M.ev.away_team) + ') that best fit our chances for the ' +
+        step(box, 4, 'The card', ['The Prediction card uses our view: the expected goals (' + shortTeam(M.ev.homeName) + ' ' +
+          a.view.lh.toFixed(2) + ' – ' + a.view.la.toFixed(2) + ' ' + shortTeam(M.ev.awayName) + ') that best fit our chances for the ' +
           'result and over / under 2.5, so every line agrees: ' + label + ' ' + shown + '.']);
       } else {
         step(box, 2, 'No odds', ['No ' + F.bookmakerName() + ' odds for this market, so the card uses our view as it stands: ' + label + ' ' + shown + '.']);

@@ -16,6 +16,7 @@ import io.github.freid001.sportsbettingassistant.service.LiveService;
 import io.github.freid001.sportsbettingassistant.support.FakeServer;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
+import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.TheOddsApiOdds;
 
 /** The in-play odds fetched at a bet window (30', HT, 60', 80'). */
 class LiveOddsAtPointsTest {
@@ -31,7 +32,7 @@ class LiveOddsAtPointsTest {
         api = new FakeServer();
         store = TempStore.in(tmp);
         MockEnvironment env = new MockEnvironment().withProperty("football.tournaments[0]", "epl");
-        points = new LiveOddsAtPoints(new OddsCacheService(new OddsApiClient("k", api.url()), store, env));
+        points = new LiveOddsAtPoints(new OddsCacheService(new TheOddsApiOdds(new OddsApiClient("k", api.url())), store, env));
     }
 
     @AfterEach

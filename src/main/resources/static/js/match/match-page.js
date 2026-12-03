@@ -69,14 +69,14 @@
   function cardCheck(cards) {
     if (!ev || !window.GoalAlert) return;
     GoalAlert.checkCards(cards).forEach(function (c) {
-      var team = c.side === 'home' ? ev.home_team : ev.away_team;
+      var team = c.side === 'home' ? ev.homeName : ev.awayName;
       GoalAlert.card(c.kind, team, teamsCache ? F.logo(teamsCache, team, 48) : null);
     });
   }
   function goalCheck(score) {
     if (!ev || !window.GoalAlert) return;
     GoalAlert.check(score).forEach(function (side) {
-      var team = side === 'home' ? ev.home_team : ev.away_team;
+      var team = side === 'home' ? ev.homeName : ev.awayName;
       GoalAlert.celebrate(team, teamsCache ? F.logo(teamsCache, team, 48) : null, $('score'));
     });
   }
@@ -87,7 +87,7 @@
     // full time: the markets are closed, so no Bets card (Pre-Match and the bet windows still have it)
     $('bestBets').closest('.card').classList.toggle('d-none', snap.period === 'FT');
     // the header always shows the game as it is now (score, 46', HT, FT): picking a bet window doesn't change it
-    if (snap.period === 'PRE' && ev && new Date(ev.commence_time) > new Date()) showScore('', countdown(ev.commence_time));   // not started
+    if (snap.period === 'PRE' && ev && new Date(ev.kickoffAt) > new Date()) showScore('', countdown(ev.kickoffAt));   // not started
     draw();   // Markets and Recommended Bets switch to this point
     if (window.Commentary) Commentary.redraw();   // the commentary up to this point
   };
@@ -97,7 +97,7 @@
     $('score').classList.toggle('d-none', !score);
     // FT / HT / 61' as the coloured status label (same as the Football list); anything else as text
     var label = F.statusBadge(status);
-    $('kickoff').replaceChildren(document.createTextNode(F.day(ev.commence_time) + ', ' + F.time(ev.commence_time) + ' · '),
+    $('kickoff').replaceChildren(document.createTextNode(F.day(ev.kickoffAt) + ', ' + F.time(ev.kickoffAt) + ' · '),
       label || document.createTextNode(status));
   }
 
@@ -171,7 +171,7 @@
       if (markets.indexOf('alternate_totals') >= 0) markets.push('totals');   // as a bet window: the main goal line too
       if (!markets.length) throw new Error('Nothing ticked under Odds in Settings.');
       if (!ev.oddsId) throw new Error('The Odds API doesn\'t list this match (yet), so it has no odds.');
-      return F.sendJson('/api/odds/cache/' + ev.sport_key + '/events/' + encodeURIComponent(ev.oddsId) + '/live-test?bookmaker=' +
+      return F.sendJson('/api/odds/cache/' + ev.sportKey + '/events/' + encodeURIComponent(ev.oddsId) + '/live-test?bookmaker=' +
         F.bookmaker() + '&markets=' + encodeURIComponent(markets.join(','))).then(function (r) { return { asked: markets, r: r }; });
     }).then(function (x) {
       var got = (x.r.markets || []).map(function (m) { return m.key; });
@@ -286,7 +286,7 @@
   var commentaryOpts = {};   // the Commentary card's (crests, faces, player links): the player pop-up draws his lines with them
   var commentarySeenAt = null;   // the server's last commentary read, as last seen here
   function startCommentary() {
-    var names = [ev.home_team, ev.away_team], ids = [ev.home_team_id, ev.away_team_id];
+    var names = [ev.homeName, ev.awayName], ids = [ev.home_team_id, ev.away_team_id];
     var squadOf = function (side) { var ts = window.TopScorers || {}; return ((ts[side] || {}).squad) || []; };
     commentaryOpts = {
         events: function () { return (liveMatch && liveMatch.events) || []; },   // the goals (who scored), cards and subs
@@ -335,7 +335,7 @@
       if (listed && !Live.isTracked(state, listed) && (Live.isLive(listed) || Live.finished(listed)) && Live.score(listed)) {
         showScore(Live.score(listed), Live.status(listed));
       } else if (listed && !Live.isTracked(state, listed) && Live.score(listed) && !ev.result
-                 && (Live.stuck(listed) || Date.now() - new Date(ev.commence_time).getTime() > 3 * 3600000)) {
+                 && (Live.stuck(listed) || Date.now() - new Date(ev.kickoffAt).getTime() > 3 * 3600000)) {
         // GOAL API's data stuck "live" hours after the game ended (it never marked it finished): its last score, as
         // full time, saying so on hover; not saved as the result until GOAL API confirms it
         showScore(Live.score(listed), 'FT');
@@ -344,7 +344,7 @@
       return Live.renderCard($('liveStats'), $('liveNote'), state, ev).then(function (m) {
         // Re-read often (no API calls: the server refreshes followed games at the Data Refresh rate) while a followed
         // game isn't finished, or a game waiting to be listed kicks off within 3 hours
-        var soon = new Date(ev.commence_time) - Date.now() < 3 * 3600000;
+        var soon = new Date(ev.kickoffAt) - Date.now() < 3 * 3600000;
         var on = m ? m.fixture && !Live.finished(m.fixture) : !!Live.followingFor(state, ev) && soon;
         // every 30 seconds (half the fastest Data Refresh), so the page is never far behind the server's last refresh
         if (on && !liveTimer) liveTimer = setInterval(showLive, Math.min(30000, (state.refreshMinutes || 1) * 30000));
@@ -371,17 +371,17 @@
   F.loadAll().then(function (data) {
     ev = data.matches.find(function (m) { return m.id === matchId; });
     if (!ev) { $('notFound').classList.remove('d-none'); $('header').classList.add('d-none'); return; }
-    document.title = ev.home_team + ' v ' + ev.away_team + ' · Sports Betting Assistant';
+    document.title = ev.homeName + ' v ' + ev.awayName + ' · Sports Betting Assistant';
     $('meta').textContent = ev.comp;
-    $('teams').textContent = ev.home_team + ' v ' + ev.away_team;
+    $('teams').textContent = ev.homeName + ' v ' + ev.awayName;
     // FT / HT / minute as the coloured label; a finished game's score from the saved results (a followed game's live score replaces it)
-    if (ev.result) showScore(ev.result, 'FT'); else showScore('', countdown(ev.commence_time));
-    if (window.GoalAlert && new Date(ev.commence_time) > new Date()) GoalAlert.checkStatus(null);   // open before kick-off: KICK-OFF will show
+    if (ev.result) showScore(ev.result, 'FT'); else showScore('', countdown(ev.kickoffAt));
+    if (window.GoalAlert && new Date(ev.kickoffAt) > new Date()) GoalAlert.checkStatus(null);   // open before kick-off: KICK-OFF will show
     F.loadTeams(ev.compKey).then(function (teams) {
       teamsCache = teams;
-      $('homeLogo').replaceChildren(F.logo(teams, ev.home_team, 56, ev.home_team_id));
-      $('awayLogo').replaceChildren(F.logo(teams, ev.away_team, 56, ev.away_team_id));
-      var ht = F.findTeam(teams, ev.home_team, ev.home_team_id), at = F.findTeam(teams, ev.away_team, ev.away_team_id);
+      $('homeLogo').replaceChildren(F.logo(teams, ev.homeName, 56, ev.home_team_id));
+      $('awayLogo').replaceChildren(F.logo(teams, ev.awayName, 56, ev.away_team_id));
+      var ht = F.findTeam(teams, ev.homeName, ev.home_team_id), at = F.findTeam(teams, ev.awayName, ev.away_team_id);
       teamIds = [ht && ht.id, at && at.id];   // for the prediction log
       noStats = !ht || !at || ht.id == null || at.id == null;
       MatchStats.render($('stats'), ev, ht, at);

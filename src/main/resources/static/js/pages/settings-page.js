@@ -115,10 +115,10 @@
       if (compList.length) competitions = compList.filter(function (c) { return c.on; }).length;   // Before kick-off: 2 credits each
       window.ODDS_ON = (r[5] || {}).odds !== false;   // the Bookmaker's Off
       var soon = matches.filter(function (m) {
-        var t = new Date(m.commence_time).getTime();
+        var t = new Date(m.kickoffAt).getTime();
         return t > Date.now() && t < Date.now() + 30 * 86400000;
       });
-      var favMatches = soon.filter(function (m) { return Favourites.find(favs, m.home_team) || Favourites.find(favs, m.away_team); });
+      var favMatches = soon.filter(function (m) { return Favourites.find(favs, m.homeName) || Favourites.find(favs, m.awayName); });
       var comps = soon.reduce(function (set, m) { if (set.indexOf(m.compKey) < 0) set.push(m.compKey); return set; }, []).length;
       if (!offered[book]) book = Object.keys(offered)[0] || book;
       var box = $('refreshBox');

@@ -480,7 +480,7 @@
     return got.then(function (l) {
       if (!l.announced) return box.replaceChildren(lineupsNotYet(l));
       lastLineups = l;
-      var names = [shortTeam(M.ev.home_team), shortTeam(M.ev.away_team)];
+      var names = [shortTeam(M.ev.homeName), shortTeam(M.ev.awayName)];
       var who = function (p) {   // his name (a link to his stats), and his number and position under it
         if (!p) return '';
         var d = el('div');
@@ -550,7 +550,7 @@
     }).filter(function (r) { return r.home !== null || r.away !== null; });
     if (!rows.length) { box.appendChild(UI.empty('No Player Stats Yet', 'Run Refresh Matches on the Football page.')); return; }
     // home | what | away (the kit's UI.compare), the higher number in bold, like Goals
-    var t = UI.compare({ left: shortTeam(M.ev.home_team), right: shortTeam(M.ev.away_team),   // (each a game: no heading for it)
+    var t = UI.compare({ left: shortTeam(M.ev.homeName), right: shortTeam(M.ev.awayName),   // (each a game: no heading for it)
       rows: rows.map(function (r) {
         var f = function (v) { return v === null ? null : v.toFixed(r.dp); };
         return { label: r.label, left: f(r.home), right: f(r.away), higher: true };

@@ -160,7 +160,7 @@ window.ValueCheck = (function () {
            (y.chance || 0) - (x.chance || 0) || (y.price || 0) - (x.price || 0);
   }
   /**
-   * A match's recommended bets from its checked outcomes ({key, ret, chance, price, verdict, ...}): Fair Price or
+   * A match's recommended bets from its checked prices ({key, ret, chance, price, verdict, ...}): Fair Price or
    * better, odds of 1/3 or bigger, not in a market the framework avoids, in recommendation order, at most 5.
    */
   function recommend(list) {
@@ -232,8 +232,8 @@ window.ValueCheck = (function () {
     out.skipped = extra.skipped;    // priced but not checked (corners, cards, correct score, players)
     var h2h = sky && sky.markets.find(function (x) { return x.key === 'h2h'; });
     if (!h2h) return out;
-    var names = [ev.home_team, 'Draw', ev.away_team];
-    var prices = names.map(function (n) { var o = h2h.outcomes.find(function (x) { return x.name === n; }); return o ? o.price : null; });
+    var names = [ev.homeName, 'Draw', ev.awayName];
+    var prices = names.map(function (n) { var o = h2h.prices.find(function (x) { return x.name === n; }); return o ? o.price : null; });
     if (!prices.every(Boolean)) return out;
     out.rows = assess(names, prices, [m.home, m.draw, m.away], cap, level.name, stake);
     // our view: the expected goals that best fit "our chance" (the bookmaker's, nudged towards the model: what the
@@ -280,7 +280,7 @@ window.ValueCheck = (function () {
   }
 
   /**
-   * One group of outcomes that add up to 100% (a match result, one over/under line...): the bookmaker's fair
+   * One group of prices that add up to 100% (a match result, one over/under line...): the bookmaker's fair
    * chance nudged towards the model, then the price verdict and chance tag for each.
    */
   function assess(names, prices, mod, cap, levelName, stake) {
@@ -390,8 +390,8 @@ window.ValueCheck = (function () {
   function record(ev, a, homeTeamId, awayTeamId) {
     if (!a || !a.model || homeTeamId == null || awayTeamId == null) return null;
     var m = a.model, h2h = a.rows || [];
-    var rec = { matchId: ev.id, point: 'PRE', kickoff: ev.commence_time, competition: ev.compKey, home: ev.home_team,
-                away: ev.away_team, homeTeamId: homeTeamId, awayTeamId: awayTeamId, version: MODEL_VERSION,
+    var rec = { matchId: ev.id, point: 'PRE', kickoff: ev.kickoffAt, competition: ev.compKey, home: ev.homeName,
+                away: ev.awayName, homeTeamId: homeTeamId, awayTeamId: awayTeamId, version: MODEL_VERSION,
                 confidence: a.level ? a.level.name : null,
                 chances: { home: m.home, draw: m.draw, away: m.away, over25: m.over25, btts: m.btts, lh: m.lh, la: m.la } };
     if (a.view && a.view.fitted) {   // what the Prediction card showed (the stats model is chances)
@@ -515,11 +515,11 @@ window.ValueCheck = (function () {
    */
   function assessMarkets(ev, book, m, cap, levelName, stake) {
     var out = [], skipped = [];
-    var side = function (name) { return name === ev.home_team ? 'H' : name === ev.away_team ? 'A' : name === 'Draw' ? 'D' : null; };
+    var side = function (name) { return name === ev.homeName ? 'H' : name === ev.awayName ? 'A' : name === 'Draw' ? 'D' : null; };
     (book ? book.markets : []).forEach(function (mk) {
       if (mk.key === 'h2h' || mk.key === 'h2h_3_way') return;   // the Match Result section
       var rows = [], show = null;
-      var outs = mk.outcomes;
+      var outs = mk.prices;
       if (mk.key === 'btts') {
         var yes = outs.find(function (o) { return o.name === 'Yes'; }), no = outs.find(function (o) { return o.name === 'No'; });
         if (yes && no) rows = assess(['Yes', 'No'], [yes.price, no.price], [m.btts, 1 - m.btts], cap, levelName, stake);
@@ -570,7 +570,7 @@ window.ValueCheck = (function () {
         var cs = outs.map(function (o) {
           var g = /(\d+)\s*[-:]\s*(\d+)/.exec(o.name);
           if (!g) return null;
-          var a = +g[1], b = +g[2], away = o.name.indexOf(ev.away_team) >= 0 && o.name.indexOf(ev.home_team) < 0;
+          var a = +g[1], b = +g[2], away = o.name.indexOf(ev.awayName) >= 0 && o.name.indexOf(ev.homeName) < 0;
           return { o: o, h: away ? b : a, a: away ? a : b };
         }).filter(Boolean);
         if (cs.length) {

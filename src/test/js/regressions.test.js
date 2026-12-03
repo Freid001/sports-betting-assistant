@@ -420,6 +420,6 @@ test('Trace: the app traces its external APIs (GOAL API, The Odds API, BBC) and 
   assert.match(java('vendor/theoddsapi/OddsApiClient.java'), /observationConvention\(ApiCalls\.named\("The Odds API"\)\)/);
   assert.doesNotMatch(java('vendor/goalapi/GoalApiClient.java') + java('vendor/theoddsapi/OddsApiClient.java'), /ApiCalls\.recording/);
   assert.match(java('vendor/bbc/BbcScraper.java'), /ApiCalls\.record\("BBC", req\.uri\(\), res\.statusCode\(\)/);
-  assert.match(java('service/LiveService.java'), /ApiCalls\.job\("Live refresh", this::refresh\)/);
+  assert.match(java('service/LiveService.java'), /ApiCalls\.job\("Live refresh", refresher::refresh\)/);
   assert.match(java('service/StatsRefreshService.java'), /ApiCalls\.job\("Refresh Matches", \(\) -> run\(s, parts\)\)/);
 });

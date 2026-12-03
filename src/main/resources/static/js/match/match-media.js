@@ -20,7 +20,7 @@
       if (v && /^https:\/\/www\.youtube(-nocookie)?\.com\/embed\/[\w-]+/.test(v.url || '')) {
         var frame = document.createElement('iframe');
         frame.src = v.url;
-        frame.title = (v.title || 'Highlights') + ': ' + M.ev.home_team + ' v ' + M.ev.away_team;
+        frame.title = (v.title || 'Highlights') + ': ' + M.ev.homeName + ' v ' + M.ev.awayName;
         frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
         frame.allowFullscreen = true;
         frame.loading = 'lazy';

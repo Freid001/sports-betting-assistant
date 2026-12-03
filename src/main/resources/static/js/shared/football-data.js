@@ -84,7 +84,7 @@ window.Football = (function () {
           return c.events.map(function (ev) { ev.comp = title(t.name); ev.compKey = t.name; ev.fetchedAt = c.fetchedAt; return ev; });
         });
       })).then(function (lists) {
-        var matches = [].concat.apply([], lists).sort(function (a, b) { return a.commence_time.localeCompare(b.commence_time); });
+        var matches = [].concat.apply([], lists).sort(function (a, b) { return a.kickoffAt.localeCompare(b.kickoffAt); });
         return { tournaments: ts, matches: matches, notes: notes };
       });
     });

@@ -9,6 +9,8 @@ import java.util.Optional;
 import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -17,12 +19,15 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.ErrorResponseException;
 
 import io.github.clockworkcastle.quartermaster.json.Json;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
 import io.github.freid001.sportsbettingassistant.service.TeamLogoService;
-import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
+import io.github.freid001.sportsbettingassistant.model.odds.OddsAnswers;
+import io.github.freid001.sportsbettingassistant.model.odds.OddsIds;
+import io.github.freid001.sportsbettingassistant.model.odds.SavedOdds;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -46,7 +51,7 @@ public class FootballController {
     @ResponseBody
     public ResponseEntity<String> teams(@PathVariable String tournament,
                                         @RequestParam(defaultValue = "false") boolean refresh) {
-        String body = logos.teams(OddsApiClient.safeId(tournament), refresh).orElse("{\"teams\":[]}");
+        String body = logos.teams(OddsIds.safe(tournament), refresh).orElse("{\"teams\":[]}");
         return Json.ok(body);
     }
 
@@ -68,7 +73,7 @@ public class FootballController {
      */
     @GetMapping("/football/match/{id}")
     public String match(@PathVariable String id, Model model) {
-        OddsApiClient.safeId(id);
+        OddsIds.safe(id);
         if (games != null && !id.matches("\\d+")) {
             Optional<Long> game = games.game(GameRepository.ODDS, id);
             if (game.isPresent()) {
@@ -86,9 +91,9 @@ public class FootballController {
     @Operation(summary = "A tournament's games", description = "GOAL API's games with their saved odds, as the Football page lists them. Free. 404 if there's nothing to list.", parameters = {@Parameter(name = "sport", description = "The Odds API's sport key", example = "soccer_epl")})
     @GetMapping("/api/football/games/{sport}")
     @ResponseBody
-    public ResponseEntity<String> games(@PathVariable String sport, @RequestParam(defaultValue = "30") int days) {
-        return cache.readGames(sport, days).map(Json::ok)
-                .orElseGet(() -> Json.message(404, "No matches for " + sport + " yet."));
+    public ResponseEntity<SavedOdds> games(@PathVariable String sport, @RequestParam(defaultValue = "30") int days) {
+        return ResponseEntity.ok(cache.readGames(sport, days).orElseThrow(() -> new ErrorResponseException(HttpStatus.NOT_FOUND,
+                ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "No matches for " + sport + " yet."), null)));
     }
 
     /** My tournaments: our name, the API key used to read its cache, and whether it has been cached. */
@@ -116,29 +121,29 @@ public class FootballController {
     @Operation(summary = "Refresh the extra markets", description = "For each saved match kicking off within days: one request for the extra markets (BTTS, goal lines, corners, cards, player shots...). Costs 1 Odds API credit per market the bookmaker returns, per match.", parameters = {@Parameter(name = "markets", description = "Comma-separated (blank: all configured)", example = "btts,alternate_totals"), @Parameter(name = "days", description = "Matches kicking off within this many days", example = "3"), @Parameter(name = "ids", description = "Only these matches (blank: all)")})
     @PostMapping("/api/football/refresh-markets")
     @ResponseBody
-    public ResponseEntity<String> refreshMarkets(@RequestParam(defaultValue = "30") int days,
+    public List<OddsAnswers.Extras> refreshMarkets(@RequestParam(defaultValue = "30") int days,
                                                  @RequestParam(defaultValue = "skybet") String bookmaker,
                                                  @RequestParam(required = false) String markets,
                                                  @RequestParam(required = false) String ids) {
         List<String> picked = markets == null || markets.isBlank() ? cache.extraMarkets(bookmaker)
                 : List.of(markets.replaceAll("\\s", "").split(","));
         Set<String> only = ids == null ? null : ids.isBlank() ? Set.of() : new HashSet<>(List.of(ids.replaceAll("\\s", "").split(",")));
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<OddsAnswers.Extras> out = new ArrayList<>();
         for (String sport : cache.cachedSports()) {
             if (cache.tournaments().contains(sport) && cache.hasFixtures(sport)) {
                 out.add(cache.refreshExtras(sport, days, bookmaker, picked, only));
             }
         }
-        return Json.ok(out);
+        return out;
     }
 
     /** Refresh all my tournaments (inactive ones are skipped for free). */
     @Operation(summary = "Refresh Odds for all my tournaments", description = "Tournaments with no games coming up are skipped for free. Costs Odds API credits.")
     @PostMapping("/api/football/refresh")
     @ResponseBody
-    public ResponseEntity<String> refresh(@RequestParam(defaultValue = "h2h,totals") String markets,
-                                          @RequestParam(defaultValue = "skybet") String bookmakers,
-                                          @RequestParam(defaultValue = "30") int days) {
-        return Json.ok(cache.refreshAll(markets, bookmakers, days));
+    public List<OddsAnswers.Refreshed> refresh(@RequestParam(defaultValue = "h2h,totals") String markets,
+                                               @RequestParam(defaultValue = "skybet") String bookmakers,
+                                               @RequestParam(defaultValue = "30") int days) {
+        return cache.refreshAll(markets, bookmakers, days);
     }
 }

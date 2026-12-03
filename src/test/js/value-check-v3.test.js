@@ -89,7 +89,7 @@ test('spec 001 US1: with 14 games a side in the last year confidence is High; a 
   const v = MS.modelViews(home, away, KICKOFF);
   assert.equal(v.homeVenue.length, 14, 'the 400-day-old game is left out');
   assert.equal(v.anyVenue, false);
-  const ev = { home_team: 'Home', away_team: 'Away', bookmakers: [{ key: 'skybet', markets: [{ key: 'h2h', outcomes: [
+  const ev = { homeName: 'Home', awayName: 'Away', bookmakers: [{ key: 'skybet', markets: [{ key: 'h2h', prices: [
     { name: 'Home', price: 2.0 }, { name: 'Draw', price: 3.5 }, { name: 'Away', price: 4.0 }] }] }] };
   assert.equal(VC.analyse(ev, v.homeVenue, v.awayVenue, 5).level.name, 'High');
   const lots = MS.modelViews(views(many(25, true, 7)), views(many(22, false, 7)), KICKOFF);
@@ -98,7 +98,7 @@ test('spec 001 US1: with 14 games a side in the last year confidence is High; a 
 
 test('spec 001 US1: confidence follows the side with fewer games (6 v 25: Low)', () => {
   const v = MS.modelViews(views(many(6, true, 10)), views(many(25, false, 7)), KICKOFF);
-  const ev = { home_team: 'Home', away_team: 'Away', bookmakers: [] };
+  const ev = { homeName: 'Home', awayName: 'Away', bookmakers: [] };
   assert.equal(VC.analyse(ev, v.homeVenue, v.awayVenue, 5).level.name, 'Low');
 });
 

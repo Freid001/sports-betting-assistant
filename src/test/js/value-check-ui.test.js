@@ -4,8 +4,8 @@ const { load } = require('./load-scripts');
 
 const games = (gf, ga, n) => Array.from({ length: n }, () => ({ gf, ga }));
 const event = (prices) => ({
-  home_team: 'Home', away_team: 'Away',
-  bookmakers: [{ key: 'skybet', markets: prices ? [{ key: 'h2h', outcomes: [
+  homeName: 'Home', awayName: 'Away',
+  bookmakers: [{ key: 'skybet', markets: prices ? [{ key: 'h2h', prices: [
     { name: 'Home', price: prices[0] }, { name: 'Draw', price: prices[1] }, { name: 'Away', price: prices[2] }] }] : [] }]
 });
 
@@ -29,11 +29,11 @@ test('every priced market gets reviewed; corners, scorers and correct score are 
   const ev = event([2.1, 3.4, 3.6]);
   const line = (p, over, under) => [{ name: 'Over', point: p, price: over }, { name: 'Under', point: p, price: under }];
   ev.bookmakers[0].markets.push(
-    { key: 'alternate_totals', outcomes: [].concat(line(0.5, 1.05, 12), line(1.5, 1.3, 3.4), line(2.5, 1.9, 1.9), line(3.5, 3.2, 1.33), line(4.5, 7, 1.1)) },
-    { key: 'btts', outcomes: [{ name: 'Yes', price: 1.7 }, { name: 'No', price: 2.1 }] },
-    { key: 'h2h_3_way_h1', outcomes: [{ name: 'Home', price: 2.8 }, { name: 'Draw', price: 2.1 }, { name: 'Away', price: 4.5 }] },
-    { key: 'alternate_totals_corners', outcomes: line(9.5, 1.9, 1.9) },
-    { key: 'player_goal_scorer_anytime', outcomes: [{ name: 'Yes', description: 'Striker', price: 2.5 }] });
+    { key: 'alternate_totals', prices: [].concat(line(0.5, 1.05, 12), line(1.5, 1.3, 3.4), line(2.5, 1.9, 1.9), line(3.5, 3.2, 1.33), line(4.5, 7, 1.1)) },
+    { key: 'btts', prices: [{ name: 'Yes', price: 1.7 }, { name: 'No', price: 2.1 }] },
+    { key: 'h2h_3_way_h1', prices: [{ name: 'Home', price: 2.8 }, { name: 'Draw', price: 2.1 }, { name: 'Away', price: 4.5 }] },
+    { key: 'alternate_totals_corners', prices: line(9.5, 1.9, 1.9) },
+    { key: 'player_goal_scorer_anytime', prices: [{ name: 'Yes', description: 'Striker', price: 2.5 }] });
   const modal = w.document.createElement('div');   // the match page's "Show all" pop-up
   modal.id = 'marketModal';
   w.document.body.appendChild(modal);

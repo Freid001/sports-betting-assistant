@@ -1,0 +1,90 @@
+package io.github.freid001.sportsbettingassistant.service;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+
+import io.github.clockworkcastle.quartermaster.repository.Store;
+import io.github.freid001.sportsbettingassistant.model.odds.Bookmaker;
+import io.github.freid001.sportsbettingassistant.model.odds.Market;
+import io.github.freid001.sportsbettingassistant.model.odds.OddsAnswer;
+import io.github.freid001.sportsbettingassistant.model.odds.OddsAnswers;
+import io.github.freid001.sportsbettingassistant.model.odds.OddsProvider;
+import io.github.freid001.sportsbettingassistant.model.odds.Match;
+import io.github.freid001.sportsbettingassistant.repository.OddsRepository;
+
+/**
+ * In-play prices: fetched for one match at a bet window (30, HT, 60, 80) and saved apart from the pre-match prices
+ * under that point, so the match page's timeline shows them again without another call. Part of
+ * {@link OddsCacheService}, which checks the inputs and that odds are on.
+ */
+final class OddsLive {
+
+    /** Markets fetched in-play: the match result plus whichever of these the bookmaker offers. */
+    static final List<String> LIVE_MARKETS = List.of("alternate_totals", "totals", "btts", "draw_no_bet");
+    /** The points in a match that in-play prices are saved for (the match page's timeline). */
+    static final List<String> LIVE_POINTS = List.of("30", "HT", "60", "80");
+
+    private final OddsProvider provider;
+    private final Store store;
+    private final OddsRepository odds;
+    private final OddsCredits credits;
+
+    OddsLive(OddsProvider provider, Store store, OddsRepository odds, OddsCredits credits) {
+        this.provider = provider;
+        this.store = store;
+        this.odds = odds;
+        this.credits = credits;
+    }
+
+    /** The markets to ask for: exactly {@code only} (those the bookmaker offers; h2h and totals always), or the usual. */
+    static List<String> marketsToAsk(List<String> offered, List<String> only) {
+        List<String> markets = new ArrayList<>();
+        if (only == null || only.isEmpty()) {
+            markets.add("h2h");
+            offered.stream().filter(LIVE_MARKETS::contains).forEach(markets::add);
+        } else {
+            for (String m : only) {
+                // h2h and totals (the main goal line) are the featured markets: always there, not in "offered"
+                if (("h2h".equals(m) || "totals".equals(m) || offered.contains(m)) && !markets.contains(m)) {
+                    markets.add(m);
+                }
+            }
+        }
+        return markets;
+    }
+
+    /**
+     * Fetches the in-play prices now; saved under {@code point} if {@code save} (a test isn't). Nothing back (after
+     * full time, or the bookmaker has suspended its markets) keeps what was saved and says so.
+     */
+    OddsAnswers.Live fetch(String sport, String eventId, String bookmaker, String point, List<String> markets, boolean save) {
+        if (credits.none()) {
+            throw new IllegalStateException("No odds credits left this month.");
+        }
+        OddsAnswer<Match> answer = provider.eventOdds(sport, eventId, markets, bookmaker);
+        credits.remember(answer.quota());
+        List<Market> got = new ArrayList<>();
+        for (Bookmaker b : answer.value().bookmakers()) {
+            if (bookmaker.equals(b.key())) {
+                b.markets().stream().filter(m -> !m.prices().isEmpty()).forEach(got::add);
+            }
+        }
+        if (got.isEmpty()) {
+            throw new IllegalStateException("The bookmaker has no in-play odds for this match right now (asked for "
+                    + String.join(", ", markets) + "). Nothing was charged and the saved odds are kept.");
+        }
+        String fetchedAt = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString();
+        int cost = answer.quota().cost();
+        if (save) {
+            store.transaction(() -> odds.saveLivePoint(eventId, bookmaker, point, fetchedAt, cost, got));
+        }
+        return new OddsAnswers.Live(eventId, bookmaker, point, fetchedAt, cost, markets, got);
+    }
+
+    /** The in-play prices saved for a match, by point (no call). */
+    OddsAnswers.LivePoints saved(String eventId, String bookmaker) {
+        return new OddsAnswers.LivePoints(eventId, bookmaker, odds.livePoints(eventId, bookmaker));
+    }
+}

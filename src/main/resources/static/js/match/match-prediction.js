@@ -48,7 +48,7 @@
   function showPredictionCard(a) {
     var card = $('prediction');
     var pre = rowsOf(function () { prediction(a); });
-    if (M.frozenPred.PRE && new Date(M.ev.commence_time) <= new Date()) pre = withLinks(M.frozenPred.PRE, pre);
+    if (M.frozenPred.PRE && new Date(M.ev.kickoffAt) <= new Date()) pre = withLinks(M.frozenPred.PRE, pre);
     if (!a || !a.model) { prediction(a); return; }
     var point = M.liveView ? (M.liveView.live ? 'LIVE' : M.liveView.period) : 'PRE';
     predictionNote(point);
@@ -111,7 +111,7 @@
     var fx = M.liveMatch && M.liveMatch.fixture;
     if (!fx) return;
     var ft = Live.finished(fx), h = parseInt(fx.homeScore, 10) || 0, w = parseInt(fx.awayScore, 10) || 0;
-    var events = (M.liveMatch.events || []), names = [shortTeam(M.ev.home_team), shortTeam(M.ev.away_team)];
+    var events = (M.liveMatch.events || []), names = [shortTeam(M.ev.homeName), shortTeam(M.ev.awayName)];
     var text = typeof r[1] === 'string' ? r[1] : '';
     var nums = /(\d+)\s*–\s*(\d+)/.exec(text);
     var side = text.indexOf(names[0]) === 0 ? 'home' : text.indexOf(names[1]) === 0 ? 'away' : null;
@@ -169,7 +169,7 @@
    */
   function inPlayPrediction(a, snap) {
     if (!a || !a.model || snap.period === 'FT') return;
-    var pois = ValueCheck.pois, names = [M.ev.home_team, M.ev.away_team];
+    var pois = ValueCheck.pois, names = [M.ev.homeName, M.ev.awayName];
     var r = InPlay.rates(a.view || a.model, snap), lh = r.home, la = r.away, h0 = r.score[0], a0 = r.score[1];
     var pc = function (p) { return Math.round(p * 100) + '%'; };
     var grid = function (f) { return F.grid(lh, la, f); };   // chance of a scoreline condition (football-data.js)
@@ -417,16 +417,16 @@
     var pois = ValueCheck.pois, r = InPlay.rates(a.view || a.model, snap), lh = r.home, la = r.away, h0 = r.score[0], a0 = r.score[1];
     var grid = function (f) { return F.grid(lh, la, f); };   // chance of a scoreline condition (football-data.js)
     var H = grid(function (i, j) { return h0 + i > a0 + j; }), D = grid(function (i, j) { return h0 + i === a0 + j; });
-    var rec = { matchId: M.ev.id, point: String(snap.period), kickoff: M.ev.commence_time, competition: M.ev.compKey,
-                home: M.ev.home_team, away: M.ev.away_team, homeTeamId: M.teamIds[0], awayTeamId: M.teamIds[1],
+    var rec = { matchId: M.ev.id, point: String(snap.period), kickoff: M.ev.kickoffAt, competition: M.ev.compKey,
+                home: M.ev.homeName, away: M.ev.awayName, homeTeamId: M.teamIds[0], awayTeamId: M.teamIds[1],
                 version: ValueCheck.MODEL_VERSION, score: [h0, a0], minute: r.minute,
                 chances: { home: H, draw: D, away: 1 - H - D, moreGoals: 1 - Math.exp(-(lh + la)), lh: lh, la: la } };
     rec.recommended = windowBets(a, snap);   // kept with the window: shown as it was from now on
     if (!M.frozenBets[rec.point] && oddsAt(snap)) M.frozenBets[rec.point] = rec.recommended;
     var saved = oddsAt(snap), h2h = saved && (saved.markets || []).find(function (mk) { return mk.key === 'h2h'; });
     if (h2h) {
-      var price = function (n) { var o = h2h.outcomes.find(function (x) { return x.name === n; }); return o ? o.price : null; };
-      var p3 = [price(M.ev.home_team), price('Draw'), price(M.ev.away_team)];
+      var price = function (n) { var o = h2h.prices.find(function (x) { return x.name === n; }); return o ? o.price : null; };
+      var p3 = [price(M.ev.homeName), price('Draw'), price(M.ev.awayName)];
       if (p3.every(Boolean)) {
         var fc = F.fairChances(p3).chances;
         rec.odds = { home: p3[0], draw: p3[1], away: p3[2] };
@@ -462,7 +462,7 @@
     $('predictionTitle').textContent = 'Prediction · Pre-Match';
     if (!a || !a.model) { predictionPanes(function () { return M.noStats ? UI.empty('No Data', 'This game\'s teams aren\'t in the saved tables yet: run Refresh Matches on the Football page.') : UI.loading('Waiting for the stats…'); }); return; }
     // our view (fitted to the chances the verdicts use), so the card agrees with Markets and Recommended Bets
-    var m = a.view || a.model, pois = ValueCheck.pois, names = [M.ev.home_team, M.ev.away_team];
+    var m = a.view || a.model, pois = ValueCheck.pois, names = [M.ev.homeName, M.ev.awayName];
     var pc = function (p) { return Math.round(p * 100) + '%'; };
     var under = function (line, l) { var p = 0; for (var k = 0; k <= Math.floor(line); k++) p += pois(k, l); return p; };
     var total = m.lh + m.la;
@@ -593,10 +593,10 @@
     if ((hp && hp.injured.length) || (ap && ap.injured.length)) {
       extraRow('injuredRow', 'Injured', 'Players GOAL API lists as injured, and how much that lowers the predicted goals ' +
         '(their share of the team\'s goals and shots). ' + [hp, ap].map(function (p, i) {
-          return p && p.injured.length ? short(i ? M.ev.away_team : M.ev.home_team) + ': ' + p.injured.join(', ') : null;
+          return p && p.injured.length ? short(i ? M.ev.awayName : M.ev.homeName) + ': ' + p.injured.join(', ') : null;
         }).filter(Boolean).join('. '), inj(hp), inj(ap));
     }
-    var used = ['goals scored and conceded in recent home games (' + short(M.ev.home_team) + ') and away games (' + short(M.ev.away_team) + ')'];
+    var used = ['goals scored and conceded in recent home games (' + short(M.ev.homeName) + ') and away games (' + short(M.ev.awayName) + ')'];
     if ((hp && hp.shotGoals) || (ap && ap.shotGoals)) used.push('season shots per game');
     if ((hp && hp.keeperGoals) || (ap && ap.keeperGoals)) used.push('the keepers\' shots faced');
     if ((hp && hp.injured.length) || (ap && ap.injured.length)) used.push('injured players');

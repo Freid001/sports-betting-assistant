@@ -122,7 +122,7 @@
     // One card per day: the date as its title, that day's matches in its table
     var days = [];
     shown.forEach(function (m) {
-      var d = new Date(m.commence_time).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+      var d = new Date(m.kickoffAt).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
       if (!days.length || days[days.length - 1].day !== d) days.push({ day: d, rows: [] });
       days[days.length - 1].rows.push(row(m));
     });
@@ -137,7 +137,7 @@
   /** 'watching' (followed live: ticked, or waiting for match day), 'watched' (followed, now finished) or null. */
   function watchState(m) {
     var fx = Live.findFor(liveState, m);
-    var over = !!(m.result || F.clockStatus(m.commence_time) === 'FT' || (fx && Live.finished(fx)));
+    var over = !!(m.result || F.clockStatus(m.kickoffAt) === 'FT' || (fx && Live.finished(fx)));
     if (!over && (Live.isTracked(liveState, fx) || Live.followingFor(liveState, m))) return 'watching';
     if (over && fx && (Live.isTracked(liveState, fx) || fx.saved === true || fx.saved === 'true')) return 'watched';
     return null;
@@ -145,15 +145,15 @@
 
   /** A match as its table row: star, time, competition, the teams, Home / Draw / Away odds, its status. */
   function row(m) {
-    var start = new Date(m.commence_time);
+    var start = new Date(m.kickoffAt);
     var bk = skybet(m), h2h = market(bk, 'h2h');
-    function price(name) { var o = h2h && h2h.outcomes.find(function (x) { return x.name === name; }); return o ? o.price : null; }
-    var ph = price(m.home_team), pd = price('Draw'), pa = price(m.away_team);
+    function price(name) { var o = h2h && h2h.prices.find(function (x) { return x.name === name; }); return o ? o.price : null; }
+    var ph = price(m.homeName), pd = price('Draw'), pa = price(m.awayName);
     // Status: Pre-Match until kick-off, then LIVE 10' 1–0 / HT 1–0 / FT 2–1 (score and minute as of GOAL API's last
     // refresh), or, without GOAL API's data for it, the clock's 10' / HT / FT
     var status = el('span');
     var listedFx = Live.findFor(liveState, m), lb = Live.badge(listedFx);
-    var clock = F.clockStatus(m.commence_time);
+    var clock = F.clockStatus(m.kickoffAt);
     var ftScore = function (score, why) {
       var ft = el('span', 'd-inline-flex align-items-center gap-1');
       ft.append(F.statusBadge('FT'), el('span', 'fw-semibold live-score', score));
@@ -169,7 +169,7 @@
     else status.appendChild(F.statusBadge(clock || 'Pre-Match'));   // same colours as live ones; not started yet: Pre-Match
     // Watching: a game followed live while it's being played (not before kick-off, not after): after the teams
     var watchTag = null;
-    if (watchState(m) === 'watching' && new Date(m.commence_time) <= new Date()) {
+    if (watchState(m) === 'watching' && new Date(m.kickoffAt) <= new Date()) {
       var tag = el('span', 'badge rounded-pill fw-normal ms-2 watch-badge following-live', 'Watching');
       tag.title = 'Following live: refreshed during the game (■ on its match page to stop)';
       watchTag = tag;   // after the teams (the Status column has no room beside the score)
@@ -178,16 +178,16 @@
     var over = !!m.result || clock === 'FT' || (listedFx && Live.finished(listedFx));
     var teams = teamsByComp[m.compKey] || [];
     var line = el('span', 'd-inline-flex align-items-center gap-1');
-    line.appendChild(F.logo(teams, m.home_team, 20, m.home_team_id));
-    line.appendChild(el('span', null, m.home_team));
+    line.appendChild(F.logo(teams, m.homeName, 20, m.home_team_id));
+    line.appendChild(el('span', null, m.homeName));
     line.appendChild(el('span', 'text-muted fw-normal mx-1', 'v'));
-    line.appendChild(F.logo(teams, m.away_team, 20, m.away_team_id));
-    line.appendChild(el('span', null, m.away_team));
+    line.appendChild(F.logo(teams, m.awayName, 20, m.away_team_id));
+    line.appendChild(el('span', null, m.awayName));
     if (watchTag) line.appendChild(watchTag);
     var chances = (ph && pd && pa) ? F.fairChances([ph, pd, pa]).chances : [null, null, null];
     var odds = [ph, pd, pa].map(function (p, i) { return over ? '' : F.oddsBadge(p, chances[i]); });
     return { fav: isFav(m), time: start.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), comp: m.comp || '',
-      match: m.home_team + ' v ' + m.away_team, matchCell: line, home: odds[0], draw: odds[1], away: odds[2], status: status,
+      match: m.homeName + ' v ' + m.awayName, matchCell: line, home: odds[0], draw: odds[1], away: odds[2], status: status,
       href: '/football/match/' + encodeURIComponent(m.id) };
   }
 
@@ -254,7 +254,7 @@
     var parts = o.parts;
     // GOAL API's games coming up: the most Refresh Odds can cost (a game The Odds API doesn't list costs nothing)
     var soon = matches.filter(function (m) {
-      var t = new Date(m.commence_time).getTime();
+      var t = new Date(m.kickoffAt).getTime();
       return t > Date.now() && t < Date.now() + 30 * 86400000;
     });
     var scopes = { off: [], favs: soon.filter(isFav) };
@@ -318,7 +318,7 @@
       var favIds = null;
       if (extra.favsOnly) {
         favIds = matches.filter(function (m) {
-          var t = new Date(m.commence_time).getTime();
+          var t = new Date(m.kickoffAt).getTime();
           return isFav(m) && m.oddsId && t > Date.now() && t < Date.now() + 30 * 86400000;
         }).map(function (m) { return m.oddsId; });   // The Odds API's ids
         if (!favIds.length) { notify('No favourite team\'s match is listed by The Odds API yet: no extra markets fetched.', 'info'); return; }
@@ -462,14 +462,14 @@
   /** pre (not kicked off), live (kicked off, not finished) or post (finished), for the list's tick boxes. */
   function phaseOf(m) {
     if (isOver(m)) return 'post';
-    return new Date(m.commence_time) <= new Date() ? 'live' : 'pre';
+    return new Date(m.kickoffAt) <= new Date() ? 'live' : 'pre';
   }
   /** Finished: full time from Live Stats, or (without live data) about 2 hours after kick-off by the clock. */
   function isOver(m) {
     var fx = Live.findFor(liveState, m);
     if (fx && Live.isLive(fx)) return false;   // still being played (e.g. a long stoppage)
     if (fx && Live.finished(fx)) return true;
-    return F.clockStatus(m.commence_time) === 'FT';
+    return F.clockStatus(m.kickoffAt) === 'FT';
   }
   var liveTimer = null;
   function loadLive() {

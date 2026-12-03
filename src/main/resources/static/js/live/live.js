@@ -14,7 +14,7 @@ window.Live = (function () {
   var teamNames = null;   // short names the match page's other cards use (e.g. "Tottenham"), else the match's own
   /** The match page passes the short team names its Form and Goals Profile cards show, so every card names them alike. */
   function setTeamNames(names) { teamNames = names && names[0] && names[1] ? names : null; }
-  function namesOf(ev) { return teamNames || [ev.home_team, ev.away_team]; }   // the timeline point picked by hand (kept when the page re-reads the stats every minute)   // their own cards on the match page; null: in the card
+  function namesOf(ev) { return teamNames || [ev.homeName, ev.awayName]; }   // the timeline point picked by hand (kept when the page re-reads the stats every minute)   // their own cards on the match page; null: in the card
   /** The match page puts the Pre-Match / 10' / … / FT buttons in its header, as the page's navigation. */
   function setTimelineHost(node) { timelineHost = node; }
   /** The match page shows the Checklist and the players' shots in cards of their own. */
@@ -238,7 +238,7 @@ window.Live = (function () {
       return w.gameId != null && String(w.gameId) === String(ev.id) || w.eventId != null && w.eventId === (ev.oddsId || ev.id);
     }) || null;
   }
-  function tournamentOf(ev) { return String(ev.sport_key || '').replace(/^soccer_/, ''); }
+  function tournamentOf(ev) { return String(ev.sportKey || '').replace(/^soccer_/, ''); }
 
   function renderCard(box, footLeft, state, ev) {
     var fx = findFor(state, ev);
@@ -255,8 +255,8 @@ window.Live = (function () {
   /** Follow (on) or stop following this game live, then redraw the card. */
   function follow(box, footLeft, ev, on) {
     return F.sendJson('/api/football/live/follow?eventId=' + encodeURIComponent(ev.id) + '&on=' + on).then(function (state) {
-      notify(on ? 'Following ' + ev.home_team + ' v ' + ev.away_team + ' live: its line-ups are saved at kick-off, its stats at 30\', HT, 60\', 80\' and FT.'
-                : 'Stopped following ' + ev.home_team + ' v ' + ev.away_team + '.', 'success');
+      notify(on ? 'Following ' + ev.homeName + ' v ' + ev.awayName + ' live: its line-ups are saved at kick-off, its stats at 30\', HT, 60\', 80\' and FT.'
+                : 'Stopped following ' + ev.homeName + ' v ' + ev.awayName + '.', 'success');
       lastState = Promise.resolve(state); lastStateAt = Date.now();   // the answer is the new state: no stale cached one
       // the page redraws what goes with it at once (its refresh bar stops on ■), not at its next 30-second read
       if (window.onLiveFollowChanged) { window.onLiveFollowChanged(state); return null; }
@@ -293,8 +293,8 @@ window.Live = (function () {
    * API calls).
    */
   function notFollowed(box, footLeft, ev, state) {
-    var started = new Date(ev.commence_time).getTime() <= Date.now();
-    var played = new Date(ev.commence_time).getTime() < Date.now() - 2 * 3600000;
+    var started = new Date(ev.kickoffAt).getTime() <= Date.now();
+    var played = new Date(ev.kickoffAt).getTime() < Date.now() - 2 * 3600000;
     // played and not loaded: the pre-match cards stay (Pre-Match), with Post-Match beside it to load the game's stats
     cards(started && !(played && tournamentOf(ev) && timelineHost));
     box.replaceChildren(el('div', 'text-muted', started ? 'No Live Stats' : 'Match Not Started'));
@@ -344,7 +344,7 @@ window.Live = (function () {
       replay(ev, choice).then(function (m) {
         drawCard(box, footLeft, m, m.fixture, ev);
         replayed.forEach(function (fn) { fn(m); });   // the match page: its commentary, timeline and predictions
-        notify('Loaded the stats for ' + ev.home_team + ' v ' + ev.away_team + '.', 'success');
+        notify('Loaded the stats for ' + ev.homeName + ' v ' + ev.awayName + '.', 'success');
       }).catch(function (e) {
         btn.disabled = false;
         notify('Couldn\'t load the game\'s stats: ' + e.message, 'danger');
@@ -484,7 +484,7 @@ window.Live = (function () {
     // stopped following (■) during the game: no LIVE (it isn't refreshed any more), ▶ to follow it again
     var stopped = m.tracked === false;
     // stopped during the game, which is still going (by the clock: its saved copy goes stale once not refreshed)
-    var koAt = new Date(f.kickoff || ev.commence_time).getTime();
+    var koAt = new Date(f.kickoff || ev.kickoffAt).getTime();
     var stoppedDuring = stopped && !finished(f) && !isOff(f) && koAt < Date.now() && koAt > Date.now() - 3 * 3600000 &&
       (isLive(f) || !!score(f));
     if (stoppedDuring && score(f) && window.onLiveLastScore) {
@@ -502,7 +502,7 @@ window.Live = (function () {
       snaps.find(function (x) { return x.period === picked; }) || null;
     // Followed after kick-off (▶ pressed during the game): until the first refresh the saved game can still say "not
     // started", so the card shows LIVE as loading (not the pre-match cards) and the page's re-reads fill it in
-    var ko = new Date(f.kickoff || ev.commence_time).getTime();
+    var ko = new Date(f.kickoff || ev.kickoffAt).getTime();
     if (!live && m.tracked && !status(f) && !isOff(f) && ko < Date.now() - 60000 && ko > Date.now() - 3 * 3600000) {
       live = { period: windowFor(f), point: pointFor(f), live: true, loading: true, label: 'LIVE', minute: null, rows: [],
         late: ko < Date.now() - 10 * 60000 };   // 10 minutes on and still not started: a late kick-off?

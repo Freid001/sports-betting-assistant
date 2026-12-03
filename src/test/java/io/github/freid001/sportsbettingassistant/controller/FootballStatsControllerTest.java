@@ -25,6 +25,7 @@ import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
 import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
+import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.TheOddsApiOdds;
 import io.github.freid001.sportsbettingassistant.support.Db;
 
 /** The match page's data: read from the tables, "Not saved yet" when missing, head to head on demand. */
@@ -63,7 +64,7 @@ class FootballStatsControllerTest {
         tables = new FootballRepository(store);
         MockEnvironment env = new MockEnvironment();
         GoalStats goal = new GoalStats(new GoalApiClient("k", api.url()), tables, store);
-        OddsCacheService odds = new OddsCacheService(new OddsApiClient("k", api.url()), store, env);
+        OddsCacheService odds = new OddsCacheService(new TheOddsApiOdds(new OddsApiClient("k", api.url())), store, env);
         StatsRefreshService refresh = new StatsRefreshService(goal, odds, tables, store, true, env);
         controller = new FootballStatsController(goal, refresh, tables);
     }

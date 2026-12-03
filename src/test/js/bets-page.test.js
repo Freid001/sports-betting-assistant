@@ -8,8 +8,8 @@ const { load, settle } = require('./load-scripts');
 const HTML = '<div id="head"></div><div id="filters"></div><div id="list"></div><div id="accuracyCard"></div><span id="navStake"></span>';
 const HOUR = 3600000;
 const at = (hours) => new Date(Date.now() + hours * HOUR).toISOString();
-const game = (id, hours, home, away) => ({ id: String(id), sport_key: 'soccer_epl', commence_time: at(hours), home_team: home,
-  away_team: away, bookmakers: [], extras_fetched_at: {}, home_team_id: id * 10, away_team_id: id * 10 + 1 });
+const game = (id, hours, home, away) => ({ id: String(id), sportKey: 'soccer_epl', kickoffAt: at(hours), homeName: home,
+  awayName: away, bookmakers: [], extrasFetchedAt: {}, home_team_id: id * 10, away_team_id: id * 10 + 1 });
 
 /** The page with these games, each with one recommended bet (a Draw at 7/2), unless worth = false. */
 function page(games, opts) {
@@ -17,7 +17,7 @@ function page(games, opts) {
   const w = load(['football-data.js', 'value-check.js', 'match-stats.js', 'favourites.js', 'bets-page.js'], { html: HTML, routes: {
     '/api/football/tournaments': [{ name: 'epl', key: 'soccer_epl', cached: true }],
     '/api/football/games/soccer_epl': { events: games, fetchedAt: null },
-    '/api/football/teams/epl': { teams: games.flatMap(g => [{ id: g.home_team_id, name: g.home_team }, { id: g.away_team_id, name: g.away_team }]) },
+    '/api/football/teams/epl': { teams: games.flatMap(g => [{ id: g.home_team_id, name: g.homeName }, { id: g.away_team_id, name: g.awayName }]) },
     '/api/football/favourites': { teams: [] },
     '/api/predictions': { predictions: [] }
   } });

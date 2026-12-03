@@ -116,6 +116,10 @@ show the plan, calls left, limit and reset time before anything is spent.
 | [GOAL API](https://goal-api.com) | Results, tables, form, scorers, squads, head to head, badges; live scores and match stats | 1,000 calls / day | **Refresh Matches**: about 6 calls per tournament with fixtures, about 3 per domestic league its clubs play in, and 1 per squad (teams playing within 2 weeks, kept for a month); head to head: 1 call the first time a match is opened. Live: 1 call per tournament a day, then every 5 minutes 1 per followed game while it's on |
 
 Notes:
+- **Our own odds model**: The Odds API is one adapter (`vendor/theoddsapi/TheOddsApiOdds`) behind an `OddsProvider`.
+  The rest of the app, its tables and its pages use our records (`Match`, `Bookmaker`, `Market`, `Price`: kick-offs
+  in ISO-8601 UTC, decimal odds above 1), so another odds source would be a new adapter. `GET /api/capabilities`
+  says which capabilities have a provider and whether it's ready.
 - **Bookmaker**: Refresh Odds starts with a Bookmaker switch: Sky Bet, Betway, Paddy Power or William Hill. It picks whose match result and extra markets are
   fetched, and whose odds the Football page, match pages and Value Check show from then on. Each bookmaker's
   prices are saved separately, so switching never overwrites the other's.

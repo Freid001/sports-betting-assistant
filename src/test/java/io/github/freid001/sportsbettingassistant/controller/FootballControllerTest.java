@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
@@ -28,6 +29,10 @@ import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
 import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
+import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.TheOddsApiOdds;
+import io.github.freid001.sportsbettingassistant.model.odds.GameOdds;
+import io.github.freid001.sportsbettingassistant.model.odds.OddsAnswers;
+import static io.github.freid001.sportsbettingassistant.support.JsonOf.json;
 
 class FootballControllerTest {
 
@@ -47,7 +52,7 @@ class FootballControllerTest {
                 .withProperty("football.tournaments[0]", "epl")
                 .withProperty("football.tournaments[1]", "fifa_world_cup");
         tables = new FootballRepository(store);
-        odds = new OddsCacheService(new OddsApiClient("k", api.url()), store, env);
+        odds = new OddsCacheService(new TheOddsApiOdds(new OddsApiClient("k", api.url())), store, env);
         controller = new FootballController(odds, new TeamLogoService(new GoalStats(new GoalApiClient("", api.url()), tables, store), tables));
     }
 
@@ -84,13 +89,16 @@ class FootballControllerTest {
         odds.refresh("soccer_epl", "h2h", "skybet", 30);
         games.alsoKnownAs(arsenal, GameRepository.ODDS, "e1");
 
-        var list = Json.maps(Json.parse(
-                controller.games("soccer_epl", 30).getBody()).get("events"));
-        assertThat(list).extracting(e -> e.get("id")).containsExactly(String.valueOf(arsenal), String.valueOf(spurs));
-        assertThat(list.get(0)).containsEntry("oddsId", "e1").containsEntry("home_team", "Arsenal");   // The Odds API's names (its prices)
-        assertThat(Json.maps(list.get(0).get("bookmakers"))).hasSize(1);
-        assertThat(list.get(1).get("oddsId")).isIn(null, "null");                                    // no odds yet: still listed
-        assertThat(list.get(1)).containsEntry("home_team", "Tottenham Hotspur FC");
+        var list = controller.games("soccer_epl", 30).getBody().events();
+        assertThat(list).extracting(GameOdds::id).containsExactly(String.valueOf(arsenal), String.valueOf(spurs));
+        assertThat(list.get(0).oddsId()).isEqualTo("e1");
+        assertThat(list.get(0).homeName()).isEqualTo("Arsenal");                                    // the odds provider's names (its prices)
+        assertThat(list.get(0).bookmakers()).hasSize(1);
+        assertThat(list.get(1).oddsId()).isNull();                                                  // no odds yet: still listed
+        assertThat(list.get(1).homeName()).isEqualTo("Tottenham Hotspur FC");
+        assertThat(json(controller.games("soccer_epl", 30).getBody())).contains("\"game_id\":" + arsenal)
+                .contains("\"homeName\":\"Arsenal\"").contains("\"prices\":[{\"name\":\"Arsenal\",\"price\":1.8}]")
+                .doesNotContain("home_team\"").doesNotContain("commence_time").doesNotContain("outcomes");
         assertThat(controller.tournaments()).filteredOn(t -> "soccer_epl".equals(t.get("key"))).first()
                 .satisfies(t -> assertThat(t.get("cached")).isEqualTo(true));
 
@@ -103,7 +111,7 @@ class FootballControllerTest {
 
     @Test
     void tournamentsSayWhichHaveGoalApiGamesToList() throws Exception {
-        odds.save("soccer_epl", "2026-11-19T12:00:00Z", 30, "h2h", "skybet", "2", "[]");   // odds alone: not listed
+        odds.save("soccer_epl", "2026-11-19T12:00:00Z", 30, "h2h", "skybet", 2, List.of());   // odds alone: not listed
         assertThat(controller.tournaments()).extracting(t -> t.get("name") + ":" + t.get("cached"))
                 .containsExactly("epl:false", "fifa_world_cup:false");
         String ko = Instant.now().plus(Duration.ofDays(1)).truncatedTo(ChronoUnit.SECONDS).toString();
@@ -125,23 +133,23 @@ class FootballControllerTest {
     @Test
     void refreshRefreshesEveryTournament() {
         api.answer("/sports", 200, "[]");
-        assertThat(controller.refresh("h2h", "skybet", 30).getBody()).contains("inactive");
+        assertThat(controller.refresh("h2h", "skybet", 30)).extracting(OddsAnswers.Refreshed::status).contains("inactive");
     }
 
     @Test
     void allMarketsRunsForEachTournamentWithFixtures() {
-        odds.save("soccer_epl", "2026-11-19T12:00:00Z", 30, "h2h", "skybet", "2", "[{\"id\":\"e1\",\"commence_time\":\""
-                + Instant.now().plusSeconds(86400).truncatedTo(ChronoUnit.SECONDS) + "\"}]");
-        odds.save("soccer_fifa_world_cup", "2026-11-19T12:00:00Z", 30, "h2h", "skybet", "0", "[]");   // no fixtures: skipped
+        odds.save("soccer_epl", "2026-11-19T12:00:00Z", 30, "h2h", "skybet", 2, TheOddsApiOdds.matches("[{\"id\":\"e1\",\"commence_time\":\""
+                + Instant.now().plusSeconds(86400).truncatedTo(ChronoUnit.SECONDS) + "\"}]", "soccer_epl"));
+        odds.save("soccer_fifa_world_cup", "2026-11-19T12:00:00Z", 30, "h2h", "skybet", 0, List.of());   // no fixtures: skipped
         api.answer("/sports", 200, "[]", Map.of("x-requests-remaining", "400"));
         api.answer("/sports/soccer_epl/events/e1/odds", 200, "{}", Map.of("x-requests-last", "0"));
-        String body = controller.refreshMarkets(30, "skybet", null, null).getBody();
+        String body = json(controller.refreshMarkets(30, "skybet", null, null));
         assertThat(body).startsWith("[{\"sport\":\"soccer_epl\",\"bookmaker\":\"skybet\",\"matches\":1,\"credits\":0")
                 .doesNotContain("world_cup");
         assertThat(api.last().query()).contains("markets=" + String.join(",", odds.extraMarkets("skybet")));
         controller.refreshMarkets(30, "skybet", "btts, alternate_totals", null);   // just the ticked ones
         assertThat(api.last().query()).contains("markets=btts,alternate_totals&");
-        assertThat(controller.refreshMarkets(30, "skybet", "btts", "e9").getBody()).contains("\"matches\":0");   // favourites only
-        assertThat(controller.refreshMarkets(30, "skybet", "btts", "").getBody()).contains("\"matches\":0");
+        assertThat(controller.refreshMarkets(30, "skybet", "btts", "e9").get(0).matches()).isZero();   // favourites only
+        assertThat(controller.refreshMarkets(30, "skybet", "btts", "").get(0).matches()).isZero();
     }
 }

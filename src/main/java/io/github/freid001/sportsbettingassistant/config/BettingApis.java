@@ -13,7 +13,9 @@ import org.springframework.stereotype.Component;
 import io.github.clockworkcastle.quartermaster.json.Json;
 import io.github.clockworkcastle.quartermaster.model.ApiKey;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
-import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
+import io.github.freid001.sportsbettingassistant.model.odds.OddsProvider;
+import io.github.freid001.sportsbettingassistant.model.odds.OddsRefused;
+import io.github.freid001.sportsbettingassistant.model.odds.Quota;
 
 /**
  * The two APIs the app needs keys for, as the template's ApiKey beans: The Odds API (bookmaker odds) and GOAL API
@@ -58,10 +60,10 @@ public final class BettingApis {
     @Component
     @Order(1)
     public static class OddsApiKey implements ApiKey {
-        private final ObjectProvider<OddsApiClient> odds;
+        private final ObjectProvider<OddsProvider> odds;
         private final Described d = odds(null);
 
-        public OddsApiKey(ObjectProvider<OddsApiClient> odds) {
+        public OddsApiKey(ObjectProvider<OddsProvider> odds) {
             this.odds = odds;
         }
 
@@ -75,12 +77,12 @@ public final class BettingApis {
 
         @Override
         public Check check() {
-            ResponseEntity<String> res = odds.getObject().get("/sports", Map.of());
-            if (res.getStatusCode().is2xxSuccessful()) {
-                return Check.works(res.getHeaders().getFirst("x-requests-remaining"));
+            try {
+                Quota q = odds.getObject().quota();
+                return Check.works(q.remaining() == null ? null : String.valueOf(q.remaining()));
+            } catch (OddsRefused e) {
+                return Check.fails(e.reason() != null ? e.reason() : "The API refused the key.");
             }
-            String m = res.getBody() == null ? null : Json.text(Json.parse(res.getBody()).get("message"));
-            return Check.fails(m != null ? m : "The API refused the key.");
         }
     }
 

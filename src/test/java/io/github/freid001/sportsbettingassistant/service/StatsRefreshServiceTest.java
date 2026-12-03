@@ -29,6 +29,8 @@ import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStatsTest;
 import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
+import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.TheOddsApiOdds;
+import static io.github.freid001.sportsbettingassistant.support.JsonOf.json;
 import io.github.freid001.sportsbettingassistant.support.Db;
 
 /** Refresh Matches (which GOAL API calls it makes), league tables worked out from results, and a team's results. */
@@ -53,7 +55,7 @@ class StatsRefreshServiceTest {
         api = new FakeServer();
         store = TempStore.in(tmp);
         tables = new FootballRepository(store);
-        odds = new OddsCacheService(new OddsApiClient("k", api.url()),
+        odds = new OddsCacheService(new TheOddsApiOdds(new OddsApiClient("k", api.url())),
                 store, new MockEnvironment().withProperty("football.tournaments[0]", "epl"));
         stats = service(true);
     }
@@ -238,9 +240,8 @@ class StatsRefreshServiceTest {
         tables.saveMatches("PL", "SCHEDULED", "{\"competition\":{\"code\":\"PL\",\"name\":\"Premier League\"},\"matches\":[{\"id\":7002,"
                 + "\"utcDate\":\"" + later + "\",\"status\":\"TIMED\",\"homeTeam\":{\"id\":2,\"name\":\"Chelsea\"},"
                 + "\"awayTeam\":{\"id\":1,\"name\":\"Arsenal\"}}]}");
-        String list = odds.readGames("soccer_epl", 30).orElseThrow();
-        assertThat(list).contains("\"result\":\"2–1\"");
-        assertThat(list.split("\"result\"", -1)).as("only the finished game has a score").hasSize(2);
+        var list = odds.readGames("soccer_epl", 30).orElseThrow().events();
+        assertThat(list).extracting(e -> e.result()).as("only the finished game has a score").containsExactly("2–1", null);
     }
 
     @Test
@@ -377,7 +378,7 @@ class StatsRefreshServiceTest {
         stats.start();
         waitUntilDone(stats);
         assertThat(odds.hasGames("soccer_epl")).isTrue();
-        assertThat(odds.readGames("soccer_epl", 30).orElseThrow()).contains("\"game_id\":").contains("\"oddsId\":null");
+        assertThat(json(odds.readGames("soccer_epl", 30).orElseThrow())).contains("\"game_id\":").contains("\"oddsId\":null");
     }
 
     @Test
