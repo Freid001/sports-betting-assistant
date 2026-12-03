@@ -163,7 +163,7 @@ class FootballStatsControllerTest {
     @Test
     void refreshStatusIsReported() throws InterruptedException {
         assertThat(controller.refreshStatus().running).isFalse();
-        assertThat(controller.startRefresh(true, true, true)).isNotNull();
+        assertThat(controller.startRefresh(true, true, true, false)).isNotNull();   // results, squads, players; no history
         long end = System.currentTimeMillis() + 5_000;   // let it finish before the temp folder is removed
         while (controller.refreshStatus().running && System.currentTimeMillis() < end) {
             Thread.sleep(20);
