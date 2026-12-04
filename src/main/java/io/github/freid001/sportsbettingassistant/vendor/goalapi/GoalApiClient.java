@@ -6,13 +6,19 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-import org.springframework.boot.json.BasicJsonParser;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.client.RestClient;
 
-import io.github.freid001.localapp.json.Json;
+import io.github.clockworkcastle.steward.Steward;
+import io.github.clockworkcastle.steward.StewardGuard;
+
+import io.github.clockworkcastle.quartermaster.debug.ApiCalls;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
+import io.github.freid001.sportsbettingassistant.config.GoalApiProperties;
+import io.github.freid001.sportsbettingassistant.service.SettingsService;
 
 /**
  * GOAL API (https://api.goal-api.com/v1), free plan 1,000 calls a day. Read-only. The key comes from
@@ -20,7 +26,7 @@ import io.github.freid001.localapp.json.Json;
  * Also keeps the calls-left numbers from the last response, for the Live Stats pop-up.
  * test(): one call as asked (GoalApiDebugController: Settings › Debugging's "Try a GOAL API call").
  */
-@org.springframework.stereotype.Component
+@Component
 public class GoalApiClient {
 
     /** Only simple read paths like /fixtures/live or /fixtures/123/statistics (no "." or ".." segments). */
@@ -30,28 +36,38 @@ public class GoalApiClient {
 
     private final RestClient http;
     private final String apiKey;          // tests only: the app uses the Settings page's key
-    private io.github.freid001.sportsbettingassistant.service.SettingsService settings;   // the Settings page's key, if saved
-    private volatile Map<String, Object> usage = new LinkedHashMap<>();
+    private SettingsService settings;   // the Settings page's key, if saved
+    private final Steward steward;
 
     /** The app's: Spring's RestClient.Builder (its HTTP settings and observation), the address from application.yaml. */
-    @org.springframework.beans.factory.annotation.Autowired
-    public GoalApiClient(RestClient.Builder builder, io.github.freid001.sportsbettingassistant.config.GoalApiProperties props) {
-        this("", builder, props.baseUrl());
+    @Autowired
+    public GoalApiClient(RestClient.Builder builder, GoalApiProperties props, ObjectProvider<Steward> steward) {
+        this("", builder, props.baseUrl(), steward.getIfAvailable());
     }
 
-    /** Tests: a key of their own and a stand-in server. */
+    /** Tests: a key of their own and a stand-in server (no Steward: the headers are kept here). */
     public GoalApiClient(String apiKey, String baseUrl) {
-        this(apiKey, RestClient.builder(), baseUrl);
+        this(apiKey, RestClient.builder(), baseUrl, null);
     }
 
-    private GoalApiClient(String apiKey, RestClient.Builder builder, String baseUrl) {
+    /** Tests: guarded by this Steward. */
+    public GoalApiClient(String apiKey, String baseUrl, Steward steward) {
+        this(apiKey, RestClient.builder(), baseUrl, steward);
+    }
+
+    private GoalApiClient(String apiKey, RestClient.Builder builder, String baseUrl, Steward steward) {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
-        this.http = builder.baseUrl(baseUrl)   // Spring observes each call: in the trace under this name (DevTools Server-Timing, log)
-                .observationConvention(io.github.freid001.localapp.debug.ApiCalls.named("GOAL API")).build();
+        this.steward = steward;
+        builder.baseUrl(baseUrl)   // Spring observes each call: in the trace under this name (DevTools Server-Timing, log)
+                .observationConvention(ApiCalls.named("GOAL API"));
+        if (steward != null) {     // every call checked before it's sent, every answer read (GoalApiAllowance.NAME)
+            builder.requestInterceptor(new StewardGuard(steward, GoalApiAllowance.NAME, 1));
+        }
+        this.http = builder.build();
     }
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    public void setSettings(io.github.freid001.sportsbettingassistant.service.SettingsService settings) {
+    @Autowired(required = false)
+    public void setSettings(SettingsService settings) {
         this.settings = settings;
     }
 
@@ -64,26 +80,23 @@ public class GoalApiClient {
         return !key().isEmpty();
     }
 
-    /** Calls left today etc. from the last response: limit, remaining, reset, checkedAt. */
+    /** Calls left today etc. from Steward: limit, remaining, reset (seconds since 1970), checkedAt (empty without one). */
     public Map<String, Object> usage() {
-        return usage;
-    }
-
-    /** Lets the service restore saved usage after a restart. */
-    public void restoreUsage(Map<String, Object> saved) {
-        if (saved != null && usage.isEmpty()) {
-            usage = new LinkedHashMap<>(saved);
+        if (steward == null) {
+            return Map.of();
         }
+        Steward.Now n = steward.now(GoalApiAllowance.NAME);
+        Map<String, Object> u = new LinkedHashMap<>();
+        u.put("limit", String.valueOf(n.limit()));
+        u.put("remaining", String.valueOf(n.left()));
+        u.put("reset", n.resetsAt() == null ? null : String.valueOf(n.resetsAt().getEpochSecond()));
+        u.put("checkedAt", n.checkedAt() == null ? null : n.checkedAt().toString());
+        return u;
     }
 
-    /** Remaining calls today, or -1 if not known yet. */
+    /** Remaining calls today (Steward's count, the API's when it said), or -1 without a Steward (tests). */
     public long remaining() {
-        Object r = usage.get("remaining");
-        try {
-            return r == null ? -1 : Long.parseLong(String.valueOf(r));
-        } catch (NumberFormatException e) {
-            return -1;
-        }
+        return steward == null ? -1 : steward.now(GoalApiAllowance.NAME).left();
     }
 
     /** One GET, parsed. Throws with GOAL API's message if it fails. */
@@ -93,7 +106,7 @@ public class GoalApiClient {
             String msg = raw.body.length() > 200 ? raw.body.substring(0, 200) : raw.body;
             throw new IllegalStateException("GOAL API " + raw.status + ": " + msg);
         }
-        return new BasicJsonParser().parseMap(io.github.freid001.localapp.json.Json.unescapeUnicode(raw.body));
+        return JsonMaps.parseOrThrow(raw.body);
     }
 
     private record Raw(int status, String body, HttpHeaders rate) {
@@ -121,35 +134,36 @@ public class GoalApiClient {
                             h.set(n, v);
                         }
                     }
-                    if (h.getFirst("X-RateLimit-Remaining") != null) {
-                        Map<String, Object> u = new LinkedHashMap<>();
-                        u.put("limit", h.getFirst("X-RateLimit-Limit"));
-                        u.put("remaining", h.getFirst("X-RateLimit-Remaining"));
-                        u.put("reset", h.getFirst("X-RateLimit-Reset"));
-                        u.put("checkedAt", Instant.now().toString());
-                        usage = u;
-                    }
                     return new Raw(res.getStatusCode().value(),
                             new String(res.getBody().readAllBytes(), StandardCharsets.UTF_8), h);
                 });
     }
 
-    /** One GET to GOAL API as asked (a debug tool), answering its JSON and the calls-left headers. */
-    public ResponseEntity<String> test(String path, Map<String, String> all) {
+    /** A debug call's answer: GOAL API's status, its body as sent, and its calls-left headers. */
+    public record Tried(int status, String body, Map<String, String> rateLimit) {
+    }
+
+    /**
+     * One GET to GOAL API as asked (a debug tool): its status, JSON and calls-left headers. A bad path is an
+     * IllegalArgumentException (400); no key or no answer an IllegalStateException (503).
+     */
+    public Tried test(String path, Map<String, String> all) {
         all.remove("path");
+        Raw raw;
         try {
-            Raw raw = fetch(path, all);
-            HttpHeaders h = new HttpHeaders();
-            for (String n : RATE_HEADERS) {
-                String v = raw.rate.getFirst(n);
-                if (v != null) {
-                    h.set(n, v);
-                }
-            }
-            h.setContentType(MediaType.APPLICATION_JSON);
-            return ResponseEntity.status(raw.status).headers(h).body(raw.body);
+            raw = fetch(path, all);
+        } catch (IllegalArgumentException e) {
+            throw e;
         } catch (RuntimeException e) {
-            return Json.message(e instanceof IllegalArgumentException ? 400 : 503, e.getMessage());
+            throw new IllegalStateException(e.getMessage(), e);
         }
+        Map<String, String> rate = new LinkedHashMap<>();
+        for (String n : RATE_HEADERS) {
+            String v = raw.rate.getFirst(n);
+            if (v != null) {
+                rate.put(n, v);
+            }
+        }
+        return new Tried(raw.status, raw.body, rate);
     }
 }

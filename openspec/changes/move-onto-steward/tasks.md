@@ -1,0 +1,25 @@
+## 1. Allowances and guards
+
+- [x] 1.1 Two `Allowance` beans (GOAL API, The Odds API), each in its vendor folder; the Odds API's `usage()` through `/sports`
+- [x] 1.2 `StewardGuard` on both clients; tests on the fake server: a refused call is never sent
+- [x] 1.3 Remove the GOAL client's usage map and the app's saving to `api_usage` (Quartermaster's table: it drops it in
+      its `V4__drop_api_usage.sql`); `BettingApis` reads Steward through the client
+- [x] 1.4 `meta.usage` and the odds parts' credits from Steward (`OddsCredits`); the quota endpoint's free call is guarded
+
+## 2. Priorities and actions
+
+- [ ] 2.1 Bet-window odds `ESSENTIAL` (20 credits kept); Refresh Matches' history `OPTIONAL`; the rest `NORMAL`
+- [ ] 2.1b Following a game checks a whole match fits first
+- [ ] 2.2 The actions (table in design.md), run through `steward.run(...)` with their settings names
+- [ ] 2.3 Live refreshing pauses at Steward's reserve (replaces `goal-api.reserve-calls`)
+
+## 3. Cost lines and the setting
+
+- [ ] 3.1 `GET /api/costs`: estimate and room for an action
+- [ ] 3.2 The Refresh Matches, Refresh Odds and live pop-ups read it; "about N more matches today" on the live page
+- [ ] 3.3 The Show API costs setting and the badges
+- [ ] 3.4 The Settings APIs card reads `/api/allowances`, with warnings
+
+## 4. Finish
+
+- [ ] 4.1 Specs, README, `docs/decisions.md`; `.\run test` green; archive this change

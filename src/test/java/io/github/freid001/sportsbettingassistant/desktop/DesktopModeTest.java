@@ -6,8 +6,8 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-import io.github.freid001.localapp.AppInfo;
-import io.github.freid001.localapp.desktop.DesktopMode;
+import io.github.clockworkcastle.quartermaster.AppInfo;
+import io.github.clockworkcastle.quartermaster.desktop.DesktopMode;
 
 /** Who the app is (application.yaml's local-app), for the template: its port, address, data, registry and log. */
 class DesktopModeTest {

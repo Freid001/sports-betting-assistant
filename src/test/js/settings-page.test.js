@@ -25,10 +25,10 @@ function page(routes) {
         refresh: { saved: true, matchResult: true, scope: 'favs', markets: [] } },
       '/api/odds/cache/quota': { ok: true, remaining: '350', used: '150' },
       '/api/football/live': { usage: { limit: '1000', remaining: '900' }, tracked: [], fixtures: [] },
-      '/api/odds/cache/tournaments': [{ name: 'epl' }],
-      '/api/odds/cache/tournaments/all': [],
+      '/api/odds/cache/tournaments': { data: { items: [{ name: 'epl' }] } },
+      '/api/odds/cache/tournaments/all': { data: { items: [] } },
       '/api/odds/cache/extra-markets': { skybet: [] },
-      '/api/football/tournaments': [],
+      '/api/football/tournaments': { data: { items: [] } },
       '/api/football/favourites': { teams: [] },
       '/api/football/stats/estimate': { competitions: 1, squads: 0, players: 0, statsCalls: 3 }
     }, routes || {}) });

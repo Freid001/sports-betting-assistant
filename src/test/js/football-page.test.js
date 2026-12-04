@@ -12,14 +12,14 @@ const HOUR = 3600000;
 const at = (hours) => new Date(Date.now() + hours * HOUR).toISOString();
 
 function game(id, hours, home, away, extra) {
-  return Object.assign({ id: String(id), sport_key: 'soccer_epl', commence_time: at(hours), home_team: home, away_team: away,
-    bookmakers: [], extras_fetched_at: {}, home_team_id: id * 10, away_team_id: id * 10 + 1 }, extra || {});
+  return Object.assign({ id: String(id), sportKey: 'soccer_epl', kickoffAt: at(hours), homeName: home, awayName: away,
+    bookmakers: [], extrasFetchedAt: {}, homeTeamId: id * 10, awayTeamId: id * 10 + 1 }, extra || {});
 }
 
 /** The page with these games saved for the Premier League (none: nothing saved yet), plus any routes. */
 function page(games, routes, storage) {
-  const w = load(['football-data.js', 'live.js', 'favourites.js', 'guide.js', 'football-page.js'], { html: HTML, routes: Object.assign({
-    '/api/football/tournaments': [{ name: 'epl', key: 'soccer_epl', cached: games.length > 0 }],
+  const w = load(['football-data.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'favourites.js', 'guide.js', 'football-page.js'], { html: HTML, routes: Object.assign({
+    '/api/football/tournaments': { data: { items: [{ name: 'epl', key: 'soccer_epl', cached: games.length > 0 }] } },
     '/api/football/games/soccer_epl': { events: games, fetchedAt: null },
     '/api/football/teams/epl': { teams: [] },
     '/api/football/live': { usage: { limit: '1000', remaining: '583', reset: '1795910400' }, tracked: [], fixtures: [] },
@@ -64,7 +64,7 @@ test('the list: Status is the last column; not started is Pre-Match, finished sh
 });
 
 test('a finished game has no Home / Draw / Away prices in the list (the markets are closed); a game to come has them', async () => {
-  const h2h = (h, d, a) => [{ key: 'skybet', title: 'Sky Bet', markets: [{ key: 'h2h', outcomes: [
+  const h2h = (h, d, a) => [{ key: 'skybet', title: 'Sky Bet', markets: [{ key: 'h2h', prices: [
     { name: 'Arsenal', price: h }, { name: 'Draw', price: d }, { name: 'Chelsea', price: a }] }] }];
   const w = page([game(1, -5, 'Arsenal', 'Chelsea', { result: '2–1', bookmakers: h2h(2.1, 3.4, 3.6) }),
     game(2, 20, 'Arsenal', 'Chelsea', { bookmakers: h2h(2.1, 3.4, 3.6) })]);

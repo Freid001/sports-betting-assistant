@@ -20,7 +20,6 @@ window.ValueCheck = (function () {
   var MODEL_WEIGHT = 0.5;   // move half-way towards the model, then cap at MAX_NUDGE
   var MAX_RELATIVE = 0.2;   // ...and at 20% of Sky Bet's own chance (e.g. 6% can move to 4.8-7.2% at most)
   var DEFAULT_STAKE = 5;    // used when the Stake box is empty
-  var last = null;          // last render arguments, so a stake change can redraw
 
   /** The average of f over the games, each counted by its weight w (spec 001: recent games count most; none: 1 each). */
   function mean(arr, f) {
@@ -160,7 +159,7 @@ window.ValueCheck = (function () {
            (y.chance || 0) - (x.chance || 0) || (y.price || 0) - (x.price || 0);
   }
   /**
-   * A match's recommended bets from its checked outcomes ({key, ret, chance, price, verdict, ...}): Fair Price or
+   * A match's recommended bets from its checked prices ({key, ret, chance, price, verdict, ...}): Fair Price or
    * better, odds of 1/3 or bigger, not in a market the framework avoids, in recommendation order, at most 5.
    */
   function recommend(list) {
@@ -232,8 +231,8 @@ window.ValueCheck = (function () {
     out.skipped = extra.skipped;    // priced but not checked (corners, cards, correct score, players)
     var h2h = sky && sky.markets.find(function (x) { return x.key === 'h2h'; });
     if (!h2h) return out;
-    var names = [ev.home_team, 'Draw', ev.away_team];
-    var prices = names.map(function (n) { var o = h2h.outcomes.find(function (x) { return x.name === n; }); return o ? o.price : null; });
+    var names = [ev.homeName, 'Draw', ev.awayName];
+    var prices = names.map(function (n) { var o = h2h.prices.find(function (x) { return x.name === n; }); return o ? o.price : null; });
     if (!prices.every(Boolean)) return out;
     out.rows = assess(names, prices, [m.home, m.draw, m.away], cap, level.name, stake);
     // our view: the expected goals that best fit "our chance" (the bookmaker's, nudged towards the model: what the
@@ -280,7 +279,7 @@ window.ValueCheck = (function () {
   }
 
   /**
-   * One group of outcomes that add up to 100% (a match result, one over/under line...): the bookmaker's fair
+   * One group of prices that add up to 100% (a match result, one over/under line...): the bookmaker's fair
    * chance nudged towards the model, then the price verdict and chance tag for each.
    */
   function assess(names, prices, mod, cap, levelName, stake) {
@@ -379,119 +378,6 @@ window.ValueCheck = (function () {
     return rate + (p.taker ? PENALTY_RATE : 0);
   }
 
-  // ---- The prediction log (scored against results later: the accuracy report) ----
-
-  var MODEL_VERSION = '2026-12-03';   // change when the model changes (the report compares versions). v3: spec 001
-
-  /**
-   * A pre-match prediction to log: our chances, the bookmaker's (margin removed) and prices, and the Recommended
-   * Bets. ids: the teams' saved ids (to find the result later). Null without a model.
-   */
-  function record(ev, a, homeTeamId, awayTeamId) {
-    if (!a || !a.model || homeTeamId == null || awayTeamId == null) return null;
-    var m = a.model, h2h = a.rows || [];
-    var rec = { matchId: ev.id, point: 'PRE', kickoff: ev.commence_time, competition: ev.compKey, home: ev.home_team,
-                away: ev.away_team, homeTeamId: homeTeamId, awayTeamId: awayTeamId, version: MODEL_VERSION,
-                confidence: a.level ? a.level.name : null,
-                chances: { home: m.home, draw: m.draw, away: m.away, over25: m.over25, btts: m.btts, lh: m.lh, la: m.la } };
-    if (a.view && a.view.fitted) {   // what the Prediction card showed (the stats model is chances)
-      rec.view = { home: a.view.home, draw: a.view.draw, away: a.view.away, over25: a.view.over25, btts: a.view.btts,
-                   lh: a.view.lh, la: a.view.la };
-    }
-    if (h2h.length === 3) {
-      rec.odds = { home: h2h[0].price, draw: h2h[1].price, away: h2h[2].price };
-      rec.bookmaker = { home: h2h[0].fair, draw: h2h[1].fair, away: h2h[2].fair };
-      rec.ours = { home: h2h[0].ours, draw: h2h[1].ours, away: h2h[2].ours };   // after the nudge (what the verdicts use)
-    }
-    var all = [];
-    h2h.forEach(function (x) { all.push({ key: 'h2h', x: x }); });
-    (a.markets || []).forEach(function (mk) { (mk.rows || []).forEach(function (x) { all.push({ key: mk.key, x: x }); }); });
-    rec.recommended = recommend(all.map(function (b) {
-      return { key: b.key, name: b.x.name, ret: b.x.ret, chance: b.x.ours, price: b.x.price, verdict: b.x.verdict };
-    })).map(function (b) { return { key: b.key, name: b.name, price: b.price, chance: b.chance }; });
-    return rec;
-  }
-
-  var sent = {};
-  /** Sends a prediction to the log (once per page load per match and point; the server keeps the last pre-match one). */
-  function log(rec) {
-    if (!rec || !window.fetch) return;
-    var k = rec.matchId + '|' + rec.point, body = JSON.stringify(rec);
-    // a bet window once; pre-match again whenever it changes (e.g. once the squads are in), until kick-off
-    if (sent[k] && (rec.point !== 'PRE' || sent[k] === body)) return;
-    sent[k] = body;
-    fetch('/api/predictions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
-      .catch(function () { delete sent[k]; });
-  }
-
-  /**
-   * Settles a logged bet against the final score: true (won), false (lost) or null (can't tell from the score:
-   * goalscorers, half-time markets...). For the report's Recommended Bets profit.
-   */
-  function settle(b, home, away, result) {
-    var h = result.home, a = result.away, n = String(b.name);
-    if (b.key === 'h2h') return n === home ? h > a : n === away ? a > h : n === 'Draw' ? h === a : null;
-    if (b.key === 'btts') return n === 'Yes' ? h > 0 && a > 0 : n === 'No' ? !(h > 0 && a > 0) : null;
-    if (b.key === 'totals' || b.key === 'alternate_totals') {
-      var mt = /^(Over|Under)\s+([\d.]+)$/.exec(n);
-      if (!mt) return null;
-      var line = parseFloat(mt[2]);
-      return mt[1] === 'Over' ? h + a > line : h + a < line;
-    }
-    if (b.key === 'draw_no_bet') return h === a ? null : n === home ? h > a : a > h;
-    return null;
-  }
-
-  /**
-   * The accuracy report from logged predictions with results: for each point (PRE, HT, 60...), how many games, how
-   * often the most likely result happened, and log loss (lower is better) for ours and the bookmaker's chances; a
-   * calibration table (when we said ~X%, how often it happened); and Recommended Bets' profit at £1 each.
-   */
-  function report(rows) {
-    var byPoint = {}, buckets = [], bets = { n: 0, won: 0, staked: 0, returned: 0, unsettled: 0 };
-    for (var i = 0; i < 10; i++) buckets.push({ from: i / 10, said: 0, n: 0, happened: 0 });
-    (rows || []).forEach(function (p) {
-      if (!p.result || !p.chances) return;
-      var r = p.result, out = r.home > r.away ? 'home' : r.home === r.away ? 'draw' : 'away';
-      var pt = byPoint[p.point] = byPoint[p.point] || { point: p.point, n: 0, right: 0, ours: 0, book: 0, nBook: 0, bookRight: 0 };
-      var ch = p.ours || p.chances, top = ['home', 'draw', 'away'].reduce(function (x, y) { return ch[y] > ch[x] ? y : x; });
-      pt.n++;
-      if (top === out) pt.right++;
-      pt.ours += -Math.log(Math.max(1e-6, ch[out]));
-      if (p.bookmaker) {
-        var bk = p.bookmaker, btop = ['home', 'draw', 'away'].reduce(function (x, y) { return bk[y] > bk[x] ? y : x; });
-        pt.nBook++;
-        pt.book += -Math.log(Math.max(1e-6, bk[out]));
-        if (btop === out) pt.bookRight++;
-      }
-      if (p.point === 'PRE') {
-        ['home', 'draw', 'away'].forEach(function (o) {   // calibration: pre-match chances only
-          var c = ch[o], b = buckets[Math.min(9, Math.floor(c * 10))];
-          b.n++; b.said += c; if (o === out) b.happened++;
-        });
-        (p.recommended || []).forEach(function (b) {
-          var won = settle(b, p.home, p.away, r);
-          if (won === null) { bets.unsettled++; return; }
-          bets.n++; bets.staked += 1;
-          if (won) { bets.won++; bets.returned += b.price; }
-        });
-      }
-    });
-    var pending = (rows || []).filter(function (p) { return !p.result; }).length;
-    var points = Object.keys(byPoint).map(function (k) {
-      var x = byPoint[k];
-      return { point: k, games: x.n, right: x.right / x.n, logLoss: x.ours / x.n,
-               bookGames: x.nBook, bookRight: x.nBook ? x.bookRight / x.nBook : null, bookLogLoss: x.nBook ? x.book / x.nBook : null };
-    });
-    var ORDER = ['PRE', '10', '25', '30', 'HT', '60', '80'];   // 10, 25: older logs
-    points.sort(function (a, b) { return ORDER.indexOf(a.point) - ORDER.indexOf(b.point); });
-    return { points: points, calibration: buckets.filter(function (b) { return b.n; }).map(function (b) {
-               return { from: b.from, to: b.from + 0.1, n: b.n, said: b.said / b.n, happened: b.happened / b.n };
-             }),
-             bets: { n: bets.n, won: bets.won, profit: bets.returned - bets.staked, unsettled: bets.unsettled },
-             pending: pending };
-  }
-
   /**
    * Every player's chance to score in this match (anytime), most likely first: the same sum as the Goalscorer
    * check (goalRate scaled to his team's expected goals here), with no odds needed. For the Prediction card.
@@ -515,11 +401,11 @@ window.ValueCheck = (function () {
    */
   function assessMarkets(ev, book, m, cap, levelName, stake) {
     var out = [], skipped = [];
-    var side = function (name) { return name === ev.home_team ? 'H' : name === ev.away_team ? 'A' : name === 'Draw' ? 'D' : null; };
+    var side = function (name) { return name === ev.homeName ? 'H' : name === ev.awayName ? 'A' : name === 'Draw' ? 'D' : null; };
     (book ? book.markets : []).forEach(function (mk) {
       if (mk.key === 'h2h' || mk.key === 'h2h_3_way') return;   // the Match Result section
       var rows = [], show = null;
-      var outs = mk.outcomes;
+      var outs = mk.prices;
       if (mk.key === 'btts') {
         var yes = outs.find(function (o) { return o.name === 'Yes'; }), no = outs.find(function (o) { return o.name === 'No'; });
         if (yes && no) rows = assess(['Yes', 'No'], [yes.price, no.price], [m.btts, 1 - m.btts], cap, levelName, stake);
@@ -570,7 +456,7 @@ window.ValueCheck = (function () {
         var cs = outs.map(function (o) {
           var g = /(\d+)\s*[-:]\s*(\d+)/.exec(o.name);
           if (!g) return null;
-          var a = +g[1], b = +g[2], away = o.name.indexOf(ev.away_team) >= 0 && o.name.indexOf(ev.home_team) < 0;
+          var a = +g[1], b = +g[2], away = o.name.indexOf(ev.awayName) >= 0 && o.name.indexOf(ev.homeName) < 0;
           return { o: o, h: away ? b : a, a: away ? a : b };
         }).filter(Boolean);
         if (cs.length) {
@@ -609,159 +495,12 @@ window.ValueCheck = (function () {
     return { markets: out, skipped: skipped };
   }
 
-  /** Coloured confidence badge (same colours as the odds badges), with an explanation on hover. */
-  function confidenceBadge(a) {
-    var cb = el('span', 'badge rounded-pill ' + a.level.cls, a.level.name);
-    cb.style.cursor = 'help';
-    cb.setAttribute('data-bs-toggle', 'tooltip');
-    cb.setAttribute('data-bs-title', 'Confidence: how much to trust these verdicts.\nBased on ' + a.games +
-      ' home/away games per team (Very Low under 4, Low 4-7, Medium 8-11, High 12-19, Very High 20+).');
-    return cb;
-  }
-
-  function render(box, ev, homeViews, awayViews) {
-    last = [box, ev, homeViews, awayViews];
-    var stake = F.stake() || DEFAULT_STAKE;
-    box.replaceChildren();
-    var a = analyse(ev, homeViews, awayViews, stake);
-    if (!a) { box.appendChild(el('p', 'text-muted mb-0', 'Not enough results yet to estimate chances.')); return; }
-    var m = a.model;
-    // Confidence isn't shown: it limits how far the stats move Sky Bet's chances and turns
-    // "Good Value" into "Possible Value" when data is thin, so the verdict already reflects it.
-
-    /** Each outcome with its chance tag and price verdict. */
-    function table(rows) {
-      var t = el('table', 'table table-sm align-middle mb-0 stats-table');
-      var tb = el('tbody');
-      rows.forEach(function (r) {
-        var tr = el('tr');
-        tr.appendChild(el('td', null, r.name));
-        var verdict = el('td', 'text-nowrap text-end');
-        var tag = tagBadge(r.tag, r.ours);
-        tag.classList.add('me-1');
-        verdict.appendChild(tag);
-        verdict.appendChild(verdictBadge(r.verdict, a.level.name));
-        tr.appendChild(verdict);
-        tb.appendChild(tr);
-      });
-      t.appendChild(tb);
-      return t;
-    }
-
-    /** One market: the first `show` rows on the card, everything in the "Show all" pop-up (like the odds card). */
-    function section(title, rows, show, lines) {
-      box.appendChild(el('div', 'section-label', title));
-      box.appendChild(table(rows.slice(0, show)));
-      if (rows.length > show) {
-        var more = el('a', 'small d-inline-block mt-1 link-secondary', 'Show all ' + (lines ? rows.length / 2 + ' lines' : rows.length));
-        more.href = '#';
-        more.addEventListener('click', function (e) {
-          e.preventDefault();
-          // lines in order (0.5, 1.5...) in the pop-up; other markets most likely first
-          var all = lines ? rows.slice().sort(function (x, y) { return parseFloat(x.name.split(' ').pop()) - parseFloat(y.name.split(' ').pop()); }) : rows;
-          UI.modal({ title: title + ' · Value Check', size: 'lg', body: table(all) });
-        });
-        box.appendChild(more);
-      }
-    }
-
-    /**
-     * Goalscorer: one row per player, First and Anytime columns, each with its chance tag and price verdict side by side.
-     * The 5 most likely (anytime) on the card, everyone checked in the "Show all" pop-up.
-     */
-    function scorerSection(first, any) {
-      var cols = [first, any].filter(Boolean), heads = [first ? 'First' : null, any ? 'Anytime' : null].filter(Boolean);
-      var names = [];
-      [any, first].filter(Boolean).forEach(function (mk) {
-        mk.rows.forEach(function (r) { if (names.indexOf(r.name) < 0) names.push(r.name); });
-      });
-      var find = function (mk, n) { return mk.rows.find(function (r) { return r.name === n; }); };
-      function scorerTable(list) {
-        var t = el('table', 'table table-sm align-middle mb-0 stats-table');
-        var head = el('tr');   // bold, dark headers
-        head.appendChild(el('th', 'fw-semibold', 'Player'));
-        heads.forEach(function (h) { head.appendChild(el('th', 'fw-semibold', h)); });   // First / Anytime, left-aligned
-        var thead = el('thead'); thead.appendChild(head); t.appendChild(thead);
-        var tb = el('tbody');
-        list.forEach(function (n) {
-          var tr = el('tr');
-          tr.appendChild(el('td', null, n));
-          cols.forEach(function (mk) {
-            var r = find(mk, n), td = el('td');
-            if (r) {
-              var stack = el('div', 'd-inline-flex align-items-center gap-1 text-nowrap');   // chance tag, then price verdict
-              stack.append(tagBadge(r.tag, r.ours), verdictBadge(r.verdict, a.level.name));
-              td.appendChild(stack);
-            } else {
-              td.appendChild(el('span', 'text-muted', '–'));
-            }
-            tr.appendChild(td);
-          });
-          tb.appendChild(tr);
-        });
-        t.appendChild(tb);
-        return t;
-      }
-      box.appendChild(el('div', 'section-label', 'Goalscorer'));
-      box.appendChild(scorerTable(names.slice(0, 5)));
-      if (names.length > 5) {
-        var more = el('a', 'small d-inline-block mt-1 link-secondary', 'Show all ' + names.length + ' players');
-        more.href = '#';
-        more.addEventListener('click', function (e) {
-          e.preventDefault();
-          UI.modal({ title: 'Goalscorer · Value Check', size: 'lg', body: scorerTable(names) });
-        });
-        box.appendChild(more);
-      }
-    }
-
-    if (a.rows.length) section('Match Result', a.rows, 3);
-    else box.appendChild(el('p', 'text-muted', 'No ' + F.bookmakerName() + ' match odds saved for this game: Refresh Odds on the Football page.'));
-    var firstGs = a.markets.find(function (mk) { return mk.key === 'player_first_goal_scorer'; });
-    var anyGs = a.markets.find(function (mk) { return mk.key === 'player_goal_scorer_anytime'; });
-    var scorersDone = false;
-    a.markets.forEach(function (mk) {
-      if (mk === firstGs || mk === anyGs) {   // one Goalscorer table, where the first of them would be
-        if (!scorersDone) scorerSection(firstGs, anyGs);
-        scorersDone = true;
-        return;
-      }
-      section(F.MARKET_NAMES[mk.key] || mk.key, mk.rows, mk.show, mk.lines);
-    });
-    if (!a.markets.length && a.rows.length) {
-      box.appendChild(el('p', 'small text-muted mt-2 mb-0', 'Tick more markets in Refresh Odds to check them too.'));
-    }
-    if (a.skipped.length) {
-      var names = a.skipped.map(function (k) { return F.MARKET_NAMES[k] || k; })
-        .filter(function (n, i, all) { return all.indexOf(n) === i; }).join(', ');
-      box.appendChild(el('p', 'small text-muted mt-2 mb-0', 'Not checked yet: ' + names + '.'));
-    }
-
-    box.appendChild(el('div', 'small text-muted mt-2',
-      'Expected goals ' + m.lh.toFixed(1) + '–' + m.la.toFixed(1) + '. Verdicts judge the price, not the result. Not financial advice.'));
-  }
-
-  /**
-   * "Team  [Coin Flip] [Fair Price]" for one outcome row from analyse(), with the same tooltips as the match page.
-   * withName: include the team name in front.
-   */
-  function pair(r, withName) {
-    var wrap = el('span', 'd-inline-flex align-items-center gap-1 text-nowrap');
-    if (withName) wrap.appendChild(el('span', 'fw-semibold me-1', r.name));
-    if (r.tag) wrap.appendChild(tagBadge(r.tag, r.ours));   // the Football page's pick column
-    var vb = verdictBadge(r.verdict, r.confidence);
-    wrap.appendChild(vb);
-    return wrap;
-  }
-
-  /** Redraw with the current Stake box value (called when the stake changes). */
-  function rerender() { if (last) render.apply(null, last); }
-
-  return { render: render, rerender: rerender, model: model, teamProfile: teamProfile, scorerChances: scorerChances, pois: pois,
-           record: record, log: log, fairBets: fairBets, stakeFor: stakeFor,
+  // render, rerender, pair, confidenceBadge: value-check-card.js; record, log, settle, report, MODEL_VERSION: prediction-log.js
+  return { model: model, teamProfile: teamProfile, scorerChances: scorerChances, pois: pois,
+           fairBets: fairBets, stakeFor: stakeFor,
            CONSTANTS: { PRIOR_GAMES: PRIOR_GAMES, POSITION_RATE: POSITION_RATE, UNKNOWN_RATE: UNKNOWN_RATE, SHOT_VALUE: SHOT_VALUE,
                         PENALTY_RATE: PENALTY_RATE, MODEL_WEIGHT: MODEL_WEIGHT, MAX_RELATIVE: MAX_RELATIVE, MAX_NUDGE: MAX_NUDGE,
-                        ANY_VENUE_HOME: ANY_VENUE_HOME, SHOT_WEIGHT: SHOT_WEIGHT, KEEPER_WEIGHT: KEEPER_WEIGHT }, fitView: fitView, chances: chances, settle: settle, report: report, MODEL_VERSION: MODEL_VERSION, analyse: analyse, confidenceBadge: confidenceBadge, pair: pair, goalRate: goalRate,
+                        ANY_VENUE_HOME: ANY_VENUE_HOME, SHOT_WEIGHT: SHOT_WEIGHT, KEEPER_WEIGHT: KEEPER_WEIGHT }, fitView: fitView, chances: chances, analyse: analyse, goalRate: goalRate,
            tagBadge: tagBadge, verdictBadge: verdictBadge, recommend: recommend, byRecommendation: byRecommendation,
            label: label, money: money, assess: assess,
            DEFAULT_STAKE: DEFAULT_STAKE };

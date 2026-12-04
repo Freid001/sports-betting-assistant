@@ -1,4 +1,4 @@
-// The match page, part: The Bets card: Recommended (the value check's picks) and Markets (every market's outcomes, odds, chance and verdict), pre-match and at each bet window.
+// The match page, part: The Bets card: Recommended (the value check's picks) and Markets (every market's prices, odds, chance and verdict), pre-match and at each bet window.
 // One of the match page's scripts (football-match.html loads them before match-page.js): they share the page's
 // state and each other's functions through window.MatchPage (M).
 (function (M) {
@@ -37,7 +37,7 @@
    * many go on the card (the rest in "Show all").
    */
   function marketRows(mk, checked) {
-    var rows = mk.outcomes.map(function (o) {
+    var rows = mk.prices.map(function (o) {
       var name = label(mk.key, o);
       var r = (checked || []).find(function (x) {
         return mk.key.indexOf('player_') === 0 ? F.samePlayer(x.name, name) : x.name === name;
@@ -68,7 +68,7 @@
     return { rows: rows, show: show, more: ou && show < rows.length ? 'Show all ' + lines + ' lines' : null };
   }
 
-  /** Order of the verdicts, best first; outcomes the Value check couldn't check come last. */
+  /** Order of the verdicts, best first; prices the Value check couldn't check come last. */
   var VERDICT_ORDER = ['Great Value', 'Good Value', 'Possible Value', 'Fair Price', 'Small Cost', 'Poor Price'];
   function verdictRank(x) {
     var i = x.r ? VERDICT_ORDER.indexOf(x.r.verdict.text) : -1;
@@ -204,7 +204,7 @@
       var title = F.MARKET_NAMES[mk.key] || mk.key;
       var m = marketRows(mk, checked[mk.key]);
       m.rows.forEach(function (x) { if (x.r) all.push({ market: title, key: mk.key, x: x }); });
-      if (inPlay) return;   // Recommended Bets still gets the pre-match outcomes (for Pre-Match)
+      if (inPlay) return;   // Recommended Bets still gets the pre-match prices (for Pre-Match)
       var merge = MERGED.find(function (g) { return g.types[mk.key]; });
       var parts = merge ? bk.markets.filter(function (x) { return merge.types[x.key]; }) : [];
       if (parts.length > 1) {
@@ -232,14 +232,14 @@
       }
     });
     var h2h = bk.markets.find(function (mk) { return mk.key === 'h2h'; });
-    var margin = h2h ? F.fairChances(h2h.outcomes.map(function (o) { return o.price; })) : null;
+    var margin = h2h ? F.fairChances(h2h.prices.map(function (o) { return o.price; })) : null;
     oddsNote(M.ev.fetchedAt);   // "Updated 5 minutes ago": when these odds were fetched
     if (inPlay) inPlayMarkets(box, bk, M.liveView, name, a);
     bestBets(a, all, margin);
   }
 
   /**
-   * Recommended Bets: value outcomes (Great / Good / Possible Value) across every market, best average return first.
+   * Recommended Bets: value prices (Great / Good / Possible Value) across every market, best average return first.
    * None: "No Bet", as the framework says.
    */
   function bestBets(a, all, margin) {
@@ -274,7 +274,7 @@
 
     showPredictionCard(a);
     // the prediction log (before kick-off only): scored against the result later, for the accuracy report
-    if (a && new Date(M.ev.commence_time) > new Date()) {
+    if (a && new Date(M.ev.kickoffAt) > new Date()) {
       var preRec = ValueCheck.record(M.ev, a, M.teamIds[0], M.teamIds[1]);
       if (preRec) preRec.predictionRows = plainRows(rowsOf(function () { prediction(a); }));   // the card, kept at kick-off
       ValueCheck.log(preRec);
@@ -308,13 +308,13 @@
   }
   function inPlayMarkets(box, bk, snap, name, a) {
     var point = pointOf(snap), saved = oddsAt(snap);
-    var r = a && snap.period !== 'PRE' ? InPlay.rates(a.view || a.model, snap) : null, names = [M.ev.home_team, M.ev.away_team];
+    var r = a && snap.period !== 'PRE' ? InPlay.rates(a.view || a.model, snap) : null, names = [M.ev.homeName, M.ev.awayName];
     $('marketsTitle').textContent = 'Bets · ' + name + ' · ' + periodName(point);
     if (point === 'FT') { box.appendChild(el('div', 'text-muted', 'Markets Closed')); oddsNote(null, ''); return; }
     var markets = saved ? saved.markets : bk.markets.filter(function (mk) { return IN_PLAY_KEYS.indexOf(mk.key) >= 0; });
     markets.forEach(function (mk) {
       var title = F.MARKET_NAMES[mk.key] || mk.key;
-      var rows = saved ? marketRows(mk, null).rows : mk.outcomes.map(function (o) {
+      var rows = saved ? marketRows(mk, null).rows : mk.prices.map(function (o) {
         return { label: label(mk.key, o), o: { name: o.name, point: o.point, price: null }, chance: null, r: null,
                  hint: 'No odds saved for this point in the match.' };
       });
@@ -351,8 +351,8 @@
   function loadFrozenBets() {
     if (M.frozenAsked || !M.ev) return;
     M.frozenAsked = true;
-    F.getJson('/api/predictions').then(function (body) {
-      ((body && body.predictions) || []).forEach(function (p) {
+    F.allItems('/api/predictions').then(function (predictions) {
+      predictions.forEach(function (p) {
         if (p.matchId !== M.ev.id) return;
         if (p.point !== 'PRE' && Array.isArray(p.recommended)) M.frozenBets[p.point] = p.recommended;
         if (Array.isArray(p.predictionRows)) M.frozenPred[p.point] = p.predictionRows;

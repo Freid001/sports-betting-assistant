@@ -107,7 +107,7 @@ window.InPlay = (function () {
   }
 
   /**
-   * Our chance for one of the bookmaker's in-play outcomes at this point (the score so far plus the goals still to
+   * Our chance for one of the bookmaker's in-play prices at this point (the score so far plus the goals still to
    * come): match result, Draw No Bet, over/under goals and both teams to score. Null for anything else.
    */
   function chanceFor(r, names, key, o) {
@@ -145,12 +145,12 @@ window.InPlay = (function () {
     return !isNaN(d) && /^\d+(\.\d+)?$/.test(t) && d > 1 ? d : null;
   }
 
-  /** The live price for a bet from fetched markets ({key, outcomes:[{name, price, point}]}), or null. */
+  /** The live price for a bet from fetched markets ({key, prices:[{name, price, point}]}), or null. */
   function livePrice(markets, find) {
     if (!markets || !find) return null;
     for (var i = 0; i < find.keys.length; i++) {
       var mk = markets.find(function (m) { return m.key === find.keys[i]; });
-      var o = mk && mk.outcomes.find(function (x) {
+      var o = mk && mk.prices.find(function (x) {
         return F.norm(x.name) === F.norm(find.name) && (find.point === undefined || Number(x.point) === find.point);
       });
       if (o) return Number(o.price);
@@ -171,7 +171,7 @@ window.InPlay = (function () {
   function render(box, ev, model, snap, check, setup, opts) {
     opts = opts || {};
     box.replaceChildren();
-    var names = [ev.home_team, ev.away_team];
+    var names = [ev.homeName, ev.awayName];
     var r = rates(model, snap);
     var leader = check && check.leader;
     var team = leader === 'home' ? names[0] : leader === 'away' ? names[1] : null;

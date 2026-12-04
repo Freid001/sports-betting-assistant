@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('./load-scripts');
 
-const Live = load(['football-data.js', 'live.js']).Live;
+const Live = load(['football-data.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js']).Live;
 
 const KO = '2026-11-21T15:00:00.000Z';
 const state = {
@@ -13,13 +13,13 @@ const state = {
     { id: 'g3', eventId: null, home: 'Manchester City', away: 'Fulham', kickoff: '2026-11-21T12:30:00.000Z', status: 'FINISHED', live: false }
   ]
 };
-const odds = (id) => ({ id: id, home_team: 'any', away_team: 'names', commence_time: KO });
+const odds = (id) => ({ id: id, homeName: 'any', awayName: 'names', kickoffAt: KO });
 
 test('a GOAL API game is an Odds API match when the server linked both to one game (no name guessing)', () => {
   assert.equal(Live.findFor(state, odds('e1')).id, 'g1');
   assert.equal(Live.findFor(state, odds('e2')).id, 'g2');
   assert.equal(Live.findFor(state, odds('e3')), null);   // not linked: not found
-  assert.equal(Live.findFor(state, { home_team: 'Tottenham', away_team: 'Ipswich', commence_time: KO }), null);
+  assert.equal(Live.findFor(state, { homeName: 'Tottenham', awayName: 'Ipswich', kickoffAt: KO }), null);
 });
 
 test('only ticked games count as followed, and monitoring stops when they finish', () => {

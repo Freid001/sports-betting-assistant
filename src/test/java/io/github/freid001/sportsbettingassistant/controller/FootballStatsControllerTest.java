@@ -1,28 +1,34 @@
 package io.github.freid001.sportsbettingassistant.controller;
 
+import static io.github.freid001.sportsbettingassistant.support.JsonOf.json;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.env.MockEnvironment;
+import org.springframework.web.ErrorResponseException;
 
-import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
-import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
-import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
-import io.github.freid001.sportsbettingassistant.support.FakeServer;
-import io.github.freid001.localapp.repository.Store;
-import io.github.freid001.sportsbettingassistant.support.TempStore;
+import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.sportsbettingassistant.repository.PlayerRepository;
+import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
 import io.github.freid001.sportsbettingassistant.service.StatsRefreshService;
+import io.github.freid001.sportsbettingassistant.support.FakeServer;
+import io.github.freid001.sportsbettingassistant.support.TempStore;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
+import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
+import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.TheOddsApiOdds;
+import io.github.freid001.sportsbettingassistant.support.Db;
 
 /** The match page's data: read from the tables, "Not saved yet" when missing, head to head on demand. */
 class FootballStatsControllerTest {
@@ -60,7 +66,7 @@ class FootballStatsControllerTest {
         tables = new FootballRepository(store);
         MockEnvironment env = new MockEnvironment();
         GoalStats goal = new GoalStats(new GoalApiClient("k", api.url()), tables, store);
-        OddsCacheService odds = new OddsCacheService(new OddsApiClient("k", api.url()), store, env);
+        OddsCacheService odds = new OddsCacheService(new TheOddsApiOdds(new OddsApiClient("k", api.url())), store, env);
         StatsRefreshService refresh = new StatsRefreshService(goal, odds, tables, store, true, env);
         controller = new FootballStatsController(goal, refresh, tables);
     }
@@ -74,13 +80,16 @@ class FootballStatsControllerTest {
 
     @Test
     void missingDataSaysClickRefreshStats() {
-        assertThat(controller.competitionMatches("PL", "SCHEDULED").getStatusCode().value()).isEqualTo(404);
-        assertThat(controller.standings("PL").getBody()).contains("\"notSaved\":true");
-        assertThat(controller.teamMatches(57).getStatusCode().value()).isEqualTo(404);
-        assertThat(controller.teamSquad(57).getStatusCode().value()).isEqualTo(404);   // squad not saved yet
+        assertThat(status(() -> controller.competitionMatches("PL", "SCHEDULED"))).isEqualTo(404);
+        assertThatThrownBy(() -> controller.standings("PL")).isInstanceOf(ErrorResponseException.class)
+                .satisfies(e -> assertThat(((ErrorResponseException) e).getBody().getDetail()).contains("Refresh Matches"));
+        assertThat(status(() -> controller.teamMatches(57))).isEqualTo(404);
+        assertThat(status(() -> controller.teamSquad(57))).isEqualTo(404);   // squad not saved yet
         tables.saveSquad(57, "{\"squad\":[{\"id\":1,\"name\":\"Bukayo Saka\",\"position\":\"Offence\"}]}");
-        assertThat(controller.teamSquad(57).getBody()).contains("\"name\":\"Bukayo Saka\",\"position\":\"Offence\"");
-        assertThat(controller.scorers("PL").getBody()).isEqualTo("{\"scorers\":[]}");   // optional: empty, not an error
+        assertThat(json(controller.teamSquad(57))).startsWith("{\"data\":{\"items\":[{")
+                .contains("\"name\":\"Bukayo Saka\",\"position\":\"Offence\"");
+        assertThat(json(controller.scorers("PL"))).isEqualTo(
+                "{\"data\":{\"competition\":null,\"scorers\":[],\"updatedAt\":null}}");   // optional: empty, not an error
     }
 
     @Test
@@ -97,18 +106,18 @@ class FootballStatsControllerTest {
         tables.saveScorers("PL", "{\"scorers\":[{\"player\":{\"id\":1,\"name\":\"Saka\"},\"team\":" + arsenal
                 + ",\"goals\":7,\"assists\":3,\"penalties\":1,\"playedMatches\":11}]}");
 
-        String fixtures = controller.competitionMatches("PL", "SCHEDULED").getBody();
+        String fixtures = json(controller.competitionMatches("PL", "SCHEDULED"));
         long game = new GameRepository(store).game(GameRepository.GOAL_NUMBER, "9").orElseThrow();   // our id for GOAL API's game 9
         assertThat(fixtures).contains("\"id\":" + game + ",").contains("\"status\":\"TIMED\"")
                 .contains("\"homeTeam\":{\"id\":57,\"name\":\"Arsenal FC\",\"shortName\":\"Arsenal\"")
                 .contains("\"competition\":{\"code\":\"PL\",\"name\":\"Premier League\",\"type\":\"LEAGUE\"}");
         long saka = new PlayerRepository(store).player(PlayerRepository.GOAL_SCORER, "1").orElseThrow();   // our id for him
-        assertThat(controller.scorers("PL").getBody()).contains("\"player\":{\"id\":" + saka + ",\"name\":\"Saka\",")
+        assertThat(json(controller.scorers("PL"))).contains("\"player\":{\"id\":" + saka + ",\"name\":\"Saka\",")
                 .contains("\"team\":{\"id\":57,\"name\":\"Arsenal FC\",\"shortName\":\"Arsenal\"}")
                 .contains("\"goals\":7").contains("\"playedMatches\":11");
-        assertThat(controller.teamMatches(57).getBody()).contains("\"id\":" + new GameRepository(store).game(GameRepository.GOAL_NUMBER, "8").orElseThrow())
+        assertThat(json(controller.teamMatches(57))).contains("\"id\":" + new GameRepository(store).game(GameRepository.GOAL_NUMBER, "8").orElseThrow())
                 .contains("\"score\":{\"fullTime\":{\"home\":1,\"away\":2},\"halfTime\":{\"home\":0,\"away\":1}}");
-        assertThat(controller.standings("PL").getBody()).contains("\"position\":1");
+        assertThat(json(controller.standings("PL"))).contains("\"position\":1");
         assertThat(api.requests).isEmpty();
     }
 
@@ -116,13 +125,13 @@ class FootballStatsControllerTest {
     void headToHeadIsFetchedOnceThenKeptForAWeek() {
         long game = fixture(123);
         api.answer(H2H_PATH, 200, H2H);
-        String first = controller.headToHead(game).getBody();
+        String first = json(controller.headToHead(game));
         assertThat(first).contains("\"numberOfMatches\":2").contains("\"totalGoals\":8").contains("\"home\":3,\"away\":1")
                 .contains("\"utcDate\":\"2026-02-11T20:00:00Z\"");
-        assertThat(controller.headToHead(game).getBody()).isEqualTo(first);
+        assertThat(json(controller.headToHead(game))).isEqualTo(first);
         assertThat(api.count(H2H_PATH)).isEqualTo(1);
 
-        store.update("UPDATE head_to_head SET fetched_at = ?", java.time.Instant.now().minus(java.time.Duration.ofDays(8)));
+        Db.update(store, "UPDATE head_to_head SET fetched_at = ?", Instant.now().minus(Duration.ofDays(8)));
         controller.headToHead(game);                                  // a week later: fetched again
         assertThat(api.count(H2H_PATH)).isEqualTo(2);
     }
@@ -133,15 +142,14 @@ class FootballStatsControllerTest {
         api.answer(H2H_PATH, 200, H2H);
         api.answer(H2H_PATH, 429, "{\"message\":\"slow down\"}");
         controller.headToHead(game);
-        store.update("UPDATE head_to_head SET fetched_at = ?", java.time.Instant.now().minus(java.time.Duration.ofDays(8)));
-        assertThat(controller.headToHead(game).getStatusCode().value()).isEqualTo(200);
-        assertThat(controller.headToHead(game).getBody()).contains("\"numberOfMatches\":2");
+        Db.update(store, "UPDATE head_to_head SET fetched_at = ?", Instant.now().minus(Duration.ofDays(8)));
+        assertThat(json(controller.headToHead(game))).contains("\"numberOfMatches\":2");   // the old copy
 
         // nothing saved and the API refuses: an error; a fixture we don't know: no meetings, no call
-        store.update("DELETE FROM head_to_head");
-        assertThat(controller.headToHead(game).getStatusCode().value()).isEqualTo(503);
+        Db.update(store, "DELETE FROM head_to_head");
+        assertThatThrownBy(() -> controller.headToHead(game)).isInstanceOf(IllegalStateException.class);   // 503
         long calls = api.requests.size();
-        assertThat(controller.headToHead(6).getBody()).contains("\"numberOfMatches\":0");
+        assertThat(json(controller.headToHead(6))).contains("\"numberOfMatches\":0");
         assertThat(api.requests).hasSize((int) calls);
     }
 
@@ -153,19 +161,30 @@ class FootballStatsControllerTest {
 
     @Test
     void theRefreshEstimateIsServedWithoutCalls() {
-        assertThat(controller.refreshEstimate()).containsKeys("competitions", "active", "statsCalls", "squads", "players",
-                "gamesKnown", "calls");
+        assertThat(json(controller.refreshEstimate())).contains("\"competitions\":").contains("\"active\":")
+                .contains("\"statsCalls\":").contains("\"squads\":").contains("\"players\":").contains("\"gamesKnown\":")
+                .contains("\"calls\":");
         assertThat(api.total()).as("no GOAL API calls").isZero();
     }
 
     @Test
     void refreshStatusIsReported() throws InterruptedException {
-        assertThat(controller.refreshStatus().running).isFalse();
-        assertThat(controller.startRefresh(true, true, true)).isNotNull();
+        assertThat(controller.refreshStatus().data().running).isFalse();
+        assertThat(controller.startRefresh(true, true, true, false)).isNotNull();   // results, squads, players; no history
         long end = System.currentTimeMillis() + 5_000;   // let it finish before the temp folder is removed
-        while (controller.refreshStatus().running && System.currentTimeMillis() < end) {
+        while (controller.refreshStatus().data().running && System.currentTimeMillis() < end) {
             Thread.sleep(20);
         }
-        assertThat(controller.refreshStatus().step).isEqualTo("Done");
+        assertThat(controller.refreshStatus().data().step).isEqualTo("Done");
+    }
+
+    /** The status an endpoint's error answers with (a 404 for nothing saved). */
+    private static int status(Runnable call) {
+        try {
+            call.run();
+            return 200;
+        } catch (ErrorResponseException e) {
+            return e.getStatusCode().value();
+        }
     }
 }

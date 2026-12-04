@@ -8,7 +8,7 @@ It follows the "Betting Framework Spec" (kept in the Claude project *Gambling*).
 [`openspec/specs`](openspec/specs), one folder per capability (work in progress in [`openspec/changes`](openspec/changes)); why it's built this way is in [`docs/decisions.md`](docs/decisions.md); the
 rules for working on it (people or AI) are in [`CLAUDE.md`](CLAUDE.md).
 
-Built on the **[Java Local App Template](https://github.com/Freid001/java-local-app-template)**, which gives it its
+Built on the **[Quartermaster](https://github.com/clockworkcastle/quartermaster)**, which gives it its
 Setup and Settings pages, storage (one SQLite file you choose), API keys, themes, UI kit and desktop start. This repo
 holds only the betting parts.
 
@@ -51,7 +51,7 @@ Requires **Java 25+** and **Maven 3.8+**. Node.js 22+ is only needed to run the 
 
 0. **Install the template** it's built on, once (and again after changing it):
    ```bash
-   git clone https://github.com/Freid001/java-local-app-template
+   git clone https://github.com/clockworkcastle/quartermaster java-local-app-template
    cd java-local-app-template && mvn install
    ```
 1. **Get free API keys** (see [Data sources](#data-sources-and-limits)):
@@ -94,7 +94,7 @@ mvn package -Pinstaller
 
 makes `target\dist\Sports Betting Assistant-1.0.0.msi` (the version is `app.version` in `pom.xml`).
 
-All three are built by the template's parent POM (`java-local-app-parent`, installed by `mvn install` in the
+All three are built by the template's parent POM (`quartermaster-parent`, installed by `mvn install` in the
 template's folder) with the JDK's own `jpackage`: this app's `pom.xml` only sets its name, version, installer id and
 icon.
 
@@ -116,6 +116,10 @@ show the plan, calls left, limit and reset time before anything is spent.
 | [GOAL API](https://goal-api.com) | Results, tables, form, scorers, squads, head to head, badges; live scores and match stats | 1,000 calls / day | **Refresh Matches**: about 6 calls per tournament with fixtures, about 3 per domestic league its clubs play in, and 1 per squad (teams playing within 2 weeks, kept for a month); head to head: 1 call the first time a match is opened. Live: 1 call per tournament a day, then every 5 minutes 1 per followed game while it's on |
 
 Notes:
+- **Our own odds model**: The Odds API is one adapter (`vendor/theoddsapi/TheOddsApiOdds`) behind an `OddsProvider`.
+  The rest of the app, its tables and its pages use our records (`Match`, `Bookmaker`, `Market`, `Price`: kick-offs
+  in ISO-8601 UTC, decimal odds above 1), so another odds source would be a new adapter. `GET /api/capabilities`
+  says which capabilities have a provider and whether it's ready.
 - **Bookmaker**: Refresh Odds starts with a Bookmaker switch: Sky Bet, Betway, Paddy Power or William Hill. It picks whose match result and extra markets are
   fetched, and whose odds the Football page, match pages and Value Check show from then on. Each bookmaker's
   prices are saved separately, so switching never overwrites the other's.
@@ -134,12 +138,19 @@ Notes:
 - GOAL API has no xG, so xG is **estimated** from shot counts: 0.12 per shot inside the box,
   0.035 per shot outside, 0.76 per penalty.
 - Live Stats only refresh while the app is running.
+- **History** (a tick box in Refresh Matches, off unless ticked): reads each league's results back to the start of
+  last season, so the model has a full year of games. It costs up to 15 calls a league, once (a league already done
+  costs 0), shows each league's calls before anything runs, and won't start a league it can't finish within the
+  calls left after the 50 kept for live games.
 
 ## How the value check works
 
-1. **Sky Bet's fair chance**: the odds with the bookmaker's margin removed.
-2. **Goals model**: a Poisson model from the home side's recent home games and the away side's recent away games
-   (any venue if there are fewer than 5).
+1. **The bookmaker's fair chance**: the odds with the margin removed by **Shin's method**, which takes more of the
+   margin off long shots (bookmakers price those least generously), so a 15.0 outsider no longer looks like big value.
+2. **Goals model**: a Poisson model from **every finished game in the year before kick-off**, recent ones counting
+   most (a game's weight halves about every 107 days): the home side's home games and the away side's away games,
+   or any venue if either has fewer than 5. **Confidence** counts the games used for the side with fewer
+   (20+ Very High, 12+ High, 8+ Medium, 4+ Low). The match page's Goals profile still shows the last 10.
 3. **Our chance**: Sky Bet's fair chance nudged half-way towards the model, but never by more than
    5 points (2–3 with little data) or a fifth of Sky Bet's own chance, so long shots can't look like big value.
 4. **Verdict**: the average return per £1 at our chance: Great Value +15% or more, Good Value +5% to +15%
@@ -153,6 +164,14 @@ Notes:
    headers) and slow starts are evened out; after 20+ games his own record counts most. The bookmaker's margin is
    estimated from the whole market. Players who haven't scored yet get the bookmaker's chance and no verdict.
    Not checked yet: corners, cards, double chance, shots on target, score-or-assist.
+
+**How we checked it (model v3, 3 December 2026).** Replaying 251 finished games, each predicted only from games
+before its kick-off, v3's goals model scored slightly better than v2's (home/draw/away log loss 1.0528 against
+1.0538; over 2.5 goals 0.6889 against 0.6901), well within chance, so the weighting was kept as "no worse". Both
+beat guessing (1.0986), but only modestly: with about one season saved, the model is a gentle nudge on the
+bookmaker's price, which is how it's used. Re-run it on a **copy** of your database:
+`python tools/backtest-model.py <copy.db>`. Whether it beats the bookmaker needs saved odds and about 100 games
+(the Predictions page's report).
 
 ## Configuration
 
@@ -191,7 +210,7 @@ Tables (created automatically; the app's are in `BettingSchema.java`, the settin
 | `live_games`, `live_stats`, `live_stat_rows`, `live_players` | Live Stats: ticked games, scores, stats, shooters |
 | `favourites` | Your favourite teams |
 | `head_to_head`, `head_to_head_matches` | Head to head for a fixture: totals and the last meetings (kept a week) |
-| `refreshes`, `api_usage` | When things were last refreshed, and calls left per API |
+| `refreshes` | When things were last refreshed (calls left per API: Steward's `steward_allowance`) |
 
 Only the fields the app uses are kept, so the database is much smaller than the raw API answers, and pages
 read from indexed tables instead of parsing JSON.
@@ -204,7 +223,7 @@ read from indexed tables instead of parsing JSON.
 
 Every page is a Thymeleaf template with plain JavaScript; there is no front-end build step. The page head, top bar,
 styles, UI kit (`UI.block`, `UI.box`, `UI.toggle`...), Setup and Settings are the template's: see
-[its README](https://github.com/Freid001/java-local-app-template#how-the-ui-is-built). This app adds its pieces to them:
+[its README](https://github.com/clockworkcastle/quartermaster#how-the-ui-is-built). This app adds its pieces to them:
 
 - **Its pages** in the top bar, and **its pieces** of the template's pages: `config/BettingUi.java` (`NavItem`s and `UiSlot`s).
 - **Its additions to every page's head and top bar** (its styles, the Stake bar): `templates/betting/page.html`.
@@ -240,6 +259,7 @@ src/main/resources/
                 page's cards), live/ (Live Stats, commentary, in-play, goal alerts)
                 (pages are built from the template's kit: UI, Cards and Footers, and its notify / progress pop-ups)
 src/test/java/  JUnit tests (support/FakeServer.java stands in for the APIs)
+docs/           decisions.md (why it's like this), openapi.yaml (the app's API, kept current by OpenApiFileTest)
 src/test/js/    Node tests (on the template's loader and small fake browser)
 ```
 
@@ -254,6 +274,10 @@ node --test --experimental-test-coverage "src/test/js/*.test.js"   # page script
 ```
 
 - Java coverage report: `target/site/jacoco/index.html` (open it after `mvn test`).
+- Every API answer is `{"data": ..., "meta": ...}` (Quartermaster's format, B19): a list in `data.items`, the
+  prediction log a page at a time, and odds answers saying where from, when, and the credits spent and left.
+- `docs/openapi.yaml` is the app's API as built: `OpenApiFileTest` starts the app and fails if the API has changed,
+  rewriting the file so the change is committed with the code (the first run after an API change fails once).
 - API clients are tested against a small fake web server, so tests never call the real APIs or use credits.
 - The JavaScript tests run the real page scripts in a small fake browser with Node's built-in test runner,
   so there is nothing to install. They use the template's test loader and load its kit (app.js, ui.js, cards.js) from

@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
@@ -13,17 +15,28 @@ import org.springframework.core.type.filter.AnnotationTypeFilter;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.RequestMapping;
 
+import io.github.clockworkcastle.quartermaster.api.ApiAnswer;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
-/** The API docs (Swagger UI): every /api/... URL has a summary, and is in a named group (not "xyz-controller"). */
+/**
+ * The API docs (Swagger UI): every /api/... URL has a summary, is in a named group (not "xyz-controller"), and answers
+ * Quartermaster's format, {"data": ..., "meta": ...} (ApiAnswer, D21): never JSON put together by hand. Any still to
+ * move would be listed (none are): the list only shrinks.
+ */
 class ApiDocsTest {
+
+    /** Hand-built JSON still to move: none since the api-answers change (B21). Adding one needs a decision entry. */
+    private static final Set<String> STILL_TO_MOVE = Set.of();
 
     @Test
     void everyApiUrlIsDescribedAndGrouped() throws Exception {
         ClassPathScanningCandidateComponentProvider scan = new ClassPathScanningCandidateComponentProvider(false);
         scan.addIncludeFilter(new AnnotationTypeFilter(Controller.class));   // (@RestController too)
         List<String> undocumented = new ArrayList<>();
+        List<String> notAnswers = new ArrayList<>();
+        Set<String> stillHandBuilt = new TreeSet<>();
+        List<String> loose = new ArrayList<>();
         int apis = 0;
         for (var bean : scan.findCandidateComponents("io.github.freid001.sportsbettingassistant")) {
             Class<?> c = Class.forName(bean.getBeanClassName());
@@ -47,9 +60,21 @@ class ApiDocsTest {
                 if (op == null || op.summary().isBlank() || !grouped) {
                     undocumented.add(c.getSimpleName() + "." + m.getName() + " " + path);
                 }
+                String name = c.getSimpleName() + "." + m.getName();
+                if (STILL_TO_MOVE.contains(name) && !ApiAnswer.class.equals(m.getReturnType())) {
+                    stillHandBuilt.add(name);
+                } else if (!ApiAnswer.class.equals(m.getReturnType())) {
+                    notAnswers.add(name + " " + path + ": " + m.getGenericReturnType().getTypeName());
+                }
+                if (m.getGenericReturnType().getTypeName().contains("ApiAnswer<java.util.Map<java.lang.String, java.lang.Object>>")) {
+                    loose.add(name + " " + path);   // data with no documented shape (live-records, B23)
+                }
             }
         }
         assertThat(apis).as("found the API").isGreaterThan(0);
         assertThat(undocumented).as("give each an @Operation summary, and its controller a @Tag").isEmpty();
+        assertThat(notAnswers).as("answer ApiAnswer.of(record): no String, ResponseEntity<String>, List or Map").isEmpty();
+        assertThat(loose).as("answer a record, not a Map<String, Object>").isEmpty();
+        assertThat(stillHandBuilt).as("moved to ApiAnswer: take it off STILL_TO_MOVE").containsExactlyInAnyOrderElementsOf(STILL_TO_MOVE);
     }
 }

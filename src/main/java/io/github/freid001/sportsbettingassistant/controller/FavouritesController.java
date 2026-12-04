@@ -1,24 +1,27 @@
 package io.github.freid001.sportsbettingassistant.controller;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import io.github.freid001.localapp.json.Json;
-import io.github.freid001.localapp.repository.Store;
+import io.github.clockworkcastle.quartermaster.api.ApiAnswer;
+import io.github.clockworkcastle.quartermaster.repository.Store;
+import io.github.freid001.sportsbettingassistant.model.TeamNames;
 import io.github.freid001.sportsbettingassistant.repository.FavouritesRepository;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * Favourite teams, saved in the favourites table so they survive restarts.
@@ -51,7 +54,7 @@ public class FavouritesController {
     private final FavouritesRepository favourites;
     private final FootballRepository tables;
 
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired
     public FavouritesController(Store store, FavouritesRepository favourites, FootballRepository tables) {
         this.store = store;
         this.favourites = favourites;
@@ -60,7 +63,7 @@ public class FavouritesController {
 
     /** Tests: on this Store. */
     public FavouritesController(Store store, FootballRepository tables) {
-        this(store, new FavouritesRepository(org.springframework.jdbc.core.simple.JdbcClient.create(store.dataSource())), tables);
+        this(store, new FavouritesRepository(JdbcClient.create(store.dataSource())), tables);
     }
 
     // ---------------------------------------------------------------- what the API takes and answers (Jackson: JSON)
@@ -91,14 +94,14 @@ public class FavouritesController {
 
     @Operation(summary = "Your favourite teams", description = "In your order, with each team's names and badge.")
     @GetMapping
-    public Teams get() {
-        return new Teams(favourites());
+    public ApiAnswer<Teams> get() {
+        return ApiAnswer.of(new Teams(favourites()));
     }
 
     @Operation(summary = "Save your favourite teams", description = "Replaces the list, in this order. A team is kept by its id "
             + "when we have it saved (its names and badge come from there), else by its name (a nation).")
     @PutMapping
-    public Teams save(@RequestBody Teams body) {
+    public ApiAnswer<Teams> save(@RequestBody Teams body) {
         List<FavouritesRepository.NewFavourite> teams = new ArrayList<>();
         for (Team t : body == null || body.teams() == null ? List.<Team>of() : body.teams()) {
             if (t == null) {
@@ -119,7 +122,7 @@ public class FavouritesController {
     /** Teams to choose from, built from the saved results (quick: one query per competition). */
     @Operation(summary = "Teams to choose from", description = "Clubs from the saved results, by league, and national teams. No API calls.")
     @GetMapping("/options")
-    public Groups options() {
+    public ApiAnswer<Groups> options() {
         Map<String, Team> seen = new LinkedHashMap<>();
         List<Group> groups = new ArrayList<>();
         for (String[] comp : CLUB_COMPS) {
@@ -140,7 +143,7 @@ public class FavouritesController {
         }
         nations.sort((x, y) -> String.valueOf(x.name()).compareTo(String.valueOf(y.name())));
         groups.add(new Group("International", nations));
-        return new Groups(groups);
+        return ApiAnswer.of(new Groups(groups));
     }
 
     /**
@@ -154,8 +157,8 @@ public class FavouritesController {
             Long best = null;
             int bestScore = 1, alike = 0;
             for (FavouritesRepository.TeamName t : teams) {
-                int score = Math.max(io.github.freid001.sportsbettingassistant.model.TeamNames.similar(f.name(), t.name()),
-                        io.github.freid001.sportsbettingassistant.model.TeamNames.similar(f.name(), t.shortName()));
+                int score = Math.max(TeamNames.similar(f.name(), t.name()),
+                        TeamNames.similar(f.name(), t.shortName()));
                 if (score > bestScore) {
                     best = t.id();
                     bestScore = score;
@@ -179,16 +182,20 @@ public class FavouritesController {
     private List<Team> teamsIn(String code, String type, Map<String, Team> seen) {
         List<Team> out = new ArrayList<>();
         for (Map<String, Object> t : tables.teamsPlayingIn(code)) {
-            String name = Json.text(t.get("name"));
+            String name = text(t.get("name"));
             if (name == null || seen.containsKey(key(name))) {
                 continue;
             }
-            Team team = new Team((Long) t.get("id"), name, Json.text(t.get("shortName")), Json.text(t.get("tla")),
-                    Json.text(t.get("crest")), type);
+            Team team = new Team((Long) t.get("id"), name, text(t.get("shortName")), text(t.get("tla")),
+                    text(t.get("crest")), type);
             seen.put(key(name), team);
             out.add(team);
         }
         return out;
+    }
+
+    private static String text(Object value) {
+        return value == null ? null : String.valueOf(value);
     }
 
     private static String key(String name) {

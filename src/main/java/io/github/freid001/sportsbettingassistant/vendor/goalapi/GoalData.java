@@ -6,9 +6,15 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-import io.github.freid001.localapp.json.Json;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 
 /**
  * Reading GOAL API's answers for a live game: a fixture's summary (score, minute, status, stoppage time), its match
@@ -22,7 +28,7 @@ public final class GoalData {
 
     static final double XG_INSIDE = 0.12, XG_OUTSIDE = 0.035, XG_PENALTY = 0.76;
     /** When each game's half first sat at 45' / 90' ("id:45"), for working out stoppage time GOAL API doesn't send. */
-    private static final Map<String, Instant> AT_FULL_MINUTE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<String, Instant> AT_FULL_MINUTE = new ConcurrentHashMap<>();
 
     static double round2(double d) {
         return Math.round(d * 100) / 100.0;
@@ -39,7 +45,7 @@ public final class GoalData {
 
     /** Half time (GOAL API: status / period HALF_TIME, minute "Half Time" or "HT"). */
     public static boolean isHalfTime(Map<String, Object> f) {
-        String st = (f.get("status") + " " + f.get("period")).toUpperCase(java.util.Locale.ROOT);
+        String st = (f.get("status") + " " + f.get("period")).toUpperCase(Locale.ROOT);
         String min = String.valueOf(f.get("minute")).trim();
         return st.contains("HALF_TIME") || st.contains("HALFTIME") || min.equalsIgnoreCase("HT") || min.equalsIgnoreCase("Half Time");
     }
@@ -49,14 +55,14 @@ public final class GoalData {
      * Wycombe, 1 Dec, "90+" at 22:12 after a 19:45 kick-off): second half (not extra time), 90 minutes or more, over
      * 2¼ hours since kick-off. Not refreshed any more (no more calls).
      */
-    public static boolean isStuck(Map<String, Object> f, java.time.Instant now) {
-        if (!Json.yes(f.get("live")) || isFinished(f)) {
+    public static boolean isStuck(Map<String, Object> f, Instant now) {
+        if (!JsonMaps.yes(f.get("live")) || isFinished(f)) {
             return false;
         }
-        java.time.Instant ko = instant(f.get("kickoff"));
-        String period = String.valueOf(f.get("period")).toUpperCase(java.util.Locale.ROOT);
-        return ko != null && period.contains("SECOND") && !period.contains("EXTRA") && !period.contains("PENALT") && num(Json.text(f.get("elapsed"))) >= 90
-                && now.isAfter(ko.plus(java.time.Duration.ofMinutes(135)));
+        Instant ko = instant(f.get("kickoff"));
+        String period = String.valueOf(f.get("period")).toUpperCase(Locale.ROOT);
+        return ko != null && period.contains("SECOND") && !period.contains("EXTRA") && !period.contains("PENALT") && num(JsonMaps.text(f.get("elapsed"))) >= 90
+                && now.isAfter(ko.plus(Duration.ofMinutes(135)));
     }
 
     /** Not being played: cancelled, postponed or abandoned (for good), or suspended / interrupted (may restart). */
@@ -78,7 +84,7 @@ public final class GoalData {
 
     /** The fixtures in a GOAL API answer ({"data": [...]}). */
     public static List<Map<String, Object>> list(Map<String, Object> body) {
-        return Json.maps(body.get("data"));
+        return JsonMaps.maps(body.get("data"));
     }
 
     /** The parts of a GOAL API fixture we use. */
@@ -123,7 +129,7 @@ public final class GoalData {
         if (extra != null && !String.valueOf(extra).isBlank() && !"0".equals(String.valueOf(extra).trim())) {
             return;
         }
-        String period = String.valueOf(s.get("period")).toUpperCase(java.util.Locale.ROOT);
+        String period = String.valueOf(s.get("period")).toUpperCase(Locale.ROOT);
         int e;
         try {
             e = Integer.parseInt(String.valueOf(s.get("elapsed")).trim());
@@ -146,8 +152,8 @@ public final class GoalData {
      * (seen at 1' of Doncaster v Huddersfield, 26 Nov), which stopped the stats being fetched.
      */
     public static boolean playing(Map<String, Object> f) {
-        String status = String.valueOf(f.get("matchStatus")).toUpperCase(java.util.Locale.ROOT);
-        String period = String.valueOf(f.get("matchPeriod")).toUpperCase(java.util.Locale.ROOT);
+        String status = String.valueOf(f.get("matchStatus")).toUpperCase(Locale.ROOT);
+        String period = String.valueOf(f.get("matchPeriod")).toUpperCase(Locale.ROOT);
         if (status.startsWith("FINISH") || status.startsWith("FT") || status.contains("CANCEL") || status.contains("POSTPON")
                 || status.contains("ABANDON") || status.contains("SUSPEND") || status.contains("INTERRUPT")
                 || status.equals("SCHEDULED") || status.equals("NOT_STARTED")) {
@@ -159,10 +165,10 @@ public final class GoalData {
 
     /** Team stats in a fixed order, xG estimate first, plus each side's players with shots. */
     public static Map<String, Object> computeStats(Map<String, Object> body) {
-        Map<String, Object> data = Json.map(body.get("data"));
-        Map<String, Object> match = Json.map(data.get("match"));
-        Map<String, Object> out = statsFromRows(Json.maps(match.get("fullTime")));
-        Map<String, Object> players = Json.map(data.get("players"));
+        Map<String, Object> data = JsonMaps.map(body.get("data"));
+        Map<String, Object> match = JsonMaps.map(data.get("match"));
+        Map<String, Object> out = statsFromRows(JsonMaps.maps(match.get("fullTime")));
+        Map<String, Object> players = JsonMaps.map(data.get("players"));
         logPlayerFields(players);
         out.put("homePlayers", shooters(players.get("home")));
         out.put("awayPlayers", shooters(players.get("away")));
@@ -178,7 +184,7 @@ public final class GoalData {
     public static Map<String, Object> statsFromRows(List<Map<String, Object>> apiRows) {
         Map<String, String[]> byType = new LinkedHashMap<>();
         for (Map<String, Object> row : apiRows) {
-            String home = Json.text(row.get("home")), away = Json.text(row.get("away"));
+            String home = JsonMaps.text(row.get("home")), away = JsonMaps.text(row.get("away"));
             if (blank(home) && blank(away)) {
                 continue;   // GOAL API lists some stats with no numbers yet (shots early on): not shown, and no xG of 0.00 from them
             }
@@ -188,7 +194,7 @@ public final class GoalData {
         Map<String, Object> out = new LinkedHashMap<>();
         double[] xg = xg(byType);
         if (xg != null) {
-            rows.add(row("xG (est.)", String.format(java.util.Locale.ROOT, "%.2f", xg[0]), String.format(java.util.Locale.ROOT, "%.2f", xg[1])));
+            rows.add(row("xG (est.)", String.format(Locale.ROOT, "%.2f", xg[0]), String.format(Locale.ROOT, "%.2f", xg[1])));
             out.put("xg", List.of(round2(xg[0]), round2(xg[1])));
         }
         String[][] order = {
@@ -235,13 +241,13 @@ public final class GoalData {
     /** Every player with a shot: name, shots, onTarget, goals (unsorted, not cut to 5). */
     static List<Map<String, Object>> allShooters(Object list) {
         List<Map<String, Object>> out = new ArrayList<>();
-        for (Map<String, Object> p : Json.maps(list)) {
-            int shots = num(Json.text(p.get("shotsTotal"))), goals = num(Json.text(p.get("goals")));
+        for (Map<String, Object> p : JsonMaps.maps(list)) {
+            int shots = num(JsonMaps.text(p.get("shotsTotal"))), goals = num(JsonMaps.text(p.get("goals")));
             if (shots > 0 || goals > 0) {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("name", p.get("playerName"));
                 m.put("shots", shots);
-                m.put("onTarget", num(Json.text(p.get("shotsOnGoal"))));
+                m.put("onTarget", num(JsonMaps.text(p.get("shotsOnGoal"))));
                 m.put("goals", goals);
                 out.add(m);
             }
@@ -249,15 +255,15 @@ public final class GoalData {
         return out;
     }
 
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalData.class);
-    private static final java.util.concurrent.atomic.AtomicBoolean playerFieldsLogged = new java.util.concurrent.atomic.AtomicBoolean();
+    private static final Logger log = LoggerFactory.getLogger(GoalData.class);
+    private static final AtomicBoolean playerFieldsLogged = new AtomicBoolean();
 
     /**
      * Once a run: what GOAL API's stats give per player (one player's fields and values), to see what else the player
      * pop-up's Match tab could show (fouls, tackles...). We only read shots, shots on target and goals so far.
      */
     static void logPlayerFields(Map<String, Object> players) {
-        List<Map<String, Object>> home = Json.maps(players.get("home"));
+        List<Map<String, Object>> home = JsonMaps.maps(players.get("home"));
         if (!home.isEmpty() && playerFieldsLogged.compareAndSet(false, true)) {
             log.info("GOAL API stats: each player has {}", home.get(0));
         }
@@ -265,13 +271,13 @@ public final class GoalData {
 
     public static List<Map<String, Object>> shooters(Object list) {
         List<Map<String, Object>> out = new ArrayList<>();
-        for (Map<String, Object> p : Json.maps(list)) {
-            if (num(Json.text(p.get("shotsTotal"))) > 0) {
+        for (Map<String, Object> p : JsonMaps.maps(list)) {
+            if (num(JsonMaps.text(p.get("shotsTotal"))) > 0) {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("name", p.get("playerName"));
-                m.put("shots", num(Json.text(p.get("shotsTotal"))));
-                m.put("onTarget", num(Json.text(p.get("shotsOnGoal"))));
-                m.put("goals", num(Json.text(p.get("goals"))));
+                m.put("shots", num(JsonMaps.text(p.get("shotsTotal"))));
+                m.put("onTarget", num(JsonMaps.text(p.get("shotsOnGoal"))));
+                m.put("goals", num(JsonMaps.text(p.get("goals"))));
                 out.add(m);
             }
         }
@@ -305,6 +311,6 @@ public final class GoalData {
     }
 
     public static String text(Map<String, Object> m, String key) {
-        return Json.text(m.get(key));
+        return JsonMaps.text(m.get(key));
     }
 }

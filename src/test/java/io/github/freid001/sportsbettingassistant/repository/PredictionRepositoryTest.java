@@ -15,8 +15,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import io.github.freid001.localapp.repository.Store;
+import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
+import io.github.freid001.sportsbettingassistant.support.Db;
 
 class PredictionRepositoryTest {
 
@@ -68,14 +69,14 @@ class PredictionRepositoryTest {
     @Test
     void theResultComesFromItsGameOnceTheGameIsFinished() {
         // Refresh Matches saved the fixture first (GOAL API's kick-off format differs a little)
-        store.update("INSERT INTO games (id, competition, kickoff_at, home_team_id, away_team_id, status) "
+        Db.update(store, "INSERT INTO games (id, competition, kickoff_at, home_team_id, away_team_id, status) "
                 + "VALUES (9, 'PL', '2026-11-28T15:00:00.000Z', 1, 2, 'SCHEDULED')");
         log.save(prediction("PRE", 0.40), KO.minusSeconds(60));
-        assertThat(store.first("SELECT game_id FROM game_sources WHERE source = 'odds' AND source_id = 'e1'", rs -> rs.getLong(1)))
+        assertThat(Db.first(store, "SELECT game_id FROM game_sources WHERE source = 'odds' AND source_id = 'e1'", rs -> rs.getLong(1)))
                 .contains(9L);                                                 // the same game: same teams, same kick-off
         assertThat(log.all().get(0).get("result")).isNull();                  // not played yet
 
-        store.update("UPDATE games SET status = 'FINISHED', home_goals = 2, away_goals = 1, ht_home = 1, ht_away = 0 WHERE id = 9");
+        Db.update(store, "UPDATE games SET status = 'FINISHED', home_goals = 2, away_goals = 1, ht_home = 1, ht_away = 0 WHERE id = 9");
         Map<String, Object> p = log.all().get(0);
         assertThat(String.valueOf(p.get("result"))).contains("home=2").contains("away=1").contains("htHome=1");
     }
@@ -83,8 +84,8 @@ class PredictionRepositoryTest {
     @Test
     @SuppressWarnings("unchecked")
     void aPredictionIsKeptAsRowsAndComesBackAsItWasSent() {
-        store.update("INSERT INTO teams (id, name) VALUES (1, 'Nottingham Forest'), (2, 'Chelsea')");
-        store.update("INSERT INTO team_names (source, name, team_id) VALUES ('odds', 'Nottingham Forest', 1), ('odds', 'Chelsea', 2)");
+        Db.update(store, "INSERT INTO teams (id, name) VALUES (1, 'Nottingham Forest'), (2, 'Chelsea')");
+        Db.update(store, "INSERT INTO team_names (source, name, team_id) VALUES ('odds', 'Nottingham Forest', 1), ('odds', 'Chelsea', 2)");
         Map<String, Object> pre = prediction("PRE", 0.40);
         pre.put("version", "2026-11-27");
         pre.put("confidence", "Low");
@@ -126,7 +127,7 @@ class PredictionRepositoryTest {
         assertThat(bet).containsEntry("label", "★ Forest · Match Result").containsEntry("o", Map.of("price", 1.4))
                 .containsEntry("fits", true).containsEntry("hint", "a hint");
         assertThat(String.valueOf(bet.get("r"))).contains("ret=0.16").contains("text=Possible Value").contains("cls=verdict-possible");
-        assertThat(store.query("SELECT kind FROM prediction_numbers WHERE point = 'PRE' ORDER BY kind", rs -> rs.getString(1)))
+        assertThat(Db.query(store, "SELECT kind FROM prediction_numbers WHERE point = 'PRE' ORDER BY kind", rs -> rs.getString(1)))
                 .containsExactly("chances");                                   // the second PRE replaced the first's numbers
     }
 

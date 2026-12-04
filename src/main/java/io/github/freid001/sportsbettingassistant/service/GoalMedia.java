@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.LongFunction;
@@ -12,9 +13,10 @@ import java.util.function.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import io.github.clockworkcastle.quartermaster.repository.Store;
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
+import io.github.freid001.sportsbettingassistant.model.live.LiveAnswers;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
-import io.github.freid001.localapp.json.Json;
-import io.github.freid001.localapp.repository.Store;
 import io.github.freid001.sportsbettingassistant.repository.MediaRepository;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
@@ -58,18 +60,16 @@ class GoalMedia {
      * looked for, if ever), calls (what fetching them costs: 1, or 2 when the game's GOAL API id isn't known yet)}.
      * They come in when the game is followed (▶: the keepers' call saves them) or with fetchLineups.
      */
-    Map<String, Object> lineups(long game) {
-        Map<String, Object> out = new LinkedHashMap<>();
+    LiveAnswers.Lineups lineups(long game) {
         List<Map<String, Object>> saved = savedLineups(game);
-        out.put("announced", !saved.isEmpty());
         if (!saved.isEmpty()) {
-            out.put("players", saved);
-            return out;
+            return new LiveAnswers.Lineups(true, saved.stream().map(p -> new LiveAnswers.LineupPlayer(JsonMaps.text(p.get("side")),
+                    JsonMaps.text(p.get("role")), JsonMaps.text(p.get("name")), JsonMaps.text(p.get("number")),
+                    JsonMaps.text(p.get("position")))).toList(), null, null, null, null);
         }
-        games.get(game).map(g -> GoalData.instant(g.get("kickoffAt"))).ifPresent(k -> out.put("from", k.minus(LINEUPS_FROM).toString()));
-        media.lineupsCheckedAt(game).ifPresent(c -> out.put("checkedAt", c));
-        out.put("calls", games.sourceId(game, GameRepository.GOAL).isPresent() ? 1 : 2);
-        return out;
+        String from = games.get(game).map(g -> GoalData.instant(g.get("kickoffAt"))).map(k -> k.minus(LINEUPS_FROM).toString()).orElse(null);
+        return new LiveAnswers.Lineups(false, null, from, media.lineupsCheckedAt(game).orElse(null),
+                games.sourceId(game, GameRepository.GOAL).isPresent() ? 1 : 2, null);
     }
 
     /**
@@ -77,7 +77,7 @@ class GoalMedia {
      * yet: its day's games first). Saved once in, and never asked for again. Refused more than 90 minutes before kick-off
      * (they're never out by then). Returns what lineups(game) does.
      */
-    Map<String, Object> fetchLineups(long game) {
+    LiveAnswers.Lineups fetchLineups(long game) {
         if (!savedLineups(game).isEmpty()) {
             return lineups(game);
         }
@@ -95,13 +95,13 @@ class GoalMedia {
         Map<String, Object> body = api.getJson("/fixtures/" + id + "/lineups", Map.of());
         List<Map<String, Object>> players = MatchTimeline.lineupsOf(body);
         saveLineups(game, players);
-        Map<String, Object> out = lineups(game);
+        LiveAnswers.Lineups out = lineups(game);
         if (players.isEmpty()) {
             // none read from GOAL API's answer: what it said, the start of it (Settings › Debugging and the logs: to see
             // whether they weren't out yet or came in a shape this doesn't read)
-            String said = Json.write(body);
-            out.put("answer", said.length() > 1500 ? said.substring(0, 1500) + "…" : said);
-            log.info("GOAL API line-ups for game {}: none read from {}", game, out.get("answer"));
+            String said = JsonMaps.write(body);
+            out = out.withAnswer(said.length() > 1500 ? said.substring(0, 1500) + "…" : said);
+            log.info("GOAL API line-ups for game {}: none read from {}", game, out.answer());
         }
         return out;
     }
@@ -129,8 +129,8 @@ class GoalMedia {
         for (Map<String, Object> p : saved) {
             int side = "home".equals(p.get("side")) ? 0 : 1;
             if (gk[side] == null && "start".equals(p.get("role"))
-                    && String.valueOf(p.get("position")).toLowerCase(java.util.Locale.ROOT).startsWith("goalkeeper")) {
-                gk[side] = Json.text(p.get("name"));
+                    && String.valueOf(p.get("position")).toLowerCase(Locale.ROOT).startsWith("goalkeeper")) {
+                gk[side] = JsonMaps.text(p.get("name"));
             }
         }
         return gk;
@@ -145,26 +145,23 @@ class GoalMedia {
      * fetch: false: as saved only (no call); {checkedAt} when looked for before and none came. true: asks GOAL API
      * now (1 call, as asked on the match page), a finished game only.
      */
-    Map<String, Object> highlights(String id, boolean fetch) {
-        Map<String, Object> out = new LinkedHashMap<>();
+    LiveAnswers.Highlights highlights(String id, boolean fetch) {
         Long game = games.game(GameRepository.GOAL, id).orElse(null);
         Optional<MediaRepository.Video> saved = game == null ? Optional.empty() : media.video(game);
         if (saved.isPresent() && saved.get().url() != null && !saved.get().url().isBlank()) {
-            out.put("url", saved.get().url());
-            out.put("title", saved.get().title());
-            return out;
+            return new LiveAnswers.Highlights(saved.get().url(), saved.get().title(), null);
         }
-        saved.map(MediaRepository.Video::checkedAt).ifPresent(c -> out.put("checkedAt", c));
+        LiveAnswers.Highlights out = new LiveAnswers.Highlights(null, null, saved.map(MediaRepository.Video::checkedAt).orElse(null));
         if (!fetch || !finished.test(id)) {
             return out;
         }
         String url = null, title = null;
         try {
-            for (Map<String, Object> v : Json.maps(api.getJson("/videos/match/" + id, Map.of()).get("data"))) {
-                String u = Json.text(v.get("url"));
+            for (Map<String, Object> v : JsonMaps.maps(api.getJson("/videos/match/" + id, Map.of()).get("data"))) {
+                String u = JsonMaps.text(v.get("url"));
                 if (u != null && u.startsWith("https://")) {
                     url = u;
-                    title = Json.text(v.get("title"));
+                    title = JsonMaps.text(v.get("title"));
                     break;
                 }
             }
@@ -175,10 +172,6 @@ class GoalMedia {
         if (game != null) {
             media.saveVideo(game, url, title, Instant.now().toString());
         }
-        if (url != null) {
-            out.put("url", url);
-            out.put("title", title);
-        }
-        return out;
+        return url != null ? new LiveAnswers.Highlights(url, title, null) : out;
     }
 }

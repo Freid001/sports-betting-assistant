@@ -69,3 +69,102 @@ BBC is a scraper (`vendor/bbc/BbcScraper`), kept under `vendor/` because it's an
 **Decided:** as the template's D19: live specs in `openspec/specs/`, changes in `openspec/changes/`. Model v3 is the first
 change (`value-check-model-v3`), archived once `.\run test` is green and the backtest is done.
 **Replaces:** the Spec Kit set-up and the flat `specs/*.md` files from earlier the same day.
+
+### B13. Value check model v3: Shin's margin, a weighted year of games (3 Dec 2026)
+**Decided:** the bookmaker's margin comes off by Shin's method (more from long shots); the goals model uses every
+finished game in the year before kick-off, weighted e^(−0.0065 × days) (the Dixon–Coles decay); confidence counts
+the games used; History fetches last season once, on request, with its cost shown first.
+**Why:** v2's even margin split made long shots look like Great Value, and its last-10 window threw data away and
+capped confidence at Medium. **Checked:** on 251 replayed games v3 was no worse than v2 (log loss 1.0528 v 1.0538),
+the condition for keeping it (`tools/backtest-model.py`).
+**Rejected for now:** a full Dixon–Coles fit (attack/defence ratings per team), until there's more than a season of
+data and saved odds to judge it against.
+
+
+### B14. Small classes, and Live Stats' one lock (3 Dec 2026)
+**Decided:** no main class over 600 lines (`ClassSizeTest`; the big ones still to split are listed and may only
+shrink). `LiveService` (1,472 lines, six jobs) was split into `LiveState`, `LiveFixtures`, `LiveFollowing`,
+`LiveTimeline`, `LiveCommentary` and `LiveRefresher`, with `LiveService` (581) as the one entry point. It keeps **one
+lock**: its public methods are `synchronized`, and the parts are only called from inside them.
+**Why:** most live bugs lived in that one class, and one change kept breaking another. One lock keeps the old
+behaviour exactly; finer locks would need their own proof. **Next on the list:** `FootballRepository`,
+`OddsCacheService`, `GoalStats`.
+
+### B15. All SQL through JdbcClient, in repositories (3 Dec 2026)
+**Decided:** the repositories run SQL with Spring's `JdbcClient` (`db.sql(...)`) over the template's data source, so
+it joins `store.transaction` and follows a moved database file. A small `Sql` helper keeps values stored exactly as
+before (true/false as 1/0, times as ISO-8601 text; moved into Quartermaster in 0.3.0). `SqlPlacementTest` keeps SQL in `repository/` and the old
+`store.update / query / first` out. **Why:** one way to run SQL instead of two, and the template can now drop its
+deprecated helpers. **Left for later:** rows as records, with the vendor-model change.
+
+### B16. Odds in our own records, The Odds API as an adapter (3 Dec 2026)
+**Decided:** odds come through an `OddsProvider` port in `model/odds` and are held, saved and served as our records:
+`Match` (kick-off in ISO-8601 UTC), `Bookmaker`, `Market`, `Price` (decimal odds above 1; anything else is left
+out). `vendor/theoddsapi/TheOddsApiOdds` is the only code that knows The Odds API's paths, field names and quota
+headers; a refusal is an `OddsRefused` (an `IllegalStateException`, so a page gets a 503 saying why). The pages read
+our names (`kickoffAt`, `homeName`, `awayName`, `sportKey`, `competitionName`, `prices`, `updatedAt`,
+`extrasFetchedAt`); `game_id` and the team ids kept their names (until B19). `VendorBoundaryTest` keeps the vendor's names out
+of the rest of the Java and the page scripts. `OddsCacheService` became a small front with four parts (refresh,
+extra markets, live, reads), like LiveService (B14). The odds tables keep their columns, so no migration.
+**Why:** B9 and the template's D14 (our own model, vendors as adapters); odds first as the smallest model.
+**Next:** stats (`own-data-model-stats`), then live.
+
+### B17. Every class under 600 lines (3 Dec 2026)
+**Done:** the last big classes were split like LiveService (B14): a front keeping its public methods, with
+package-private parts. `FootballRepository` (768 lines, now 526): `SquadTables`, `HeadToHeadTables`,
+`StandingsTables`. `GoalStats` (655, now 458): `GoalShapes` (reading GOAL API's answers) and `GoalPlayers` (squads,
+players found by name). `ClassSizeTest`'s still-to-split list is empty, so any class over 600 lines now fails the
+build. **Why:** small classes are easier to read and change, for people and for Claude.
+
+### B18. Page scripts under 600 lines too (3 Dec 2026)
+**Done:** a regression test fails any page script over 600 lines, as `ClassSizeTest` does for Java. Split without
+changing behaviour, each new part loaded just before the script that uses it: `value-check.js` (768 lines, now 507)
+gave `value-check-card.js` (the card and badges) and `prediction-log.js` (the log and accuracy report), both adding
+to `ValueCheck`; `live.js` (884, now 557) gave `live-reading.js` (checklist, bet windows, momentum),
+`live-post-match.js` (Post-Match Analysis) and `live-events.js` (the game's events); `match-prediction.js` (627,
+now 592) gave `match-windows.js` (bet-window predictions). Also: a test for Settings' Odds API key check, which B16
+changed without one.
+
+### B19. Answers in Quartermaster's format (3 Dec 2026)
+**Decided:** the app's API answers like Quartermaster's (its D21): `{"data": ..., "meta": ...}` in camelCase, a list
+in `data.items`, errors as Problem Details. Part 1 of the `api-answers` change moved the odds, football, settings,
+favourites, predictions, capabilities and debug endpoints: odds answers carry `meta.source`, `meta.asOf` (when
+fetched) and `meta.usage` (credits spent, left and when they reset on the 1st), and extra markets that stopped
+early say why in `meta.warnings`. `game_id`, `home_team_id` and `away_team_id` are now `gameId`, `homeTeamId` and
+`awayTeamId`. The prediction log comes a page at a time (`pageIndex` from 1, up to 500 a page); the pages read every
+page (`Football.allItems`). Settings' Refresh Odds options are a record (`RefreshOptions`). `ApiDocsTest` fails any
+`/api` URL not answering `ApiAnswer`, except the Stats and Live Stats ones still to move (parts 2 and 3), a list that
+only shrinks. **Why:** one shape for every answer, documented in the API file; vendor shapes go with parts 2 and 3.
+
+### B20. Stats answers are records, with the names the pages read (3 Dec 2026)
+**Decided:** part 2 of `api-answers`: the stats endpoints answer records (`model/stats/StatsAnswers`: matches,
+tables, scorers, squads, head to head, crests; `StatsRefreshService.Estimate`), read by the repositories straight from
+the rows instead of written as JSON. The field names are the ones the match page has always read (football-data.org's
+`utcDate`, `homeTeam`, `score.fullTime`, `playedGames`...), kept rather than renamed to the odds names (`kickoffAt`,
+`homeName`), so the page scripts barely changed: a list is now in `data.items`, and nothing saved is a 404 Problem
+Detail. **Why:** typed, documented answers now at low risk; renaming can follow one field at a time.
+
+### B21. Live Stats in the format now, its records later (3 Dec 2026)
+**Decided:** part 3 of `api-answers` is split. Now: the 14 Live Stats endpoints answer `{"data": ...}`, take typed
+bodies (`Track`, `PostMatch`) and give Problem Details (404 unknown game, 409 line-ups too early, 503 GOAL API down),
+so every `/api` URL is in the format and `ApiDocsTest`'s still-to-move list is empty. The data is still
+`LiveService`'s maps (around 2,000 lines of live code build them); making them records is its own change
+(`live-records`), done a family of endpoints at a time with the live page's scripts. **Why:** one format everywhere
+straight away, without a risky rewrite of the live code in one go.
+
+### B22. Quartermaster's Json out: vendor JSON through Jackson (3 Dec 2026)
+**Decided:** the app no longer uses Quartermaster's `Json` (deprecated in 0.3.0, removed in 0.4.0, its D21). The
+vendor answers still read as maps (GOAL API's, The Odds API's errors) go through `json/JsonMaps`: Jackson (Spring's)
+parses and writes, whole numbers as `Long` as before, and the same never-throwing readers (`text`, `map`, `maps`,
+`number`, `yes`). **Why:** official tools first (D20); the readers are what's left of our own, and they go when the
+vendors' answers are read into records (B21's `live-records`, then the stats adapters).
+
+### B23. Live Stats answers are records (3 Dec 2026)
+**Done:** `live-records` (B21's second half), a group at a time, each green: line-ups, highlights and BBC coverage;
+commentary; the followed games (`LiveState`, `LiveFixture`); a game's live stats, snapshots and timeline
+(`LiveMatch`); post-match. All in `model/live/LiveAnswers`, built from the live code's saved maps where it answers
+(`LiveService`, `LiveRecords`), with the JSON the pages read (a part that doesn't apply is left out). GOAL API's
+values that come as text stay text; the few that vary between a fresh answer and a saved one (a stat row's values,
+xG, the score at a snapshot) are `Object`, documented. `ApiDocsTest` now also refuses an answer whose data is a
+`Map<String, Object>`. **Why:** every answer's shape documented and checked; the maps inside the live code can go
+later, one part at a time.

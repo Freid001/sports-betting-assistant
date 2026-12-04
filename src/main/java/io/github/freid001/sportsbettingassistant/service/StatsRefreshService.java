@@ -2,19 +2,30 @@ package io.github.freid001.sportsbettingassistant.service;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.Executor;
 import java.util.function.IntSupplier;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 
-import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
-import io.github.freid001.localapp.repository.Store;
+import io.github.clockworkcastle.quartermaster.debug.ApiCalls;
+import io.github.clockworkcastle.quartermaster.repository.Store;
+import io.github.freid001.sportsbettingassistant.config.GoalApiProperties;
+import io.github.freid001.sportsbettingassistant.config.StatsProperties;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
+import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * "Refresh Matches" on the Football page: fetches teams, season results, fixtures, league tables, top scorers and
@@ -29,7 +40,7 @@ public class StatsRefreshService {
     static final int TOP_SCORERS = 20;                         // GOAL API's top scorers list: 20 a competition
     static final Duration GAME_LENGTH = Duration.ofHours(2);   // kick-off to full time, about (a game is over by then)
     static final Duration FIXTURES_KEEP = Duration.ofHours(6); // the next 30 days' fixtures: read again after 6 hours
-    private static final java.time.ZoneId UK = java.time.ZoneId.of("Europe/London");     // ...fetched again after 3 days (goals so far)
+    private static final ZoneId UK = ZoneId.of("Europe/London");     // ...fetched again after 3 days (goals so far)
     static final List<String> DEFAULT_LEAGUES = List.of("PL", "ELC", "BL1", "SA", "PD", "FL1", "DED", "PPL");
 
     private final GoalStats goal;
@@ -42,9 +53,9 @@ public class StatsRefreshService {
 
     private volatile Status status = new Status();
 
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired
     public StatsRefreshService(GoalStats goal, OddsCacheService odds, FootballRepository tables, Store store,
-                               io.github.freid001.sportsbettingassistant.config.StatsProperties stats) {
+                               StatsProperties stats) {
         this.goal = goal;
         this.odds = odds;
         this.tables = tables;
@@ -56,19 +67,18 @@ public class StatsRefreshService {
 
     /** Tests: stats from these settings, league-scorers as given. */
     public StatsRefreshService(GoalStats goal, OddsCacheService odds, FootballRepository tables, Store store,
-                               boolean leagueScorers, org.springframework.core.env.Environment env) {
+                               boolean leagueScorers, Environment env) {
         this(goal, odds, tables, store,
-                io.github.freid001.sportsbettingassistant.config.StatsProperties.from(env).withLeagueScorers(leagueScorers));
+                StatsProperties.from(env).withLeagueScorers(leagueScorers));
     }
 
     private int reserve = 50;   // GOAL API calls kept spare for live games (goal-api.reserve-calls)
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    public void setReserve(io.github.freid001.sportsbettingassistant.config.GoalApiProperties props) {
+    @Autowired(required = false)
+    public void setReserve(GoalApiProperties props) {
         this.reserve = props.reserveCalls();
     }
 
-    private static final java.time.ZoneId UK = java.time.ZoneId.of("Europe/London");
 
     /** The leagues History covers: my competitions, and the leagues their clubs play in (if those are fetched). */
     private List<String> historyLeagues() {
@@ -82,7 +92,7 @@ public class StatsRefreshService {
      * plus the call that reaches the season before. 0 once it's been fetched.
      */
     long historyCalls(String code) {
-        java.time.LocalDate today = java.time.LocalDate.now(UK);
+        LocalDate today = LocalDate.now(UK);
         if (goal.historySaved(code, today)) {
             return 0;
         }
@@ -91,10 +101,10 @@ public class StatsRefreshService {
     }
 
     // Refresh Matches runs on Spring's task executor; tests, a virtual thread
-    private java.util.concurrent.Executor tasks = Thread::startVirtualThread;
+    private Executor tasks = Thread::startVirtualThread;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    public void setTasks(@org.springframework.beans.factory.annotation.Qualifier("applicationTaskExecutor") java.util.concurrent.Executor tasks) {
+    @Autowired(required = false)
+    public void setTasks(@Qualifier("applicationTaskExecutor") Executor tasks) {
         this.tasks = tasks;
     }
 
@@ -150,7 +160,7 @@ public class StatsRefreshService {
         s.startedAt = Instant.now().toString();
         s.step = "Starting";
         status = s;
-        tasks.execute(() -> io.github.freid001.localapp.debug.ApiCalls.job("Refresh Matches", () -> run(s, parts)));   // traced under this name
+        tasks.execute(() -> ApiCalls.job("Refresh Matches", () -> run(s, parts)));   // traced under this name
         return true;
     }
 
@@ -184,7 +194,7 @@ public class StatsRefreshService {
 
     /** A competition's teams: once a season (they change between seasons, not during one), or if never fetched. */
     private boolean teamsDue(String code) {
-        return store.refreshedAt("teams/" + code).map(t -> t.isBefore(GoalStats.seasonStart(java.time.LocalDate.now(UK))))
+        return store.refreshedAt("teams/" + code).map(t -> t.isBefore(GoalStats.seasonStart(LocalDate.now(UK))))
                 .orElse(true);
     }
 
@@ -244,8 +254,8 @@ public class StatsRefreshService {
      */
     /** Whether a competition's whole season of results has been downloaded (since 1 July). */
     private boolean seasonSaved(String code) {
-        java.time.ZoneId uk = java.time.ZoneId.of("Europe/London");
-        java.time.LocalDate start = java.time.LocalDate.ofInstant(GoalStats.seasonStart(java.time.LocalDate.now(uk)), uk);
+        ZoneId uk = ZoneId.of("Europe/London");
+        LocalDate start = LocalDate.ofInstant(GoalStats.seasonStart(LocalDate.now(uk)), uk);
         return store.refreshedAt("results-full/" + code + "/" + start).isPresent();
     }
 
@@ -262,7 +272,7 @@ public class StatsRefreshService {
      * next 30 days (table, top scorers and 1 call per 100 results, so 3 or more each) and squads due (1 each). Before any matches are saved, which competitions have games
      * and which squads are due isn't known yet (gamesKnown false): stats counts all of them, squads 0.
      */
-    public Map<String, Object> estimate() {
+    public Estimate estimate() {
         List<String> mine = mine();
         List<String> playing = tables.competitionsPlayingWithin(30);
         boolean known = !playing.isEmpty();
@@ -278,40 +288,49 @@ public class StatsRefreshService {
         // top scorers missing from their club's squad aren't looked up any more (a scorer is matched to his squad entry
         // by GOAL API's player id; the few who aren't in it keep the scorer table's goals): no calls for them
         int players = 0;
-        Map<String, Object> out = new java.util.LinkedHashMap<>();
-        out.put("competitions", mine.size());
-        out.put("teamsCalls", mine.stream().filter(this::teamsDue).count());          // once a season
-        out.put("fixturesCalls", mine.stream().filter(this::fixturesDue).count());    // when more than 6 hours old
-        out.put("active", active);
-        out.put("squads", squads);
-        out.put("players", players);
-        out.put("gamesKnown", known);
-        out.put("statsCalls", statsCalls);
-        // which numbers are the most it can be rather than a count: results before a season's first download, squads
-        // while any are to be fetched (their missing top scorers aren't known until then)
-        out.put("resultsMax", !known || withGames.stream().anyMatch(c -> !seasonSaved(c)));
-        out.put("squadsMax", !known || squads > 0);
-        out.put("otherLeagues", others.size());
-        out.put("otherCalls", otherCalls);
-        out.put("calls", mine.stream().filter(this::teamsDue).count() + mine.stream().filter(this::fixturesDue).count()
-                + statsCalls + otherCalls + squads + players);
+        long teamsCalls = mine.stream().filter(this::teamsDue).count();          // once a season
+        long fixturesCalls = mine.stream().filter(this::fixturesDue).count();    // when more than 6 hours old
         // History (spec 001): last season's results and any missing ones, per league; spent only when ticked
-        List<Map<String, Object>> history = new ArrayList<>();
+        List<HistoryLeague> history = new ArrayList<>();
         long historyCalls = 0;
         for (String code : historyLeagues()) {
             long c = historyCalls(code);
             historyCalls += c;
-            Map<String, Object> h = new java.util.LinkedHashMap<>();
-            h.put("code", code);
-            h.put("name", Competitions.NAMES.getOrDefault(code, code));
-            h.put("calls", c);
-            h.put("done", c == 0);
-            history.add(h);
+            history.add(new HistoryLeague(code, Competitions.NAMES.getOrDefault(code, code), c, c == 0));
         }
-        out.put("historyLeagues", history);
-        out.put("historyCalls", historyCalls);
-        out.put("reserveCalls", reserve);
-        return out;
+        // resultsMax, squadsMax: which numbers are the most it can be rather than a count: results before a season's
+        // first download, squads while any are to be fetched (their missing top scorers aren't known until then)
+        return new Estimate(mine.size(), teamsCalls, fixturesCalls, active, squads, players, known, statsCalls,
+                !known || withGames.stream().anyMatch(c -> !seasonSaved(c)), !known || squads > 0, others.size(), otherCalls,
+                teamsCalls + fixturesCalls + statsCalls + otherCalls + squads + players, history, historyCalls, reserve);
+    }
+
+    /** One league's History: last season's results and any missing ones (done: nothing left to fetch). */
+    public record HistoryLeague(@Schema(example = "PL") String code, @Schema(example = "Premier League") String name,
+                                @Schema(example = "4") long calls, boolean done) {
+    }
+
+    /** What Refresh Matches would cost now, in GOAL API calls, part by part (see estimate). */
+    @Schema(description = "What Refresh Matches would cost now")
+    public record Estimate(@Schema(example = "6") int competitions,
+                           @Schema(description = "Teams lists due (once a season)") long teamsCalls,
+                           @Schema(description = "Fixture lists due (over 6 hours old)") long fixturesCalls,
+                           @Schema(description = "Competitions with games in the next 30 days") long active,
+                           @Schema(description = "Squads due") int squads,
+                           int players,
+                           @Schema(description = "Fixtures are saved, so which competitions have games is known") boolean gamesKnown,
+                           @Schema(description = "Tables, top scorers and results") long statsCalls,
+                           @Schema(description = "statsCalls is the most it can be") boolean resultsMax,
+                           @Schema(description = "squads is the most it can be") boolean squadsMax,
+                           @Schema(description = "Other leagues the clubs play in") int otherLeagues,
+                           long otherCalls,
+                           @Schema(description = "All of it") long calls,
+                           List<HistoryLeague> historyLeagues,
+                           @Schema(description = "History, if ticked") long historyCalls,
+                           @Schema(description = "Calls kept spare for live games") int reserveCalls) {
+        public Estimate {
+            historyLeagues = historyLeagues == null ? List.of() : List.copyOf(historyLeagues);
+        }
     }
 
     private void run(Status s, Parts parts) {

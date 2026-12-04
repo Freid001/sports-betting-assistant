@@ -1,7 +1,15 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Executor;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -18,22 +26,22 @@ public class LiveOddsAtPoints {
     private static final Logger log = LoggerFactory.getLogger(LiveOddsAtPoints.class);
 
     private final OddsCacheService odds;
-    private io.github.freid001.sportsbettingassistant.service.SettingsService settings;   // Live Odds: On (at each bet window) or Off
+    private SettingsService settings;   // Live Odds: On (at each bet window) or Off
 
     public LiveOddsAtPoints(OddsCacheService odds) {
         this.odds = odds;
     }
 
     // the retries wait a minute at a time: Spring's task executor (virtual threads: application.yaml); tests, a virtual thread
-    private java.util.concurrent.Executor tasks = Thread::startVirtualThread;
+    private Executor tasks = Thread::startVirtualThread;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    public void setTasks(@org.springframework.beans.factory.annotation.Qualifier("applicationTaskExecutor") java.util.concurrent.Executor tasks) {
+    @Autowired(required = false)
+    public void setTasks(@Qualifier("applicationTaskExecutor") Executor tasks) {
         this.tasks = tasks;
     }
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    public void setSettings(io.github.freid001.sportsbettingassistant.service.SettingsService settings) {
+    @Autowired(required = false)
+    public void setSettings(SettingsService settings) {
         this.settings = settings;
     }
 
@@ -47,14 +55,14 @@ public class LiveOddsAtPoints {
 
     /** Bookmakers suspend their in-play markets for a minute or two (after a goal, a card, VAR): try again a few times. */
     static final int RETRIES = 4;
-    static final java.time.Duration RETRY_EVERY = java.time.Duration.ofMinutes(1);
+    static final Duration RETRY_EVERY = Duration.ofMinutes(1);
 
     /**
      * Fetches a point's prices; if none came back (suspended markets, an error), tries again every minute, up to
      * {@code retries} more times. A try that gets nothing costs nothing. Stops if Live Odds is switched off, or the
      * game isn't in the saved odds.
      */
-    boolean fetchWithRetries(LiveService.PointSaved p, int retries, java.time.Duration every) {
+    boolean fetchWithRetries(LiveService.PointSaved p, int retries, Duration every) {
         for (int i = 0; ; i++) {
             if (fetch(p)) {
                 return true;
@@ -79,18 +87,19 @@ public class LiveOddsAtPoints {
      * What to fetch at a point: exactly what's ticked in Settings' Odds card: the match result (h2h) if Home / Draw /
      * Away is ticked, plus every ticked extra market. Null (the usual match result, goals and BTTS) without Settings.
      */
-    java.util.List<String> marketsFor(LiveService.PointSaved p) {
+    List<String> marketsFor(LiveService.PointSaved p) {
         if (settings == null) {
             return null;
         }
-        java.util.Map<String, Object> opts = settings.refreshOptions();
-        java.util.List<String> out = new java.util.ArrayList<>();
-        if (!Boolean.FALSE.equals(opts.get("matchResult"))) {
+        SettingsService.RefreshOptions opts = settings.refreshOptions();
+        List<String> out = new ArrayList<>();
+        if (opts.matchResult()) {
             out.add("h2h");
         }
         // the extra markets only with Extra Markets On (Off: just the match result)
-        if (!"off".equals(opts.get("scope")) && opts.get("markets") instanceof java.util.List<?> ticked) {
-            ticked.forEach(m -> out.add(String.valueOf(m)));
+        if (!"off".equals(opts.scope())) {
+            List<String> ticked = opts.markets();
+            out.addAll(ticked);
             // in-play, bookmakers often drop the full set of goal lines but keep the main one: ask for that too
             if (ticked.contains("alternate_totals")) {
                 out.add("totals");
@@ -101,7 +110,7 @@ public class LiveOddsAtPoints {
 
     /** Fetches and saves the prices for one point; returns true if it did (nothing ticked: nothing fetched). */
     boolean fetch(LiveService.PointSaved p) {
-        java.util.List<String> markets = marketsFor(p);
+        List<String> markets = marketsFor(p);
         if (markets != null && markets.isEmpty()) {
             log.info("Live odds at {} skipped: nothing ticked in Settings.", p.point());
             return false;
@@ -112,7 +121,7 @@ public class LiveOddsAtPoints {
             return false;
         }
         try {
-            odds.refreshLive(event.get().get("sport"), event.get().get("id"), odds.bookmaker(), p.point(), marketsFor(p));
+            odds.refreshLive(event.get().sport(), event.get().id(), odds.bookmaker(), p.point(), marketsFor(p));
             return true;
         } catch (RuntimeException e) {
             log.warn("Live odds at {} for {} v {} failed: {}", p.point(), p.home(), p.away(), e.getMessage());

@@ -24,8 +24,8 @@
 
 ## 5. Check and finish
 
-- [ ] 5.1 The person runs `.\run test` (the Java tests above haven't run yet); fix anything red
-- [ ] 5.2 Backtest v2 against v3 on a read-only copy of the database; keep the weighting only if log loss is no worse; fewer long shots marked Great Value
-- [ ] 5.3 README: "How the value check works", the History cost; decision B12
-- [ ] 5.4 Archive this change (folds it into `openspec/specs`)
-- [ ] 5.5 First real History run, by the person, from the pop-up with its cost shown
+- [x] 5.1 The person runs `.\run test` (the Java tests above haven't run yet); fix anything red (3 Dec: two compile slips fixed, then green)
+- [x] 5.2 Backtest v2 against v3 on a read-only copy of the database; keep the weighting only if log loss is no worse (3 Dec: 251 games, 1X2 log loss 1.0538 → 1.0528, kept; `tools/backtest-model.py`). Long shots marked Great Value: needs saved odds, checked by the Shin scenario for now
+- [x] 5.3 README: "How the value check works", the History cost; decision B13 (B12 went to OpenSpec)
+- [x] 5.4 Archive this change (folds it into `openspec/specs`)
+- [ ] 5.5 First real History run, by the person, from the pop-up with its cost shown (not code: on the to-do list)

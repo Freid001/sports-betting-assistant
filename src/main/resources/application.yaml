@@ -12,7 +12,7 @@ spring:
     virtual:
       enabled: true
 
-# Who the app is, for the Java Local App Template it's built on (io.github.freid001:java-local-app-template): its
+# Who the app is, for Quartermaster (the template) it's built on (io.github.clockworkcastle:quartermaster): its
 # name, where its data and log go (Documents\Sports Betting Assistant\sports-betting-assistant.db, the registry's
 # io.github.freid001\sportsbettingassistant, ~/.io.github.freid001/sports-betting-assistant/app.log), and its Setup and Settings words.
 local-app:

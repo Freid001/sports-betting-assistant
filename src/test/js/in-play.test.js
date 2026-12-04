@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('./load-scripts');
 
-const w = load(['football-data.js', 'value-check.js', 'live.js', 'in-play.js']);
+const w = load(['football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'in-play.js']);
 const { InPlay, Live } = w;
 const MODEL = { lh: 2.0, la: 1.5 };
 const NAMES = ['Tottenham Hotspur', 'Ipswich Town'];
@@ -62,7 +62,7 @@ function tableStub() {
 }
 
 test('render: value only (as before kick-off); the better team not winning first with ★; nothing worth it: No Bet', () => {
-  const ev = { home_team: NAMES[0], away_team: NAMES[1] };
+  const ev = { homeName: NAMES[0], awayName: NAMES[1] };
   const check = Live.checklist(ROWS_HT);
   const box = w.document.createElement('div');
   const table = tableStub();
@@ -71,7 +71,7 @@ test('render: value only (as before kick-off); the better team not winning first
   assert.equal(box.textContent, 'No Bet');
 
   // generous prices for everything: only value bets listed, the leader's (★) first
-  const markets = [{ key: 'h2h', outcomes: [{ name: NAMES[0], price: 9 }, { name: 'Draw', price: 1.2 }, { name: NAMES[1], price: 1.2 }] }];
+  const markets = [{ key: 'h2h', prices: [{ name: NAMES[0], price: 9 }, { name: 'Draw', price: 1.2 }, { name: NAMES[1], price: 1.2 }] }];
   table.rows = null;
   InPlay.render(box, ev, MODEL, { period: 'HT', homeScore: '0', awayScore: '0', xg: [1.39, 0.31], rows: ROWS_HT }, check, 'drawing', { table, markets });
   assert.equal(table.title, 'In-play bet');
@@ -92,8 +92,8 @@ test('prices: fractions, evens and decimals; anything else is not a price', () =
 });
 
 test('live prices are matched to bets: result by team, goals by Over and line', () => {
-  const markets = [{ key: 'h2h', outcomes: [{ name: 'Tottenham Hotspur', price: 1.36 }, { name: 'Draw', price: 4.5 }] },
-    { key: 'alternate_totals', outcomes: [{ name: 'Over', price: 1.5, point: 1.5 }, { name: 'Over', price: 2.6, point: 2.5 }] }];
+  const markets = [{ key: 'h2h', prices: [{ name: 'Tottenham Hotspur', price: 1.36 }, { name: 'Draw', price: 4.5 }] },
+    { key: 'alternate_totals', prices: [{ name: 'Over', price: 1.5, point: 1.5 }, { name: 'Over', price: 2.6, point: 2.5 }] }];
   assert.equal(InPlay.livePrice(markets, { keys: ['h2h'], name: 'Tottenham Hotspur' }), 1.36);
   assert.equal(InPlay.livePrice(markets, { keys: ['alternate_totals', 'totals'], name: 'Over', point: 2.5 }), 2.6);
   assert.equal(InPlay.livePrice(markets, { keys: ['draw_no_bet'], name: 'Draw' }), null);
@@ -101,10 +101,10 @@ test('live prices are matched to bets: result by team, goals by Over and line', 
 });
 
 test('render: live odds give the price and the same verdicts as the markets', () => {
-  const ev = { home_team: NAMES[0], away_team: NAMES[1] };
+  const ev = { homeName: NAMES[0], awayName: NAMES[1] };
   const box = w.document.createElement('div');
   const table = tableStub();
-  const markets = [{ key: 'alternate_totals', outcomes: [{ name: 'Over', price: 1.5, point: 1.5 }] }];
+  const markets = [{ key: 'alternate_totals', prices: [{ name: 'Over', price: 1.5, point: 1.5 }] }];
   InPlay.render(box, ev, MODEL, { period: 'HT', homeScore: '1', awayScore: '0', xg: [1.39, 0.31], rows: ROWS_HT, live: true },
     Live.checklist(ROWS_HT), 'winning', { table, markets, confidence: 'Low' });
   const over = table.rows.find(x => /Over 0\.5 · Second-Half Goals/.test(x.label));
@@ -114,14 +114,14 @@ test('render: live odds give the price and the same verdicts as the markets', ()
 });
 
 test('render: without odds for the point No Bet (pre-match prices are not used), with them a verdict', () => {
-  const ev = { home_team: NAMES[0], away_team: NAMES[1] };
+  const ev = { homeName: NAMES[0], awayName: NAMES[1] };
   const box = w.document.createElement('div');
   const table = tableStub();
   InPlay.render(box, ev, MODEL, { period: 'HT', homeScore: '1', awayScore: '0', xg: [1.39, 0.31], rows: ROWS_HT },
     Live.checklist(ROWS_HT), 'winning', { table, confidence: 'Low' });
   assert.equal(box.textContent, 'No Bet');
 
-  const live = [{ key: 'alternate_totals', outcomes: [{ name: 'Over', price: 1.5, point: 1.5 }] }];
+  const live = [{ key: 'alternate_totals', prices: [{ name: 'Over', price: 1.5, point: 1.5 }] }];
   InPlay.render(box, ev, MODEL, { period: 'HT', homeScore: '1', awayScore: '0', xg: [1.39, 0.31], rows: ROWS_HT, live: true },
     Live.checklist(ROWS_HT), 'winning', { table, markets: live, confidence: 'Low' });
   const liveOver = table.rows.find(x => /Over 0\.5 · Second-Half Goals/.test(x.label));
@@ -129,7 +129,7 @@ test('render: without odds for the point No Bet (pre-match prices are not used),
   assert.ok(liveOver.r.verdict);
 });
 
-test('chanceFor: our chance for the bookmaker in-play outcomes, from the score so far and the goals to come', () => {
+test('chanceFor: our chance for the bookmaker in-play prices, from the score so far and the goals to come', () => {
   const r = { score: [1, 0], home: 0.8, away: 0.5 };
   const h2h = ['Tottenham Hotspur', 'Draw', 'Ipswich Town'].map(name => InPlay.chanceFor(r, NAMES, 'h2h', { name }));
   close(h2h[0] + h2h[1] + h2h[2], 1);

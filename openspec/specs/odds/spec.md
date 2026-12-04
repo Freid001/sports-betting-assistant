@@ -49,3 +49,38 @@ Checked by: `OddsCacheServiceTest`
 #### Scenario: No header
 - **WHEN** an answer has no credits header
 - **THEN** its cost is recorded as 0
+
+### Requirement: Where from and what it cost
+Odds answers SHALL say where the odds come from (`meta.source`), when they were fetched (`meta.asOf`), and, for anything that can spend credits, what it spent, the credits left as last said and when they reset (`meta.usage`); extra markets that stopped early SHALL say why in `meta.warnings`.
+
+Checked by: `OddsCacheControllerTest`, `FootballControllerTest`
+
+#### Scenario: Credits left
+- **WHEN** The Odds API says 481 credits left and 19 used
+- **THEN** `/api/odds/cache/quota` answers `{"data": {"remaining": "481", "used": "19", "ok": true}, "meta": {"source": "The Odds API", "usage": {"spent": 0, "left": 481, "resetsAt": "<the 1st of next month>T00:00:00Z"}}}`
+
+### Requirement: Our own odds model
+Prices SHALL be held, saved and served as the app's own records (`Match`, `Bookmaker`, `Market`, `Price`), with ISO-8601 UTC kick-offs and decimal odds above 1, fetched through an `OddsProvider`. The Odds API's field names SHALL appear only in `vendor/theoddsapi`, and the page scripts SHALL read our names.
+
+Checked by: `VendorBoundaryTest`, `OddsRecordsTest`, `TheOddsApiOddsTest`, `FootballControllerTest`
+
+#### Scenario: A price from The Odds API
+- **WHEN** The Odds API lists Arsenal v Chelsea (`commence_time` 2026-11-21T15:00:00Z) with Sky Bet's Arsenal price 1.8
+- **THEN** the app holds `Match(e1, soccer_epl, EPL, 2026-11-21T15:00:00Z, Arsenal, Chelsea)` with Sky Bet's `h2h` market and `Price(Arsenal, 1.8)`, and `/api/football/games/soccer_epl` answers `kickoffAt`, `homeName`, `gameId` and `prices`
+
+#### Scenario: Not a price
+- **WHEN** an answer has a suspended price of 1.0
+- **THEN** it's left out
+
+#### Scenario: Vendor names stay in the adapter
+- **WHEN** a service or a page script reads `commence_time`
+- **THEN** `VendorBoundaryTest` fails naming the file
+
+### Requirement: Capabilities reported
+`GET /api/capabilities` SHALL say which capabilities have a provider and whether it's ready (its key saved), without calling it.
+
+Checked by: `CapabilitiesControllerTest`
+
+#### Scenario: Odds available
+- **WHEN** The Odds API's key is saved
+- **THEN** `/api/capabilities` answers `[{"capability":"odds","provider":"The Odds API","ready":true}]`

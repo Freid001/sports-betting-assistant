@@ -3,20 +3,21 @@ package io.github.freid001.sportsbettingassistant.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
-
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.mock.env.MockEnvironment;
 
-import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
-import io.github.freid001.localapp.repository.Store;
+import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.support.FakeServer;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
+import io.github.freid001.sportsbettingassistant.support.Db;
 
 class SettingsServiceTest {
 
@@ -39,13 +40,15 @@ class SettingsServiceTest {
     @Test
     void keysAreSavedShownOnlyInPartAndRemoved() {
         assertThat(settings.apiKey("odds-api")).isEmpty();
-        assertThat(settings.keyStatus("odds-api")).containsEntry("set", false);
+        assertThat(settings.keyStatus("odds-api").set()).isFalse();
 
         settings.setApiKey("odds-api", "  pasted-key-abcd  ");
         assertThat(settings.apiKey("odds-api")).isEqualTo("pasted-key-abcd");
-        assertThat(settings.keyStatus("odds-api")).containsEntry("set", true).containsEntry("ending", "abcd")
-                .containsEntry("key", "pasted-key-abcd")   // for the Settings page's masked box
-                .containsEntry("getKey", "https://dash.the-odds-api.com/api-subscriptions");
+        var st = settings.keyStatus("odds-api");
+        assertThat(st.set()).isTrue();
+        assertThat(st.ending()).isEqualTo("abcd");
+        assertThat(st.key()).isEqualTo("pasted-key-abcd");   // for the Settings page's masked box
+        assertThat(st.getKey()).isEqualTo("https://dash.the-odds-api.com/api-subscriptions");
 
         settings.setApiKey("odds-api", "");
         assertThat(settings.apiKey("odds-api")).isEmpty();
@@ -80,14 +83,12 @@ class SettingsServiceTest {
 
     @Test
     void refreshOddsChoicesAreKept() {
-        assertThat(settings.refreshOptions()).containsEntry("saved", true).containsEntry("matchResult", true)
-                .containsEntry("scope", "off").containsEntry("markets", java.util.List.of());
-        settings.setRefreshOptions(false, "favs", java.util.List.of("btts", "alternate_totals"));
-        assertThat(SettingsService.on(store).refreshOptions()).containsEntry("saved", true)
-                .as("Home / Draw / Away can't be turned off").containsEntry("matchResult", true).containsEntry("scope", "favs")
-                .containsEntry("markets", java.util.List.of("btts", "alternate_totals"));
-        assertThatThrownBy(() -> settings.setRefreshOptions(true, "some", java.util.List.of())).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> settings.setRefreshOptions(true, "all", java.util.List.of("x;y"))).isInstanceOf(IllegalArgumentException.class);
+        assertThat(settings.refreshOptions()).isEqualTo(new SettingsService.RefreshOptions(true, true, "off", List.of()));
+        settings.setRefreshOptions(false, "favs", List.of("btts", "alternate_totals"));
+        assertThat(SettingsService.on(store).refreshOptions()).as("Home / Draw / Away can't be turned off")
+                .isEqualTo(new SettingsService.RefreshOptions(true, true, "favs", List.of("btts", "alternate_totals")));
+        assertThatThrownBy(() -> settings.setRefreshOptions(true, "some", List.of())).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> settings.setRefreshOptions(true, "all", List.of("x;y"))).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -140,13 +141,14 @@ class SettingsServiceTest {
         assertThat(settings.liveOdds()).isTrue();
         assertThat(settings.liveCommentary()).isTrue();
         assertThat(settings.competitionsOff()).isEmpty();
-        assertThat(settings.refreshOptions()).containsEntry("scope", "off").containsEntry("markets", List.of());
+        assertThat(settings.refreshOptions().scope()).isEqualTo("off");
+        assertThat(settings.refreshOptions().markets()).isEmpty();
         assertThat(settings.oddsOn()).isTrue();
     }
 
     @Test
     void resetSavesTheConfiguredDefaultsIntoTheDatabase() {
-        var env = new org.springframework.mock.env.MockEnvironment()
+        var env = new MockEnvironment()
                 .withProperty("settings.defaults.live-refresh", "5").withProperty("settings.defaults.theme", "blue")
                 .withProperty("settings.defaults.bet-windows[0]", "80").withProperty("settings.defaults.live-odds", "false");
         settings.setApiKey("goal-api", "pasted-key-abcd");
@@ -158,18 +160,18 @@ class SettingsServiceTest {
         assertThat(settings.betWindows()).containsExactly("80");
         assertThat(settings.liveOdds()).as("YAML's off").isFalse();
         // saved in the database, not just fallbacks
-        assertThat(store.first("SELECT value FROM settings WHERE name = 'live-refresh'", rs -> rs.getString(1))).contains("5");
-        assertThat(store.first("SELECT value FROM settings WHERE name = 'theme'", rs -> rs.getString(1))).contains("blue");
+        assertThat(Db.first(store, "SELECT value FROM settings WHERE name = 'live-refresh'", rs -> rs.getString(1))).contains("5");
+        assertThat(Db.first(store, "SELECT value FROM settings WHERE name = 'theme'", rs -> rs.getString(1))).contains("blue");
         assertThat(settings.apiKey("goal-api")).isEqualTo("pasted-key-abcd");
     }
 
     @Test
     void aNewDatabaseGetsTheDefaultsSavedIn() {
-        assertThat(store.first("SELECT value FROM settings WHERE name = 'live-refresh'", rs -> rs.getString(1))).contains("2");
-        assertThat(store.first("SELECT COUNT(*) FROM setting_values WHERE setting = 'bet-windows'", rs -> rs.getInt(1))).contains(3);
+        assertThat(Db.first(store, "SELECT value FROM settings WHERE name = 'live-refresh'", rs -> rs.getString(1))).contains("2");
+        assertThat(Db.first(store, "SELECT COUNT(*) FROM setting_values WHERE setting = 'bet-windows'", rs -> rs.getInt(1))).contains(3);
         // one with settings already: left as it is
         settings.setLiveRefreshMinutes(10);
-        settings = new SettingsService(store, new org.springframework.mock.env.MockEnvironment().withProperty("settings.defaults.live-refresh", "1"));
+        settings = new SettingsService(store, new MockEnvironment().withProperty("settings.defaults.live-refresh", "1"));
         assertThat(settings.liveRefreshMinutes()).isEqualTo(10);
     }
 
@@ -229,7 +231,7 @@ class SettingsServiceTest {
             assertThat(goal.configured()).isFalse();
             settings.setApiKey("goal-api", "goal-key-5678");
             assertThat(goal.configured()).isTrue();
-            goal.getJson("/leagues", java.util.Map.of());
+            goal.getJson("/leagues", Map.of());
             assertThat(api.last().header("Authorization")).isEqualTo("Bearer goal-key-5678");
         }
     }

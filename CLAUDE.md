@@ -64,7 +64,8 @@ templates/betting/, static/js/{shared,pages,match,live}/
 OpenSpec is set up for Claude (`openspec/`, and the `openspec-*` skills in `.claude/skills/` and `.agents/skills/`).
 
 - **`openspec/specs/<capability>/spec.md`** is how the app works **now**: requirements (SHALL) with WHEN/THEN
-  scenarios with real values, each naming the test that checks it ("Checked by:"), or "no test yet". One page each.
+  scenarios with real values, each naming the test that checks it ("Checked by:"), or "no test yet". One page each. `SpecChecksTest` fails the build if a test named in
+  `openspec/specs` doesn't exist, so rename or delete a test together with its "Checked by:" line.
 - **`openspec/changes/<name>/`** is work in progress or planned: `proposal.md` (why, what, out of scope), optional
   `design.md`, `tasks.md`, and spec changes (`## ADDED / MODIFIED / REMOVED Requirements`).
 - **A new feature or a behaviour change** starts as a change (`/openspec-propose "..."`), the person checks the

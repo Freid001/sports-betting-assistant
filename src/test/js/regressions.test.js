@@ -22,7 +22,7 @@ test('match page: no pop-ups in the page itself: the player and Show all pop-ups
 // ---------------------------------------------------------------- the Football page's layout (football.html)
 
 test('Football page: Refresh Matches comes before Refresh Odds, and there is no Watch Live button', async () => {
-  const w = load(['football-data.js', 'live.js', 'favourites.js', 'guide.js', 'football-page.js'], {
+  const w = load(['football-data.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'favourites.js', 'guide.js', 'football-page.js'], {
     html: '<div id="head"></div><div id="filters"></div><div id="list"></div><span id="navStake"></span>' });
   const labels = w.document.getElementById('guideBtn').parentNode.querySelectorAll('button').map(b => b.textContent);
   assert.deepEqual(labels, ['Guide', 'Favourites', 'Refresh Matches', 'Refresh Odds']);
@@ -416,10 +416,21 @@ test('the match page\'s parts: everything one asks of window.MatchPage (M.x) is 
 test('Trace: the app traces its external APIs (GOAL API, The Odds API, BBC) and names its background jobs', () => {
   const java = p => fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'java', 'io', 'github', 'freid001', 'sportsbettingassistant', p), 'utf8');
   // built from Spring's RestClient.Builder, which observes each call; named for the trace (not counted twice by an interceptor)
-  assert.match(java('vendor/goalapi/GoalApiClient.java'), /observationConvention\(io\.github\.freid001\.localapp\.debug\.ApiCalls\.named\("GOAL API"\)\)/);
-  assert.match(java('vendor/theoddsapi/OddsApiClient.java'), /observationConvention\(io\.github\.freid001\.localapp\.debug\.ApiCalls\.named\("The Odds API"\)\)/);
+  assert.match(java('vendor/goalapi/GoalApiClient.java'), /observationConvention\(ApiCalls\.named\("GOAL API"\)\)/);
+  assert.match(java('vendor/theoddsapi/OddsApiClient.java'), /observationConvention\(ApiCalls\.named\("The Odds API"\)\)/);
   assert.doesNotMatch(java('vendor/goalapi/GoalApiClient.java') + java('vendor/theoddsapi/OddsApiClient.java'), /ApiCalls\.recording/);
   assert.match(java('vendor/bbc/BbcScraper.java'), /ApiCalls\.record\("BBC", req\.uri\(\), res\.statusCode\(\)/);
-  assert.match(java('service/LiveService.java'), /ApiCalls\.job\("Live refresh", this::refresh\)/);
+  assert.match(java('service/LiveService.java'), /ApiCalls\.job\("Live refresh", refresher::refresh\)/);
   assert.match(java('service/StatsRefreshService.java'), /ApiCalls\.job\("Refresh Matches", \(\) -> run\(s, parts\)\)/);
+});
+
+// ---------------------------------------------------------------- page scripts stay small (code-health spec)
+
+test('No page script is over 600 lines (split it into parts, as live.js and value-check.js were)', () => {
+  const root = path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js');
+  const walk = d => fs.readdirSync(d, { withFileTypes: true })
+    .flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.js') ? [path.join(d, e.name)] : []);
+  const big = walk(root).map(f => [path.relative(root, f), fs.readFileSync(f, 'utf8').split('\n').length])
+    .filter(([, n]) => n > 600).map(([f, n]) => f + ': ' + n + ' lines');
+  assert.deepStrictEqual(big, []);
 });

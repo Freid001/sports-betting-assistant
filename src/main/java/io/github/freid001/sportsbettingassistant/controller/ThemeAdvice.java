@@ -1,7 +1,10 @@
 package io.github.freid001.sportsbettingassistant.controller;
 
+import java.util.Map;
+
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
+
 import io.github.freid001.sportsbettingassistant.service.SettingsService;
 
 /**
@@ -25,7 +28,7 @@ public class ThemeAdvice {
 
     /** The match page's alerts: {animations, sounds} (on unless switched off in Settings). */
     @ModelAttribute("matchAlerts")
-    public java.util.Map<String, Object> matchAlerts() {
-        return java.util.Map.of("animations", settings.animations(), "sounds", settings.sounds());
+    public Map<String, Object> matchAlerts() {
+        return Map.of("animations", settings.animations(), "sounds", settings.sounds());
     }
 }

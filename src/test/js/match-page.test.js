@@ -14,14 +14,14 @@ const html = (id) => '<div id="page" data-match-id="' + id + '"><div id="notFoun
 
 const HOUR = 3600000;
 function game(extra) {
-  return Object.assign({ id: '191', sport_key: 'soccer_england_league1', commence_time: new Date(Date.now() - 8 * HOUR).toISOString(),
-    home_team: 'Milton Keynes Dons', away_team: 'Notts County', bookmakers: [], extras_fetched_at: {},
-    home_team_id: 1, away_team_id: 2 }, extra || {});
+  return Object.assign({ id: '191', sportKey: 'soccer_england_league1', kickoffAt: new Date(Date.now() - 8 * HOUR).toISOString(),
+    homeName: 'Milton Keynes Dons', awayName: 'Notts County', bookmakers: [], extrasFetchedAt: {},
+    homeTeamId: 1, awayTeamId: 2 }, extra || {});
 }
 function page(ev, fetchedAt) {
-  return load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
-    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-page.js'], { html: html(ev.id), routes: {
-      '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
+  return load(['match-cards.js', 'football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'match-stats.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'commentary.js', 'in-play.js',
+    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-windows.js', 'match-page.js'], { html: html(ev.id), routes: {
+      '/api/football/tournaments': { data: { items: [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }] } },
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: fetchedAt || null },
       '/api/football/teams/england_league1': { teams: [] },
       '/api/football/live': { usage: {}, tracked: [], fixtures: [] }
@@ -29,11 +29,11 @@ function page(ev, fetchedAt) {
 }
 
 test('no odds: before Refresh Odds it says how to get them; after, when none came, just "No odds found" (the template\'s Empty)', async () => {
-  const before = page(game({ commence_time: new Date(Date.now() + 20 * HOUR).toISOString() }));
+  const before = page(game({ kickoffAt: new Date(Date.now() + 20 * HOUR).toISOString() }));
   await settle();
   assert.equal($(before, 'bestBets').textContent, 'No odds to check yetRefresh Odds on the Football page.', 'how to get them');
   assert.match($(before, 'markets').textContent, /Refresh Odds/);
-  const after = page(game({ commence_time: new Date(Date.now() + 20 * HOUR).toISOString() }), new Date().toISOString());
+  const after = page(game({ kickoffAt: new Date(Date.now() + 20 * HOUR).toISOString() }), new Date().toISOString());
   await settle();
   assert.match($(after, 'bestBets').textContent, /^No odds found/);
   assert.match($(after, 'markets').textContent, /^No .* odds found$/);
@@ -52,16 +52,16 @@ test('a finished game shows its saved score and FT in the header, without follow
 });
 
 test('a game not played yet shows no score', async () => {
-  const w = page(game({ commence_time: new Date(Date.now() + 20 * HOUR).toISOString() }));
+  const w = page(game({ kickoffAt: new Date(Date.now() + 20 * HOUR).toISOString() }));
   await settle();
   assert.equal($(w, 'score').textContent, '');
   assert.ok($(w, 'score').classList.contains('d-none'));
 });
 
 test('an unknown match id says not found', async () => {
-  const w = load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
-    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-page.js'], { html: html('999'), routes: {
-      '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
+  const w = load(['match-cards.js', 'football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'match-stats.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'commentary.js', 'in-play.js',
+    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-windows.js', 'match-page.js'], { html: html('999'), routes: {
+      '/api/football/tournaments': { data: { items: [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }] } },
       '/api/football/games/soccer_england_league1': { events: [game()], fetchedAt: null } } });
   await settle();
   assert.ok(!$(w, 'notFound').classList.contains('d-none'));
@@ -76,14 +76,14 @@ function results(id, n, lose) {
       homeTeam: { id: home ? id : 99, name: home ? 'Us' : 'Them' }, awayTeam: { id: home ? 99 : id, name: home ? 'Them' : 'Us' },
       score: { fullTime: { home: home !== !!lose ? 1 : 0, away: home !== !!lose ? 0 : 1 }, halfTime: { home: 0, away: 0 } }, competition: { code: 'EL1' } });
   }
-  return { matches };
+  return { data: { items: matches } };
 }
 function withHistory(n, noOdds, extra) {
-  const ev = noOdds ? game({ commence_time: new Date(Date.now() + 20 * HOUR).toISOString() }) : game({ commence_time: new Date(Date.now() + 20 * HOUR).toISOString(), bookmakers: [{ key: 'skybet', title: 'Sky Bet',
-    markets: [{ key: 'h2h', outcomes: [{ name: 'Milton Keynes Dons', price: 2.5 }, { name: 'Draw', price: 3.2 }, { name: 'Notts County', price: 2.9 }] }] }] });
-  return load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
-    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-page.js'], { html: html(ev.id), routes: {
-      '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
+  const ev = noOdds ? game({ kickoffAt: new Date(Date.now() + 20 * HOUR).toISOString() }) : game({ kickoffAt: new Date(Date.now() + 20 * HOUR).toISOString(), bookmakers: [{ key: 'skybet', title: 'Sky Bet',
+    markets: [{ key: 'h2h', prices: [{ name: 'Milton Keynes Dons', price: 2.5 }, { name: 'Draw', price: 3.2 }, { name: 'Notts County', price: 2.9 }] }] }] });
+  return load(['match-cards.js', 'football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'match-stats.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'commentary.js', 'in-play.js',
+    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-windows.js', 'match-page.js'], { html: html(ev.id), routes: {
+      '/api/football/tournaments': { data: { items: [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }] } },
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
       '/api/football/teams/england_league1': { teams: [{ id: 1, name: 'Milton Keynes Dons' }, { id: 2, name: 'Notts County' }] },
       '/api/football/data/teams/1/matches': results(1, n), '/api/football/data/teams/2/matches': results(2, n, noOdds),
@@ -206,7 +206,7 @@ test('Live Match: Stats and Commentary are tabs of one card; the footer note fol
 test('player pop-up: This match, from the game\'s feeds and stats (accurate) and his Commentary lines, then his season', async () => {
   const ev = game({ result: '2–1' });
   const fixture = { id: 'g1', gameId: '191', saved: true, status: 'FINISHED', minute: 'FT', period: 'FULL_TIME', homeScore: '2', awayScore: '1',
-    home: 'Milton Keynes Dons', away: 'Notts County', kickoff: ev.commence_time, live: false };
+    home: 'Milton Keynes Dons', away: 'Notts County', kickoff: ev.kickoffAt, live: false };
   const at = (min, o) => Object.assign({ minute: min + "'", order: 100000 + min * 100, source: 'api' }, o);   // (half, minute, extra)
   const events = [
     at(12, { kind: 'attack', side: 'home', player: 'A Smith', info: 'commentary' }),
@@ -217,9 +217,9 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
     at(70, { kind: 'sub', side: 'home', player: 'C Brown', info: 'for Alex Smith' }),
     at(60, { kind: 'attack', side: 'away', player: 'A Smith', info: 'commentary' })   // their A Smith: not him
   ];
-  const w = load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
-    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-page.js'], { html: html(ev.id), routes: {
-      '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
+  const w = load(['match-cards.js', 'football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'match-stats.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'commentary.js', 'in-play.js',
+    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-windows.js', 'match-page.js'], { html: html(ev.id), routes: {
+      '/api/football/tournaments': { data: { items: [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }] } },
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
       '/api/football/teams/england_league1': { teams: [] },
       '/api/football/live': { usage: {}, tracked: ['g1'], fixtures: [fixture] },
@@ -428,12 +428,12 @@ test('Prediction at full time: every line is settled, green ✓ or red ✗ (resu
 
 test('header score: a game not followed shows the same score as the Football list (GOAL API\'s live list), before its result is saved', async () => {
   const kickoff = new Date(Date.now() - 4 * HOUR).toISOString();
-  const ev = game({ commence_time: kickoff });   // no saved result
+  const ev = game({ kickoffAt: kickoff });   // no saved result
   const fixture = { id: 'g1', gameId: '191', eventId: null, home: 'Milton Keynes Dons', away: 'Notts County', tournament: 'england_league1',
     kickoff, status: 'FINISHED', live: false, homeScore: '0', awayScore: '1' };
-  const open = fx => load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
-    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-page.js'], { html: html(ev.id), routes: {
-      '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
+  const open = fx => load(['match-cards.js', 'football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'match-stats.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'commentary.js', 'in-play.js',
+    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-windows.js', 'match-page.js'], { html: html(ev.id), routes: {
+      '/api/football/tournaments': { data: { items: [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }] } },
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
       '/api/football/teams/england_league1': { teams: [] },
       '/api/football/live': { usage: {}, tracked: [], fixtures: [fx] }   // not followed
@@ -445,13 +445,13 @@ test('header score: a game not followed shows the same score as the Football lis
   assert.match($(w, 'kickoff').textContent, /· FT$/);
   // still playing (kicked off an hour ago): its live score and minute
   const ko2 = new Date(Date.now() - 1 * HOUR).toISOString();
-  ev.commence_time = ko2;
+  ev.kickoffAt = ko2;
   const w2 = open(Object.assign({}, fixture, { kickoff: ko2, status: 'LIVE', live: true, elapsed: '61', minute: '61', period: 'SECOND_HALF' }));
   await settle(); await settle(); await settle();
   assert.equal($(w2, 'score').textContent, '0–1');
   assert.match($(w2, 'kickoff').textContent, /61/);
   // GOAL API stuck on "live" hours after the game (Crystal Palace v Hull, 29 Nov: "LIVE 90+" at 6pm): its last score, as FT
-  ev.commence_time = kickoff;
+  ev.kickoffAt = kickoff;
   const w3 = open(Object.assign({}, fixture, { status: 'LIVE', live: true, elapsed: '90', extra: '34', minute: '90+', period: 'SECOND_HALF',
     homeScore: '2', awayScore: '3' }));
   await settle(); await settle(); await settle();
@@ -524,10 +524,10 @@ test('Top Players is the kit\'s table (a top 5, click a number to rank by it); D
 });
 
 function withLineups(lineups) {
-  const ev = game({ commence_time: new Date(Date.now() + HOUR / 2).toISOString() });
-  return load(['match-cards.js', 'football-data.js', 'value-check.js', 'match-stats.js', 'live.js', 'commentary.js', 'in-play.js',
-    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-page.js'], { html: html(ev.id), routes: {
-      '/api/football/tournaments': [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }],
+  const ev = game({ kickoffAt: new Date(Date.now() + HOUR / 2).toISOString() });
+  return load(['match-cards.js', 'football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'match-stats.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'commentary.js', 'in-play.js',
+    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-windows.js', 'match-page.js'], { html: html(ev.id), routes: {
+      '/api/football/tournaments': { data: { items: [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }] } },
       '/api/football/games/soccer_england_league1': { events: [ev], fetchedAt: null },
       '/api/football/teams/england_league1': { teams: [] },
       '/api/football/live': { usage: {}, tracked: [], fixtures: [] },

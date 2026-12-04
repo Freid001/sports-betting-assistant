@@ -70,7 +70,8 @@ window.Football = (function () {
    * Refresh Odds from the server, so every page and the live odds at each point use the same one.
    */
   function loadAll() {
-    return syncBookmaker().then(function () { return getJson('/api/football/tournaments'); }).then(function (ts) {
+    return syncBookmaker().then(function () { return getJson('/api/football/tournaments'); }).then(function (got) {
+      var ts = got.items || [];
       var cached = ts.filter(function (t) { return t.cached; });
       var notes = ts.filter(function (t) { return !t.cached; }).map(function (t) { return title(t.name) + ': no data yet'; });
       return Promise.all(cached.map(function (t) {
@@ -84,7 +85,7 @@ window.Football = (function () {
           return c.events.map(function (ev) { ev.comp = title(t.name); ev.compKey = t.name; ev.fetchedAt = c.fetchedAt; return ev; });
         });
       })).then(function (lists) {
-        var matches = [].concat.apply([], lists).sort(function (a, b) { return a.commence_time.localeCompare(b.commence_time); });
+        var matches = [].concat.apply([], lists).sort(function (a, b) { return a.kickoffAt.localeCompare(b.kickoffAt); });
         return { tournaments: ts, matches: matches, notes: notes };
       });
     });
@@ -362,6 +363,18 @@ window.Football = (function () {
       .replace(/\s+/g, ' ').trim();
   }
 
+  /** Every item of a paged list (?pageIndex=&itemsPerPage=, docs/api.md), page after page, 500 at a time. */
+  function allItems(url) {
+    var out = [], sep = url.indexOf('?') < 0 ? '?' : '&';
+    function page(n) {
+      return getJson(url + sep + 'pageIndex=' + n + '&itemsPerPage=500').then(function (p) {
+        out = out.concat((p && p.items) || []);
+        return p && n < (p.totalPages || 1) ? page(n + 1) : out;
+      });
+    }
+    return page(1);
+  }
+
   function loadTeams(tournament) {
     if (!teamCache[tournament]) {
       teamCache[tournament] = getJson('/api/football/teams/' + tournament)
@@ -387,7 +400,7 @@ window.Football = (function () {
 
   /**
    * The saved team (id, name, crest...) for an Odds API team: by its id when the server matched the name to a team
-   * (the event's home_team_id / away_team_id), else by the name, or null.
+   * (the event's homeTeamId / awayTeamId), else by the name, or null.
    */
   function findTeam(teams, name, id) {
     if (id != null) {
@@ -572,6 +585,6 @@ window.Football = (function () {
            getJson: getJson, sendJson: sendJson,
            bookmaker: bookmaker, setBookmaker: setBookmaker, bookmakerName: bookmakerName, pickBook: pickBook,
            MARKET_NAMES: MARKET_NAMES, samePlayer: samePlayer, positionName: positionName,
-           EXTRA_MARKET_NAMES: EXTRA_MARKET_NAMES, EXTRA_MARKET_INFO: EXTRA_MARKET_INFO, sortMarkets: sortMarkets, refreshOptions: refreshOptions,
+           EXTRA_MARKET_NAMES: EXTRA_MARKET_NAMES, EXTRA_MARKET_INFO: EXTRA_MARKET_INFO, sortMarkets: sortMarkets, refreshOptions: refreshOptions, allItems: allItems,
            saveRefreshOptions: saveRefreshOptions, syncBookmaker: syncBookmaker };
 })();

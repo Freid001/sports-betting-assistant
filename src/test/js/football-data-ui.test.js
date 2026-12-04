@@ -93,9 +93,9 @@ test('team crests are loaded once per competition, and an error gives an empty l
 
 test('loadAll merges every tournament\'s games (GOAL API, our ids) with their odds, soonest first', async () => {
   const w = page({ routes: {
-    '/api/football/tournaments': [{ name: 'epl', key: 'soccer_epl', cached: true }, { name: 'fifa_world_cup', key: 'soccer_fifa_world_cup', cached: false }],
+    '/api/football/tournaments': { data: { items: [{ name: 'epl', key: 'soccer_epl', cached: true }, { name: 'fifa_world_cup', key: 'soccer_fifa_world_cup', cached: false }] } },
     '/api/football/games/soccer_epl': { fetchedAt: new Date().toISOString(), events: [
-      { id: '12', oddsId: 'b', commence_time: '2026-11-21T17:30:00Z' }, { id: '11', oddsId: null, commence_time: '2026-11-21T15:00:00Z' }] }
+      { id: '12', oddsId: 'b', kickoffAt: '2026-11-21T17:30:00Z' }, { id: '11', oddsId: null, kickoffAt: '2026-11-21T15:00:00Z' }] }
   } });
   const all = await w.Football.loadAll();
   assert.deepEqual(plain(all.matches.map(m => m.id)), ['11', '12']);

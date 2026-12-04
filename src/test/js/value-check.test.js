@@ -2,12 +2,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('./load-scripts');
 
-const VC = load(['football-data.js', 'value-check.js']).ValueCheck;
+const VC = load(['football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js']).ValueCheck;
 
 const games = (gf, ga, n) => Array.from({ length: n }, () => ({ gf, ga }));
 const event = (home, draw, away) => ({
-  home_team: 'Home', away_team: 'Away',
-  bookmakers: [{ key: 'skybet', markets: [{ key: 'h2h', outcomes: [
+  homeName: 'Home', awayName: 'Away',
+  bookmakers: [{ key: 'skybet', markets: [{ key: 'h2h', prices: [
     { name: 'Home', price: home }, { name: 'Draw', price: draw }, { name: 'Away', price: away }] }] }]
 });
 
@@ -67,9 +67,9 @@ test('"Very Likely" is 75%+ and "Likely" 50-74%', () => {
 test('half-time/full-time: all 9 reviewed, chances add up to 100%, the 3 most likely shown first', () => {
   const ev = event(2, 3.4, 3.8);
   const names = ['Home', 'Draw', 'Away'];
-  const outcomes = [];
-  names.forEach(h => names.forEach(f => outcomes.push({ name: h + '/' + f, price: 10 })));
-  ev.bookmakers[0].markets.push({ key: 'halftime_fulltime', outcomes });
+  const prices = [];
+  names.forEach(h => names.forEach(f => prices.push({ name: h + '/' + f, price: 10 })));
+  ev.bookmakers[0].markets.push({ key: 'halftime_fulltime', prices });
   const a = VC.analyse(ev, games(1.5, 1, 12), games(1, 1.5, 12), 5);
   const htft = a.markets.find(m => m.key === 'halftime_fulltime');
   assert.equal(htft.rows.length, 9);
@@ -79,13 +79,13 @@ test('half-time/full-time: all 9 reviewed, chances add up to 100%, the 3 most li
 });
 
 test('goalscorers: every player of either team who has scored, most likely first', () => {
-  const w = load(['football-data.js', 'value-check.js']);
+  const w = load(['football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js']);
   w.TopScorers = {
     home: { team: 'Home', players: ['Striker'], scorers: [{ name: 'Striker', goals: 8, games: 10 }, { name: 'Defender', goals: 1, games: 10 }] },
     away: { team: 'Away', players: ['Winger'], scorers: [{ name: 'Winger Jones', goals: 3, games: 10 }, { name: 'Nobody', goals: 2, games: 0 }] }
   };
   const ev = event(2, 3.4, 3.8);
-  ev.bookmakers[0].markets.push({ key: 'player_goal_scorer_anytime', outcomes: [
+  ev.bookmakers[0].markets.push({ key: 'player_goal_scorer_anytime', prices: [
     { name: 'Yes', description: 'Striker', price: 2.2 }, { name: 'Yes', description: 'Defender', price: 9 },
     { name: 'Yes', description: 'W. Jones', price: 4 }, { name: 'Yes', description: 'Nobody', price: 5 },
     { name: 'Yes', description: 'Unknown Sub', price: 6 }] });
@@ -99,7 +99,7 @@ test('goalscorers: every player of either team who has scored, most likely first
 
 test('correct score: scorelines from the goals model, most likely first', () => {
   const ev = event(2, 3.4, 3.8);
-  ev.bookmakers[0].markets.push({ key: 'correct_score', outcomes: [
+  ev.bookmakers[0].markets.push({ key: 'correct_score', prices: [
     { name: '1-0', price: 7 }, { name: '1-1', price: 6 }, { name: '0-0', price: 9 }, { name: 'Away 2-1', price: 15 }, { name: 'Any other', price: 4 }] });
   const a = VC.analyse(ev, games(1.5, 1, 12), games(1, 1.5, 12), 5);
   const cs = a.markets.find(m => m.key === 'correct_score');
@@ -135,7 +135,7 @@ test('goal rates allow for position and how early in the season it is', () => {
 
 test('verdict badges are just the label, with no tooltip', () => {
   const { load } = require('./load-scripts');
-  const V = load(['football-data.js', 'value-check.js']).ValueCheck;
+  const V = load(['football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js']).ValueCheck;
   const b = V.verdictBadge({ text: 'Fair Price', cls: 'odds-ok' }, 'Low');
   assert.equal(b.textContent, 'Fair Price');
   assert.equal(b.getAttribute('data-bs-toggle'), null);
@@ -143,7 +143,7 @@ test('verdict badges are just the label, with no tooltip', () => {
 
 test('recommended bets: value only (+5% or better), 1/3 or bigger, no avoided markets; Fair Price listed apart', () => {
   const { load } = require('./load-scripts');
-  const V = load(['football-data.js', 'value-check.js']).ValueCheck;
+  const V = load(['football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js']).ValueCheck;
   const v = t => ({ text: t });
   const list = [
     { key: 'h2h', name: 'Fair likely', ret: -0.02, chance: 0.6, price: 1.55, verdict: v('Fair Price') },
@@ -235,7 +235,7 @@ test('prediction log: logged bets settle from the score, and the report scores o
   assert.equal(rep.bets.unsettled, 1);
   assert.ok(Math.abs(rep.bets.profit - 0.5) < 1e-9);   // +1.5 (won at 2.5) - 1 (BTTS No lost)
   assert.equal(rep.pending, 1);
-  assert.equal(rep.calibration.reduce((t, b) => t + b.n, 0), 3);   // pre-match only: 3 outcomes of 1 game
+  assert.equal(rep.calibration.reduce((t, b) => t + b.n, 0), 3);   // pre-match only: 3 prices of 1 game
 });
 
 test('our view: expected goals fitted to the chances the verdicts use, so the Prediction agrees with the Markets', () => {

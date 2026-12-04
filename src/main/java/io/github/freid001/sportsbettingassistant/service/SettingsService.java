@@ -3,27 +3,30 @@ package io.github.freid001.sportsbettingassistant.service;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
+import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
 
-import io.github.freid001.localapp.model.ApiKey;
-import io.github.freid001.localapp.service.ApiKeys;
-import io.github.freid001.localapp.model.AppSetting;
-import io.github.freid001.localapp.service.AppSettings;
-import io.github.freid001.localapp.service.Settings;
-import io.github.freid001.localapp.model.SettingsDefaults;
-import io.github.freid001.localapp.service.SetupState;
-import io.github.freid001.localapp.model.Theme;
-import io.github.freid001.localapp.repository.Store;
+import io.github.clockworkcastle.quartermaster.model.SettingsApi;
+import io.github.clockworkcastle.quartermaster.model.AppSetting;
+import io.github.clockworkcastle.quartermaster.model.SettingsDefaults;
+import io.github.clockworkcastle.quartermaster.model.Theme;
+import io.github.clockworkcastle.quartermaster.repository.Store;
+import io.github.clockworkcastle.quartermaster.service.ApiKeys;
+import io.github.clockworkcastle.quartermaster.service.AppSettings;
+import io.github.clockworkcastle.quartermaster.service.Settings;
+import io.github.clockworkcastle.quartermaster.service.SetupState;
 import io.github.freid001.sportsbettingassistant.config.BettingApis;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * The Sports Betting Assistant's settings, on the template's (io.github.freid001.localapp.settings): its two API keys,
+ * The Sports Betting Assistant's settings, on the template's (io.github.clockworkcastle.quartermaster.settings): its two API keys,
  * what Refresh Odds fetches and the competitions switched off; and, declared (the template saves, draws and resets
  * them): the Stake Bar, Animations, Sounds, Data Refresh, the bet windows, Live Odds and Commentary. Their defaults can
  * be changed in application.yaml's settings.defaults. The theme, Reset Default Settings and whether the app is set
@@ -67,7 +70,7 @@ public class SettingsService {
     }
 
     /** The rest's defaults, as the template's SettingsDefaults: Refresh Odds and the competitions. */
-    @org.springframework.stereotype.Component
+    @Component
     public static class BettingDefaults implements SettingsDefaults {
         @Override
         public Map<String, String> values() {
@@ -141,7 +144,7 @@ public class SettingsService {
         keys.set(name, value);
     }
 
-    public Map<String, Object> keyStatus(String name) {
+    public SettingsApi.KeyStatus keyStatus(String name) {
         return keys.status(name);
     }
 
@@ -184,14 +187,22 @@ public class SettingsService {
      * What Refresh Odds fetches (the bookmaker is a setting of its own, shared with live odds):
      * {saved, matchResult, scope, markets}. saved is false until they're first saved.
      */
-    public Map<String, Object> refreshOptions() {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("saved", saved("refresh-scope").isPresent());
-        out.put("matchResult", true);   // always: the match odds everything else builds on (Bookmaker Off fetches none)
-        out.put("scope", saved("refresh-scope").filter(SCOPES::contains).map(x -> "all".equals(x) ? "favs" : x)
-                .orElse(defaultOf("refresh-scope")));
-        out.put("markets", values("refresh-markets"));
-        return out;
+    public RefreshOptions refreshOptions() {
+        return new RefreshOptions(saved("refresh-scope").isPresent(),
+                true,   // always: the match odds everything else builds on (Bookmaker Off fetches none)
+                saved("refresh-scope").filter(SCOPES::contains).map(x -> "all".equals(x) ? "favs" : x)
+                        .orElse(defaultOf("refresh-scope")),
+                values("refresh-markets"));
+    }
+
+    /** What Refresh Odds fetches. saved: false until they're first saved; scope: off or favs. */
+    public record RefreshOptions(@Schema(description = "Saved at least once") boolean saved,
+                                 @Schema(example = "true") boolean matchResult,
+                                 @Schema(description = "off or favs", example = "favs") String scope,
+                                 @Schema(example = "[\"btts\"]") List<String> markets) {
+        public RefreshOptions {
+            markets = markets == null ? List.of() : List.copyOf(markets);
+        }
     }
 
     public void setRefreshOptions(boolean matchResult, String scope, List<String> markets) {
@@ -285,7 +296,7 @@ public class SettingsService {
         settings.save(name, value);
     }
 
-    private java.util.Optional<String> saved(String name) {
+    private Optional<String> saved(String name) {
         return settings.saved(name);
     }
 

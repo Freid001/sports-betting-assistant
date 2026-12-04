@@ -5,6 +5,15 @@ Following today's games: live stats, commentary, line-ups, highlights, BBC and a
 
 ## Requirements
 
+### Requirement: Live answers in the app's format
+Every Live Stats endpoint SHALL answer `{"data": ...}` (D21) with a record (`LiveAnswers`, not a map) and take typed request bodies (`Track`, `PostMatch`); errors SHALL be Problem Details: 404 for a game not known, 409 for line-ups asked too early, 503 when GOAL API doesn't answer.
+
+Checked by: `LiveStatsControllerTest`, `ApiDocsTest`
+
+#### Scenario: Unknown game
+- **WHEN** the match page follows a game the app doesn't know
+- **THEN** it gets a 404 whose `detail` says so
+
 ### Requirement: Following games
 Today's games SHALL be ticked to follow, up to `goal-api.max-games`, kept after a restart, with unknown games ignored. A 3pm game ticked at 7am SHALL cost nothing until kick-off, and the games list SHALL be reused for 3 hours.
 

@@ -9,8 +9,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import io.github.freid001.localapp.repository.Store;
+import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
+import io.github.freid001.sportsbettingassistant.support.Db;
 
 /** One identity per game: each API's id for it, and each API's spelling of its teams, found once and kept. */
 class GameRepositoryTest {
@@ -28,8 +29,8 @@ class GameRepositoryTest {
                 {3, "Manchester United", "Man Utd", "MUN"}, {4, "Manchester City", "Man City", "MCI"},
                 {5, "Paris Saint-Germain", "PSG", "PSG"}};
         for (Object[] t : teams) {
-            store.update("INSERT INTO teams (id, name, short_name, tla) VALUES (?, ?, ?, ?)", t);
-            store.update("INSERT INTO competition_teams (competition, team_id) VALUES ('PL', ?)", t[0]);
+            Db.update(store, "INSERT INTO teams (id, name, short_name, tla) VALUES (?, ?, ?, ?)", t);
+            Db.update(store, "INSERT INTO competition_teams (competition, team_id) VALUES ('PL', ?)", t[0]);
         }
     }
 
@@ -46,10 +47,10 @@ class GameRepositoryTest {
         assertThat(games.team("odds", "PL", "Paris Saint Germain")).contains(5L);
         assertThat(games.team("odds", "PL", "Arsenal")).isEmpty();                 // no such team: not guessed
         assertThat(games.team("odds", "PL", "Manchester")).isEmpty();              // United or City? not guessed
-        assertThat(store.query("SELECT name FROM team_names WHERE source = 'odds' ORDER BY name", rs -> rs.getString(1)))
+        assertThat(Db.query(store, "SELECT name FROM team_names WHERE source = 'odds' ORDER BY name", rs -> rs.getString(1)))
                 .containsExactly("Manchester United", "Nottingham Forest", "Paris Saint Germain");
 
-        store.update("UPDATE team_names SET team_id = 2 WHERE name = 'Nottingham Forest'");   // fixed by hand: kept
+        Db.update(store, "UPDATE team_names SET team_id = 2 WHERE name = 'Nottingham Forest'");   // fixed by hand: kept
         assertThat(games.team("odds", "PL", "Nottingham Forest")).contains(2L);
     }
 
@@ -68,7 +69,7 @@ class GameRepositoryTest {
         long later = games.link(GameRepository.ODDS, "e3", "PL", "2026-12-04T20:00:00Z", 1L, 2L).orElseThrow();
         assertThat(back).isNotEqualTo(game);
         assertThat(later).isNotIn(game, back);
-        assertThat(store.query("SELECT COUNT(*) FROM games", rs -> rs.getInt(1))).containsExactly(3);
+        assertThat(Db.query(store, "SELECT COUNT(*) FROM games", rs -> rs.getInt(1))).containsExactly(3);
     }
 
     @Test
@@ -83,12 +84,12 @@ class GameRepositoryTest {
     void unknownTeamsOrNoKickOffGiveNoGame() {
         assertThat(games.linkByNames(GameRepository.ODDS, "e1", "PL", "2026-11-27T20:00:00Z", "Arsenal", "Chelsea")).isEmpty();
         assertThat(games.link(GameRepository.ODDS, "e1", "PL", "not a time", 1L, 2L)).isEmpty();
-        assertThat(store.query("SELECT COUNT(*) FROM games", rs -> rs.getInt(1))).containsExactly(0);
+        assertThat(Db.query(store, "SELECT COUNT(*) FROM games", rs -> rs.getInt(1))).containsExactly(0);
     }
 
     @Test
     void savedOddsEventsAreLinkedOnce() {
-        store.update("INSERT INTO odds_events (id, sport, kickoff_at, home_team, away_team) VALUES "
+        Db.update(store, "INSERT INTO odds_events (id, sport, kickoff_at, home_team, away_team) VALUES "
                 + "('e1', 'soccer_epl', '2026-11-27T20:00:00Z', 'Nottingham Forest', 'Chelsea'), "
                 + "('e2', 'soccer_epl', '2026-11-28T15:00:00Z', 'Arsenal', 'Chelsea'), "
                 + "('e3', 'soccer_bundesliga', '2026-11-28T15:00:00Z', 'Bayern', 'Chelsea')");   // not one of ours
