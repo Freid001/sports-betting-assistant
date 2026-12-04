@@ -79,7 +79,7 @@ class SettingsControllerTest {
         assertThat(out.get("refresh")).isEqualTo(new SettingsService.RefreshOptions(true, true, "favs", List.of("btts")));
         settings.app().addTo(out);
         assertThat((List<Map<String, Object>>) out.get("appSettings")).extracting(m -> m.get("key"))
-                .containsExactly("stake-bar", "match-animations", "match-sounds", "live-refresh", "bet-windows", "live-odds", "live-commentary");
+                .containsExactly("stake-bar", "match-animations", "match-sounds", "show-api-costs", "live-refresh", "bet-windows", "live-odds", "live-commentary");
     }
 
     @Test

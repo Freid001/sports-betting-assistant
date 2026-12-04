@@ -34,7 +34,7 @@ final class LiveCosts {
             return null;
         }
         int minutes = live.refreshMinutes();
-        long each = s.likely(BettingActions.LIVE_REFRESH, 1, settings(1)) * BettingActions.refreshesPerMatch(minutes);
+        long each = s.likely(BettingActions.liveRefresh(live.commentaryOn()), 1, settings(1)) * BettingActions.refreshesPerMatch(minutes);
         long left = s.available(GoalApiAllowance.NAME, Priority.NORMAL);
         return new LiveAnswers.MatchCost(each, left, each <= 0 ? Long.MAX_VALUE : left / each);
     }

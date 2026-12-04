@@ -1542,13 +1542,15 @@ public class LiveServiceTest {
         live.loadFixtures(true);
         steward(api, live, 90, new MemoryAllowanceStore());          // 90 left, 50 kept spare: 40 for normal work
 
-        var cost = live.matchCost();                                // 2 calls a refresh, every 5 min for 2 hours (24)
-        assertThat(cost.each()).isEqualTo(48);
+        var cost = live.matchCost();     // 3 calls a refresh (scores, stats, commentary), every 5 min for 2 hours (24)
+        assertThat(cost.each()).isEqualTo(72);
+        assertThat(live.state().matchCost()).isEqualTo(cost);      // the live page's "N more today"
+
         assertThat(cost.left()).isEqualTo(40);
         assertThat(cost.more()).isZero();
         int before = api.calls.size();
         Assertions.assertThatThrownBy(() -> live.track(List.of("g1"))).isInstanceOf(IllegalStateException.class)
-                .hasMessage("A full match needs about 48 GOAL API calls, 40 left today");
+                .hasMessage("A full match needs about 72 GOAL API calls, 40 left today");
         assertThat(api.calls).hasSize(before);                      // nothing spent on a match that can't be finished
     }
 

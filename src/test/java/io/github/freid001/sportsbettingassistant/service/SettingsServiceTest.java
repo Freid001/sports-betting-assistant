@@ -235,4 +235,11 @@ class SettingsServiceTest {
             assertThat(api.last().header("Authorization")).isEqualTo("Bearer goal-key-5678");
         }
     }
+
+    @Test
+    void showApiCostsIsOffUntilSwitchedOn() {
+        assertThat(settings.showApiCosts()).isFalse();
+        settings.app().set("show-api-costs", "true");
+        assertThat(settings.showApiCosts()).isTrue();
+    }
 }

@@ -18,8 +18,10 @@
   // ---- the page's title and buttons, then the filters ----
   var refreshOddsBtn = UI.button('Refresh Odds', { size: 'sm', onClick: function () { openRefreshOdds(); } });
   refreshOddsBtn.id = 'refresh';
+  refreshOddsBtn.setAttribute('data-spends', 'odds-api');   // Show API Costs (api-costs.js)
   var refreshStatsBtn = UI.button('Refresh Matches', { size: 'sm', onClick: function () { openRefreshMatches(); } });
   refreshStatsBtn.id = 'refreshStats';
+  refreshStatsBtn.setAttribute('data-spends', 'goal-api');
   var favBtn = UI.button('Favourites', { kind: 'outline', size: 'sm', onClick: function () {
     Favourites.openModal(function (f) { favs = f; render(); });
   } });

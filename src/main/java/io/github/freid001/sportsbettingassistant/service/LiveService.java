@@ -210,7 +210,7 @@ public class LiveService {
                 kept.following.stream().map(fixturesPart::followed).flatMap(Optional::stream)
                         .map(w -> new LiveAnswers.Following((Long) w.get("gameId"), text(w, "eventId"), text(w, "tournament"),
                                 text(w, "kickoff"), text(w, "home"), text(w, "away"))).toList(),
-                fixtures);
+                fixtures, costs.matchCost());
     }
 
     /** A listed game as the pages read it, with whether stats are saved for it, its odds event and our game id. */

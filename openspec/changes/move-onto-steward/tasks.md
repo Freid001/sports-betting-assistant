@@ -17,10 +17,13 @@
 
 ## 3. Cost lines and the setting
 
-- [ ] 3.1 `GET /api/costs`: estimate and room for an action
-- [ ] 3.2 The Refresh Matches, Refresh Odds and live pop-ups read it; "about N more matches today" on the live page
-- [ ] 3.3 The Show API costs setting and the badges
-- [ ] 3.4 The Settings APIs card reads `/api/allowances`, with warnings
+- [x] 3.1 The live state (`GET /api/football/live`) answers `matchCost`: a whole match's calls, what's left for
+      normal work and how many more fit (no separate `/api/costs`: only the live refresh is learnt)
+- [x] 3.2 The ▶ follow button's tooltip and Settings' GOAL API box say "N more today" from it. The Refresh Matches
+      and Refresh Odds pop-ups keep their exact sums, their "left" already Steward's (group 1)
+- [x] 3.3 Show API Costs (General, off): `api-costs.js` badges buttons marked `data-spends` / `data-cost`
+      (Refresh Matches, Refresh Odds, ▶ follow, post-match FT, Fetch Line-ups)
+- [x] 3.4 The Settings APIs card shows Steward's warnings from `/api/allowances` under each usage bar
 
 ## 4. Finish
 

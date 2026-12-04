@@ -113,7 +113,9 @@ public final class LiveAnswers {
                             String warning,
                             @Schema(description = "Ticked games (GOAL API fixture ids)") List<String> tracked,
                             List<Following> following,
-                            @Schema(description = "Today's games, by kick-off") List<LiveFixture> fixtures) {
+                            @Schema(description = "Today's games, by kick-off") List<LiveFixture> fixtures,
+                            @Schema(description = "A whole match's GOAL API calls and how many more fit today (null: not known)")
+                            MatchCost matchCost) {
         public LiveState {
             tracked = tracked == null ? List.of() : List.copyOf(tracked);
             following = following == null ? List.of() : List.copyOf(following);

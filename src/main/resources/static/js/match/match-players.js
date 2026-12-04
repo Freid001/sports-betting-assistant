@@ -522,6 +522,8 @@
         });
     } });
     if (early) btn.title = 'From ' + F.time(l.from) + ' (90 minutes before kick-off)';
+    btn.setAttribute('data-spends', 'goal-api');   // Show API Costs (api-costs.js)
+    btn.setAttribute('data-cost', l.calls || 1);
     return UI.empty('No Line-ups Yet', 'They come out about an hour before kick-off. Follow the game (▶ on the Live card) and ' +
       'they\'re saved at kick-off at no extra cost, or fetch them now' + (early ? ' from ' + F.time(l.from) : '') + '.' + looked, btn);
   }

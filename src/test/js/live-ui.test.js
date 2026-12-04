@@ -362,6 +362,21 @@ test('match card: an upcoming game not followed shows Pre-Match and a play butto
   assert.equal(w.notes[0].type, 'success');
 });
 
+test('the play button says what a whole match costs (Steward\'s count) and how many more fit today', async () => {
+  const ko = new Date(Date.now() + 3 * 86400000).toISOString();
+  const ev = { id: 'e7', sportKey: 'soccer_epl', homeName: 'Tottenham Hotspur', awayName: 'Ipswich Town', kickoffAt: ko };
+  const w = load(['football-data.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js'],
+    { routes: { '/api/football/live': state({ matchCost: { each: 72, left: 850, more: 11 } }) } });
+  const box = w.document.createElement('div'), foot = w.document.createElement('span'), host = w.document.createElement('div');
+  w.Live.setTimelineHost(host);
+  await w.Live.renderCard(box, foot, state(), ev);
+  await settle();
+  const play = host.querySelector('button[data-follow="on"]');
+  assert.equal(play.getAttribute('data-spends'), 'goal-api', 'a Show API Costs badge');
+  assert.equal(play.getAttribute('data-cost'), '72');
+  assert.match(play.title, /A full match: about 72 GOAL API calls · 11 more today$/);
+});
+
 test('match card: a game being played that isn\'t followed still offers the play button', async () => {
   const ko = new Date(Date.now() - 80 * 60000).toISOString();   // kicked off 80 minutes ago
   const ev = { id: 'e8', sportKey: 'soccer_epl', homeName: 'Leeds United', awayName: 'Coventry City', kickoffAt: ko };

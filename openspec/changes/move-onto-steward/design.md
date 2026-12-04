@@ -32,13 +32,23 @@ Live refreshing pauses at Steward's reserve, which `goal-api.reserve-calls` (50)
 
 ## Cost lines
 
-`GET /api/costs?action=watch-match&units=45&settings=every 2 min, commentary` answers Steward's `estimate` and `room`:
+The live state (`GET /api/football/live`, no calls) carries `matchCost`:
 
 ```json
-{"data": {"line": "about 81 calls · 262 left", "fits": true, "more": 3, "moreLine": "about 3 more (81 calls each, 262 left)"}}
+{"matchCost": {"each": 72, "left": 850, "more": 11}}
 ```
 
-The pop-ups keep their layout (each part, the plan, the reset) but take the numbers from here.
+`each` is a whole match at the current settings (Steward's learnt refresh cost, else 3 calls a refresh with Live
+Commentary on, 2 without, times the refreshes in 2 hours), `left` what normal work may still spend, `more` how many
+whole matches that covers. The ▶ follow button's tooltip and Settings' GOAL API box show it. A separate `/api/costs`
+wasn't needed: the other pop-ups keep their exact sums.
+
+**Show API Costs** (Settings › General, off by default) adds a small badge to each button that spends calls:
+"2 calls", "~72 calls", or the API's name where the cost is only known in its pop-up. A button opts in with
+`data-spends="goal-api|odds-api"` and, when known, `data-cost` (`data-cost-about` for an average); `api-costs.js`
+does the rest. It's a setting, not a debug tool: it's for the user.
+
+Settings' APIs card also shows what Steward noticed about each API (`/api/allowances`' warnings) under its usage bar.
 
 ## The Show API costs setting
 

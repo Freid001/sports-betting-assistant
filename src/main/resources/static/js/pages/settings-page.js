@@ -43,6 +43,8 @@
    * its free sports list) and GOAL API's calls today (the app's last count: no call). Read again every minute.
    */
   var actual = { odds: null, goal: null };
+  /** What Steward has noticed about each API (its /api/allowances: no call), shown under its usage bar. */
+  var warnings = {};
   /**
    * Reads both APIs' usage without reloading the page: GOAL API's from the app (no call) every time; The Odds API's
    * through its free /sports call, at most once a minute (or when forced: page load, a key saved).
@@ -61,10 +63,19 @@
       limits.odds = actual.odds ? actual.odds.limit : null;
       liveUsage();
     }).catch(function () { actual.odds = null; liveUsage(); });
+    F.getJson('/api/allowances').then(function (a) {
+      warnings = {};
+      ((a && a.items) || []).forEach(function (n) {
+        warnings[n.resource] = (n.warnings || []).map(function (x) { return x.text; });
+      });
+      liveUsage();
+    }).catch(function () { /* none shown */ });
     F.getJson('/api/football/live').then(function (st) {
       var u = st.usage || {}, limit = parseFloat(u.limit), left = parseFloat(u.remaining);
       var reset = u.reset ? new Date(parseFloat(u.reset) * 1000) : null;
-      actual.goal = isNaN(limit) || isNaN(left) ? null : { used: limit - left, limit: limit, left: left,
+      // how many more whole matches fit today: Steward's (learnt from the live refreshes, its reserve kept) if known
+      var more = st.matchCost && st.matchCost.more >= 0 && st.matchCost.each > 0 ? st.matchCost.more : null;
+      actual.goal = isNaN(limit) || isNaN(left) ? null : { used: limit - left, limit: limit, left: left, more: more,
         text: Math.round(limit - left).toLocaleString('en-GB') + ' of ' + limit.toLocaleString('en-GB') +
           ' calls used · ' + Math.round(left).toLocaleString('en-GB') + ' left' +
           (reset && !isNaN(reset) ? ' · resets ' + reset.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '') };
@@ -350,13 +361,14 @@
       var key = S.keys[barId];
       return { api: name, info: key ? function () { S.showInfo(key); } : null, level: level,
         costs: rows.filter(Boolean).map(function (r) { return [r[0]]; }),
-        used: now ? now.used : null, limit: now ? now.limit : 0, text: now ? now.text : null, right: more || null };
+        used: now ? now.used : null, limit: now ? now.limit : 0, text: now ? now.text : null, right: more || null,
+        notes: warnings[barId] || null };
     }
     var pl = UI.plural;
     // ["11 more matches today", "About 20 followed matches a day at these settings"]
     var many = function (perMatchCost, allowance, per, now, perLeft) {
       if (!perMatchCost || !allowance || !now) return null;
-      var n = Math.floor(allowance / perMatchCost), more = Math.floor(now.left / perMatchCost);
+      var n = Math.floor(allowance / perMatchCost), more = now.more != null ? now.more : Math.floor(now.left / perMatchCost);
       return [more + ' more match' + (more === 1 ? '' : 'es') + ' ' + perLeft,
               'About ' + n + ' followed match' + (n === 1 ? '' : 'es') + ' ' + per + ' at these settings'];
     };

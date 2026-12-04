@@ -186,7 +186,22 @@ window.Live = (function () {
     btn.title = on ? 'Follow live: the stats are refreshed during the game and saved at 30\', HT, 60\', 80\' and FT'
                    : 'Stop following this game';
     btn.onclick = function () { btn.disabled = true; follow(box, footLeft, ev, on); };
+    if (on) matchCost(btn);
     return btn;
+  }
+  /**
+   * What following spends: a whole match's GOAL API calls (Steward's, learnt from the live refreshes) on the button
+   * (its badge with Show API Costs, its tooltip) and how many more fit today. Following one that doesn't fit is refused.
+   */
+  function matchCost(btn) {
+    btn.setAttribute('data-spends', 'goal-api');
+    getState().then(function (s) {
+      var c = s && s.matchCost;
+      if (!c || !(c.each > 0)) return;
+      btn.setAttribute('data-cost', c.each);
+      btn.setAttribute('data-cost-about', '');
+      btn.title += '. A full match: about ' + c.each + ' GOAL API calls · ' + (c.more > 0 ? c.more : 'no') + ' more today';
+    }).catch(function () { /* the tooltip stays as it was */ });
   }
   function putTimeline(box, bar) { if (timelineHost) timelineHost.replaceChildren(bar); else box.appendChild(bar); }
 
@@ -254,6 +269,7 @@ window.Live = (function () {
     var btn = el('button', 'btn btn-sm btn-outline-theme' + (extraClass || ''), label);
     btn.type = 'button';
     btn.setAttribute('data-post-match', '');
+    btn.setAttribute('data-spends', 'goal-api');   // Show API Costs (api-costs.js): its cost is in its pop-up
     var load = function (choice) {
       btn.disabled = true;
       replay(ev, choice).then(function (m) {

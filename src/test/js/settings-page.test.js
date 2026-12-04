@@ -102,3 +102,17 @@ test('Try them are the kit\'s buttons', async () => {
   assert.ok(tries.length >= 9);
   assert.ok(tries.every(b => b.classList.contains('btn-outline-theme') && b.classList.contains('btn-sm')));
 });
+
+test('the GOAL API box: how many more matches fit is Steward\'s count, and what Steward noticed goes under the bar', async () => {
+  const w = page({
+    '/api/football/live': { usage: { limit: '1000', remaining: '900' }, matchCost: { each: 72, left: 850, more: 11 }, tracked: [], fixtures: [] },
+    '/api/allowances': { data: { items: [{ resource: 'goal-api', warnings: [{ text: 'GOAL API sent no usage headers lately', certain: false }] },
+      { resource: 'odds-api', warnings: [] }] } } });
+  await settle();
+  w.settingsLoaded({ odds: true, appSettings: APP(LIVE) });
+  await settle(); await settle();
+  const boxes = $(w, 'liveUsage').querySelectorAll('.ui-usage');
+  assert.match(boxes[1].textContent, /11 more matches today/);
+  assert.match(boxes[1].textContent, /GOAL API sent no usage headers lately/);
+  assert.doesNotMatch(boxes[0].textContent, /usage headers/);
+});

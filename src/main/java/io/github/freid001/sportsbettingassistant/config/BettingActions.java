@@ -11,13 +11,20 @@ import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance
  */
 public final class BettingActions {
 
-    /** One live refresh: about 2 calls per game followed (its competition's scores, its stats), plus commentary. */
+    /** One live refresh: about 2 calls per game followed (its competition's scores, its stats). */
     public static final Action LIVE_REFRESH = Action.of(GoalApiAllowance.NAME, "live refresh", Cost.each(2)).stepByStep();
+    /** The same with Live Commentary on: 1 more call per game. Learnt apart, as its settings name says "commentary". */
+    public static final Action LIVE_REFRESH_COMMENTARY = Action.of(GoalApiAllowance.NAME, "live refresh", Cost.each(3)).stepByStep();
 
     /** A game is watched from just before kick-off to the final whistle: about 2 hours. */
     static final int MATCH_MINUTES = 120;
 
     private BettingActions() {
+    }
+
+    /** A live refresh's action under these settings. */
+    public static Action liveRefresh(boolean commentary) {
+        return commentary ? LIVE_REFRESH_COMMENTARY : LIVE_REFRESH;
     }
 
     /** The settings a live refresh's cost depends on, as Steward learns them, e.g. "every 2 min, commentary, 1 game". */

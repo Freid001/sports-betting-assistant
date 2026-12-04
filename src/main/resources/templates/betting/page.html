@@ -9,6 +9,9 @@
     <link rel="stylesheet" href="/css/app.css">
     <!-- Stake Bar switched off in Settings: no stake is used (odds show as fractions) -->
     <script th:inline="javascript">window.STAKE_BAR = /*[[${stakeBar != false}]]*/ true;</script>
+    <!-- Show API Costs (Settings): a badge on each button that spends calls (api-costs.js) -->
+    <script th:inline="javascript">window.SHOW_API_COSTS = /*[[${showApiCosts == true}]]*/ false;</script>
+    <script src="/js/shared/api-costs.js" defer></script>
     <!-- Animations and Sounds (Settings): the match page's GOAL!, card and whistle alerts -->
     <script th:inline="javascript">
       var matchAnimations = /*[[${matchAlerts == null || matchAlerts.animations != false}]]*/ true;

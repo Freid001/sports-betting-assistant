@@ -99,7 +99,7 @@ final class LiveRefresher {
             return;
         }
         // one live refresh, its commentary included: Steward learns what it really costs under these settings
-        steward.run(BettingActions.LIVE_REFRESH, on.size(), live.costs.settings(on.size()),
+        steward.run(BettingActions.liveRefresh(live.commentaryOn()), on.size(), live.costs.settings(on.size()),
                 () -> {
                     comments.due(on, now);
                     refreshCalls(on, now);
