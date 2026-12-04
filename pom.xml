@@ -31,6 +31,14 @@
     <!-- the installer's id: a newer installer replaces the old version (keep it the same) -->
     <app.upgradeUuid>7c0e6477-f434-41c8-accb-f6734858ddb1</app.upgradeUuid>
   </properties>
+  <dependencies>
+    <!-- Steward: keeps the app within The Odds API's and GOAL API's allowances (optional in the template: added here) -->
+    <dependency>
+      <groupId>io.github.clockworkcastle</groupId>
+      <artifactId>steward</artifactId>
+      <version>0.1.0</version>
+    </dependency>
+  </dependencies>
   <build>
     <plugins>
       <!-- Test coverage: mvn test writes a report to target/site/jacoco/index.html -->
