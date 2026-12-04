@@ -450,9 +450,7 @@ public class GoalStats {
     }
 
     private Map<String, Object> get(String path, Map<String, String> params) {
-        Map<String, Object> body = api.getJson(path, params);
-        store.saveUsage("goal-api", api.usage());
-        return body;
+        return api.getJson(path, params);   // Steward counts it (the client is guarded)
     }
 
 }

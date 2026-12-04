@@ -15,6 +15,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 
+import io.github.clockworkcastle.steward.Steward;
 import io.github.clockworkcastle.quartermaster.api.Meta;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.config.FootballProperties;
@@ -82,6 +83,12 @@ public class OddsCacheService {
     public OddsCacheService(OddsProvider provider, Store store, Environment env) {
         this(provider, store, OddsApiProperties.from(env), FootballProperties.from(env), new OddsRepository(store),
                 new GameRepository(store));
+    }
+
+    /** Steward's count of the credits (the client is guarded): the app's; tests without one keep the answers' own. */
+    @Autowired(required = false)
+    public void setSteward(Steward steward) {
+        credits.useSteward(steward);
     }
 
     @Autowired(required = false)
@@ -152,7 +159,8 @@ public class OddsCacheService {
     /** An answer's usage: the credits it spent, those left (as the provider last said; null: not known) and when they reset. */
     public Meta.Usage usage(int spent) {
         long left = credits.left();
-        return Meta.Usage.of(spent, left < 0 ? null : left, provider.resetsAt());
+        Instant reset = credits.resetsAt();
+        return Meta.Usage.of(spent, left < 0 ? null : left, reset != null ? reset : provider.resetsAt());
     }
 
     /** Odds credits left this month, as of the last call (-1 if unknown). */

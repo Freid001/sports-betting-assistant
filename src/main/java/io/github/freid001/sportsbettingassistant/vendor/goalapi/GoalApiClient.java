@@ -37,7 +37,6 @@ public class GoalApiClient {
     private final RestClient http;
     private final String apiKey;          // tests only: the app uses the Settings page's key
     private SettingsService settings;   // the Settings page's key, if saved
-    private volatile Map<String, Object> usage = new LinkedHashMap<>();   // without Steward (tests): the last headers
     private final Steward steward;
 
     /** The app's: Spring's RestClient.Builder (its HTTP settings and observation), the address from application.yaml. */
@@ -81,10 +80,10 @@ public class GoalApiClient {
         return !key().isEmpty();
     }
 
-    /** Calls left today etc.: limit, remaining, reset (seconds since 1970), checkedAt. From Steward when there is one. */
+    /** Calls left today etc. from Steward: limit, remaining, reset (seconds since 1970), checkedAt (empty without one). */
     public Map<String, Object> usage() {
         if (steward == null) {
-            return usage;
+            return Map.of();
         }
         Steward.Now n = steward.now(GoalApiAllowance.NAME);
         Map<String, Object> u = new LinkedHashMap<>();
@@ -95,24 +94,9 @@ public class GoalApiClient {
         return u;
     }
 
-    /** Lets the service restore saved usage after a restart. */
-    public void restoreUsage(Map<String, Object> saved) {
-        if (saved != null && usage.isEmpty()) {
-            usage = new LinkedHashMap<>(saved);
-        }
-    }
-
-    /** Remaining calls today (Steward's count, the API's when it said), or -1 if not known yet. */
+    /** Remaining calls today (Steward's count, the API's when it said), or -1 without a Steward (tests). */
     public long remaining() {
-        if (steward != null) {
-            return steward.now(GoalApiAllowance.NAME).left();
-        }
-        Object r = usage.get("remaining");
-        try {
-            return r == null ? -1 : Long.parseLong(String.valueOf(r));
-        } catch (NumberFormatException e) {
-            return -1;
-        }
+        return steward == null ? -1 : steward.now(GoalApiAllowance.NAME).left();
     }
 
     /** One GET, parsed. Throws with GOAL API's message if it fails. */
@@ -149,14 +133,6 @@ public class GoalApiClient {
                         if (v != null) {
                             h.set(n, v);
                         }
-                    }
-                    if (h.getFirst("X-RateLimit-Remaining") != null) {
-                        Map<String, Object> u = new LinkedHashMap<>();
-                        u.put("limit", h.getFirst("X-RateLimit-Limit"));
-                        u.put("remaining", h.getFirst("X-RateLimit-Remaining"));
-                        u.put("reset", h.getFirst("X-RateLimit-Reset"));
-                        u.put("checkedAt", Instant.now().toString());
-                        usage = u;
                     }
                     return new Raw(res.getStatusCode().value(),
                             new String(res.getBody().readAllBytes(), StandardCharsets.UTF_8), h);

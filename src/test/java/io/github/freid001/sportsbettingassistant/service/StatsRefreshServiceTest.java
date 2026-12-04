@@ -26,6 +26,9 @@ import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
 import io.github.freid001.sportsbettingassistant.support.FakeServer;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
+import io.github.clockworkcastle.steward.MemoryAllowanceStore;
+import io.github.clockworkcastle.steward.Steward;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStatsTest;
@@ -50,7 +53,8 @@ class StatsRefreshServiceTest {
     FootballRepository tables;
     OddsCacheService odds;
     StatsRefreshService stats;
-    GoalApiClient client;   // the service's GOAL API client (its calls-left count)
+    GoalApiClient client;   // the service's GOAL API client, guarded by Steward (its calls-left count)
+    Steward steward;
 
     @BeforeEach
     void setUp() {
@@ -65,7 +69,8 @@ class StatsRefreshServiceTest {
     private StatsRefreshService service(boolean leagueScorers) {
         MockEnvironment env = new MockEnvironment().withProperty("football.tournaments[0]", "epl")
                 .withProperty("stats.other-leagues", "true");   // most tests here check the other leagues' calls
-        client = new GoalApiClient("k", api.url());
+        steward = new Steward(List.of(new GoalApiAllowance()), new MemoryAllowanceStore());
+        client = new GoalApiClient("k", api.url(), steward);
         GoalStats goal = new GoalStats(client, tables, store);
         return new StatsRefreshService(goal, odds, tables, store, leagueScorers, env);
     }
@@ -509,16 +514,16 @@ class StatsRefreshServiceTest {
 
     @Test
     void historyStopsWhenTheCallsLeftWouldEatIntoTheLiveReserve() throws Exception {
-        client.restoreUsage(Map.of("remaining", "52", "limit", "1000"));   // 52 left, 4 needed, 50 kept spare
+        steward.said(GoalApiAllowance.NAME, 52L, 1000L, null);   // 52 left; the two failed calls before it count too (no headers)   // 52 left, 4 needed, 50 kept spare
         stats.start(new StatsRefreshService.Parts(false, false, false, true));
         waitUntilDone(stats);
-        assertThat(stats.status().errors).anyMatch(m -> m.startsWith("History stopped before PL: 52 GOAL API calls left, 4 needed, 50 kept spare"));
+        assertThat(stats.status().errors).anyMatch(m -> m.startsWith("History stopped before PL: 50 GOAL API calls left, 4 needed, 50 kept spare"));
         assertThat(store.refreshedAt(GoalStats.historyName("PL", LocalDate.now(UK_ZONE)))).isEmpty();
     }
 
     @Test
     void historyWhenTickedIsFetchedAndMarkedDone() throws Exception {
-        client.restoreUsage(Map.of("remaining", "900", "limit", "1000"));
+        steward.said(GoalApiAllowance.NAME, 900L, 1000L, null);
         api.answer("/leagues/" + Competitions.GOAL_LEAGUES.get("PL") + "/results", 200, "{\"data\":["
                 + GoalStatsTest.game(4001, "2025/2026", "FINISHED", "Club 1", 1, "Club 2", 2, "2025-09-13T14:00:00Z", "1-1", "0-0")
                 + "],\"pagination\":{\"hasMore\":false}}");

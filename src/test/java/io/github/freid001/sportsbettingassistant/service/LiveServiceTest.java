@@ -82,9 +82,20 @@ public class LiveServiceTest {
         public final List<String> calls = new CopyOnWriteArrayList<>();
         public final Map<String, Map<String, Object>> answers = new ConcurrentHashMap<>();
         public final Set<String> failing = ConcurrentHashMap.newKeySet();
+        public volatile long left = -1;   // calls left today, as Steward would say (-1: not known)
 
         public FakeApi() {
             super("test-key", "http://localhost");
+        }
+
+        @Override
+        public long remaining() {
+            return left;
+        }
+
+        @Override
+        public Map<String, Object> usage() {
+            return left < 0 ? Map.of() : Map.of("remaining", String.valueOf(left), "limit", "1000");
         }
 
         @Override
@@ -812,7 +823,7 @@ public class LiveServiceTest {
     @Test
     void pausesWhenFewCallsAreLeft() throws InterruptedException {
         FakeApi api = new FakeApi();
-        api.restoreUsage(Map.of("remaining", "10", "limit", "1000"));
+        api.left = 10;
         Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofMinutes(20)), "LIVE", true);
         api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
         LiveService live = service(api, 20);
@@ -1017,13 +1028,12 @@ public class LiveServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void statsAndCallsLeftSurviveARestart() throws InterruptedException {
+    void statsSurviveARestart() throws InterruptedException {
         FakeApi api = new FakeApi();
         Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofMinutes(20)), "LIVE", true);
         api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
         api.answers.put("/fixtures/date/" + f.get("matchDate"), data(f));
         api.answers.put("/fixtures/g1/statistics", statsBody());
-        api.restoreUsage(Map.of("remaining", "900", "limit", "1000"));
         LiveService live = service(api, 20);
         live.loadFixtures(true);
         live.track(List.of("g1"));
@@ -1039,7 +1049,6 @@ public class LiveServiceTest {
                 .startsWith("xG (est.)", "Shots", "Shots on target");
         assertThat((List<Map<String, Object>>) stats.get("homePlayers")).extracting(p -> p.get("name")).containsExactly("Kane", "Son");
         assertThat(asMap(restarted.state()).get("tracked")).isEqualTo(List.of("g1"));
-        assertThat(fresh.remaining()).isEqualTo(900);
         assertThat(asMap(restarted.state()).get("lastRefresh")).isNotNull();
         restarted.tick();                                  // refreshed less than 5 minutes ago: the stats wait
         assertThat(fresh.calls).containsExactly("/fixtures/g1/commentary");   // (the commentary: every minute)

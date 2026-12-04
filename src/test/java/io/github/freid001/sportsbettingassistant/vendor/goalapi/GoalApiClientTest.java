@@ -25,18 +25,15 @@ class GoalApiClientTest {
     }
 
     @Test
-    void sendsTheKeyAsABearerTokenAndRemembersCallsLeft() {
+    void sendsTheKeyAsABearerToken() {                   // (calls left: Steward's, GoalApiAllowanceTest)
         api.answer("/fixtures/live", 200, "{\"data\":[{\"id\":\"x\"}]}", RATE);
         GoalApiClient goal = new GoalApiClient(" k ", api.url());
-        assertThat(goal.remaining()).isEqualTo(-1);
 
         Map<String, Object> body = goal.getJson("/fixtures/live", Map.of("leagueId", "L1"));
 
         assertThat(body.get("data")).isInstanceOf(List.class);
         assertThat(api.last().header("Authorization")).isEqualTo("Bearer k");
         assertThat(api.last().query()).isEqualTo("leagueId=L1");
-        assertThat(goal.remaining()).isEqualTo(973);
-        assertThat(goal.usage()).containsEntry("limit", "1000").containsEntry("reset", "1795132800").containsKey("checkedAt");
     }
 
     @Test
@@ -54,18 +51,6 @@ class GoalApiClientTest {
         assertThat(noKey.configured()).isFalse();
         assertThatThrownBy(() -> noKey.getJson("/fixtures/live", Map.of())).hasMessageContaining("Settings page");
         assertThat(api.requests).isEmpty();
-    }
-
-    @Test
-    void savedUsageIsRestoredAfterARestartButNotOverFreshNumbers() {
-        GoalApiClient goal = new GoalApiClient("k", api.url());
-        goal.restoreUsage(Map.of("remaining", "500"));
-        assertThat(goal.remaining()).isEqualTo(500);
-        goal.restoreUsage(Map.of("remaining", "1"));   // already known: ignored
-        assertThat(goal.remaining()).isEqualTo(500);
-        goal.restoreUsage(null);
-        goal.restoreUsage(Map.of("remaining", "lots"));
-        assertThat(goal.remaining()).isEqualTo(500);
     }
 
     @Test

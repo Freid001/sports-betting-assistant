@@ -191,9 +191,6 @@ final class LiveState {
                 saved.replaceFollowing(following);
                 remember("live", lastRefresh);
                 remember("live-list", lastList);
-                if (!api.usage().isEmpty()) {
-                    store.saveUsage("goal-api", api.usage());
-                }
             });
         } catch (RuntimeException e) {
             log.warn("Couldn't save Live Stats: {}", e.getMessage());
@@ -273,7 +270,6 @@ final class LiveState {
         });
         following.addAll(saved.following());
         lastList = store.refreshedAt("live-list").orElse(null);
-        store.usage("goal-api").ifPresent(api::restoreUsage);
         prune();
         return store.refreshedAt("live").orElse(null);
     }

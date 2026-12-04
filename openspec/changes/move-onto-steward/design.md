@@ -44,10 +44,10 @@ A General row, off by default. When on, every button that spends calls gets a ba
 when the allowance changes). Buttons say which action they are with `data-action` and `data-units`, so one small
 script draws all the badges. It's a user preference, so it follows the setting rules, not the debug ones.
 
-## Removing api_usage
+## Leaving api_usage
 
-A new migration drops `api_usage`. Nothing is lost: the vendors' next answers (and the Odds API's free sports call
-at start-up) give Steward the real numbers.
+`api_usage` is Quartermaster's table (its API keys card reads it), so the app just stops writing to it. Steward keeps
+the numbers instead, in its own tables; retiring `api_usage` is a later Quartermaster change.
 
 ## Risks
 

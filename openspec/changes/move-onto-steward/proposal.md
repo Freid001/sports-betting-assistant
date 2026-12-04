@@ -11,7 +11,8 @@ more fit. Moving onto it removes code here and makes every cost line come from o
    credits a month, 20 kept for bet windows, `x-requests-remaining` and `x-requests-last`, caught up through the free
    sports call (`usage()`).
 2. **Guarded clients.** `StewardGuard` on both clients' `RestClient`: every call checked before it's sent, every
-   answer read. The clients' own usage maps and `api_usage` go.
+   answer read. The clients' own usage counting goes, and the app stops saving to `api_usage` (Quartermaster's table;
+   retiring it there is a separate Quartermaster change).
 3. **Priorities, kept to the two that matter.**
    - `ESSENTIAL`: odds at bet windows, with **20 Odds API credits kept for them** (only essential work spends those).
    - `OPTIONAL`: Refresh Matches' history (a one-off backfill): it stops at 20% left (`optionalFloor` 0.2), so it
