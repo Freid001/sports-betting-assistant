@@ -26,6 +26,9 @@ tags:
   name: Debugging
 - description: Where each capability (odds today; stats and live later) comes from.
   name: Capabilities
+- description: "What each outside API's allowance gives, what's spent and left, and\
+    \ when it starts again."
+  name: Allowances
 - description: "Following games live (GOAL API): scores, stats, timeline, commentary,\
     \ line-ups and highlights. Reading what's saved is free; refreshes use GOAL API\
     \ calls."
@@ -34,6 +37,20 @@ tags:
     \ crests, and refreshing odds."
   name: Football
 paths:
+  /api/allowances:
+    get:
+      description: "Limit, spent, left, kept spare and when it resets. No calls."
+      operationId: allowances
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiAnswerItemsNow"
+          description: OK
+      summary: Each API's allowance now
+      tags:
+      - Allowances
   /api/app/status:
     get:
       description: "When it started and whether a restart is needed to pick up changed\
@@ -1836,6 +1853,17 @@ components:
           $ref: "#/components/schemas/Meta"
           description: "When the data was fetched, where from, calls spent, warnings:\
             \ only what applies"
+    ApiAnswerItemsNow:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/ItemsNow"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
     ApiAnswerItemsRefreshed:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
@@ -2693,6 +2721,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Match"
+    ItemsNow:
+      type: object
+      description: A list
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Now"
     ItemsRefreshed:
       type: object
       description: A list
@@ -3377,6 +3413,33 @@ components:
           type: string
           description: "off, favs or all"
           example: favs
+    Now:
+      type: object
+      properties:
+        api:
+          type: string
+        checkedAt:
+          type: string
+          format: date-time
+        label:
+          type: string
+        left:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+          format: int64
+        reserve:
+          type: integer
+          format: int64
+        resetsAt:
+          type: string
+          format: date-time
+        spent:
+          type: integer
+          format: int64
+        unit:
+          type: string
     OddsOn:
       type: object
       properties:
