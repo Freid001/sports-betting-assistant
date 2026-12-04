@@ -3107,6 +3107,10 @@ components:
         listedAt:
           type: string
           description: When today's games were last loaded
+        matchCost:
+          $ref: "#/components/schemas/MatchCost"
+          description: "A whole match's GOAL API calls and how many more fit today\
+            \ (null: not known)"
         maxGames:
           type: integer
           format: int32
@@ -3248,6 +3252,26 @@ components:
           type: string
           description: LEAGUE or CUP
           example: LEAGUE
+    MatchCost:
+      type: object
+      description: "A whole match's cost in GOAL API calls, and how many more fit\
+        \ today"
+      properties:
+        each:
+          type: integer
+          format: int64
+          description: About this many calls a match
+          example: 81
+        left:
+          type: integer
+          format: int64
+          description: Calls left for it today
+          example: 262
+        more:
+          type: integer
+          format: int64
+          description: How many more whole matches fit
+          example: 3
     MatchTeam:
       type: object
       properties:
