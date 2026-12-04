@@ -3421,6 +3421,8 @@ components:
         checkedAt:
           type: string
           format: date-time
+        fromApi:
+          type: boolean
         label:
           type: string
         left:
@@ -3440,6 +3442,10 @@ components:
           format: int64
         unit:
           type: string
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/Warning"
     OddsOn:
       type: object
       properties:
@@ -4031,3 +4037,10 @@ components:
           type: integer
           format: int32
           example: 2
+    Warning:
+      type: object
+      properties:
+        certain:
+          type: boolean
+        text:
+          type: string
