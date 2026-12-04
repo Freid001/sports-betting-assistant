@@ -11,8 +11,8 @@ more fit. Moving onto it removes code here and makes every cost line come from o
    credits a month, 20 kept for bet windows, `x-requests-remaining` and `x-requests-last`, caught up through the free
    sports call (`usage()`).
 2. **Guarded clients.** `StewardGuard` on both clients' `RestClient`: every call checked before it's sent, every
-   answer read. The clients' own usage counting goes, and the app stops saving to `api_usage` (Quartermaster's table;
-   retiring it there is a separate Quartermaster change).
+   answer read. The clients' own usage counting goes, and the app stops saving to `api_usage` (Quartermaster's table:
+   Quartermaster drops it).
 3. **Priorities, kept to the two that matter.**
    - `ESSENTIAL`: odds at bet windows, with **20 Odds API credits kept for them** (only essential work spends those).
    - `OPTIONAL`: Refresh Matches' history (a one-off backfill): it stops at 20% left (`optionalFloor` 0.2), so it
@@ -42,6 +42,6 @@ game ever runs short); changing what is fetched or when (bet windows, refresh ra
 ## Impact
 
 Java: `config/` (two `Allowance` beans, actions), both vendor clients (guards; usage maps removed), `OddsCacheService`,
-`LiveService`, `LiveOddsAtPoints`, `StatsRefreshService`, `BettingApis`; a `V<n>__drop_api_usage.sql` migration;
+`LiveService`, `LiveOddsAtPoints`, `StatsRefreshService`, `BettingApis`; Quartermaster drops `api_usage` (its `V4`);
 one new `/api/costs` endpoint. JavaScript: `football-page.js`, `live.js`, `settings-page.js` read the cost lines; the
 badges. Tests: each step tested with the fake server, no real calls. Docs: README, `docs/decisions.md`.

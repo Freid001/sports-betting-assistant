@@ -41,10 +41,10 @@ class StoreTest {
             assertThat(Db.query(s, "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name", rs -> rs.getString(1)))
                     .contains("teams", "games", "game_sources", "team_names", "players", "player_sources", "team_players",
                             "player_season_stats", "scorers", "head_to_head", "odds_events",
-                            "odds_prices", "live_state", "live_points", "live_point_stats", "live_events", "favourites", "refreshes", "api_usage")
+                            "odds_prices", "live_state", "live_points", "live_point_stats", "live_events", "favourites", "refreshes", "steward_allowance")
                     .contains("setting_values", "bookmakers", "head_to_head_games", "odds_fetch_markets", "odds_live_prices", "prediction_numbers", "prediction_bets",
                             "prediction_lines")
-                    .doesNotContain("saved", "matches", "squads", "live_games", "live_snapshots");
+                    .doesNotContain("saved", "matches", "squads", "live_games", "live_snapshots", "api_usage");
             assertThat(s.file()).isEqualTo(tmp.resolve("data/test.db"));
         }
         assertThat(tmp.resolve("data/test.db")).exists();
@@ -124,18 +124,15 @@ class StoreTest {
     }
 
     @Test
-    void refreshTimesAndCallsLeftSurviveARestart() {
+    void refreshTimesSurviveARestart() {   // (calls left: Steward's)
         Instant when = Instant.parse("2026-11-19T12:00:00Z");
         try (Store s = open()) {
             assertThat(s.refreshedAt("stats")).isEmpty();
             s.markRefreshed("stats", when);
             s.markRefreshed("stats", when.plusSeconds(60));
-            s.saveUsage("goal-api", Map.of("limit", "1000", "remaining", "973", "reset", "1795132800", "checkedAt", "now"));
         }
         try (Store s = open()) {
             assertThat(s.refreshedAt("stats")).contains(when.plusSeconds(60));
-            assertThat(s.usage("goal-api").orElseThrow()).containsEntry("remaining", "973").containsEntry("limit", "1000");
-            assertThat(s.usage("odds-api")).isEmpty();
         }
     }
 

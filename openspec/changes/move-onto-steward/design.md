@@ -44,10 +44,10 @@ A General row, off by default. When on, every button that spends calls gets a ba
 when the allowance changes). Buttons say which action they are with `data-action` and `data-units`, so one small
 script draws all the badges. It's a user preference, so it follows the setting rules, not the debug ones.
 
-## Leaving api_usage
+## Dropping api_usage
 
-`api_usage` is Quartermaster's table (its API keys card reads it), so the app just stops writing to it. Steward keeps
-the numbers instead, in its own tables; retiring `api_usage` is a later Quartermaster change.
+`api_usage` is Quartermaster's table, so the app just stopped writing to it, and Quartermaster drops it
+(`V4__drop_api_usage.sql`): nothing reads or writes it any more. Steward keeps the numbers, in its own tables.
 
 ## Risks
 

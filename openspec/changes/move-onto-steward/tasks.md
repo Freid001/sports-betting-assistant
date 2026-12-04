@@ -2,8 +2,8 @@
 
 - [x] 1.1 Two `Allowance` beans (GOAL API, The Odds API), each in its vendor folder; the Odds API's `usage()` through `/sports`
 - [x] 1.2 `StewardGuard` on both clients; tests on the fake server: a refused call is never sent
-- [x] 1.3 Remove the GOAL client's usage map and the app's saving to `api_usage` (Quartermaster's table: retiring it is
-      a Quartermaster change); `BettingApis` reads Steward through the client
+- [x] 1.3 Remove the GOAL client's usage map and the app's saving to `api_usage` (Quartermaster's table: it drops it in
+      its `V4__drop_api_usage.sql`); `BettingApis` reads Steward through the client
 - [x] 1.4 `meta.usage` and the odds parts' credits from Steward (`OddsCredits`); the quota endpoint's free call is guarded
 
 ## 2. Priorities and actions

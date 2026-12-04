@@ -210,7 +210,7 @@ Tables (created automatically; the app's are in `BettingSchema.java`, the settin
 | `live_games`, `live_stats`, `live_stat_rows`, `live_players` | Live Stats: ticked games, scores, stats, shooters |
 | `favourites` | Your favourite teams |
 | `head_to_head`, `head_to_head_matches` | Head to head for a fixture: totals and the last meetings (kept a week) |
-| `refreshes`, `api_usage` | When things were last refreshed, and calls left per API |
+| `refreshes` | When things were last refreshed (calls left per API: Steward's `steward_allowance`) |
 
 Only the fields the app uses are kept, so the database is much smaller than the raw API answers, and pages
 read from indexed tables instead of parsing JSON.
