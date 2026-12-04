@@ -3416,8 +3416,6 @@ components:
     Now:
       type: object
       properties:
-        api:
-          type: string
         checkedAt:
           type: string
           format: date-time
@@ -3437,6 +3435,8 @@ components:
         resetsAt:
           type: string
           format: date-time
+        resource:
+          type: string
         spent:
           type: integer
           format: int64
