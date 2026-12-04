@@ -7,7 +7,8 @@
 
 ## 2. Priorities and actions
 
-- [ ] 2.1 Bet-window odds `ESSENTIAL`; stats refresh and logos `OPTIONAL`; the rest `NORMAL`
+- [ ] 2.1 Bet-window odds `ESSENTIAL` (20 credits kept); Refresh Matches' history `OPTIONAL`; the rest `NORMAL`
+- [ ] 2.1b Following a game checks a whole match fits first
 - [ ] 2.2 The actions (table in design.md), run through `steward.run(...)` with their settings names
 - [ ] 2.3 Live refreshing pauses at Steward's reserve (replaces `goal-api.reserve-calls`)
 

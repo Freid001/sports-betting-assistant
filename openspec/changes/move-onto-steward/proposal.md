@@ -8,15 +8,16 @@ more fit. Moving onto it removes code here and makes every cost line come from o
 ## What changes
 
 1. **Two allowances.** GOAL API: 1,000 calls a day, 50 kept spare, `X-RateLimit-*` headers. The Odds API: 500
-   credits a month, `x-requests-remaining` and `x-requests-last`, caught up through the free sports call (`usage()`).
+   credits a month, 20 kept for bet windows, `x-requests-remaining` and `x-requests-last`, caught up through the free
+   sports call (`usage()`).
 2. **Guarded clients.** `StewardGuard` on both clients' `RestClient`: every call checked before it's sent, every
    answer read. The clients' own usage maps and `api_usage` go.
-3. **Priorities.**
-   - `ESSENTIAL`: live odds at bet windows (what a bet depends on now).
-   - `NORMAL`: what the user just asked for (Refresh Matches, Refresh Odds, extra markets, opening a match, following
-     a live game).
-   - `OPTIONAL`: background work (stats refresh, team logos). Optional work stops below 20% of the allowance
-     (`optionalFloor` 0.2), not Steward's default 30%.
+3. **Priorities, kept to the two that matter.**
+   - `ESSENTIAL`: odds at bet windows, with **20 Odds API credits kept for them** (only essential work spends those).
+   - `OPTIONAL`: Refresh Matches' history (a one-off backfill): it stops at 20% left (`optionalFloor` 0.2), so it
+     can't eat the calls a live game needs.
+   - `NORMAL`: everything else. The only scheduled job is the live loop; everything else is a button.
+   - Following a game first checks that a whole match fits (its learnt cost), and says so if it doesn't.
 4. **Actions.** "refresh matches", "refresh odds" (up to 2 credits per competition), "extra markets" (up to 1 credit
    per market per match), "bet-window odds", and "watch match" (step by step, under its settings, e.g.
    "every 2 min, commentary"), so Steward learns what a match really costs.
@@ -26,7 +27,8 @@ more fit. Moving onto it removes code here and makes every cost line come from o
    with its cost line ("2 calls", "up to 24 credits", "about 81 calls"). A user setting, not a debug tool.
 7. **Settings APIs card** reads Steward (`/api/allowances`): left, limit, the reset, warnings.
 
-Out of scope: changing what is fetched or when (bet windows, refresh rates); Steward's metrics or `/actuator/steward`
+Out of scope: a hold (setting a game's calls aside while it's followed: a possible Steward 0.2 feature, if a
+game ever runs short); changing what is fetched or when (bet windows, refresh rates); Steward's metrics or `/actuator/steward`
 (the app has no dashboard); moving off SQLite.
 
 ## Capabilities
