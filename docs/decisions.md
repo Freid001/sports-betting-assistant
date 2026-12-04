@@ -168,3 +168,15 @@ values that come as text stay text; the few that vary between a fresh answer and
 xG, the score at a snapshot) are `Object`, documented. `ApiDocsTest` now also refuses an answer whose data is a
 `Map<String, Object>`. **Why:** every answer's shape documented and checked; the maps inside the live code can go
 later, one part at a time.
+
+### B24. Onto Steward: priorities, one learnt cost, Show API Costs (4 Dec 2026)
+**Decided:** the app keeps count with Steward (`move-onto-steward`), which comes with Quartermaster. Two allowances in
+their vendor folders (GOAL API 1,000 a day, `goal-api.reserve-calls` spare; The Odds API 500 a month, 20 spare), each
+client guarded, the API's own count winning. Only two priorities matter: bet-window odds are essential (they may spend
+the spare credits), History is optional (it stops at 20%); the rest is normal. Only the live refresh is learnt (a
+Steward run under its settings, commentary included); Refresh Matches and Refresh Odds keep their exact sums. Following
+a game checks a whole match fits first; the live state answers `matchCost` instead of a separate `/api/costs`. Show
+API Costs is a user setting (off), not a debug tool. **Why:** one count, from the APIs themselves; the live game is
+the one cost that can't be known in advance and the one that mustn't run out half way. What learning does (estimates
+only, never a setting) is written up in `docs/api-calls.md`.
+

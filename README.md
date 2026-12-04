@@ -108,7 +108,8 @@ building clears `target`.
 ## Data sources and limits
 
 All three are on their free plans. The pop-ups for **Refresh Odds**, **Refresh Matches** and **Live Stats**
-show the plan, calls left, limit and reset time before anything is spent.
+show the plan, calls left, limit and reset time before anything is spent. Every call, what it costs, how it's counted
+and what's learnt: [docs/api-calls.md](docs/api-calls.md).
 
 | Source | Used for | Free plan | What uses calls |
 |---|---|---|---|
@@ -134,14 +135,17 @@ Notes:
   for markets that come back; it uses every credit left and stops when there are none, and a normal Refresh Odds keeps them
   (only the match result is replaced). Choices are remembered.
 - Ticking a 3pm game in the morning costs nothing until two minutes before kick-off.
-- Live refreshing pauses if fewer than 50 GOAL API calls are left today.
+- Live refreshing pauses at the 50 GOAL API calls kept spare (`goal-api.reserve-calls`). Following a game first checks
+  a whole match fits today ("A full match needs about 72 GOAL API calls, 40 left today"); the ▶ button says how many
+  more fit. Bet-window odds may use the 20 Odds API credits kept for them; nothing else may.
+- **Show API Costs** (Settings › General, off by default) puts a small badge on each button that spends calls.
 - GOAL API has no xG, so xG is **estimated** from shot counts: 0.12 per shot inside the box,
   0.035 per shot outside, 0.76 per penalty.
 - Live Stats only refresh while the app is running.
 - **History** (a tick box in Refresh Matches, off unless ticked): reads each league's results back to the start of
   last season, so the model has a full year of games. It costs up to 15 calls a league, once (a league already done
-  costs 0), shows each league's calls before anything runs, and won't start a league it can't finish within the
-  calls left after the 50 kept for live games.
+  costs 0), shows each league's calls before anything runs, and won't start a league it can't finish while more
+  than 20% of the day's calls are left (it's optional work).
 
 ## How the value check works
 

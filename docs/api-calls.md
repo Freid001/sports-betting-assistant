@@ -1,0 +1,109 @@
+# API Calls: What the App Spends, and Why
+
+The app uses two paid-for allowances: **GOAL API** (1,000 calls a day) and **The Odds API** (500 credits a month). This
+page lists every call the app makes, what it costs, when it happens, and how the app keeps count. The app counts with
+[Steward](https://github.com/clockworkcastle/steward), which comes with Quartermaster.
+
+Reading anything that's saved (pages, match pages, the live page between refreshes) costs nothing. Only the actions
+below spend calls.
+
+## Every call
+
+| What | API | Costs | When | Priority |
+|---|---|---|---|---|
+| **Refresh Matches**: teams, fixtures, results | GOAL | about 6 calls per competition with fixtures, about 3 per domestic league its clubs play in | when you press it | normal |
+| **Refresh Matches**: squads | GOAL | 1 call per squad (teams playing within 2 weeks; a squad is kept for a month) | when you press it | normal |
+| **Refresh Matches**: History (ticked) | GOAL | up to 15 calls a league, **once**: a league already saved costs 0 | when you press it with History ticked | optional |
+| Head to head | GOAL | 1 call, the first time a match page is opened | opening a match page | normal |
+| **Refresh Odds**: match result | Odds | about 2 credits per competition with fixtures | when you press it | normal |
+| **Refresh Odds**: extra markets (ticked) | Odds | up to 1 credit per ticked market per match | when you press it | normal |
+| **Live refresh** of followed games | GOAL | each refresh: 1 call per competition (scores) + per followed game 1 (stats) + 1 (commentary, if Live Commentary is on); + 1 per goal, card or sub | every Data Refresh (Settings: 1, 2, 5 or 10 minutes) while a followed game is on | normal |
+| **Bet-window odds** of a followed game | Odds | 1 credit per market ticked for the window | at each Bet Window (Settings: 30', HT, 60', 80') | **essential** |
+| Post-match stats (the FT button) | GOAL | 1–5 calls, as ticked in its pop-up | when you press it | normal |
+| Fetch Line-ups | GOAL | 1 call | when you press it (free if the game is followed: saved at kick-off) | normal |
+| The Odds API's credits left | Odds | free (its sports list) | when the app starts, and Settings' usage box | normal |
+
+Only the **live refresh** and **bet-window odds** happen on their own, and only for games you follow. Everything else
+happens when you press a button, and its pop-up shows the cost first.
+
+## How often each thing needs fetching
+
+| Data | Changes | Fetched |
+|---|---|---|
+| Past seasons (History) | never | once per league |
+| Squads | a few times a season | kept a month, then again on Refresh Matches |
+| Teams, fixtures | weekly | Refresh Matches |
+| Results, tables | after each match | Refresh Matches, or live while followed |
+| Odds | constantly | Refresh Odds; bet windows while followed |
+| Live stats, commentary | every minute of a game | each Data Refresh while followed |
+
+There's no schedule yet. Every refresh except the live one is a button. "Automatic refresh with a budget" is planned
+as its own change.
+
+## How the app keeps count
+
+**Steward counts every call.** Each client has a guard: before a call is sent, Steward checks the allowance can take
+it, and after the answer it reads the API's own numbers (GOAL API's `X-RateLimit-*` headers, The Odds API's
+`x-requests-remaining` and `x-requests-last`). **The API's count always wins** over the app's. A call Steward refuses
+is never sent.
+
+**Spare calls and priorities.** Some of each allowance is kept for the work that matters most:
+
+| Priority | May spend | Used by |
+|---|---|---|
+| essential | everything left | bet-window odds |
+| normal | all but the spare: 50 GOAL API calls (`goal-api.reserve-calls`), 20 Odds API credits | almost everything |
+| optional | only above 20% of the allowance | History |
+
+So a History backfill can't use the calls a live game needs, and testing markets can't use the credits a bet window
+needs.
+
+## What "learning" means
+
+Steward also **learns what a live refresh really costs**. A live refresh varies: goals, cards and subs each cost a
+call, and you can't know them in advance. So:
+
+1. Each live refresh is recorded with the calls it really made, filed under its settings, for example
+   "every 5 min, commentary, 1 game".
+2. Until there are 3 such records, a refresh is reckoned at **3 calls a game** with Live Commentary on, **2** without.
+3. From the 3rd record on, it's the **average of the last 10**.
+4. A whole match is that times the refreshes in 2 hours (24 at every 5 minutes). "About 72 calls" is 3 × 24.
+
+**It's an estimate, never a promise.** A match with lots of goals, cards and subs costs more than its average, a
+quiet one less. The calls *left* are exact (the API's own count); what a match *will* cost is not. That's why it's
+always worded "about" or "~", and why the spare calls exist.
+
+That figure is used in three places:
+- Following a game checks a whole match fits today first. If not, it says "A full match needs about 72 GOAL API calls,
+  40 left today" and follows nothing.
+- The ▶ button's tooltip: "A full match: about 72 GOAL API calls · 11 more today".
+- Settings' GOAL API box: "11 more matches today".
+
+**Learning only changes these estimates.** It never changes a setting, a limit, the spare calls or how often anything
+refreshes. Changing a setting (for example Data Refresh from 5 to 2 minutes) starts a new set of records, because the
+cost depends on it.
+
+Refresh Matches and Refresh Odds aren't learnt. They work out their exact cost from what's saved (how many
+competitions, which squads are due) before they start, which is better than any average.
+
+## What's configured where
+
+| What | Where | Default |
+|---|---|---|
+| GOAL API calls kept spare | `goal-api.reserve-calls` in `application.yaml` | 50 |
+| Odds API credits kept for bet windows | `OddsApiAllowance` (code) | 20 |
+| Optional work's floor | each allowance (code) | 20% |
+| Allowance sizes | each allowance (code): 1,000 a day, 500 a month | the free plans |
+| How often followed games refresh | Settings › APIs › Live Data › Data Refresh | 2 minutes |
+| Live commentary on or off | Settings › Live Commentary | on |
+| Which bet windows fetch odds | Settings › Bet Windows | HT, 60', 80' |
+| Games you can follow at once | `goal-api.max-games` | 20 |
+| Badges showing each button's cost | Settings › General › Show API Costs | off |
+
+## Seeing it
+
+- **Settings › APIs**: each API's usage bar (used, left, when it resets), what each thing costs at your settings, how
+  many more matches fit, and anything Steward has noticed (for example an API that stopped sending its usage headers).
+- **Show API Costs**: a small badge on each button that spends calls ("1 call", "~72 calls").
+- **`GET /api/allowances`**: each allowance now (limit, spent, left, spare, reset, warnings). No calls.
+- **`GET /api/football/live`**: the live state, with `matchCost` (`each`, `left`, `more`). No calls.

@@ -19,14 +19,17 @@ more fit. Moving onto it removes code here and makes every cost line come from o
      can't eat the calls a live game needs.
    - `NORMAL`: everything else. The only scheduled job is the live loop; everything else is a button.
    - Following a game first checks that a whole match fits (its learnt cost), and says so if it doesn't.
-4. **Actions.** "refresh matches", "refresh odds" (up to 2 credits per competition), "extra markets" (up to 1 credit
-   per market per match), "bet-window odds", and "watch match" (step by step, under its settings, e.g.
-   "every 2 min, commentary"), so Steward learns what a match really costs.
-5. **Cost lines from Steward.** One endpoint gives each action's line ("up to 24 credits · 380 left") and how many
-   more fit ("about 3 more matches today"). The pop-ups show these instead of working them out themselves.
-6. **"Show API costs" setting** (General card, off by default): a small badge on every button that spends calls,
-   with its cost line ("2 calls", "up to 24 credits", "about 81 calls"). A user setting, not a debug tool.
-7. **Settings APIs card** reads Steward (`/api/allowances`): left, limit, the reset, warnings.
+4. **One learnt action: the live refresh.** Each live refresh, its commentary included, is a Steward run under its
+   settings ("every 5 min, commentary, 1 game"), so Steward learns what a refresh, and so a match, really costs.
+   Refresh Matches and Refresh Odds keep their exact sums (worked out from what's saved before they start); Steward
+   still counts what they really spend.
+5. **What a match costs.** The live state answers `matchCost` (a whole match's calls, what's left, how many more fit).
+   The ▶ follow button and Settings' GOAL API box show it. No separate `/api/costs` endpoint: only the live refresh is
+   learnt, and the other pop-ups' sums are already exact.
+6. **"Show API Costs" setting** (General card, off by default): a small badge on every button that spends calls, with
+   its cost ("1 call", "~72 calls") or the API's name when the cost is in its pop-up. A user setting, not a debug tool.
+7. **Settings APIs card** shows Steward's warnings (`/api/allowances`) under each usage bar.
+8. **One reserve number.** `goal-api.reserve-calls` sets the calls Steward keeps spare on GOAL API.
 
 Out of scope: a hold (setting a game's calls aside while it's followed: a possible Steward 0.2 feature, if a
 game ever runs short); changing what is fetched or when (bet windows, refresh rates); Steward's metrics or `/actuator/steward`
@@ -43,5 +46,5 @@ game ever runs short); changing what is fetched or when (bet windows, refresh ra
 
 Java: `config/` (two `Allowance` beans, actions), both vendor clients (guards; usage maps removed), `OddsCacheService`,
 `LiveService`, `LiveOddsAtPoints`, `StatsRefreshService`, `BettingApis`; Quartermaster drops `api_usage` (its `V4`);
-one new `/api/costs` endpoint. JavaScript: `football-page.js`, `live.js`, `settings-page.js` read the cost lines; the
+`LiveState.matchCost`. JavaScript: `live.js` and `settings-page.js` show the match cost; `api-costs.js` draws the
 badges. Tests: each step tested with the fake server, no real calls. Docs: README, `docs/decisions.md`.

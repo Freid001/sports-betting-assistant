@@ -33,7 +33,10 @@ Checked by: `OddsCacheServiceTest`, `football-page.test.js`
 - **THEN** corners are greyed out and not asked for
 
 ### Requirement: Live odds at bet windows
-At each saved timeline point, the result and the bookmaker's goals markets SHALL be fetched exactly as ticked in Settings, kept apart by point. An empty answer SHALL keep that point's odds, a refused one SHALL say why, and a game with no saved odds SHALL be skipped without retrying.
+At each saved timeline point, the result and the bookmaker's goals markets SHALL be fetched exactly as ticked in
+Settings, kept apart by point, as essential work: they may spend the 20 credits Steward keeps spare, which other odds
+work may not. An empty answer SHALL keep that point's odds, a refused one SHALL say why, and a game with no saved odds
+SHALL be skipped without retrying.
 
 Checked by: `OddsCacheServiceTest`, `LiveOddsAtPointsTest`
 
@@ -41,14 +44,23 @@ Checked by: `OddsCacheServiceTest`, `LiveOddsAtPointsTest`
 - **WHEN** the 60' fetch comes back empty
 - **THEN** the 60' odds saved earlier are kept
 
-### Requirement: Quota
-The quota SHALL be read through the free sports call, and missing credit numbers SHALL count as zero.
+#### Scenario: Low on credits
+- **WHEN** 10 credits are left, 20 kept spare
+- **THEN** a bet window's odds are fetched, while testing the live markets is refused ("kept spare")
 
-Checked by: `OddsCacheServiceTest`
+### Requirement: Quota
+The credits left SHALL be Steward's, which reads every answer's credit headers and catches up through the free sports
+call; an answer without credit numbers SHALL count as zero.
+
+Checked by: `OddsCacheServiceTest`, `OddsApiAllowanceTest`, `OddsCreditsTest`
 
 #### Scenario: No header
 - **WHEN** an answer has no credits header
 - **THEN** its cost is recorded as 0
+
+#### Scenario: Steward's count
+- **WHEN** Steward has 300 credits left and an answer says 999
+- **THEN** the odds parts say 300 left
 
 ### Requirement: Where from and what it cost
 Odds answers SHALL say where the odds come from (`meta.source`), when they were fetched (`meta.asOf`), and, for anything that can spend credits, what it spent, the credits left as last said and when they reset (`meta.usage`); extra markets that stopped early SHALL say why in `meta.warnings`.

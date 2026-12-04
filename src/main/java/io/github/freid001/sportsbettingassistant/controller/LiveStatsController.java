@@ -52,7 +52,7 @@ public class LiveStatsController {
         this.live = live;
     }
 
-    @Operation(summary = "Games being followed", description = "The followed games, their scores, and the GOAL API calls left. No calls.")
+    @Operation(summary = "Games being followed", description = "The followed games, their scores, the GOAL API calls left, and an estimate of what a whole match costs (matchCost). No calls.")
     @GetMapping
     public ApiAnswer<LiveAnswers.LiveState> state() {
         return ApiAnswer.of(live.state());

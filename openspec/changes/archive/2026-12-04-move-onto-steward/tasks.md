@@ -27,4 +27,4 @@
 
 ## 4. Finish
 
-- [ ] 4.1 Specs, README, `docs/decisions.md`; `.\run test` green; archive this change
+- [x] 4.1 Specs, README, `docs/decisions.md`; `.\run test` green; archive this change

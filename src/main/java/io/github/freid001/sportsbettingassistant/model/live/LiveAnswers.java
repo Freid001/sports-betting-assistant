@@ -67,10 +67,12 @@ public final class LiveAnswers {
     }
 
     /** What following one more game for a whole match costs (Steward's learnt cost), what's left, and how many fit. */
-    @Schema(description = "A whole match's cost in GOAL API calls, and how many more fit today")
-    public record MatchCost(@Schema(description = "About this many calls a match", example = "81") long each,
-                            @Schema(description = "Calls left for it today", example = "262") long left,
-                            @Schema(description = "How many more whole matches fit", example = "3") long more) {
+    @Schema(description = "An estimate: a whole match's cost in GOAL API calls (the average of the last live refreshes "
+            + "under these settings once there are 3, else 3 calls a game with commentary, 2 without), and how many more "
+            + "fit today. Goals, cards and subs make a real match cost more or less.")
+    public record MatchCost(@Schema(description = "Estimated calls a match", example = "72") long each,
+                            @Schema(description = "Calls left today above the spare calls (exact: the API's count)", example = "262") long left,
+                            @Schema(description = "Estimated number of whole matches that fit", example = "3") long more) {
     }
 
     /** A game followed from its match page: our game, its odds event, competition, kick-off and teams. */
@@ -114,7 +116,7 @@ public final class LiveAnswers {
                             @Schema(description = "Ticked games (GOAL API fixture ids)") List<String> tracked,
                             List<Following> following,
                             @Schema(description = "Today's games, by kick-off") List<LiveFixture> fixtures,
-                            @Schema(description = "A whole match's GOAL API calls and how many more fit today (null: not known)")
+                            @Schema(description = "An estimate of a whole match's GOAL API calls and how many more fit today (null: not known)")
                             MatchCost matchCost) {
         public LiveState {
             tracked = tracked == null ? List.of() : List.copyOf(tracked);
