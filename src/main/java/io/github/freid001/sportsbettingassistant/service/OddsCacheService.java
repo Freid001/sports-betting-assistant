@@ -15,6 +15,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 
+import io.github.clockworkcastle.steward.Priority;
 import io.github.clockworkcastle.steward.Steward;
 import io.github.clockworkcastle.quartermaster.api.Meta;
 import io.github.clockworkcastle.quartermaster.repository.Store;
@@ -245,7 +246,8 @@ public class OddsCacheService {
         if (!OddsLive.LIVE_POINTS.contains(point)) {
             throw new IllegalArgumentException("Unknown point in the match: " + point);
         }
-        return fetchLive(sport, eventId, bookmaker, point, only, true);
+        // a bet depends on these now: essential work, which may spend the credits kept for it (OddsApiAllowance)
+        return Steward.at(Priority.ESSENTIAL, () -> fetchLive(sport, eventId, bookmaker, point, only, true));
     }
 
     /** Test: in-play prices for exactly these markets now, not saved under any point. 1 credit per market returned. */

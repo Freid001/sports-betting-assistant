@@ -1,5 +1,7 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import io.github.clockworkcastle.steward.Steward;
+import io.github.freid001.sportsbettingassistant.config.BettingActions;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -16,6 +18,7 @@ import org.springframework.context.ApplicationEventPublisher;
 
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.clockworkcastle.quartermaster.repository.Store;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.MatchTimeline;
@@ -72,20 +75,40 @@ final class LiveRefresher {
         if (live.refreshMinutes() <= 0) {   // Data Refresh: Off
             return;
         }
-        comments.due(on, now);
         if (live.lastRefresh != null && live.lastRefresh.plus(Duration.ofMinutes(live.refreshMinutes())).isAfter(now)
                 && !kickOffDue(on, now)) {
+            comments.due(on, now);   // the commentary keeps its own pace between refreshes
             return;
         }
-        long left = api.remaining();
+        // Steward's count and reserve when there is one (always in the app); else the client's count and our reserve
+        Steward steward = live.costs.steward;
+        long left = steward != null ? steward.now(GoalApiAllowance.NAME).left() : api.remaining();
+        long spare = steward != null ? steward.now(GoalApiAllowance.NAME).reserve() : reserve;
         int needed = (int) on.stream().map(f -> f.get("leagueId")).distinct().count() + on.size();
-        if (left >= 0 && left - needed < reserve) {
-            kept.warning = "Paused: only " + left + " GOAL API calls left today (keeping " + reserve + " spare).";
+        if (left >= 0 && left - needed < spare) {
+            comments.due(on, now);
+            kept.warning = "Paused: only " + left + " GOAL API calls left today (keeping " + spare + " spare).";
             live.lastRefresh = now;
             live.save();
             return;
         }
         kept.warning = null;
+        if (steward == null) {
+            comments.due(on, now);
+            refreshCalls(on, now);
+            return;
+        }
+        // one live refresh, its commentary included: Steward learns what it really costs under these settings
+        steward.run(BettingActions.LIVE_REFRESH, on.size(), live.costs.settings(on.size()),
+                () -> {
+                    comments.due(on, now);
+                    refreshCalls(on, now);
+                    return null;
+                });
+    }
+
+    /** The calls of one live refresh (the checks before it passed). */
+    private void refreshCalls(List<Map<String, Object>> on, Instant now) {
         // 1) Scores, minutes and status: one call per competition and day.
         Map<String, Map<String, Object>> before = new LinkedHashMap<>();   // each game as it was, for the timeline
         for (Map<String, Object> f : on) {

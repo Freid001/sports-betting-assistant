@@ -13,20 +13,22 @@ Kept in the app's database (SQLite): Quartermaster's migrations already made Ste
 
 ## Priorities and actions
 
-| Action | Allowance | Cost | Mode | Priority | Settings name |
-|---|---|---|---|---|---|
-| refresh matches | GOAL | `each(1)` per competition and day | all or nothing | NORMAL | none |
-| refresh matches: history | GOAL | per competition and season | step by step | OPTIONAL | none |
-| refresh odds | Odds | `each(2)` per competition, up to | all or nothing | NORMAL | the bookmaker |
-| extra markets | Odds | `each(1)` per market per match, up to | step by step | NORMAL | ticked markets |
-| bet-window odds | Odds | `each(1)` per market ticked for the window | all or nothing | ESSENTIAL | the window's markets |
-| watch match | GOAL | `each(n)` per refresh (n from what's ticked) | step by step | NORMAL | "every N min" + "commentary", "stats" |
+| Work | Allowance | Priority | How its cost is known |
+|---|---|---|---|
+| bet-window odds | Odds | ESSENTIAL: may spend the 20 credits kept spare | the app's sum (1 per market) |
+| Refresh Matches' history | GOAL | OPTIONAL: stops at 20% left | the app's sum (per competition) |
+| a live refresh (commentary included) | GOAL | NORMAL | learnt: `BettingActions.LIVE_REFRESH`, step by step, under "every 2 min, commentary, 1 game" |
+| everything else (Refresh Matches, Refresh Odds, extra markets) | both | NORMAL | the app's own exact sums |
 
-The app still turns its settings into units (refreshes, competitions, markets); Steward adds them up, checks them,
-and learns. Learnt costs need 3 runs under the same settings name, so the first matches show the app's own sum.
+Only the live refresh is learnt. Refresh Matches and Refresh Odds work out exact costs from what's saved, and those
+change from run to run, so an average of past runs would be a worse guide than the sum. A live refresh repeats under
+the same settings, so after 3 runs Steward's average replaces the declared 2 calls a game.
 
-Following a game asks `steward.room(WATCH_MATCH, ...)` first: if a whole match doesn't fit, the app says so ("A full
-match needs about 81 calls, 60 left today") before following it.
+Following a game first checks a whole match fits (`LiveCosts`): the likely cost of a refresh for one game times the
+refreshes a match takes (2 hours at the refresh rate), against what's left for normal work. If it doesn't fit, the
+app says so ("A full match needs about 48 GOAL API calls, 40 left today") and follows nothing. No hold is taken yet.
+
+Live refreshing pauses at Steward's reserve, which `goal-api.reserve-calls` (50) sets: one number, not two.
 
 ## Cost lines
 

@@ -14,6 +14,10 @@ import java.util.function.IntSupplier;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+
+import io.github.clockworkcastle.steward.Priority;
+import io.github.clockworkcastle.steward.Steward;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 
@@ -73,6 +77,14 @@ public class StatsRefreshService {
     }
 
     private int reserve = 50;   // GOAL API calls kept spare for live games (goal-api.reserve-calls)
+
+    /** Steward (the app's): history is optional work, stopped at its floor. Tests without one keep the reserve check. */
+    private Steward steward;
+
+    @Autowired(required = false)
+    public void setSteward(Steward steward) {
+        this.steward = steward;
+    }
 
     @Autowired(required = false)
     public void setReserve(GoalApiProperties props) {
@@ -396,15 +408,18 @@ public class StatsRefreshService {
                     if (cost == 0) {
                         continue;
                     }
-                    long left = goal.remaining();
-                    if (left >= 0 && left - cost < reserve) {
-                        String why = "History stopped before " + code + ": " + left + " GOAL API calls left, " + cost
-                                + " needed, " + reserve + " kept spare for live games";
+                    // optional work: it stops at 20% left (GoalApiAllowance), so it can't eat what live games need
+                    long can = steward != null ? steward.available(GoalApiAllowance.NAME, Priority.OPTIONAL)
+                            : goal.remaining() < 0 ? Long.MAX_VALUE : goal.remaining() - reserve;
+                    if (cost > can) {
+                        String why = "History stopped before " + code + ": " + cost + " GOAL API calls needed, "
+                                + Math.max(0, can) + " left for optional work";
                         s.errors.add(why);
                         break;
                     }
                     s.total++;   // (call() adds its other pages as they're made)
-                    call(s, "History for " + Competitions.NAMES.getOrDefault(code, code), () -> goal.saveHistory(code));
+                    call(s, "History for " + Competitions.NAMES.getOrDefault(code, code),
+                            () -> Steward.at(Priority.OPTIONAL, () -> goal.saveHistory(code)));
                 }
             }
 

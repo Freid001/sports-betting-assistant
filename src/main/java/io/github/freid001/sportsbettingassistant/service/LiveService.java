@@ -31,6 +31,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import io.github.clockworkcastle.steward.Steward;
 import io.github.clockworkcastle.quartermaster.debug.ApiCalls;
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.clockworkcastle.quartermaster.repository.Store;
@@ -133,6 +134,19 @@ public class LiveService {
     }
 
     /** Minutes between refreshes of followed games: Settings' Live Refresh, else goal-api.refresh-minutes. */
+    final LiveCosts costs = new LiveCosts(this);   // Steward's part: live refreshes learnt, whole matches checked
+
+    @Autowired(required = false)
+    public void setSteward(Steward steward) {
+        costs.steward = steward;
+    }
+
+    public LiveAnswers.MatchCost matchCost() {   // a whole match's cost and how many fit today (LiveCosts)
+        return costs.matchCost();
+    }
+
+    boolean commentaryOn() { return settings == null || settings.liveCommentary(); }   // live refreshes read the commentary?
+
     int refreshMinutes() {
         return settings != null ? settings.liveRefreshMinutes() : refreshMinutes;
     }
@@ -274,6 +288,7 @@ public class LiveService {
         boolean refreshNow;
         synchronized (this) {
             List<String> before = new ArrayList<>(kept.tracked);
+            costs.checkFits(ids.stream().filter(id -> !before.contains(id) && kept.fixtures.containsKey(id)).count());
             kept.tracked.clear();
             for (String id : ids) {
                 if (kept.fixtures.containsKey(id) && kept.tracked.size() < maxGames) {

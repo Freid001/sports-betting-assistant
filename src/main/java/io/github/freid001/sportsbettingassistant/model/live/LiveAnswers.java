@@ -66,6 +66,13 @@ public final class LiveAnswers {
                              @Schema(description = "When GOAL API last said") String checkedAt) {
     }
 
+    /** What following one more game for a whole match costs (Steward's learnt cost), what's left, and how many fit. */
+    @Schema(description = "A whole match's cost in GOAL API calls, and how many more fit today")
+    public record MatchCost(@Schema(description = "About this many calls a match", example = "81") long each,
+                            @Schema(description = "Calls left for it today", example = "262") long left,
+                            @Schema(description = "How many more whole matches fit", example = "3") long more) {
+    }
+
     /** A game followed from its match page: our game, its odds event, competition, kick-off and teams. */
     public record Following(@Schema(example = "60") Long gameId, String eventId,
                             @Schema(example = "epl") String tournament, String kickoff,

@@ -9,6 +9,8 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import io.github.freid001.sportsbettingassistant.config.GoalApiProperties;
+
 import io.github.clockworkcastle.steward.MemoryAllowanceStore;
 import io.github.clockworkcastle.steward.Steward;
 import io.github.freid001.sportsbettingassistant.support.FakeServer;
@@ -37,5 +39,11 @@ class GoalApiAllowanceTest {
         assertThatThrownBy(() -> goal.getJson("/fixtures/live", Map.of()))
                 .isInstanceOf(Steward.Refused.class).hasMessageContaining("50 kept spare");
         assertThat(api.requests).hasSize(1);                                         // the refused call was never sent
+    }
+
+    @Test
+    void keepsTheConfiguredReserveSpare() {   // goal-api.reserve-calls: 80
+        assertThat(new GoalApiAllowance(new GoalApiProperties(null, 5, 20, 80, Map.of())).reserve()).isEqualTo(80);
+        assertThat(new GoalApiAllowance().reserve()).isEqualTo(50);
     }
 }

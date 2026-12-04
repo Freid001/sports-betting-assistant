@@ -8,10 +8,12 @@
 
 ## 2. Priorities and actions
 
-- [ ] 2.1 Bet-window odds `ESSENTIAL` (20 credits kept); Refresh Matches' history `OPTIONAL`; the rest `NORMAL`
-- [ ] 2.1b Following a game checks a whole match fits first
-- [ ] 2.2 The actions (table in design.md), run through `steward.run(...)` with their settings names
-- [ ] 2.3 Live refreshing pauses at Steward's reserve (replaces `goal-api.reserve-calls`)
+- [x] 2.1 Bet-window odds `ESSENTIAL` (20 credits kept); Refresh Matches' history `OPTIONAL`; the rest `NORMAL`
+- [x] 2.1b Following a game checks a whole match fits first
+- [x] 2.2 The live refresh (its commentary included) runs through `steward.run(...)` under its settings name
+      ("every 2 min, commentary, 1 game"). Refresh Matches and Refresh Odds keep their own exact estimates: they
+      work them out from what's saved, and their cost changes from run to run, so an average would be a worse guide
+- [x] 2.3 Live refreshing pauses at Steward's reserve; `goal-api.reserve-calls` now sets that reserve (one number)
 
 ## 3. Cost lines and the setting
 

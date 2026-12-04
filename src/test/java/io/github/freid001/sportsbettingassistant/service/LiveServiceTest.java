@@ -28,7 +28,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.env.MockEnvironment;
 
+import io.github.clockworkcastle.steward.MemoryAllowanceStore;
+import io.github.clockworkcastle.steward.Steward;
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.model.TeamNames;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
@@ -83,6 +86,7 @@ public class LiveServiceTest {
         public final Map<String, Map<String, Object>> answers = new ConcurrentHashMap<>();
         public final Set<String> failing = ConcurrentHashMap.newKeySet();
         public volatile long left = -1;   // calls left today, as Steward would say (-1: not known)
+        public volatile Steward steward;  // counts each call, as the real client's guard does (null: none)
 
         public FakeApi() {
             super("test-key", "http://localhost");
@@ -101,6 +105,9 @@ public class LiveServiceTest {
         @Override
         public Map<String, Object> getJson(String path, Map<String, String> params) {
             calls.add(path);
+            if (steward != null) {
+                steward.spent(GoalApiAllowance.NAME, 1);
+            }
             if (failing.contains(path)) {
                 throw new IllegalStateException("GOAL API 500: down");
             }
@@ -1513,5 +1520,74 @@ public class LiveServiceTest {
         assertThat(GoalData.playing(Map.of("matchStatus", "FINISHED", "matchPeriod", "FINISHED"))).isFalse();
         assertThat(GoalData.playing(Map.of("matchStatus", "SCHEDULED", "matchPeriod", "null"))).isFalse();
         assertThat(GoalData.playing(Map.of("matchStatus", "HALF_TIME", "matchPeriod", "HALF_TIME"))).isTrue();
+    }
+
+    // ---------------------------------------------------------------- Steward: whole matches and learnt refreshes
+
+    /** A Steward with this many GOAL API calls left today, counting the fake's calls and watching the live service. */
+    private static Steward steward(FakeApi api, LiveService live, long left, MemoryAllowanceStore saved) {
+        Steward steward = new Steward(List.of(new GoalApiAllowance()), saved);
+        steward.said(GoalApiAllowance.NAME, left, 1000L, null);
+        api.steward = steward;
+        live.setSteward(steward);
+        return steward;
+    }
+
+    @Test
+    void followingAGameFirstChecksAWholeMatchFitsToday() {
+        FakeApi api = new FakeApi();
+        Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofMinutes(20)), "LIVE", true);
+        api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
+        LiveService live = service(api, 20);
+        live.loadFixtures(true);
+        steward(api, live, 90, new MemoryAllowanceStore());          // 90 left, 50 kept spare: 40 for normal work
+
+        var cost = live.matchCost();                                // 2 calls a refresh, every 5 min for 2 hours (24)
+        assertThat(cost.each()).isEqualTo(48);
+        assertThat(cost.left()).isEqualTo(40);
+        assertThat(cost.more()).isZero();
+        int before = api.calls.size();
+        Assertions.assertThatThrownBy(() -> live.track(List.of("g1"))).isInstanceOf(IllegalStateException.class)
+                .hasMessage("A full match needs about 48 GOAL API calls, 40 left today");
+        assertThat(api.calls).hasSize(before);                      // nothing spent on a match that can't be finished
+    }
+
+    @Test
+    void eachLiveRefreshIsAStewardRunSoItsRealCostIsLearntUnderItsSettings() throws InterruptedException {
+        FakeApi api = new FakeApi();
+        Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofMinutes(20)), "LIVE", true);
+        api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
+        api.answers.put("/fixtures/date/" + f.get("matchDate"), data(f));
+        api.answers.put("/fixtures/g1/statistics", statsBody());
+        LiveService live = service(api, 20);
+        live.loadFixtures(true);
+        MemoryAllowanceStore saved = new MemoryAllowanceStore();
+        steward(api, live, 900, saved);
+        int before = api.calls.size();
+
+        live.track(List.of("g1"));
+        String settings = "every 5 min, commentary, 1 game";         // what a refresh's cost depends on
+        waitFor(() -> !saved.recentRuns(GoalApiAllowance.NAME, "live refresh", settings, 10).isEmpty());
+        assertThat(saved.recentRuns(GoalApiAllowance.NAME, "live refresh", settings, 10))
+                .containsExactly((long) (api.calls.size() - before));   // every call the refresh made, counted
+    }
+
+    @Test
+    void liveRefreshingPausesAtStewardsReserve() throws InterruptedException {
+        FakeApi api = new FakeApi();
+        Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofMinutes(20)), "LIVE", true);
+        api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
+        LiveService live = service(api, 20);
+        live.loadFixtures(true);
+        Steward steward = steward(api, live, 900, new MemoryAllowanceStore());
+        live.track(List.of("g1"));
+        waitFor(() -> asMap(live.state()).get("lastRefresh") != null);
+
+        steward.said(GoalApiAllowance.NAME, 51L, 1000L, null);       // 51 left: a refresh's 2 calls would dip into the 50
+        live.lastRefresh = null;                                    // due again
+        int before = api.calls.size();
+        live.tick();
+        assertThat(api.calls).hasSize(before);
+        assertThat(asMap(live.state()).get("warning")).isEqualTo("Paused: only 51 GOAL API calls left today (keeping 50 spare).");
     }
 }

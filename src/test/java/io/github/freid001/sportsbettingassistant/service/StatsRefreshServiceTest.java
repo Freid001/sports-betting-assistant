@@ -514,10 +514,10 @@ class StatsRefreshServiceTest {
 
     @Test
     void historyStopsWhenTheCallsLeftWouldEatIntoTheLiveReserve() throws Exception {
-        steward.said(GoalApiAllowance.NAME, 52L, 1000L, null);   // 52 left; the two failed calls before it count too (no headers)   // 52 left, 4 needed, 50 kept spare
+        steward.said(GoalApiAllowance.NAME, 52L, 1000L, null);   // 52 left: below the optional floor (20%), so no history   // 52 left, 4 needed, 50 kept spare
         stats.start(new StatsRefreshService.Parts(false, false, false, true));
         waitUntilDone(stats);
-        assertThat(stats.status().errors).anyMatch(m -> m.startsWith("History stopped before PL: 50 GOAL API calls left, 4 needed, 50 kept spare"));
+        assertThat(stats.status().errors).anyMatch(m -> m.startsWith("History stopped before PL: 4 GOAL API calls needed, 0 left for optional work"));
         assertThat(store.refreshedAt(GoalStats.historyName("PL", LocalDate.now(UK_ZONE)))).isEmpty();
     }
 

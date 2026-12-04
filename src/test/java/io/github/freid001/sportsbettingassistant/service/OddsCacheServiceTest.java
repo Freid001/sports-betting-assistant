@@ -16,7 +16,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.mock.env.MockEnvironment;
+
+import io.github.clockworkcastle.steward.MemoryAllowanceStore;
+import io.github.clockworkcastle.steward.Steward;
+import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiAllowance;
 
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.clockworkcastle.quartermaster.repository.Store;
@@ -433,6 +438,21 @@ class OddsCacheServiceTest {
     private static final String LIVE = "{\"id\":\"e1\",\"bookmakers\":[{\"key\":\"skybet\",\"markets\":["
             + "{\"key\":\"h2h\",\"outcomes\":[{\"name\":\"Tottenham Hotspur\",\"price\":1.36},{\"name\":\"Draw\",\"price\":4.5},{\"name\":\"Ipswich Town\",\"price\":11}]},"
             + "{\"key\":\"alternate_totals\",\"outcomes\":[{\"name\":\"Over\",\"price\":1.5,\"point\":1.5}]}]}]}";
+
+    @Test
+    void aBetWindowsPricesMaySpendTheCreditsKeptSpareButOtherOddsWorkMayNot() {
+        var clients = new StaticListableBeanFactory().getBeanProvider(OddsApiClient.class);
+        Steward steward = new Steward(List.of(new OddsApiAllowance(clients)), new MemoryAllowanceStore());
+        OddsCacheService guarded = new OddsCacheService(new TheOddsApiOdds(new OddsApiClient("k", api.url(), steward)), store,
+                new MockEnvironment().withProperty("football.tournaments[0]", "epl"));
+        guarded.setSteward(steward);
+        steward.said(OddsApiAllowance.NAME, 10L, 500L, null);        // 10 left: below the 20 kept for bet windows
+        api.answer("/sports/soccer_epl/events/e1/odds", 200, LIVE, Map.of("x-requests-last", "3"));
+
+        assertThat(guarded.refreshLive("soccer_epl", "e1", "skybet", "HT").credits()).isEqualTo(3);   // essential
+        assertThatThrownBy(() -> guarded.testLive("soccer_epl", "e1", "skybet", List.of("h2h")))
+                .hasMessageContaining("kept spare");                                                  // normal
+    }
 
     @Test
     void livePricesAreFetchedForTheResultAndTheBookmakersGoalsMarketsAndKeptApartByPoint() {
