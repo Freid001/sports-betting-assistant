@@ -339,8 +339,8 @@ paths:
       - Debugging
   /api/football/live:
     get:
-      description: "The followed games, their scores, and the GOAL API calls left.\
-        \ No calls."
+      description: "The followed games, their scores, the GOAL API calls left, and\
+        \ an estimate of what a whole match costs (matchCost). No calls."
       operationId: state
       responses:
         "200":
@@ -3109,8 +3109,8 @@ components:
           description: When today's games were last loaded
         matchCost:
           $ref: "#/components/schemas/MatchCost"
-          description: "A whole match's GOAL API calls and how many more fit today\
-            \ (null: not known)"
+          description: "An estimate of a whole match's GOAL API calls and how many\
+            \ more fit today (null: not known)"
         maxGames:
           type: integer
           format: int32
@@ -3254,23 +3254,25 @@ components:
           example: LEAGUE
     MatchCost:
       type: object
-      description: "A whole match's cost in GOAL API calls, and how many more fit\
-        \ today"
+      description: "An estimate: a whole match's cost in GOAL API calls (the average\
+        \ of the last live refreshes under these settings once there are 3, else 3\
+        \ calls a game with commentary, 2 without), and how many more fit today. Goals,\
+        \ cards and subs make a real match cost more or less."
       properties:
         each:
           type: integer
           format: int64
-          description: About this many calls a match
-          example: 81
+          description: Estimated calls a match
+          example: 72
         left:
           type: integer
           format: int64
-          description: Calls left for it today
+          description: "Calls left today above the spare calls (exact: the API's count)"
           example: 262
         more:
           type: integer
           format: int64
-          description: How many more whole matches fit
+          description: Estimated number of whole matches that fit
           example: 3
     MatchTeam:
       type: object
