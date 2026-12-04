@@ -13,7 +13,11 @@ import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.client.RestClient;
+
+import io.github.clockworkcastle.steward.Steward;
+import io.github.clockworkcastle.steward.StewardGuard;
 
 import io.github.clockworkcastle.quartermaster.debug.ApiCalls;
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
@@ -38,19 +42,28 @@ public class OddsApiClient {
 
     /** The app's: Spring's RestClient.Builder (its HTTP settings and observation), the address from application.yaml. */
     @Autowired
-    public OddsApiClient(RestClient.Builder builder, OddsApiProperties props) {
-        this("", builder, props.baseUrl());
+    public OddsApiClient(RestClient.Builder builder, OddsApiProperties props, ObjectProvider<Steward> steward) {
+        this("", builder, props.baseUrl(), steward.getIfAvailable());
     }
 
-    /** Tests: a key of their own and a stand-in server. */
+    /** Tests: a key of their own and a stand-in server (no Steward). */
     public OddsApiClient(String apiKey, String baseUrl) {
-        this(apiKey, RestClient.builder(), baseUrl);
+        this(apiKey, RestClient.builder(), baseUrl, null);
     }
 
-    private OddsApiClient(String apiKey, RestClient.Builder builder, String baseUrl) {
+    /** Tests: guarded by this Steward. */
+    public OddsApiClient(String apiKey, String baseUrl, Steward steward) {
+        this(apiKey, RestClient.builder(), baseUrl, steward);
+    }
+
+    private OddsApiClient(String apiKey, RestClient.Builder builder, String baseUrl, Steward steward) {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
-        this.http = builder.baseUrl(baseUrl)   // Spring observes each call: in the trace under this name (DevTools Server-Timing, log)
-                .observationConvention(ApiCalls.named("The Odds API")).build();
+        builder.baseUrl(baseUrl)   // Spring observes each call: in the trace under this name (DevTools Server-Timing, log)
+                .observationConvention(ApiCalls.named("The Odds API"));
+        if (steward != null) {     // every call checked before it's sent, every answer read (OddsApiAllowance.NAME)
+            builder.requestInterceptor(new StewardGuard(steward, OddsApiAllowance.NAME, 1));
+        }
+        this.http = builder.build();
     }
 
     @Autowired(required = false)

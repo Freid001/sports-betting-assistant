@@ -9,7 +9,11 @@ import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.client.RestClient;
+
+import io.github.clockworkcastle.steward.Steward;
+import io.github.clockworkcastle.steward.StewardGuard;
 
 import io.github.clockworkcastle.quartermaster.debug.ApiCalls;
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
@@ -33,23 +37,34 @@ public class GoalApiClient {
     private final RestClient http;
     private final String apiKey;          // tests only: the app uses the Settings page's key
     private SettingsService settings;   // the Settings page's key, if saved
-    private volatile Map<String, Object> usage = new LinkedHashMap<>();
+    private volatile Map<String, Object> usage = new LinkedHashMap<>();   // without Steward (tests): the last headers
+    private final Steward steward;
 
     /** The app's: Spring's RestClient.Builder (its HTTP settings and observation), the address from application.yaml. */
     @Autowired
-    public GoalApiClient(RestClient.Builder builder, GoalApiProperties props) {
-        this("", builder, props.baseUrl());
+    public GoalApiClient(RestClient.Builder builder, GoalApiProperties props, ObjectProvider<Steward> steward) {
+        this("", builder, props.baseUrl(), steward.getIfAvailable());
     }
 
-    /** Tests: a key of their own and a stand-in server. */
+    /** Tests: a key of their own and a stand-in server (no Steward: the headers are kept here). */
     public GoalApiClient(String apiKey, String baseUrl) {
-        this(apiKey, RestClient.builder(), baseUrl);
+        this(apiKey, RestClient.builder(), baseUrl, null);
     }
 
-    private GoalApiClient(String apiKey, RestClient.Builder builder, String baseUrl) {
+    /** Tests: guarded by this Steward. */
+    public GoalApiClient(String apiKey, String baseUrl, Steward steward) {
+        this(apiKey, RestClient.builder(), baseUrl, steward);
+    }
+
+    private GoalApiClient(String apiKey, RestClient.Builder builder, String baseUrl, Steward steward) {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
-        this.http = builder.baseUrl(baseUrl)   // Spring observes each call: in the trace under this name (DevTools Server-Timing, log)
-                .observationConvention(ApiCalls.named("GOAL API")).build();
+        this.steward = steward;
+        builder.baseUrl(baseUrl)   // Spring observes each call: in the trace under this name (DevTools Server-Timing, log)
+                .observationConvention(ApiCalls.named("GOAL API"));
+        if (steward != null) {     // every call checked before it's sent, every answer read (GoalApiAllowance.NAME)
+            builder.requestInterceptor(new StewardGuard(steward, GoalApiAllowance.NAME, 1));
+        }
+        this.http = builder.build();
     }
 
     @Autowired(required = false)
@@ -66,9 +81,18 @@ public class GoalApiClient {
         return !key().isEmpty();
     }
 
-    /** Calls left today etc. from the last response: limit, remaining, reset, checkedAt. */
+    /** Calls left today etc.: limit, remaining, reset (seconds since 1970), checkedAt. From Steward when there is one. */
     public Map<String, Object> usage() {
-        return usage;
+        if (steward == null) {
+            return usage;
+        }
+        Steward.Now n = steward.now(GoalApiAllowance.NAME);
+        Map<String, Object> u = new LinkedHashMap<>();
+        u.put("limit", String.valueOf(n.limit()));
+        u.put("remaining", String.valueOf(n.left()));
+        u.put("reset", n.resetsAt() == null ? null : String.valueOf(n.resetsAt().getEpochSecond()));
+        u.put("checkedAt", n.checkedAt() == null ? null : n.checkedAt().toString());
+        return u;
     }
 
     /** Lets the service restore saved usage after a restart. */
@@ -78,8 +102,11 @@ public class GoalApiClient {
         }
     }
 
-    /** Remaining calls today, or -1 if not known yet. */
+    /** Remaining calls today (Steward's count, the API's when it said), or -1 if not known yet. */
     public long remaining() {
+        if (steward != null) {
+            return steward.now(GoalApiAllowance.NAME).left();
+        }
         Object r = usage.get("remaining");
         try {
             return r == null ? -1 : Long.parseLong(String.valueOf(r));

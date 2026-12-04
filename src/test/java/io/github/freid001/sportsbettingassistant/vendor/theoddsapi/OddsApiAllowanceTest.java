@@ -1,0 +1,51 @@
+package io.github.freid001.sportsbettingassistant.vendor.theoddsapi;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
+
+import io.github.clockworkcastle.steward.MemoryAllowanceStore;
+import io.github.clockworkcastle.steward.Steward;
+import io.github.freid001.sportsbettingassistant.support.FakeServer;
+
+/** The Odds API's credits: caught up through the free /sports call, then counted from each answer's headers. */
+class OddsApiAllowanceTest {
+
+    private final FakeServer api = new FakeServer();
+
+    @AfterEach
+    void stop() {
+        api.close();
+    }
+
+    @Test
+    void creditsComeFromItsFreeSportsCallAndEachAnswer() {
+        OddsApiClient forUsage = new OddsApiClient("k", api.url());
+        var clients = new StaticListableBeanFactory(Map.of("odds", forUsage)).getBeanProvider(OddsApiClient.class);
+        Steward steward = new Steward(List.of(new OddsApiAllowance(clients)), new MemoryAllowanceStore());
+        api.answer("/sports", 200, "[]", Map.of("x-requests-remaining", "481", "x-requests-used", "19"));
+
+        steward.catchUp(OddsApiAllowance.NAME);                                      // as at start-up: the free call
+        assertThat(steward.now(OddsApiAllowance.NAME).left()).isEqualTo(481);
+        assertThat(steward.now(OddsApiAllowance.NAME).limit()).isEqualTo(500);
+
+        OddsApiClient odds = new OddsApiClient("k", api.url(), steward);
+        api.answer("/sports/soccer_epl/odds", 200, "[]", Map.of("x-requests-remaining", "479", "x-requests-last", "2"));
+        odds.get("/sports/soccer_epl/odds", Map.of());
+        assertThat(steward.now(OddsApiAllowance.NAME).left()).isEqualTo(479);
+        assertThat(steward.now(OddsApiAllowance.NAME).spent()).isEqualTo(2);         // what the call really cost
+    }
+
+    @Test
+    void withoutAKeyNothingIsAsked() {
+        var clients = new StaticListableBeanFactory(Map.of("odds", new OddsApiClient("", api.url())))
+                .getBeanProvider(OddsApiClient.class);
+        assertThat(new OddsApiAllowance(clients).usage()).isNull();
+        assertThat(api.requests).isEmpty();
+    }
+}
