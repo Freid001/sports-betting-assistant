@@ -46,11 +46,22 @@
   // Live Stats found the game: its score under the competition, and FT / HT / 61' instead of "Started"
   // The Checklist, Live Match Stats and Player cards: hidden before kick-off and on Pre-Match (nothing to show)
   // Pre-Match shows the pre-match cards (form, goals profile, head to head, top scorers); a point in the match
-  // (10', HT, LIVE...) shows that point's live cards (checklist, live stats, player shots) instead
+  // (10', HT, LIVE...) shows that point's live cards (checklist, live stats, player shots) instead.
+  // The Players card stays at a live point, on its Line-ups: only its top 10s are pre-match, so just their tabs go
+  // (hiding the card itself, as Team Profile is, would hide the line-ups with them)
   window.onLiveCards = function (show) {
     ['liveStats', 'commentary'].forEach(function (id) { $(id).closest('.card').classList.toggle('d-none', !show); });   // (the checklist isn't shown)
-    ['form', 'stats', 'discipline', 'h2h', 'topScorers', 'topFoulers', 'topDefenders'].forEach(function (id) { $(id).closest('.card').classList.toggle('d-none', show); });
+    ['form', 'stats', 'discipline', 'h2h'].forEach(function (id) { $(id).closest('.card').classList.toggle('d-none', show); });
+    ['topScorers', 'topFoulers', 'topDefenders'].forEach(function (id) { tabFor(id).classList.toggle('d-none', show); });
+    if (show) showTab('lineups');
   };
+  /** A card's tab button for one of its panes (Bootstrap's data-bs-target). */
+  function tabFor(id) { return document.querySelector('[data-bs-target="#' + id + '"]'); }
+  /** Brings a card's tab to the front (Bootstrap's own switch, so its "shown" events still fire). */
+  function showTab(id) {
+    var tab = tabFor(id);
+    if (tab && window.bootstrap && bootstrap.Tab) bootstrap.Tab.getOrCreateInstance(tab).show();
+  }
   // Each poll's live score: a goal since the last poll gets the GOAL! banner and sound (goal-alert.js)
   window.onLiveFixture = function (fx) {
     var moved = window.GoalAlert && ev ? GoalAlert.checkStatus(fx.status) : null;
@@ -86,6 +97,7 @@
     liveView = snap.period === 'PRE' ? null : snap;
     // full time: the markets are closed, so no Bets card (Pre-Match and the bet windows still have it)
     $('bestBets').closest('.card').classList.toggle('d-none', snap.period === 'FT');
+    M.placeHighlights();   // FT: Highlights in Bets' place; any other point: hidden
     // the header always shows the game as it is now (score, 46', HT, FT): picking a bet window doesn't change it
     if (snap.period === 'PRE' && ev && new Date(ev.kickoffAt) > new Date()) showScore('', countdown(ev.kickoffAt));   // not started
     draw();   // Markets and Recommended Bets switch to this point
@@ -260,7 +272,18 @@
    * while one is missing, look again every 4 seconds (up to a minute) rather than waiting for the next 30-second read.
    */
   function rereadLiveOdds(wanted, tries) {
-    if (!ev.oddsId) return;   // not a match The Odds API lists: no in-play odds
+    // no Odds API id when the page opened: the first bet window looks the game up and links it (free), so read the
+    // games list again (no API call) for its id; still none: not a match The Odds API lists, no in-play odds
+    if (!ev.oddsId) {
+      if (!(wanted || []).length || !ev.sportKey) return;
+      F.getJson('/api/football/games/' + ev.sportKey).then(function (c) {
+        var now = (c.events || []).find(function (m) { return m.id === ev.id; });
+        clearTimeout(oddsRetry);
+        if (now && now.oddsId) { ev.oddsId = now.oddsId; rereadLiveOdds(wanted, tries); }
+        else if ((tries || 0) < 15) oddsRetry = setTimeout(function () { rereadLiveOdds(wanted, (tries || 0) + 1); }, 4000);
+      }).catch(function () { /* the next snapshot reads again */ });
+      return;
+    }
     F.getJson('/api/odds/cache/events/' + encodeURIComponent(ev.oddsId) + '/live?bookmaker=' + F.bookmaker()).then(function (o) {
       var points = o.points || {};
       var missing = (wanted || []).some(function (k) { return !points[k]; });

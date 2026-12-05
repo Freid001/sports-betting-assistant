@@ -18,9 +18,9 @@ below spend calls.
 | **Refresh Odds**: match result | Odds | about 2 credits per competition with fixtures | when you press it | normal |
 | **Refresh Odds**: extra markets (ticked) | Odds | up to 1 credit per ticked market per match | when you press it | normal |
 | **Live refresh** of followed games | GOAL | each refresh: 1 call per competition (scores) + per followed game 1 (stats) + 1 (commentary, if Live Commentary is on); + 1 per goal, card or sub | every Data Refresh (Settings: 1, 2, 5 or 10 minutes) while a followed game is on | normal |
-| **Bet-window odds** of a followed game | Odds | 1 credit per market ticked for the window | at each Bet Window (Settings: 30', HT, 60', 80') | **essential** |
+| **Bet-window odds** of a followed game | Odds | 1 credit per market ticked for the window (finding a game Refresh Odds hasn't saved: free) | at each Bet Window (Settings: 30', HT, 60', 80'); no Refresh Odds needed first | **essential** |
 | Post-match stats (the FT button) | GOAL | 1–5 calls, as ticked in its pop-up | when you press it | normal |
-| Fetch Line-ups | GOAL | 1 call | when you press it (free if the game is followed: saved at kick-off) | normal |
+| Line-ups of a followed game | GOAL | 1 call, once | at its first refresh in play (kick-off, or at once when ▶ is pressed during the game); never again once saved | normal |
 | The Odds API's credits left | Odds | free (its sports list) | when the app starts, and Settings' usage box | normal |
 
 Only the **live refresh** and **bet-window odds** happen on their own, and only for games you follow. Everything else

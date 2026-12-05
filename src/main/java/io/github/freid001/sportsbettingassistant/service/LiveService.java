@@ -94,7 +94,7 @@ public class LiveService {
     /** Ticks, the minute each game was picked up at, games followed before GOAL API lists them (LiveFollowing). */
     private final LiveFollowing follows;
     /** Each game's events: spotted between refreshes and GOAL API's own (LiveTimeline). */
-    private final LiveTimeline timelinePart;
+    final LiveTimeline timelinePart;   // (package: the tests read its line-ups)
     /** The scheduled refresh: what's due, the stats, the snapshots and the bet windows announced (LiveRefresher). */
     private final LiveRefresher refresher;
 

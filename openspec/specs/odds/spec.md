@@ -6,13 +6,17 @@ The bookmaker's prices from The Odds API (500 credits a month), fetched as cheap
 ## Requirements
 
 ### Requirement: Refresh Odds
-Refresh Odds SHALL fetch the match result for every match in the configured tournaments, skip tournaments without fixtures for free, list coming matches for free first, keep the extra markets and drop finished matches. A failed refresh SHALL keep the saved odds.
+Refresh Odds SHALL fetch the match result for every match in the configured tournaments, skip tournaments without fixtures for free, list coming matches for free first, keep the extra markets, and drop only matches no longer listed before kick-off (called off). A match that has kicked off SHALL keep its saved odds, for the match page after the game. A failed refresh SHALL keep the saved odds.
 
 Checked by: `OddsCacheServiceTest`
 
 #### Scenario: No fixtures
 - **WHEN** the Nations League has no games in the next 30 days
 - **THEN** it costs nothing and isn't asked for
+
+#### Scenario: Kept after kick-off
+- **WHEN** Arsenal v Chelsea (Sky Bet 1.8 saved) kicked off an hour ago and the next Refresh Odds no longer lists it
+- **THEN** its 1.8 stays saved; a match not listed 3 days before its kick-off is dropped
 
 ### Requirement: One bookmaker at a time
 The bookmaker (Sky Bet, Betway, Paddy Power or William Hill) SHALL be picked in Refresh Odds and kept on the server for the whole app, each bookmaker's prices kept separately. Off SHALL ask for no odds and disable Refresh Odds.
@@ -33,12 +37,27 @@ Checked by: `OddsCacheServiceTest`, `football-page.test.js`
 - **THEN** corners are greyed out and not asked for
 
 ### Requirement: Live odds at bet windows
-At each saved timeline point, the result and the bookmaker's goals markets SHALL be fetched exactly as ticked in
-Settings, kept apart by point, as essential work: they may spend the 20 credits Steward keeps spare, which other odds
-work may not. An empty answer SHALL keep that point's odds, a refused one SHALL say why, and a game with no saved odds
-SHALL be skipped without retrying.
+At each saved timeline point, the markets ticked in Settings SHALL be fetched and kept by point, as essential work
+(they may spend the 20 credits Steward keeps spare). No Refresh Odds SHALL be needed first: a game with no Odds API id
+is found in the free events list. An empty answer SHALL keep that point's odds; a game not listed SHALL be skipped.
 
-Checked by: `OddsCacheServiceTest`, `LiveOddsAtPointsTest`
+Checked by: `OddsCacheServiceTest`, `LiveOddsAtPointsTest`, `live-ui.test.js`, `match-page.test.js`
+
+#### Scenario: No odds saved before
+- **WHEN** Brentford v Manchester City reaches 30' and Refresh Odds was never run for it
+- **THEN** it's found in the events list (no credits), and the 30' odds are fetched and saved as for any game
+
+#### Scenario: Linked while the page is open
+- **WHEN** the match page was opened before the game had an Odds API id, and the HT window then finds and links it
+- **THEN** the open page reads the id again (no API call) and shows the HT odds without a reload
+
+#### Scenario: Window odds without pre-match odds
+- **WHEN** Refresh Odds never ran for the game and 60' is picked on its match page
+- **THEN** the Bets card shows the odds the 60' window saved, not "No Sky Bet odds yet" (Pre-Match still says so)
+
+#### Scenario: Post-Match
+- **WHEN** a finished game's Post-Match Analysis is loaded
+- **THEN** no odds are fetched (the time to bet has gone), and its pop-up says the saved pre-match and bet-window odds are shown
 
 #### Scenario: Empty answer
 - **WHEN** the 60' fetch comes back empty

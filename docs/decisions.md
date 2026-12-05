@@ -180,3 +180,12 @@ API Costs is a user setting (off), not a debug tool. **Why:** one count, from th
 the one cost that can't be known in advance and the one that mustn't run out half way. What learning does (estimates
 only, never a setting) is written up in `docs/api-calls.md`.
 
+
+### B25. Odds after kick-off: kept, and never fetched after the game (5 Dec 2026)
+**Decided:** a followed game's bet windows (30', HT, 60', 80') fetch the ticked markets live (extras included, whatever
+the Favourites) with no Refresh Odds needed first: a game with no Odds API id is found in The Odds API's free events
+list at its first window. A match that has kicked off keeps its saved odds when a later Refresh Odds no longer lists it;
+only one dropped before its kick-off (called off) is removed. Post-Match fetches no odds: the match page shows the
+pre-match odds and whatever bet-window odds were saved while it was followed. A followed game's line-ups are read once
+at its first refresh in play. **Why:** odds are only worth having while a bet can still be placed, and what was saved
+then is the record a review needs; deleting it the moment a game starts lost both.

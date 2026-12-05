@@ -468,8 +468,8 @@
 
   /**
    * Players › Line-ups: each side's starting XI, then the subs and who's missing, side by side (home | away), each name
-   * opening his stats. Only what's saved (no API call): they come in when the game's followed (▶: saved at kick-off at
-   * no extra cost) or with Fetch Line-ups (after its usage pop-up), from about an hour before kick-off.
+   * opening his stats. Only what's saved (no API call): they come in when the game's followed (▶: read once at its
+   * first refresh in play, so at kick-off, or at once if it's already on).
    */
   var lastLineups = null;   // the line-ups shown: drawn again (no call) once the squads are in, so names become links
   /** The line-ups again, once the squads (season stats) have loaded: each player a link to his pop-up. */
@@ -504,28 +504,11 @@
       });
     }).catch(function (e) { box.replaceChildren(UI.empty('Couldn\'t Load the Line-ups', e.message)); });
   }
-  /** Line-ups not in yet: how to get them (follow the game, or fetch them now: off until 90 minutes before kick-off). */
+  /** Line-ups not in yet: how to get them (follow the game: ▶ saves them at kick-off, or at once if it's on). */
   function lineupsNotYet(l) {
-    var opens = l.from ? new Date(l.from) : null, early = opens && opens > new Date();
     var looked = l.checkedAt ? ' Last looked at ' + F.time(l.checkedAt) + ': not out then.' : '';
-    var btn = UI.button('Fetch Line-ups', { size: 'sm', disabled: !!early, onClick: function () {
-      return Live.confirmCalls({ title: 'Fetch Line-ups', calls: l.calls || 1, ok: 'Fetch Line-ups',
-        points: ['Both sides\' starting XI, subs and who\'s missing (GOAL API)', 'Saved once they\'re in: never fetched again'] })
-        .then(function (yes) {
-          if (!yes) return;
-          $('playersCard').loading();
-          return F.sendJson('/api/football/live/game/' + encodeURIComponent(matchId) + '/lineups').then(function (got) {
-            $('playersCard').loading(false);
-            if (!got.announced) notify('The line-ups aren\'t out yet: try again nearer kick-off.', 'info');
-            return lineups(got);
-          }).catch(function (e) { $('playersCard').loading(false); notify('Couldn\'t fetch the line-ups: ' + e.message, 'danger'); });
-        });
-    } });
-    if (early) btn.title = 'From ' + F.time(l.from) + ' (90 minutes before kick-off)';
-    btn.setAttribute('data-spends', 'goal-api');   // Show API Costs (api-costs.js)
-    btn.setAttribute('data-cost', l.calls || 1);
     return UI.empty('No Line-ups Yet', 'They come out about an hour before kick-off. Follow the game (▶ on the Live card) and ' +
-      'they\'re saved at kick-off at no extra cost, or fetch them now' + (early ? ' from ' + F.time(l.from) : '') + '.' + looked, btn);
+      'they\'re saved at kick-off, or at once if it\'s already on.' + looked);
   }
 
   /**

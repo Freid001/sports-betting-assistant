@@ -168,6 +168,8 @@
       // GOAL API stuck "live" after the game ended: its last score (like the match page)
       ftScore(Live.score(listedFx), 'GOAL API hasn\'t marked this game finished: the last score it gave');
     }
+    // over by the clock, but no score anywhere (not followed, Refresh Matches not run since): say why, not a bare FT
+    else if (clock === 'FT') ftScore('–', 'Score not saved yet: run Refresh Matches.');
     else status.appendChild(F.statusBadge(clock || 'Pre-Match'));   // same colours as live ones; not started yet: Pre-Match
     // Watching: a game followed live while it's being played (not before kick-off, not after): after the teams
     var watchTag = null;

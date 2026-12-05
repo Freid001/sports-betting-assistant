@@ -7,7 +7,11 @@
   var matchId = $('page').getAttribute('data-match-id');
   // (from the page's other scripts, called as they're defined)
   function after() { return M.after.apply(this, arguments); }
-  var highlightsAsked = false;
+  var highlightsAsked = false, highlightsReady = false;
+  /** Highlights only while FT is picked on the timeline (and the finished game's card is ready): Bets' place then. */
+  function placeHighlights() {
+    $('highlightsCard').classList.toggle('d-none', !(highlightsReady && M.liveView && M.liveView.period === 'FT'));
+  }
   /** Full time: the game's highlights video if GOAL API has one (asked once per page; the server checks at most every 6h). */
   function showHighlights(gameId) {
     if (highlightsAsked || !gameId) return;
@@ -15,7 +19,8 @@
     var url = '/api/football/live/match/' + encodeURIComponent(gameId) + '/highlights';
     var box = $('highlights');
     var show = function (v) {
-      $('highlightsCard').classList.remove('d-none');
+      highlightsReady = true;
+      placeHighlights();
       // only YouTube's embed player (what GOAL API sends)
       if (v && /^https:\/\/www\.youtube(-nocookie)?\.com\/embed\/[\w-]+/.test(v.url || '')) {
         var frame = document.createElement('iframe');
@@ -85,5 +90,5 @@
   }
 
 
-  Object.assign(M, { bbcButton: bbcButton, showHighlights: showHighlights });
+  Object.assign(M, { bbcButton: bbcButton, placeHighlights: placeHighlights, showHighlights: showHighlights });
 })(window.MatchPage = window.MatchPage || {});

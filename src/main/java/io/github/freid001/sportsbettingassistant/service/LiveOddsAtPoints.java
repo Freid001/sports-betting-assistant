@@ -18,7 +18,8 @@ import io.github.freid001.sportsbettingassistant.service.LiveService;
 /**
  * When Live Stats saves a timeline point of a followed game (30', HT, 60', 80'), fetch the picked bookmaker's in-play
  * prices once and save them under that point, so the match page shows that point's odds and verdicts later at no cost.
- * 1 Odds API credit per market ticked in Settings at each point (4 points a game: 30', HT, 60', 80').
+ * 1 Odds API credit per market ticked in Settings at each point (4 points a game: 30', HT, 60', 80'). Nothing needs
+ * saving first: a game with no Odds API id yet is found in The Odds API's events list (free) at its first window.
  */
 @Component
 public class LiveOddsAtPoints {
@@ -67,7 +68,7 @@ public class LiveOddsAtPoints {
             if (fetch(p)) {
                 return true;
             }
-            // no point trying again: the game has no saved odds (Refresh Odds not run for it), so nothing to fetch
+            // no point trying again: The Odds API doesn't list the game (looked for in fetch), so nothing to fetch
             if (i >= retries || (settings != null && !settings.liveOdds()) || marketsFor(p) != null && marketsFor(p).isEmpty()
                     || odds.findEvent(p.gameId()).isEmpty()) {
                 return false;
@@ -115,12 +116,12 @@ public class LiveOddsAtPoints {
             log.info("Live odds at {} skipped: nothing ticked in Settings.", p.point());
             return false;
         }
-        var event = odds.findEvent(p.gameId());
-        if (event.isEmpty()) {
-            log.info("Live odds at {} skipped: {} v {} isn't in the saved odds.", p.point(), p.home(), p.away());
-            return false;
-        }
         try {
+            var event = odds.findOrListEvent(p.gameId());   // Refresh Odds not run for it: looked up (free)
+            if (event.isEmpty()) {
+                log.info("Live odds at {} skipped: The Odds API doesn't list {} v {}.", p.point(), p.home(), p.away());
+                return false;
+            }
             odds.refreshLive(event.get().sport(), event.get().id(), odds.bookmaker(), p.point(), marketsFor(p));
             return true;
         } catch (RuntimeException e) {

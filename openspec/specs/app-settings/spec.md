@@ -56,7 +56,7 @@ cost, number first, when it's known ("~72 calls" for an average), else the API's
 Checked by: `api-costs.test.js`, `SettingsServiceTest`, `SettingsControllerTest`
 
 #### Scenario: On
-- **WHEN** Show API Costs is on and Fetch Line-ups costs 1 GOAL API call
+- **WHEN** Show API Costs is on and Look for Highlights costs 1 GOAL API call
 - **THEN** its button has a badge reading "1 call"
 
 #### Scenario: Off

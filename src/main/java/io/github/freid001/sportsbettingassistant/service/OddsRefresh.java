@@ -108,8 +108,9 @@ final class OddsRefresh {
 
     /**
      * Saves one Refresh Odds of a sport: updates its matches and replaces this refresh's bookmakers' prices for its
-     * markets. Extra markets fetched per match are kept; matches no longer listed (started or finished) are removed
-     * with everything saved for them.
+     * markets. Extra markets fetched per match are kept. A match no longer listed is removed with everything saved for
+     * it only if it hasn't kicked off (postponed or called off): one that has started leaves the list too, and its
+     * pre-match odds are kept for the match page after the game (and its bet windows found by it).
      */
     void save(String sport, String fetchedAt, int days, String markets, String bookmakers, Integer cost, List<Match> matches) {
         Set<String> ids = new HashSet<>();
@@ -120,7 +121,7 @@ final class OddsRefresh {
         }
         Set<String> replacedBooks = new HashSet<>(List.of(bookmakers.split(",")));   // another bookmaker's prices stay
         store.transaction(() -> {
-            for (String old : odds.eventIds(sport)) {
+            for (String old : notStarted(sport)) {
                 if (!ids.contains(old)) {
                     odds.deleteEvent(old);
                 }
@@ -140,8 +141,9 @@ final class OddsRefresh {
         Set<String> ids = new HashSet<>();
         matches.forEach(m -> ids.add(m.id()));
         store.transaction(() -> {
+            Set<String> waiting = new HashSet<>(notStarted(sport));
             for (String old : odds.unpricedEvents(sport)) {
-                if (!ids.contains(old)) {
+                if (!ids.contains(old) && waiting.contains(old)) {   // (a started one: kept, see save)
                     odds.deleteEvent(old);
                 }
             }
@@ -158,5 +160,10 @@ final class OddsRefresh {
         } catch (OddsRefused e) {
             throw new IllegalStateException("Could not load the sports list: " + e.getMessage(), e);
         }
+    }
+
+    /** A sport's saved matches that haven't kicked off yet: the only ones a list without them may remove. */
+    private List<String> notStarted(String sport) {
+        return odds.eventIdsBetween(sport, Instant.now().truncatedTo(ChronoUnit.SECONDS).toString(), "9999-12-31T00:00:00Z");
     }
 }

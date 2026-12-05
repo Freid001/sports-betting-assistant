@@ -42,11 +42,24 @@ Checked by: `match-page.test.js`
 - **WHEN** we predicted a home win and it ended 2–0
 - **THEN** the result line is green ✓
 
+### Requirement: Highlights at full time
+A finished game's Highlights card (its video, or Look for Highlights) SHALL show only while FT is picked on the timeline, under Bets, which FT hides (the markets are closed); any other point SHALL hide it.
+
+Checked by: `match-page.test.js`
+
+#### Scenario: FT, then HT
+- **WHEN** FT is picked for Brentford v Manchester City, then HT
+- **THEN** Highlights shows in Bets' place at FT, and at HT it's gone and Bets is back
+
 ### Requirement: Live Match and line-ups
-Followed games SHALL get a Live Match card (Stats, Commentary, TV & Radio tabs moving together; ■ stops refreshing). Line-ups SHALL say "not out yet" until announced, then show starters, subs and missing players.
+Followed games SHALL get a Live Match card (Stats, Commentary, TV & Radio tabs moving together; ■ stops refreshing). Line-ups SHALL say "not out yet" until announced, then show starters, subs and missing players. At a point in the match (10', HT, LIVE...) the Players card SHALL stay shown, on its Line-ups, with only its season top 10s (pre-match) hidden.
 
 Checked by: `match-page.test.js`, `LiveServiceTest`
 
 #### Scenario: Line-ups
 - **WHEN** line-ups are announced 60 minutes before kick-off
 - **THEN** each side shows 11 starters, the subs, then the missing players
+
+#### Scenario: Line-ups during the match
+- **WHEN** the page shows the game at 9' (live)
+- **THEN** the Players card is shown on Line-ups, without Top Scorers, Top Foulers and Top Defenders; Team Profile is hidden

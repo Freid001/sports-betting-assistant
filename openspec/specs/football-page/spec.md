@@ -24,13 +24,17 @@ Checked by: `football-page.test.js`
 - **THEN** the badge shows £20
 
 ### Requirement: Status
-Status SHALL be the last column: Pre-Match, LIVE with minute and score for followed games, or FT with the saved score. A finished game SHALL show no prices, and a game GOAL API still marks live hours after it ended SHALL show FT.
+Status SHALL be the last column: Pre-Match, LIVE with minute and score for followed games, or FT with the saved score. A finished game SHALL show no prices, and a game GOAL API still marks live hours after it ended SHALL show FT. A game over by the clock with no score saved SHALL show FT with a dash and say to run Refresh Matches (scores come from that button, not by themselves).
 
 Checked by: `football-page.test.js`
 
 #### Scenario: Stuck live
 - **WHEN** GOAL API still says LIVE 3 hours after kick-off
 - **THEN** the list shows FT and the last score
+
+#### Scenario: No score yet
+- **WHEN** Peterborough United v Oxford United kicked off at 15:00, wasn't followed, and Refresh Matches hasn't run since
+- **THEN** at 22:00 the list shows "FT –", its hover saying "Score not saved yet: run Refresh Matches."
 
 ### Requirement: Favourites and Watching
 ★ Favourites (clubs and countries, grouped by league, searchable) SHALL mark and filter their matches and survive a restart. Watching SHALL list only games followed live.

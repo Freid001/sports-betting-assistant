@@ -77,7 +77,13 @@ window.LivePostMatch = (function () {
     }).catch(function () { /* as ticked */ });
     window.Live.getState().then(function (state) { usage = state.usage || {}; drawUsage(); })
       .catch(function () { top.replaceChildren(el('div', 'text-muted', 'Couldn\'t check the GOAL API usage.')); });
-    return UI.confirm({ title: 'Post-Match Analysis', size: 'lg', top: top, extra: parts, ok: 'Load' }).then(function (yes) {
+    // no odds: the time to bet has gone, so none are fetched; the page shows the ones saved before and during the game
+    var extra = el('div');
+    var noOdds = el('div', 'small text-muted mt-2', 'No odds fetched: the match page shows its pre-match odds and any ' +
+      'bet-window odds (30\', HT, 60\', 80\') saved while it was followed.');
+    noOdds.setAttribute('data-pm-no-odds', '');
+    extra.append(parts, noOdds);
+    return UI.confirm({ title: 'Post-Match Analysis', size: 'lg', top: top, extra: extra, ok: 'Load' }).then(function (yes) {
       if (!yes) return;
       try { localStorage.setItem('postMatchParts', JSON.stringify(choice)); } catch (e) { /* not remembered */ }
       onYes(asked());
@@ -85,7 +91,7 @@ window.LivePostMatch = (function () {
   }
 
   /**
-   * Asks before a GOAL API call the user asked for (Fetch Line-ups, Look for Highlights): the kit's UI.confirm with
+   * Asks before a GOAL API call the user asked for (Look for Highlights): the kit's UI.confirm with
    * GOAL API's usage today on top and what it costs, what it fetches in a block, Cancel and ok. Resolves true on ok.
    */
   function confirmCalls(o) {

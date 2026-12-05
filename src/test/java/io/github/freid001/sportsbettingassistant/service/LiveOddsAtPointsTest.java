@@ -42,8 +42,8 @@ class LiveOddsAtPointsTest {
     }
 
     @Test
-    void aGameWithNoSavedOddsIsSkippedAtOnceWithoutRetrying() {
-        // Refresh Odds never run for this game: there's nothing to fetch, so no waiting a minute and trying 4 more times
+    void aGameTheAppDoesntKnowIsSkippedAtOnceWithoutRetrying() {
+        // not a game we know (so not one to look up in the events list): nothing to fetch, so no waiting a minute and 4 more tries
         var p = new LiveService.PointSaved("g-not-saved", "HT", "2026-11-29T16:30:00Z", "Arsenal", "Manchester City");
         long start = System.nanoTime();
         boolean got = points.fetchWithRetries(p, 4, Duration.ofSeconds(2));

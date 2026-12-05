@@ -282,6 +282,8 @@ test('match card: with the timeline in the page header, the Load button goes the
   // first a pop-up: GOAL API's usage, what it fetches and costs; nothing is fetched until Load
   const pop = w.popUp();
   assert.ok(pop, 'the Post-Match pop-up');
+  assert.match(pop.querySelector('[data-pm-no-odds]').textContent, /^No odds fetched: .*pre-match odds and any bet-window odds/,
+    'no odds after the game: only what was saved');
   const usage = () => pop.querySelector('[data-pm-usage]').textContent;
   // (no saved result here: stats are 2 calls, 1 to find the game)
   assert.match(usage(), /^GOAL APIFree Plan.*27 of 1,000 calls used today.*Estimated cost: 6 calls/, 'everything ticked: 2 + 3 + 1');

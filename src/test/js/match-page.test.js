@@ -314,6 +314,58 @@ test('Live card: ■ during the game stops its refresh bar at once and the LIVE 
   assert.ok(btn('button[data-follow="on"]'), '▶ to follow again');
 });
 
+test('Live card: a game linked to The Odds API at its first bet window (after the page opened) gets its odds without a reload', async () => {
+  const kickoff = new Date(Date.now() - 1 * HOUR).toISOString();
+  const fixture = { id: 'g1', gameId: '191', eventId: null, home: 'Milton Keynes Dons', away: 'Notts County', tournament: 'england_league1',
+    kickoff, status: 'LIVE', live: true, elapsed: '61', minute: '61', period: 'SECOND_HALF', homeScore: '1', awayScore: '0',
+    updatedAt: new Date().toISOString() };
+  let lists = 0;   // the games list: no Odds API id when the page opens; the HT window has linked it by the next read
+  const ev = game({ kickoffAt: kickoff });
+  const w = load(['match-cards.js', 'football-data.js', 'value-check.js', 'value-check-card.js', 'prediction-log.js', 'match-stats.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'commentary.js', 'in-play.js',
+    'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-prediction.js', 'match-windows.js', 'match-page.js'], { html: html(ev.id), routes: {
+      '/api/football/tournaments': { data: { items: [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }] } },
+      '/api/football/games/soccer_england_league1': () => ({ events: [lists++ === 0 ? ev : Object.assign({}, ev, { oddsId: 'o1' })], fetchedAt: null }),
+      '/api/football/teams/england_league1': { teams: [] },
+      '/api/football/live': () => ({ usage: {}, refreshMinutes: 2, lastRefresh: new Date().toISOString(), tracked: ['g1'], fixtures: [fixture] }),
+      '/api/football/live/match/g1': () => ({ fixture, tracked: true, refreshMinutes: 2, events: [],
+        snapshots: [{ period: 'HT', homeScore: '1', awayScore: '0', rows: [] }, { period: '60', homeScore: '1', awayScore: '0', rows: [] }],
+        stats: { updatedAt: kickoff, final: false, rows: [], homePlayers: [], awayPlayers: [] } }),
+      '/api/football/live/match/g1/commentary': { lines: [], updatedAt: null },
+      '/api/odds/cache/events/o1/live*': { points: { HT: { fetchedAt: kickoff, credits: 3, markets: [] }, 60: { fetchedAt: kickoff, credits: 3,
+        markets: [{ key: 'h2h', prices: [{ name: 'Milton Keynes Dons', price: 1.44 }, { name: 'Draw', price: 4.2 }, { name: 'Notts County', price: 7.5 }] }] } } }
+    } });
+  for (let i = 0; i < 6; i++) await settle();
+  assert.ok(lists >= 2, 'the games list read again (no API call) for the id the window saved');
+  assert.ok(w.calls.some(c => /\/api\/odds\/cache\/events\/o1\/live/.test(c.url || c)), 'then its saved bet-window odds');
+  // no pre-match odds at all (Refresh Odds never run): 60' still shows the odds its window saved
+  $(w, 'timeline').querySelectorAll('button').find(b => b.textContent === "60'").click();
+  for (let i = 0; i < 3; i++) await settle();
+  assert.match($(w, 'markets').textContent, /Milton Keynes Dons4\/9/, "60': the window's own odds (1.44 as 4/9), not 'No Sky Bet odds yet'");
+  assert.doesNotMatch($(w, 'markets').textContent, /odds yet/);
+  assert.match($(w, 'marketsTitle').textContent, /60/);
+});
+
+test('Highlights: only at FT, in Bets\' place (Bets hidden then); any other point hides it', async () => {
+  // (the card scripts on their own: the whole page at FT with made-up points doesn't settle in this fake page)
+  const w = load(['match-cards.js', 'football-data.js', 'match-media.js'], { html: html('191'), routes: {
+    '/api/football/live/match/g1/highlights': { url: null, checkedAt: null } } });
+  const M = w.MatchPage, hidden = () => $(w, 'highlightsCard').classList.contains('d-none');
+  M.liveView = { period: 'FT' };
+  M.showHighlights('g1');   // a finished game: its highlights (none yet: the button to look)
+  await settle(); await settle();
+  assert.ok(!hidden(), 'FT: Highlights shown');
+  const left = Array.from($(w, 'leftCards').children), bets = left.indexOf($(w, 'bestBets').closest('.card'));
+  assert.equal(left.indexOf($(w, 'highlightsCard')), bets + 1, 'right under Bets, which FT hides');
+  for (const view of [{ period: 'HT' }, { period: '60' }, null]) {   // another point, or Pre-Match
+    M.liveView = view;
+    M.placeHighlights();
+    assert.ok(hidden(), (view ? view.period : 'Pre-Match') + ': no Highlights');
+  }
+  M.liveView = { period: 'FT' };
+  M.placeHighlights();
+  assert.ok(!hidden(), 'back to FT: shown again');
+});
+
 test('Live card: a new commentary read re-reads the stats and timeline at once, so the tabs move together', async () => {
   const kickoff = new Date(Date.now() - 1 * HOUR).toISOString();
   const fixture = { id: 'g1', gameId: '191', eventId: null, home: 'Coventry', away: 'Ipswich', tournament: 'england_league1',
@@ -460,13 +512,13 @@ test('header score: a game not followed shows the same score as the Football lis
   assert.match($(w3, 'score').title, /hasn't marked this game finished/);
 });
 
-test('the cards are the kit\'s: left Prediction and Bets, right Highlights (hidden), Live, Team Profile, Players', () => {
+test('the cards are the kit\'s: left Prediction, Bets and Highlights (hidden), right Live, Team Profile, Players', () => {
   const w = load(['match-cards.js'], { html: html('1') });
   const titles = id => Array.from(w.document.getElementById(id).children).filter(c => c.classList.contains('card'))
     .map(c => c.querySelector('.card-header .ui-title').textContent);
-  assert.deepEqual(titles('leftCards'), ['Prediction', 'Bets']);
-  assert.deepEqual(titles('rightCards'), ['Highlights', 'Live', 'Team Profile', 'Players']);
-  assert.ok(w.document.getElementById('highlightsCard').classList.contains('d-none'), 'only for a finished game (its video, or a button to look for one)');
+  assert.deepEqual(titles('leftCards'), ['Prediction', 'Bets', 'Highlights'], 'Highlights where Bets is: shown at FT, when Bets isn\'t');
+  assert.deepEqual(titles('rightCards'), ['Live', 'Team Profile', 'Players']);
+  assert.ok(w.document.getElementById('highlightsCard').classList.contains('d-none'), 'only at FT (its video, or a button to look for one)');
   // their tables in the card's body, in its padding, as the template's Card Table's (not edge to edge)
   for (const id of ['prediction', 'bestBets', 'markets', 'form', 'stats', 'discipline', 'topScorers']) {
     assert.ok(!w.document.getElementById(id).classList.contains('ui-flush'), id + ': in the card\'s body');
@@ -540,8 +592,7 @@ test('Players › Line-ups: not out yet says so; once in, each side\'s starting 
   await settle(); await settle();
   const empty = $(before, 'lineups').querySelector('.ui-empty');
   assert.match(empty.textContent, /^No Line-ups Yet.*about an hour before kick-off.*Follow the game \(▶ on the Live card\)/, 'says how to get them');
-  const fetch = empty.querySelectorAll('button').find(b => b.textContent === 'Fetch Line-ups');
-  assert.ok(fetch && fetch.disabled, 'Fetch Line-ups: off until 90 minutes before kick-off');
+  assert.equal(empty.querySelectorAll('button').length, 0, 'no Fetch Line-ups button: ▶ (following the game) gets them');
   assert.ok(!before.calls.some(c => /lineups/.test(c.url || c) && /POST/i.test(c.method || '')), 'opening the page fetches nothing');
   const w = withLineups({ announced: true, players: [
     { side: 'home', role: 'start', name: 'Matz Sels', number: '26', position: 'Goalkeepers' },
@@ -555,6 +606,24 @@ test('Players › Line-ups: not out yet says so; once in, each side\'s starting 
   const first = box.querySelector('tbody tr').children.map(td => td.textContent);
   assert.deepEqual(first, ['Matz Sels#26 · Goalkeepers', 'R. Sanchez#1 · Goalkeepers'], 'home | away, his number and position under his name');
   assert.equal(box.querySelectorAll('table')[0].querySelectorAll('tbody tr')[1].children[1].textContent, '', 'one side shorter: blank');
+});
+
+test('a live point keeps the Players card, on its Line-ups (only the top 10s are pre-match); Pre-Match brings them back', async () => {
+  const w = page(game({ result: '0–0' }));
+  await settle();
+  const players = $(w, 'playersCard'), profile = $(w, 'form').closest('.card');
+  const topTabs = () => ['topScorers', 'topFoulers', 'topDefenders']
+    .map(id => w.document.querySelector('[data-bs-target="#' + id + '"]').classList.contains('d-none'));
+  w.onLiveCards(true);   // a point in the match: 10', HT, LIVE...
+  assert.ok(!players.classList.contains('d-none'), 'the line-ups are wanted live: the card stays');
+  assert.ok(!w.document.querySelector('[data-bs-target="#lineups"]').classList.contains('d-none'), 'Line-ups tab shown');
+  assert.deepEqual(topTabs(), [true, true, true], 'the season top 10s are pre-match');
+  assert.ok(profile.classList.contains('d-none'), 'Team Profile is pre-match only, as before');
+  assert.ok(!$(w, 'liveStats').closest('.card').classList.contains('d-none'));
+  w.onLiveCards(false);   // back to Pre-Match
+  assert.deepEqual(topTabs(), [false, false, false]);
+  assert.ok(!profile.classList.contains('d-none'));
+  assert.ok(!players.classList.contains('d-none'));
 });
 
 test('Players › Line-ups: once the squads load, each player is a link to his pop-up (the line-ups may come first)', async () => {
@@ -572,21 +641,6 @@ test('Players › Line-ups: once the squads load, each player is a link to his p
   links[0].click();
   await settle();
   assert.match(w.popUp().textContent, /Bobby Thomas/, 'opens his pop-up');
-});
-
-test('Players › Fetch Line-ups: asks first (GOAL API usage, 1 call), then fetches once and shows them', async () => {
-  const w = withLineups({ announced: false, from: new Date(Date.now() - HOUR).toISOString(), calls: 1 });
-  await settle(); await settle();
-  const btn = $(w, 'lineups').querySelectorAll('button').find(b => b.textContent === 'Fetch Line-ups');
-  assert.ok(!btn.disabled, 'on from 90 minutes before kick-off');
-  btn.click();
-  await settle();
-  const pop = w.popUp();
-  assert.equal(pop.querySelector('.modal-title').textContent, 'Fetch Line-ups');
-  assert.ok(!w.calls.some(c => c.method === 'POST' && /lineups/.test(c.url)), 'nothing fetched before OK');
-  pop.querySelectorAll('.modal-footer button').find(b => b.textContent === 'Fetch Line-ups').click();
-  await settle(); await settle();
-  assert.equal(w.calls.filter(c => c.method === 'POST' && /lineups/.test(c.url)).length, 1, 'one fetch');
 });
 
 test('opening a match page asks no API for anything: every call is the user\'s (no POST, no fetch of line-ups or highlights)', async () => {

@@ -41,8 +41,9 @@ import static io.github.freid001.sportsbettingassistant.support.JsonOf.json;
 class OddsCacheServiceTest {
 
     private static final String SPORTS = "[{\"key\":\"soccer_epl\"},{\"key\":\"soccer_uefa_champs_league\"}]";
-    private static final String EVENTS = "[{\"id\":\"e1\",\"commence_time\":\"2026-11-21T15:00:00Z\"},"
-            + "{\"id\":\"e2\",\"commence_time\":\"2026-11-21T17:30:00Z\"}]";
+    // (kick-offs in the future: a saved match that has kicked off is kept, not a fixture still to come)
+    private static final String EVENTS = "[{\"id\":\"e1\",\"commence_time\":\"2030-11-21T15:00:00Z\"},"
+            + "{\"id\":\"e2\",\"commence_time\":\"2030-11-21T17:30:00Z\"}]";
 
     @TempDir
     Path tmp;
@@ -217,7 +218,7 @@ class OddsCacheServiceTest {
 
     @Test
     void everyPriceComesBackInTheSameShapeAndOrder() {
-        String events = "[{\"id\":\"e1\",\"sport_key\":\"soccer_epl\",\"sport_title\":\"EPL\",\"commence_time\":\"2026-11-21T15:00:00Z\","
+        String events = "[{\"id\":\"e1\",\"sport_key\":\"soccer_epl\",\"sport_title\":\"EPL\",\"commence_time\":\"2030-11-21T15:00:00Z\","
                 + "\"home_team\":\"Arsenal\",\"away_team\":\"Chelsea\",\"bookmakers\":[{\"key\":\"skybet\",\"title\":\"Sky Bet\","
                 + "\"markets\":[{\"key\":\"h2h\",\"last_update\":\"t1\",\"outcomes\":[{\"name\":\"Arsenal\",\"price\":1.8},"
                 + "{\"name\":\"Chelsea\",\"price\":4.5},{\"name\":\"Draw\",\"price\":3.6}]},"
@@ -233,7 +234,7 @@ class OddsCacheServiceTest {
                         + "\"prices\":[{\"name\":\"Arsenal\",\"price\":1.8},{\"name\":\"Chelsea\",\"price\":4.5},{\"name\":\"Draw\",\"price\":3.6}]}")
                 .contains("{\"name\":\"Over\",\"point\":2.5,\"price\":1.9}")
                 .contains("{\"name\":\"Over\",\"description\":\"Bukayo Saka\",\"point\":1.0,\"price\":2.1}")
-                .contains("\"homeName\":\"Arsenal\"").contains("\"kickoffAt\":\"2026-11-21T15:00:00Z\"")
+                .contains("\"homeName\":\"Arsenal\"").contains("\"kickoffAt\":\"2030-11-21T15:00:00Z\"")
                 .doesNotContain("outcomes").doesNotContain("commence_time").doesNotContain("home_team\"");
 
         cache.save("soccer_epl", "2026-11-20T12:00:00Z", 30, "h2h", "skybet", 1, matches("[]"));   // a new refresh replaces it
@@ -284,14 +285,14 @@ class OddsCacheServiceTest {
     }
 
     @Test
-    void aNormalRefreshOddsKeepsTheExtraMarketsButDropsFinishedMatches() {
+    void aNormalRefreshOddsKeepsTheExtraMarketsButDropsAMatchCalledOffBeforeKickOff() {
         twoMatchesSaved();
         api.answer("/sports", 200, "[]", Map.of("x-requests-remaining", "480"));
         api.answer("/sports/soccer_epl/events/e1/odds", 200, E1_MARKETS);
         api.answer("/sports/soccer_epl/events/e2/odds", 200, "{}");
         cache.refreshExtras("soccer_epl", 30, "skybet");
 
-        // Refresh Odds again: e1 has a new match-result price, e2 has started and is no longer listed
+        // Refresh Odds again: e1 has a new match-result price, e2 (kicking off in 3 days) is no longer listed: called off
         cache.save("soccer_epl", "2026-11-20T12:00:00Z", 30, "h2h,totals", "skybet", 2, matches("[{\"id\":\"e1\",\"commence_time\":\""
                 + soon(24) + "\",\"home_team\":\"Arsenal\",\"away_team\":\"Chelsea\",\"bookmakers\":[{\"key\":\"skybet\",\"markets\":["
                 + "{\"key\":\"h2h\",\"outcomes\":[{\"name\":\"Arsenal\",\"price\":2.0}]}]}]}]"));
@@ -299,8 +300,23 @@ class OddsCacheServiceTest {
         String json = saved("soccer_epl");
         assertThat(json).contains("\"price\":2.0").doesNotContain("\"price\":1.8")   // match result replaced
                 .contains("\"key\":\"btts\"")                                          // extra markets kept
-                .doesNotContain("\"id\":\"e2\"");                                       // started match gone
+                .doesNotContain("\"id\":\"e2\"");                                       // called-off match gone
         assertThat(Db.first(store, "SELECT COUNT(*) FROM odds_extra_fetches WHERE event_id = 'e2'", rs -> rs.getInt(1))).contains(0);
+    }
+
+    @Test
+    void aMatchThatHasKickedOffKeepsItsPreMatchOddsWhenTheNextRefreshNoLongerListsIt() {
+        // Arsenal v Chelsea kicked off an hour ago with Sky Bet's 1.8 saved; a later Refresh Odds (or the free list)
+        // no longer lists it, as the API drops a game once it starts: its pre-match odds stay, for the match page after
+        cache.save("soccer_epl", "2026-11-19T12:00:00Z", 30, "h2h", "skybet", 1, matches("[{\"id\":\"e1\",\"commence_time\":\""
+                + soon(-1) + "\",\"home_team\":\"Arsenal\",\"away_team\":\"Chelsea\",\"bookmakers\":[{\"key\":\"skybet\",\"markets\":["
+                + "{\"key\":\"h2h\",\"outcomes\":[{\"name\":\"Arsenal\",\"price\":1.8}]}]}]}]"));
+        cache.save("soccer_epl", "2026-11-20T12:00:00Z", 30, "h2h", "skybet", 1, matches("[]"));
+        api.answer("/sports", 200, SPORTS);
+        api.answer("/sports/soccer_epl/events", 200, "[]");
+        cache.listMatches(30, true);
+        assertThat(Db.first(store, "SELECT COUNT(*) FROM odds_events WHERE id = 'e1'", rs -> rs.getInt(1))).contains(1);
+        assertThat(Db.query(store, "SELECT price FROM odds_prices WHERE event_id = 'e1'", rs -> rs.getDouble(1))).containsExactly(1.8);
     }
 
     @Test
@@ -504,6 +520,22 @@ class OddsCacheServiceTest {
         var games = new GameRepository(store);
         games.alsoKnownAs(games.game(GameRepository.ODDS, "e1").orElseThrow(),
                 GameRepository.GOAL, "g1");
+    }
+
+    @Test
+    void aFollowedGameWithNoSavedOddsIsFoundInTheFreeEventsListThenSavedSoItsNotLookedUpAgain() {
+        spursAndIpswich();
+        new GameRepository(store).link(GameRepository.GOAL, "g1", "PL", "2026-11-21T15:00:00Z", 1L, 2L);
+        api.answer("/sports/soccer_epl/events", 200, "[{\"id\":\"e1\",\"commence_time\":\"2026-11-21T15:00:00Z\","
+                + "\"home_team\":\"Tottenham Hotspur\",\"away_team\":\"Ipswich Town\"}]");
+        assertThat(cache.findEvent("g1")).as("Refresh Odds never run").isEmpty();
+        assertThat(cache.findOrListEvent("g1")).contains(new OddsAnswers.EventRef("soccer_epl", "e1"));
+        assertThat(api.count("/sports/soccer_epl/events")).as("the free events list, once").isEqualTo(1);
+        assertThat(java.net.URLDecoder.decode(api.last().query(), java.nio.charset.StandardCharsets.UTF_8)).contains("commenceTimeFrom=2026-11-21T13:00:00Z").contains("commenceTimeTo=2026-11-21T17:00:00Z");
+        assertThat(cache.findOrListEvent("g1")).contains(new OddsAnswers.EventRef("soccer_epl", "e1"));
+        assertThat(api.count("/sports/soccer_epl/events")).as("saved and linked: no second look-up").isEqualTo(1);
+        assertThat(cache.findOrListEvent("not-a-game")).as("a game we don't know: nothing to look for").isEmpty();
+        assertThat(api.total()).isEqualTo(1);
     }
 
     @Test

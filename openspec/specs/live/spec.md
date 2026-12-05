@@ -54,9 +54,13 @@ Checked by: `LiveServiceTest`
 - **THEN** only the cards feed is read again
 
 ### Requirement: Line-ups, highlights and BBC
-Line-ups SHALL be fetched only when asked (not before 90 minutes before kick-off) and never again once saved. Highlights SHALL be looked for only when asked. The BBC page SHALL be found by both teams' names, checked only while live, at most 4 times 5 minutes apart.
+Line-ups SHALL be read once for a followed game, at its first refresh in play (whatever happened in it), and never again once saved; the match page SHALL have no button of its own for them. Highlights SHALL be looked for only when asked. The BBC page SHALL be found by both teams' names, checked only while live, at most 4 times 5 minutes apart.
 
-Checked by: `LiveServiceTest`, `BbcScraperTest`
+Checked by: `LiveServiceTest`, `match-page.test.js`, `BbcScraperTest`
+
+#### Scenario: Line-ups on ▶
+- **WHEN** ▶ is pressed at 9' of a game with no goal, card or sub yet
+- **THEN** its first refresh reads the line-ups (1 call) and the Players card shows them; later refreshes make no line-ups call
 
 #### Scenario: Not covered
 - **WHEN** BBC has no page for the game after 4 checks

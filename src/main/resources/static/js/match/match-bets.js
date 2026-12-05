@@ -169,6 +169,9 @@
     var box = $('markets'), bk = F.pickBook(M.ev), name = F.bookmakerName();
     $('marketsTitle').textContent = 'Bets · ' + name + ' · Pre-Match';
     box.replaceChildren();
+    // no pre-match odds (Refresh Odds not run for it) but a point in the match picked: that point's saved odds (the
+    // bet window fetched them by itself) still show, as with pre-match odds; only Pre-Match says there are none
+    if (!bk && M.liveView && M.liveView.period) bk = { key: F.bookmaker(), title: name, markets: [] };
     if (!bk) {
       // Refresh Odds has run for this competition but brought nothing for this match (or not from this bookmaker):
       // say so simply; not run yet: how to get them

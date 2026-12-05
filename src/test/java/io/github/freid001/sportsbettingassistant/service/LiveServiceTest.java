@@ -360,13 +360,13 @@ public class LiveServiceTest {
                 + "\"away\":{\"startingLineups\":[{\"lineupPlayer\":\"R. Sanchez\",\"playerPosition\":\"Goalkeepers\"}]}}}"));
 
         LiveService live = service(api, 20);
-        live.refreshOfficial("g1", Set.of(), false);   // a followed game's first refresh: the keepers' call
+        live.timelinePart.keepLineups("g1", null);   // a followed game's first refresh: the keepers' call
         assertThat(api.callsTo("/lineups")).isEqualTo(1);
         assertThat(jsonMap(live.lineups(game))).as("the same call's line-ups, saved").containsEntry("announced", true);
         assertThat(api.callsTo("/lineups")).as("reading them: no call").isEqualTo(1);
 
         LiveService again = service(api, 20);          // (as after a restart: the keepers not known yet)
-        again.refreshOfficial("g1", Set.of(), false);
+        again.timelinePart.keepLineups("g1", null);
         assertThat(api.callsTo("/lineups")).as("saved: the keepers come from them, no call").isEqualTo(1);
     }
 
@@ -566,6 +566,8 @@ public class LiveServiceTest {
         waitFor(() -> api.callsTo("/statistics") == 1 && asMap(live.state()).get("lastRefresh") != null);
         assertThat(api.callsTo("/fixtures/date/")).isEqualTo(1);    // 1 scores call for the competition
         assertThat(api.callsTo("/statistics")).isEqualTo(1);        // 1 stats call for the game
+        // the line-ups at the first refresh, though nothing happened (no goal, card or sub to read a feed for): ▶ gets them
+        waitFor(() -> api.callsTo("/lineups") == 1);
 
         int before = api.calls.size();
         live.tick();                                                // within 5 minutes: no new calls

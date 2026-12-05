@@ -79,6 +79,7 @@
 
   // (their tables sit in the card's body, in its padding, as the template's Card Table's do)
 
-  document.getElementById('leftCards').append(predictionCard, betsCard);
-  document.getElementById('rightCards').prepend(highlightsCard, liveCard, profileCard, playersCard);
+  // Highlights under Bets: shown only at FT, where Bets is hidden (the markets are closed), so it takes its place
+  document.getElementById('leftCards').append(predictionCard, betsCard, highlightsCard);
+  document.getElementById('rightCards').prepend(liveCard, profileCard, playersCard);
 })();

@@ -59,12 +59,14 @@ public class OddsCacheService {
     private final OddsExtras extras;
     private final OddsLive live;
     private final OddsReads reads;
+    private final Store store;
     private SettingsService settings;   // the Bookmaker's Off: no odds fetched
 
     @Autowired
     public OddsCacheService(OddsProvider provider, Store store, OddsApiProperties oddsApi, FootballProperties football,
                             OddsRepository odds, GameRepository games) {
         this.provider = provider;
+        this.store = store;
         this.odds = odds;
         this.games = games;
         Map<String, String> books = oddsApi.bookmakers() == null || oddsApi.bookmakers().isEmpty()
@@ -275,6 +277,34 @@ public class OddsCacheService {
                 .flatMap(id -> odds.sportOf(id).map(sport -> new OddsAnswers.EventRef(sport, id)));
     }
 
+    /**
+     * As findEvent, but a game with no Odds API id yet (Refresh Odds not run for it) is looked up in The Odds API's
+     * events list around its kick-off (free: no credits), each listed match saved and linked to its game as Refresh
+     * Odds does, then found. So a bet window fetches a followed game's odds with nothing saved before. Empty if the
+     * game or its competition isn't known, or The Odds API doesn't list it.
+     */
+    public Optional<OddsAnswers.EventRef> findOrListEvent(String goalFixtureId) {
+        Optional<OddsAnswers.EventRef> found = findEvent(goalFixtureId);
+        if (found.isPresent() || !provider.ready()) {
+            return found;
+        }
+        Optional<Map<String, Object>> game = games.game(GameRepository.GOAL, goalFixtureId).flatMap(games::get);
+        String tournament = game.map(g -> Competitions.tournament((String) g.get("competition"))).orElse(null);
+        Instant kickoff = game.map(g -> GameRepository.instant((String) g.get("kickoffAt"))).orElse(null);
+        if (tournament == null || kickoff == null) {
+            return Optional.empty();
+        }
+        Instant at = kickoff.truncatedTo(ChronoUnit.SECONDS);
+        List<Match> listed = provider.listMatches(FOOTBALL_API_PREFIX + tournament, at.minus(2, ChronoUnit.HOURS),
+                at.plus(2, ChronoUnit.HOURS)).value();
+        if (listed == null || listed.isEmpty()) {
+            return Optional.empty();
+        }
+        store.transaction(() -> listed.forEach(odds::saveEvent));
+        games.linkOddsEvents();
+        return findEvent(goalFixtureId);
+    }
+
     // ---------------------------------------------------------------- reading (free)
 
     /** A sport's saved odds; empty if nothing's saved. */
@@ -294,9 +324,9 @@ public class OddsCacheService {
         return code != null && odds.hasGames(code, from);
     }
 
-    /** Whether a sport's saved odds have any matches. */
-    public boolean hasFixtures(String sport) {
-        return eventCount(sport) > 0;
+    /** Whether a sport's saved odds have any matches still to kick off. */
+    public boolean hasFixtures(String sport) {   // (started games are kept for after the game: not fixtures)
+        return !odds.eventIdsBetween(sport, Instant.now().truncatedTo(ChronoUnit.SECONDS).toString(), "9999-12-31T00:00:00Z").isEmpty();
     }
 
     /** How many matches a sport's saved odds have. */

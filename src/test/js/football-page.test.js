@@ -119,10 +119,12 @@ test('the Watching button beside ★ Favourites lists only the games followed li
   assert.match($(none, 'list').querySelector('.ui-empty').textContent, /^Not Watching Any GamesOpen a match and press ▶ on its Live card/);
 });
 
-test('a finished game without a saved score yet shows FT from the clock, with no score', async () => {
+test('a finished game without a saved score yet shows FT from the clock, a dash for the score, and how to get it', async () => {
   const w = page([game(1, -5, 'Arsenal', 'Chelsea')]);
   await settle();
-  assert.equal(cells(rows(w)[0])[7], 'FT');
+  assert.equal(cells(rows(w)[0])[7], 'FT–', 'not a bare FT that looks like a missing score');
+  const ft = rows(w)[0].children[7].querySelectorAll('span').find(x => x.title);
+  assert.equal(ft && ft.title, 'Score not saved yet: run Refresh Matches.');
 });
 
 test('Refresh Matches pop-up: the GOAL API usage box and each box\'s calls, added up in the bar', async () => {

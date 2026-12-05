@@ -45,6 +45,26 @@ final class LiveTimeline {
         this.clock = clock;
     }
 
+    /**
+     * The line-ups, once, at a followed game's first refresh while it's played, whatever happened in it: the Players
+     * card's line-ups (saved from this call) and each side's goalkeeper, to name him on the saves the refreshes spot.
+     * Already saved (fetched on the match page, or before a restart): no call. A finished game (Post-Match): no call.
+     * A failed read is a warning; the refresh carries on.
+     */
+    void keepLineups(String id, Map<String, Object> f) {
+        if ((f != null && GoalData.isFinished(f)) || kept.keepers.containsKey(id) || !kept.keepersTried.add(id)) {
+            return;
+        }
+        try {
+            String[] gk = media.keepersFor(id);
+            if (gk[0] != null || gk[1] != null) {
+                kept.keepers.put(id, gk);
+            }
+        } catch (RuntimeException e) {
+            log.warn("GOAL API line-ups for {} failed: {}", id, e.getMessage());
+        }
+    }
+
     /** GOAL API's own feeds of match events: goals (/events), cards (/cards), substitutions (/substitutions). */
     static final List<String> PARTS = List.of("goals", "cards", "subs");
     /** How many times a feed is read for the same count (the first read, then 2 retries while a name is missing). */
@@ -75,6 +95,7 @@ final class LiveTimeline {
         }
         List<Map<String, Object>> found = MatchTimeline.events(before, f, prevStats, s, prevPlayers, players, list);
         found.forEach(e -> e.put("source", "seen"));
+        keepLineups(id, f);
         String[] gk = kept.keepers.get(id);   // a save: that side's keeper (from the line-ups)
         if (gk != null) {
             found.stream().filter(e -> "save".equals(e.get("kind")) && e.get("player") == null)
@@ -203,17 +224,6 @@ final class LiveTimeline {
             if (parts.contains("subs")) {
                 official.addAll(MatchTimeline.officialSubs(api.getJson("/fixtures/" + id + "/substitutions", Map.of())));
                 kinds.add("sub");
-            }
-            Map<String, Object> fx = kept.fixtures.get(id);
-            boolean over = fx != null && GoalData.isFinished(fx);
-            // the line-ups, once, while it's played: each side's goalkeeper, to name him on the saves the refreshes spot
-            // (a finished game loaded by Post-Match has none of those, so no call). Already saved (fetched on the match
-            // page): no call; else the whole line-ups from this call are saved too (the Players card's: no extra call)
-            if (!over && !kept.keepers.containsKey(id) && kept.keepersTried.add(id)) {
-                String[] gk = media.keepersFor(id);
-                if (gk[0] != null || gk[1] != null) {
-                    kept.keepers.put(id, gk);
-                }
             }
             if (withCommentary) {
                 Map<String, Object> body = api.getJson("/fixtures/" + id + "/commentary", Map.of());
