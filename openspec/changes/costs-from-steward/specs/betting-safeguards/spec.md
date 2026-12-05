@@ -12,6 +12,10 @@ Checked by: `football-page.test.js`, `GoalApiAllowanceTest`, `OddsApiAllowanceTe
 - **WHEN** Refresh Matches is opened with 583 calls left and 75 squads due
 - **THEN** the pop-up shows 417 of 1,000 used and "Squads: 75 calls" from Steward's answer before anything is fetched
 
+#### Scenario: Settings says the same
+- **WHEN** Refresh Matches' pop-up says "Squads: 75 calls"
+- **THEN** Settings' GOAL API Usage box says "75 calls per squads refresh" from the same answer
+
 #### Scenario: One wording
 - **WHEN** Look for Highlights costs 1 GOAL API call
 - **THEN** its pop-up and its Show API Costs badge both say "1 call"

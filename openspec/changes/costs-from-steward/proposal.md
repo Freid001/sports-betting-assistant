@@ -22,6 +22,8 @@ ask, why, the choices with their costs) and `Plan` (several actions added up), m
   Refresh Markets, Post-Match (its ticked feeds), Look for Highlights, ▶ follow. Each shows Steward's choices: All,
   What Fits, Important Only (a plan's normal parts without the optional ones), Not Now. Refresh Matches always asks
   (GOAL API's `ask-above: 0` for it, as now).
+- **Settings' API boxes** (GOAL API Usage, The Odds API Usage): every cost line and the Low / Medium / High badge
+  from the same offers as the pop-ups, not the page's own text and sums.
 - **▶ follow** checks a whole match with Steward's `room(...)` ("about 11 more today") instead of the app's sum.
 - **Bet windows** keep running by themselves (essential), priced by Steward: 1 credit per ticked market.
 - **The Odds API's count** also reads `x-requests-used`, and a 401 "out of credits" answer marks the month used up.

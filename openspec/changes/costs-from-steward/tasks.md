@@ -30,6 +30,11 @@
 - [ ] 5.3 Tests: every spending button has `data-action` (and `data-units`), so the kit's badge shows Steward's number ("1 call", "~72 calls")
 - [ ] 5.4 Drop `api-costs.js` and the app's Show API Costs setting (the template's has the same key)
 
+## 5b. Settings' API boxes
+
+- [ ] 5b.1 Tests (`settings-page.test.js`): each line of GOAL API's and The Odds API's usage box (teams, squads, fixtures, results, a live refresh and a match, bet windows, Refresh Odds) is the offer answer's line for that work, and the Low / Medium / High badge goes by Steward's numbers
+- [ ] 5b.2 `settings-page.js` reads the offers instead of `/stats/estimate` and its own text; its own sums go
+
 ## 6. ▶ follow
 
 - [ ] 6.1 Tests (`LiveServiceTest`): "about 72 calls · 11 more today" and the refusal text come from `room(...)`
