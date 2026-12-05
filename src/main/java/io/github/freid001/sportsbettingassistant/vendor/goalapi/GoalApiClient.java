@@ -13,7 +13,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.client.RestClient;
 
 import io.github.clockworkcastle.steward.Steward;
-import io.github.clockworkcastle.steward.StewardGuard;
+import io.github.clockworkcastle.steward.AllowanceInterceptor;
 
 import io.github.clockworkcastle.quartermaster.debug.ApiCalls;
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
@@ -61,7 +61,7 @@ public class GoalApiClient {
         builder.baseUrl(baseUrl)   // Spring observes each call: in the trace under this name (DevTools Server-Timing, log)
                 .observationConvention(ApiCalls.named("GOAL API"));
         if (steward != null) {     // every call checked before it's sent, every answer read (GoalApiAllowance.NAME)
-            builder.requestInterceptor(new StewardGuard(steward, GoalApiAllowance.NAME, 1));
+            builder.requestInterceptor(new AllowanceInterceptor(steward, GoalApiAllowance.NAME, 1));
         }
         this.http = builder.build();
     }
