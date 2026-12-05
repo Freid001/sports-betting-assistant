@@ -51,6 +51,61 @@ paths:
       summary: Each API's allowance now
       tags:
       - Allowances
+  /api/allowances/offer:
+    get:
+      description: "Steward's offer before it runs: whether to ask, why, and the choices\
+        \ with their cost. No calls; an action not declared is a 400."
+      operationId: offer
+      parameters:
+      - in: query
+        name: action
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: units
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: query
+        name: settings
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiAnswerOfferAnswer"
+          description: OK
+      summary: What one declared action would cost
+      tags:
+      - Allowances
+    post:
+      description: "Steward's offer for them as one plan on one API: whether to ask,\
+        \ why, and the choices (all, what fits, only the important parts, not now).\
+        \ No calls."
+      operationId: plan
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "#/components/schemas/Part"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiAnswerOfferAnswer"
+          description: OK
+      summary: What several declared actions would cost together
+      tags:
+      - Allowances
   /api/app/status:
     get:
       description: "When it started and whether a restart is needed to pick up changed\
@@ -2067,6 +2122,17 @@ components:
           $ref: "#/components/schemas/Meta"
           description: "When the data was fetched, where from, calls spent, warnings:\
             \ only what applies"
+    ApiAnswerOfferAnswer:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/OfferAnswer"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
     ApiAnswerPageMapStringObject:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
@@ -2307,6 +2373,39 @@ components:
         ready:
           type: boolean
           description: "Its key is saved, so it can be asked"
+    Choice:
+      type: object
+      properties:
+        cost:
+          type: integer
+          format: int64
+          description: What it costs
+          example: 60
+        fits:
+          type: boolean
+          description: Whether it fits now
+          example: true
+        kind:
+          type: string
+          description: "ALL, WHAT_FITS, IMPORTANT_ONLY or NOT_NOW"
+          example: WHAT_FITS
+        parts:
+          type: array
+          description: A plan's parts in this choice
+          example:
+          - action: squads
+            units: 48
+          items:
+            $ref: "#/components/schemas/Part"
+        text:
+          type: string
+          description: "Its line, number first"
+          example: 60
+        units:
+          type: integer
+          format: int64
+          description: "Units, for one action"
+          example: 48
     Commentary:
       type: object
       description: A game's commentary
@@ -3479,6 +3578,27 @@ components:
           type: boolean
           description: "Off: no odds fetched"
           example: true
+    OfferAnswer:
+      type: object
+      description: Steward's offer before work that costs
+      properties:
+        ask:
+          type: boolean
+          description: Whether the person should be asked first
+          example: true
+        choices:
+          type: array
+          description: "The choices: all, what fits, only the important parts, not\
+            \ now"
+          items:
+            $ref: "#/components/schemas/Choice"
+        usage:
+          $ref: "#/components/schemas/Now"
+          description: The API's usage now
+        why:
+          type: string
+          description: "Why it asks, or null"
+          example: 75
     PageMapStringObject:
       type: object
       description: One page of a list
@@ -3505,6 +3625,18 @@ components:
           type: integer
           format: int32
           example: 5
+    Part:
+      type: object
+      properties:
+        action:
+          type: string
+          description: A declared action's name
+          example: squads
+        units:
+          type: integer
+          format: int64
+          description: How many units
+          example: 75
     Place:
       type: object
       description: A suggested place for the data
