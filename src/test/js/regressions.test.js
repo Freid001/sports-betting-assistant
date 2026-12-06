@@ -300,16 +300,18 @@ test('Settings: GOAL API has Refresh Matches\' four parts as rows (teams, squads
     assert.ok(js.indexOf("' " + r + "'") >= 0, r);
   });
   assert.doesNotMatch(js, /'Per matches refresh'/);
-  const src = js.slice(js.indexOf('function matchesRefreshText'), js.indexOf('/** The Match Result tile'));
-  const text = new Function('var UI = { plural: function (n, w) { return n + " " + w + (n === 1 ? "" : "s"); } };' + src + '; return matchesRefreshText;')();
-  assert.deepStrictEqual(text({ competitions: 6, squads: 10, players: 2, statsCalls: 3 }),
-    [['6 calls', ''], ['12 calls', ''], ['6 calls', ''], ['3 calls', '']]);
-  // the most it can be: the number first, "(max)" after (not "up to ...")
-  assert.deepStrictEqual(text({ competitions: 6, squads: 206, players: 120, statsCalls: 42, squadsMax: true, resultsMax: true }),
-    [['6 calls', ''], ['326 calls', ' (max)'], ['6 calls', ''], ['42 calls', ' (max)']]);
-  assert.deepStrictEqual(text({ competitions: 6, squads: 0, players: 0, statsCalls: 3 })[1], ['1 call per team', '']);
-  assert.doesNotMatch(js.slice(js.indexOf('function matchesRefreshText'), js.indexOf('/** The Match Result tile')), /'up to '/);
-  assert.strictEqual(text(null), null);
+  assert.match(js, /F\.costLine\(o\)/, 'each row\'s cost is Steward\'s line (costs-from-steward)');
+});
+
+test('Cost lines read number first: Steward\'s "up to 326 calls" shows as "326 calls (max)" (never "up to ...")', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'shared', 'football-data.js'), 'utf8');
+  const src = js.slice(js.indexOf('function costLine'), js.indexOf('function offerFor'));
+  const costLine = new Function(src + '; return costLine;')();
+  const all = text => ({ choices: [{ kind: 'ALL', text }] });
+  assert.strictEqual(costLine(all('6 calls · 533 left')), '6 calls');
+  assert.strictEqual(costLine(all('up to 326 calls · 533 left')), '326 calls (max)', 'the most it can be: number first, (max) after');
+  assert.strictEqual(costLine(all('about 72 calls · 533 left')), '~72 calls', 'learnt');
+  assert.strictEqual(costLine({ why: '87 calls needed, 60 left', choices: [] }), '87 calls', 'doesn\'t fit: the amount needed');
 });
 
 test('Settings: each API box\'s title has its Low / Medium / High Usage badge on its right (no "About 21 matches a month")', () => {
@@ -338,10 +340,10 @@ test('Settings: each competition button says how many teams it has ("Premier Lea
 
 test('Settings: the API usage rows read cost first ("12 credits per match result refresh"); boxes titled "... Usage"', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'pages', 'settings-page.js'), 'utf8');
-  assert.match(js, /\+ ' per match result refresh'\]/);
-  assert.match(js, /\[pl\(preMatchScope === 'off' \? 0 : pre \* preMatchFavGames, 'credit'\) \+ ' per extra markets refresh'\]/);
-  assert.match(js, /\[pl\(odds, 'credit'\) \+ ' per bet window' \+ \(oddsTotal \? ' \(' \+ oddsTotal \+ ' per match\)' : ''\), true\]/);
-  assert.match(js, /\[pl\(perRefresh, 'call'\) \+ ' per data refresh' \+ \(m \? ' \+ 1 per event \(about ' \+ perMatch \+ ' per match\)' : ''\), true\]/);
+  assert.match(js, /\[oddsPart\(0\) \+ ' per match result refresh'\]/);
+  assert.match(js, /\[oddsPart\(1\) \+ ' per extra markets refresh'\]/);
+  assert.match(js, /\[oddsPart\(2\) \+ ' per bet window' \+ \(oddsTotal \? ' \(' \+ oddsTotal \+ ' per match\)' : ''\), true\]/);
+  assert.match(js, /'~' \+ pl\(perMatch, 'call'\) \+ ' per followed match'/, 'a followed match: Steward\'s learnt cost, number first');
   assert.doesNotMatch(js, /\['Per /);
   assert.match(js, /api\('The Odds API Usage'/);
   assert.match(js, /api\('GOAL API Usage'/);

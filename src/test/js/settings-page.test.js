@@ -10,6 +10,14 @@ const HTML = '<span id="navStake"></span><div id="apisCard"></div><div id="alert
 const APP = v => Object.keys(v).map(key => ({ key, value: v[key] }));
 const LIVE = { 'live-refresh': '5', 'live-commentary': true, 'live-odds': true, 'bet-windows': ['HT', '60'] };
 
+// Steward's offers (/api/allowances/offer): All, "N calls" or "N credits" ("up to" for squads and extra markets)
+const OFFER = url => {
+  const q = new URLSearchParams(url.split('?')[1]), a = q.get('action'), n = +q.get('units');
+  const credits = /odds|markets|bet window/.test(a), upTo = /squads|markets/.test(a);
+  const text = (upTo ? 'up to ' : '') + n + (credits ? (n === 1 ? ' credit' : ' credits') : (n === 1 ? ' call' : ' calls')) + ' · 800 left';
+  return { ask: false, why: null, usage: {}, choices: [{ kind: 'ALL', units: n, cost: n, fits: true, text, parts: [] }] };
+};
+
 function page(routes) {
   let onLoad = null;
   const shown = [];
@@ -30,7 +38,9 @@ function page(routes) {
       '/api/odds/cache/extra-markets': { skybet: [] },
       '/api/football/tournaments': { data: { items: [] } },
       '/api/football/favourites': { teams: [] },
-      '/api/football/stats/estimate': { competitions: 1, squads: 0, players: 0, statsCalls: 3 }
+      '/api/football/stats/estimate': { parts: [{ action: 'teams', units: 0 }, { action: 'fixtures', units: 1 },
+        { action: 'results', units: 3 }, { action: 'squads', units: 0 }] },
+      '/api/allowances/offer?*': OFFER
     }, routes || {}) });
   w.shownInfo = shown;
   w.settingsLoaded = s => onLoad && onLoad(s);
@@ -66,7 +76,7 @@ test('the usage boxes (UI.usage): name, ⓘ, Low / Medium / High Usage, what eac
   assert.match(boxes[0].textContent, /^The Odds API Usage/);
   assert.match(boxes[1].textContent, /^GOAL API Usage/);
   assert.match(boxes[0].textContent, /per match result refresh.*per extra markets refresh.*per bet window/);
-  assert.match(boxes[1].textContent, /per teams refresh.*per squads refresh.*per fixtures refresh.*per results refresh.*per data refresh/);
+  assert.match(boxes[1].textContent, /per teams refresh.*per squads refresh.*per fixtures refresh.*per results refresh.*per followed match/);
   assert.equal($(w, 'liveUsage').querySelectorAll('.ui-usage td.fw-semibold').length, 0, 'no row is bold');
   assert.match(boxes[0].textContent, /150 of 500 credits used · 350 left · resets on the 1st/);
   assert.match(boxes[1].textContent, /100 of 1,000 calls used · 900 left/);
@@ -115,4 +125,23 @@ test('the GOAL API box: how many more matches fit is Steward\'s count, and what 
   assert.match(boxes[1].textContent, /11 more matches today/);
   assert.match(boxes[1].textContent, /GOAL API sent no usage headers lately/);
   assert.doesNotMatch(boxes[0].textContent, /usage headers/);
+});
+
+test('the usage boxes\' lines are Steward\'s (costs-from-steward): each refresh part, the odds, a followed match, and the badge by it', async () => {
+  const w = page({
+    '/api/football/live': { usage: { limit: '1000', remaining: '900' }, matchCost: { each: 170, left: 850, more: 5 }, tracked: [], fixtures: [] },
+    '/api/football/stats/estimate': { parts: [{ action: 'teams', units: 6 }, { action: 'fixtures', units: 6 },
+      { action: 'results', units: 6 }, { action: 'squads', units: 75 }] } });
+  await settle();
+  w.settingsLoaded({ odds: true, appSettings: APP(LIVE) });
+  for (let i = 0; i < 4; i++) await settle();
+  const goal = $(w, 'liveUsage').querySelectorAll('.ui-usage')[1].textContent;
+  assert.match(goal, /6 calls per teams refresh/);
+  assert.match(goal, /75 calls \(max\) per squads refresh/, 'number first, as agreed');
+  assert.match(goal, /6 calls per fixtures refresh.*6 calls per results refresh/);
+  assert.match(goal, /~170 calls per followed match/, 'Steward\'s learnt match');
+  assert.match(goal, /Medium Usage/, '1,000 a day covers about 5 matches at 170');
+  const odds = $(w, 'liveUsage').querySelectorAll('.ui-usage')[0].textContent;
+  assert.match(odds, /2 credits per match result refresh/, '1 competition: 2 credits');
+  assert.ok(w.calls.some(c => c.url === '/api/allowances/offer?action=squads&units=75'), 'Steward asked for each part');
 });

@@ -75,6 +75,7 @@
       var reset = u.reset ? new Date(parseFloat(u.reset) * 1000) : null;
       // how many more whole matches fit today: Steward's (learnt from the live refreshes, its reserve kept) if known
       var more = st.matchCost && st.matchCost.more >= 0 && st.matchCost.each > 0 ? st.matchCost.more : null;
+      matchEach = st.matchCost && st.matchCost.each > 0 ? st.matchCost.each : null;   // Steward's learnt whole match
       actual.goal = isNaN(limit) || isNaN(left) ? null : { used: limit - left, limit: limit, left: left, more: more,
         text: Math.round(limit - left).toLocaleString('en-GB') + ' of ' + limit.toLocaleString('en-GB') +
           ' calls used · ' + Math.round(left).toLocaleString('en-GB') + ' left' +
@@ -314,30 +315,38 @@
    * commentary) and about how many a match (as the notes above work them out), plus 1 per event.
    */
   /**
-   * Refresh Matches' GOAL API calls, as the Football page's pop-up works them out (teams, squads, fixtures, results):
-   * "Up to " where it's the most it can be. Null until known (or an older server).
+   * Steward's lines for each row (costs-from-steward): Refresh Matches' four parts (from /stats/estimate's counts),
+   * Refresh Odds' match result and extra markets, a bet window (from this page's ticks), each priced by Steward
+   * (/api/allowances/offer: no API calls). Asked again (once) after a change; the box is drawn again when they're in.
    */
-  var matchesCalls = null;
-  function matchesRefresh() {
-    F.getJson('/api/football/stats/estimate').then(function (est) {
-      matchesCalls = matchesRefreshText(est);
-      liveUsage();
-    }).catch(function () {});
-  }
-  /**
-   * Refresh Matches' four parts, as in its pop-up, each what it costs when it runs: [teams, squads, fixtures,
-   * results]. Teams and fixtures: 1 call per competition (teams once a season, fixtures when over 6 hours old);
-   * squads: the ones due now, or 1 call per team when none are; results: "up to" before a season's first download.
-   */
-  function matchesRefreshText(est) {
-    if (!est || est.statsCalls === undefined) return null;
-    var pl = function (n) { return UI.plural(n, 'call'); };
-    var squads = (est.squads || 0) + (est.players || 0), results = est.statsCalls;
-    // [count, " (max)" where it's the most it can be]: the row reads number first, the note after its name
-    return [[pl(est.competitions), ''],
-            squads ? [pl(squads), est.squadsMax ? ' (max)' : ''] : ['1 call per team', ''],
-            [pl(est.competitions), ''],
-            [pl(results), est.resultsMax && results ? ' (max)' : '']];
+  var matchEach = null;     // Steward's learnt cost of a whole followed match (the live state's matchCost)
+  var lines = { matches: null, odds: null, oddsCost: null }, askTimer = null;
+  function matchesRefresh() { askSteward(); }
+  function askSteward() {
+    clearTimeout(askTimer);
+    askTimer = setTimeout(function () {
+      var line = function (action, units) { return F.offerFor(action, units).then(function (o) {
+        var all = (o.choices || []).filter(function (c) { return c.kind === 'ALL'; })[0];
+        return { text: F.costLine(o), cost: all ? all.cost : units };
+      }); };
+      F.getJson('/api/football/stats/estimate').then(function (est) {
+        var u = {};
+        (est.parts || []).forEach(function (p) { u[p.action] = p.units; });
+        return Promise.all(['teams', 'squads', 'fixtures', 'results'].map(function (a) { return line(a, u[a]); }));
+      }).then(function (r) { lines.matches = r.map(function (x) { return x.text; }); draw(); }).catch(function () { /* '–' */ });
+      F.getJson('/api/football/live').then(function (st) {   // the settings just changed: Steward's match at them
+        var each = st.matchCost && st.matchCost.each > 0 ? st.matchCost.each : null;
+        if (each !== matchEach) { matchEach = each; draw(); }
+      }).catch(function () { /* as it was */ });
+      var extra = preMatchScope === 'off' ? 0 : (preMatchCredits || 0) * preMatchFavGames;
+      Promise.all([line('odds', competitions ? 2 * competitions : 0), line('extra markets', extra),
+                   line('bet window', oddsPerWindow || 0), line('extra markets', preMatchCredits || 0)])
+        .then(function (r) {
+          lines.odds = [r[0].text, r[1].text, r[2].text];
+          lines.oddsCost = { window: r[2].cost, extraPerMatch: r[3].cost };
+          draw();
+        }).catch(function () { /* '–' */ });
+    }, 0);
   }
 
   /** The Match Result tile: 2 credits per competition switched on, e.g. "· 10 credits" for 5. */
@@ -345,15 +354,15 @@
     return competitions ? '· ' + 2 * competitions + ' credits' : '· 2 credits per competition';
   }
 
-  function liveUsage() {
+  function liveUsage() { draw(); askSteward(); }
+  function draw() {
     var box = $('liveUsage');
     if (!box) return;
     var m = liveRefreshNow, windows = m ? (window.BET_WINDOWS || []).length : 0;
-    var odds = m && window.LIVE_ODDS !== false && oddsOn() && oddsPerWindow != null ? oddsPerWindow : 0;
-    var pre = oddsOn() ? preMatchCredits || 0 : 0, oddsTotal = pre + odds * windows;
-    var talk = m && commentaryOn;
-    var perRefresh = m ? 2 + (talk ? 1 : 0) : 0;
-    var perMatch = !m ? 0 : Math.round((110 / m + 95 / m + 2 + 17 + 1 + (talk ? 95 / m + 1 : 0)) / 10) * 10;
+    var c = lines.oddsCost || { window: 0, extraPerMatch: 0 };
+    var odds = m && window.LIVE_ODDS !== false && oddsOn() && oddsPerWindow != null ? c.window : 0;
+    var pre = oddsOn() ? c.extraPerMatch : 0, oddsTotal = pre + odds * windows;
+    var perMatch = m && matchEach ? matchEach : 0;   // Steward's learnt whole match (its fallback until it has learnt)
     // one API: the kit's usage box (UI.usage): its name (its ⓘ: what it's for, plans, getting a key) and Low / Medium /
     // High Usage, what each thing costs (one line each, none bold), and at the bottom how much of the plan is used and
     // how many more followed matches that leaves
@@ -372,8 +381,8 @@
       return [more + ' more match' + (more === 1 ? '' : 'es') + ' ' + perLeft,
               'About ' + n + ' followed match' + (n === 1 ? '' : 'es') + ' ' + per + ' at these settings'];
     };
-    var part = function (i) { return matchesCalls ? matchesCalls[i][0] : '–'; };
-    var note = function (i) { return matchesCalls ? matchesCalls[i][1] : ''; };
+    var part = function (i) { return lines.matches ? lines.matches[i] : '–'; };
+    var oddsPart = function (i) { return lines.odds ? lines.odds[i] : '–'; };
     box.replaceChildren(Footers.usage([   // the Usage footer template
       // each row: the cost first, then what it's for ("12 credits per match result refresh"); the last one has the
       // per match total in brackets (the box's Low / Medium / High Usage badge goes by it)
@@ -381,19 +390,19 @@
         ? [['No odds fetched (Bookmaker: Off)', true]] : [
         // Refresh Odds: the match result (2 credits per competition, shared by all its matches) and the extra markets
         // for favourite teams' upcoming matches (1 per ticked market per match: 0 until any are saved)
-        [(competitions ? pl(2 * competitions, 'credit') : '2 credits per competition,') + ' per match result refresh'],
-        [pl(preMatchScope === 'off' ? 0 : pre * preMatchFavGames, 'credit') + ' per extra markets refresh'],
-        [pl(odds, 'credit') + ' per bet window' + (oddsTotal ? ' (' + oddsTotal + ' per match)' : ''), true]],
+        [oddsPart(0) + ' per match result refresh'],
+        [oddsPart(1) + ' per extra markets refresh'],
+        [oddsPart(2) + ' per bet window' + (oddsTotal ? ' (' + oddsTotal + ' per match)' : ''), true]],
         actual.odds, many(oddsTotal, (limits || {}).odds, 'a month', actual.odds, 'this month'), 'odds-api'),
       api('GOAL API Usage', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
         // Refresh Matches (the Football page): its four parts, as in its pop-up
         // "326 calls per squads refresh (max)"
-        [part(0) + ' per teams refresh' + note(0)],
-        [part(1) + ' per squads refresh' + note(1)],
-        [part(2) + ' per fixtures refresh' + note(2)],
-        [part(3) + ' per results refresh' + note(3)],
-        // the live refresh's calls, 1 more for each goal, card or sub, and a followed match's total in brackets
-        [pl(perRefresh, 'call') + ' per data refresh' + (m ? ' + 1 per event (about ' + perMatch + ' per match)' : ''), true]],
+        [part(0) + ' per teams refresh'],
+        [part(1) + ' per squads refresh'],
+        [part(2) + ' per fixtures refresh'],
+        [part(3) + ' per results refresh'],
+        // a followed match: Steward's learnt cost of a whole one at these settings
+        [m ? (perMatch ? '~' + pl(perMatch, 'call') + ' per followed match' : '– per followed match') : 'No live data (Data Refresh off)', true]],
         // under each usage bar: how many more followed matches what's left covers (and how many the whole allowance)
         actual.goal, many(perMatch, (limits || {}).goal, 'a day', actual.goal, 'today'), 'goal-api')]));
   }

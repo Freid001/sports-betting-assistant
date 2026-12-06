@@ -224,7 +224,7 @@ class StatsRefreshServiceTest {
     void theEstimateCountsCompetitionsThenTheOnesWithGamesOnceMatchesAreSaved() throws Exception {
         // nothing saved yet (after Clear Data): which have games isn't known, so stats counts every competition
         assertThat(asMap(stats.estimate())).containsEntry("competitions", 1).containsEntry("active", 1L)
-                .containsEntry("squads", 20).containsEntry("players", 0).containsEntry("gamesKnown", false).containsEntry("calls", 29L)
+                .containsEntry("squads", 20).containsEntry("players", 0).containsEntry("gamesKnown", false)
                 .containsEntry("statsCalls", 7L).containsEntry("resultsMax", true).containsEntry("squadsMax", true);   // the most: 5 pages of results, 20 clubs (no top scorers looked up)   // squads: the 20 clubs, guessed
         premierLeagueHasFixtures();
         premierLeagueAnswers(goalTeams("England", "England"));
@@ -263,7 +263,7 @@ class StatsRefreshServiceTest {
         // nothing: teams once a season, fixtures fetched under 6 hours ago, no game finished since the results, squads
         // just fetched
         assertThat(e).containsEntry("gamesKnown", true).containsEntry("teamsCalls", 0L).containsEntry("fixturesCalls", 0L)
-                .containsEntry("statsCalls", 0L).containsEntry("squads", 0).containsEntry("players", 0).containsEntry("calls", 0L);
+                .containsEntry("statsCalls", 0L).containsEntry("squads", 0).containsEntry("players", 0);
 
         // a game that finished since the last fetch (yesterday's): its results are due again
         store.markRefreshed("matches/PL/FINISHED", Instant.now().minus(Duration.ofDays(1)));
@@ -272,7 +272,7 @@ class StatsRefreshServiceTest {
                 + "\"utcDate\":\"" + played + "\",\"status\":\"FINISHED\",\"homeTeam\":{\"id\":1,\"name\":\"A\"},"
                 + "\"awayTeam\":{\"id\":2,\"name\":\"B\"},\"score\":{\"fullTime\":{\"home\":1,\"away\":0}}}]}");
         store.markRefreshed("matches/PL/FINISHED", Instant.now().minus(Duration.ofDays(1)));   // (saving marked it now)
-        assertThat(asMap(stats.estimate())).containsEntry("statsCalls", 3L).containsEntry("calls", 3L);
+        assertThat(asMap(stats.estimate())).containsEntry("statsCalls", 3L);
     }
 
     @Test
@@ -514,7 +514,7 @@ class StatsRefreshServiceTest {
     @Test
     void refreshMatchesIsAPlanStewardPricesWithWhatFitsWhenItDoesntAllFit() {
         // the estimate hands Steward the parts and their calls; Steward answers the choices (110 left, 50 spare)
-        var est = new StatsRefreshService.Estimate(6, 0, 6, 3, 75, 0, true, 6, false, true, 0, 0, 87, List.of(), 0, 50,
+        var est = new StatsRefreshService.Estimate(6, 0, 6, 3, 75, 0, true, 6, false, true, 0, 0, List.of(), 0, 50,
                 List.of(new io.github.clockworkcastle.quartermaster.model.OfferAnswer.Part("teams", 0),
                         new io.github.clockworkcastle.quartermaster.model.OfferAnswer.Part("fixtures", 6),
                         new io.github.clockworkcastle.quartermaster.model.OfferAnswer.Part("results", 6),

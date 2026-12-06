@@ -162,7 +162,7 @@ test('Refresh Matches pop-up: Steward\'s usage box and choices, and each box wit
   assert.match(usageText(w), /417 of 1000 calls used · 583 left/);
   // in order: Teams, Squads, Fixtures, Results; the names and words agreed on; the cost beside the name is Steward's
   assert.deepEqual(boxTexts(w), ['Teams6 callsFetches the teams in each competition.',
-    "Squadsup to 2 callsFetches each upcoming team's player stats.",
+    "Squads2 calls (max)Fetches each upcoming team's player stats.",
     'Fixtures6 callsFetches the fixtures in each competition for the next 30 days.',
     'Results11 callsFetches match results, league tables and top scorers.']);
   assert.ok(w.calls.some(c => c.method === 'POST' && c.url === '/api/allowances/offer'), 'the plan priced by Steward');
@@ -211,7 +211,7 @@ test('spec 001: Refresh Matches offers History (last season), with Steward\'s li
   assert.ok(tick, 'a History tick box');
   assert.equal(tick.checked, false, 'off unless ticked');
   const tile = tick.closest('label').textContent;
-  assert.match(tile, /^Historyup to 11 calls/);
+  assert.match(tile, /^History11 calls \(max\)/);
   assert.match(tile, /Premier League \(4 calls\), League One \(7 calls\)\. Once a season\./);
   assert.doesNotMatch(tile, /Champions League/, 'a league already fetched isn\'t listed');
   okBtn(w).click();
@@ -302,7 +302,7 @@ test('Refresh Odds pop-up: Steward\'s usage box and choices, Match Result and Ex
   assert.deepEqual(plan, [{ action: 'odds', units: 2 }, { action: 'extra markets', units: 2 }]);
   const boxes = boxTexts(w);
   assert.match(boxes[0], /^Match Result2 credits.*from Sky Bet, for every match\./);
-  assert.match(boxes[1], /^Extra Marketsup to 2 credits/);
+  assert.match(boxes[1], /^Extra Markets2 credits \(max\)/);
   assert.equal(foot(w), 'Change these in Settings');
   assert.deepEqual(w.popUp().querySelectorAll('input[type=radio]').map(r => r.closest('label').textContent), ['All4 credits · fits']);
 });

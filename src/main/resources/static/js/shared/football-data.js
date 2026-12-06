@@ -578,7 +578,16 @@ window.Football = (function () {
     return (ev && ev.bookmakers || []).find(function (b) { return b.key === key; }) || null;
   }
 
-  return { pois: pois, pmf: pmf, grid: grid, chanceTag: chanceTag, tagBadge: tagBadge, chanceBadge: chanceBadge,
+  /** Steward's cost line, number first: All's "6 calls · 533 left": "6 calls" (else its why's); "up to 75 calls": "75 calls (max)". */
+  function costLine(o) {
+    var all = ((o && o.choices) || []).filter(function (c) { return c.kind === 'ALL'; })[0];
+    var t = String((all ? all.text : ((o && o.why) || '').split(' needed')[0]) || '').split(' · ')[0].replace(/^about /, '~');
+    return /^up to /.test(t) ? t.slice(6) + ' (max)' : t;
+  }
+  /** Steward's offer for one declared action and this many units (no API call). */
+  function offerFor(action, units) { return getJson('/api/allowances/offer?action=' + encodeURIComponent(action) + '&units=' + (units || 0)); }
+
+  return { costLine: costLine, offerFor: offerFor, pois: pois, pmf: pmf, grid: grid, chanceTag: chanceTag, tagBadge: tagBadge, chanceBadge: chanceBadge,
            loadTeams: loadTeams, findTeam: findTeam, logo: logo, el: el, title: title, ago: ago, day: day, time: time, loadAll: loadAll, fairChances: fairChances, fraction: fraction, nearestFraction: nearestFraction, fractionAtLeast: fractionAtLeast, clockStatus: clockStatus, statusBadge: statusBadge,
            oddsBadge: oddsBadge, chanceClass: chanceClass, legend: legend,
            stake: stake, stakeInput: stakeInput, STAKE_BANDS: STAKE_BANDS, money: money, norm: norm, usage: usage, tickTile: tickTile, tileOff: tileOff,

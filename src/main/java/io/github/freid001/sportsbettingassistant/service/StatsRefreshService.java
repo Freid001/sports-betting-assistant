@@ -328,7 +328,7 @@ public class StatsRefreshService {
         // first download, squads while any are to be fetched (their missing top scorers aren't known until then)
         return new Estimate(mine.size(), teamsCalls, fixturesCalls, active, squads, players, known, statsCalls,
                 !known || withGames.stream().anyMatch(c -> !seasonSaved(c)), !known || squads > 0, others.size(), otherCalls,
-                teamsCalls + fixturesCalls + statsCalls + otherCalls + squads + players, history, historyCalls, reserve,
+                history, historyCalls, reserve,
                 List.of(new OfferAnswer.Part("teams", teamsCalls), new OfferAnswer.Part("fixtures", fixturesCalls),
                         new OfferAnswer.Part("results", statsCalls + otherCalls), new OfferAnswer.Part("squads", squads + players)));
     }
@@ -352,7 +352,6 @@ public class StatsRefreshService {
                            @Schema(description = "squads is the most it can be") boolean squadsMax,
                            @Schema(description = "Other leagues the clubs play in") int otherLeagues,
                            long otherCalls,
-                           @Schema(description = "All of it") long calls,
                            List<HistoryLeague> historyLeagues,
                            @Schema(description = "History, if ticked") long historyCalls,
                            @Schema(description = "Calls kept spare for live games") int reserveCalls,

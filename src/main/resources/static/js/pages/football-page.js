@@ -377,15 +377,7 @@
   }
   // Refresh Matches: everything it fetches is needed for the predictions, and each part limits itself (results only
   // when a game has finished, squads every 3 days for teams playing soon), so there's nothing to untick
-  /** Steward's cost line for one part, short: "75 calls", "up to 75 calls", "~72 calls" (its offer's All, else its why). */
-  function costLine(o) {
-    var all = (o.choices || []).filter(function (c) { return c.kind === 'ALL'; })[0];
-    var t = all ? all.text : (o.why || '').split(' needed')[0];
-    return String(t || '').split(' · ')[0].replace(/^about /, '~');
-  }
-  function offerFor(action, units) {
-    return F.getJson('/api/allowances/offer?action=' + encodeURIComponent(action) + '&units=' + (units || 0));
-  }
+  var costLine = F.costLine, offerFor = F.offerFor;   // Steward's lines (football-data.js)
 
   /**
    * Refresh Matches (costs-from-steward): the app counts what's due (/stats/estimate: its parts and their calls) and

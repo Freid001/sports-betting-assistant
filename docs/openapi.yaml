@@ -2526,10 +2526,6 @@ components:
           type: integer
           format: int64
           description: Competitions with games in the next 30 days
-        calls:
-          type: integer
-          format: int64
-          description: All of it
         competitions:
           type: integer
           format: int32

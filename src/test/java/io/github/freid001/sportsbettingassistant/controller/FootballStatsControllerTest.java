@@ -163,7 +163,7 @@ class FootballStatsControllerTest {
     void theRefreshEstimateIsServedWithoutCalls() {
         assertThat(json(controller.refreshEstimate())).contains("\"competitions\":").contains("\"active\":")
                 .contains("\"statsCalls\":").contains("\"squads\":").contains("\"players\":").contains("\"gamesKnown\":")
-                .contains("\"calls\":");
+                .contains("\"parts\":");   // what Steward prices (no total of its own)
         assertThat(api.total()).as("no GOAL API calls").isZero();
     }
 

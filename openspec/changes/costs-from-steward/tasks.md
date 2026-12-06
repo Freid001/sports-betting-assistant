@@ -20,7 +20,7 @@
 ## 4. Refresh Matches as a plan
 
 - [x] 4.1 Tests: 6 + 6 + 75 with 60 left above the spare: What Fits is Fixtures, Results and the 48 squads with the soonest games; All isn't offered; History is optional (Important Only leaves it out); running the chosen choice spends what it said
-- [ ] 4.2 `StatsRefreshService` hands its counts to a `Plan`; its own cost sums go; the run follows the chosen items
+- [x] 4.2 `StatsRefreshService` hands its counts to a `Plan`; its own cost sums go; the run follows the chosen items
 - [x] 4.3 `football-page.js` Refresh Matches pop-up reads the cost answer (boxes, total, choices); `football-page.test.js` updated
 
 ## 5. The other pop-ups and the badges
@@ -32,8 +32,8 @@
 
 ## 5b. Settings' API boxes
 
-- [ ] 5b.1 Tests (`settings-page.test.js`): each line of GOAL API's and The Odds API's usage box (teams, squads, fixtures, results, a live refresh and a match, bet windows, Refresh Odds) is the offer answer's line for that work, and the Low / Medium / High badge goes by Steward's numbers
-- [ ] 5b.2 `settings-page.js` reads the offers instead of `/stats/estimate` and its own text; its own sums go
+- [x] 5b.1 Tests (`settings-page.test.js`): each line of GOAL API's and The Odds API's usage box (teams, squads, fixtures, results, a live refresh and a match, bet windows, Refresh Odds) is the offer answer's line for that work, and the Low / Medium / High badge goes by Steward's numbers
+- [x] 5b.2 `settings-page.js` reads the offers instead of `/stats/estimate` and its own text; its own sums go
 
 ## 6. ▶ follow
 
