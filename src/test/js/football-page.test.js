@@ -273,56 +273,59 @@ test('Refresh Matches: when the run finishes the list reloads, so the new matche
   assert.equal($(w, 'refreshStats').disabled, false, 'and free again');
 });
 
-test('Refresh Odds pop-up: The Odds API usage box, Match Result and Extra Markets boxes, and the Settings link', async () => {
-  const w = page([game(1, 20, 'Everton', 'Liverpool'), game(2, 30, 'Arsenal', 'Chelsea')], {
-    '/api/odds/cache/quota': { remaining: '350', used: '150', ok: true },
-    '/api/odds/cache/extra-markets': { skybet: ['btts', 'alternate_totals'] },
-    '/api/settings': { odds: true, refresh: { saved: true, matchResult: true, scope: 'favs', markets: ['btts', 'alternate_totals'] } },
-    '/api/football/favourites': { teams: [{ name: 'Everton', shortName: 'Everton' }] }
-  });
+const ODDS_USAGE = { resource: 'odds-api', label: 'The Odds API', unit: 'credits', limit: 500, spent: 150, left: 350, reserve: 20 };
+const oddsOffer = url => {
+  const q = new URLSearchParams(url.split('?')[1]), n = +q.get('units'), upTo = q.get('action') === 'extra markets';
+  return { ask: false, why: null, usage: ODDS_USAGE,
+    choices: [{ kind: 'ALL', units: n, cost: n, fits: true, text: (upTo ? 'up to ' : '') + n + (n === 1 ? ' credit' : ' credits') + ' · 330 left', parts: [] }] };
+};
+const oddsRoutes = (settings, extra, plan) => ({
+  '/api/odds/cache/extra-markets': extra, '/api/settings': settings,
+  '/api/football/favourites': { teams: [{ name: 'Everton', shortName: 'Everton' }] },
+  'POST /api/allowances/offer': (url, opts) => plan || { ask: false, why: null, usage: ODDS_USAGE,
+    choices: [{ kind: 'ALL', units: 0, cost: 4, fits: true, text: '4 credits · fits', parts: JSON.parse(opts.body) }] },
+  '/api/allowances/offer?*': oddsOffer
+});
+
+test('Refresh Odds pop-up: Steward\'s usage box and choices, Match Result and Extra Markets with Steward\'s lines, the Settings link', async () => {
+  const w = page([game(1, 20, 'Everton', 'Liverpool'), game(2, 30, 'Arsenal', 'Chelsea')], oddsRoutes(
+    { odds: true, refresh: { saved: true, matchResult: true, scope: 'favs', markets: ['btts', 'alternate_totals'] } },
+    { skybet: ['btts', 'alternate_totals'] }));
   await settle();
   $(w, 'refresh').click();
-  await settle();
-  const status = usageText(w);
-  assert.match(status, /^The Odds APIFree Plan/);
-  assert.match(status, /150 of 500 credits used this month · 350 left · resets on the 1st/);
-  assert.match(status, /Estimated cost: up to 4 credits/);   // 2 (match result, every match) + 2 markets x 1 favourite's match
+  await settle(); await settle();
+  assert.match(usageText(w), /^The Odds API/);
+  assert.match(usageText(w), /150 of 500 credits used · 350 left/);
+  const plan = JSON.parse(w.calls.find(c => c.method === 'POST' && c.url === '/api/allowances/offer').body);
+  // 2 (match result: 1 competition with games) and 2 markets x 1 favourite's match (Everton)
+  assert.deepEqual(plan, [{ action: 'odds', units: 2 }, { action: 'extra markets', units: 2 }]);
   const boxes = boxTexts(w);
-  assert.match(boxes[0], /^Match Result2 × 1 competition = 2 credits.*from Sky Bet, for every match\./);
-  assert.match(boxes[1], /^Extra Markets2 markets × 1 match = up to 2 credits/, 'only the favourite team\'s match (Everton)');
+  assert.match(boxes[0], /^Match Result2 credits.*from Sky Bet, for every match\./);
+  assert.match(boxes[1], /^Extra Marketsup to 2 credits/);
   assert.equal(foot(w), 'Change these in Settings');
-  assert.equal(okBtn(w).disabled, false);
+  assert.deepEqual(w.popUp().querySelectorAll('input[type=radio]').map(r => r.closest('label').textContent), ['All4 credits · fits']);
 });
 
 test('Refresh Odds: Extra Markets only for favourite teams\' matches, also with the old "every match" setting; basic odds for all', async () => {
-  const w = page([game(1, 20, 'Everton', 'Liverpool'), game(2, 30, 'Arsenal', 'Chelsea')], {
-    '/api/odds/cache/quota': { remaining: '350', used: '150', ok: true },
-    '/api/odds/cache/extra-markets': { skybet: ['btts'] },
-    '/api/settings': { odds: true, refresh: { saved: true, matchResult: true, scope: 'all', markets: ['btts'] } },
-    '/api/football/favourites': { teams: [] }
-  });
+  const routes = oddsRoutes({ odds: true, refresh: { saved: true, matchResult: true, scope: 'all', markets: ['btts'] } }, { skybet: ['btts'] });
+  routes['/api/football/favourites'] = { teams: [] };
+  const w = page([game(1, 20, 'Everton', 'Liverpool'), game(2, 30, 'Arsenal', 'Chelsea')], routes);
   await settle();
   $(w, 'refresh').click();
-  await settle();
-  const boxes = boxTexts(w);
-  assert.match(boxes[0], /for every match\./, 'the match result: every match');
-  assert.doesNotMatch(boxes[1], /× 2 matches/, 'no favourites: no match gets the extra markets');
+  await settle(); await settle();
+  assert.match(boxTexts(w)[0], /for every match\./, 'the match result: every match');
+  const plan = JSON.parse(w.calls.find(c => c.method === 'POST' && c.url === '/api/allowances/offer').body);
+  assert.deepEqual(plan[1], { action: 'extra markets', units: 0 }, 'no favourites: no match gets the extra markets');
 });
 
-test('Refresh Odds pop-up: nothing to fetch says so and Refresh stays off', async () => {
-  const w = page([], {
-    '/api/odds/cache/quota': { remaining: '350', used: '150', ok: true },
-    '/api/odds/cache/extra-markets': { skybet: [] },
-    '/api/settings': { odds: true, refresh: { saved: true, matchResult: false, scope: 'off', markets: [] } }
-  });
+test('Refresh Odds: nothing to fetch says so, and nothing opens or is asked', async () => {
+  const w = page([], oddsRoutes({ odds: true, refresh: { saved: true, matchResult: false, scope: 'off', markets: [] } }, { skybet: [] }));
   await settle();
   $(w, 'refresh').click();
-  await settle();
-  assert.match(usageText(w), /Nothing to fetch/);
-  const boxes = boxTexts(w);
-  assert.match(boxes[0], /^Match Result0 creditsOff in Settings\./);
-  assert.match(boxes[1], /^Extra Markets0 creditsOff in Settings\./);
-  assert.equal(okBtn(w).disabled, true);
+  await settle(); await settle();
+  assert.equal(w.popUp(), null, 'no pop-up');
+  assert.ok(w.notes.some(n => /Nothing to fetch/.test(n.message)), 'says so');
+  assert.ok(!w.calls.some(c => /allowances\/offer/.test(c.url)), 'Steward isn\'t asked');
 });
 
 test('the Bookmaker set to Off in Settings disables Refresh Odds', async () => {

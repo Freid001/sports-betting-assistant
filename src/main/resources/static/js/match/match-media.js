@@ -39,7 +39,7 @@
       box.className = 'p-3';
       box.replaceChildren(UI.empty('No Highlights Yet', 'GOAL API often has a video a few hours after full time.' + looked,
         UI.button('Look for Highlights', { size: 'sm', onClick: function () {
-          return Live.confirmCalls({ title: 'Look for Highlights', calls: 1, ok: 'Look for Highlights',
+          return Live.confirmCalls({ title: 'Look for Highlights', action: 'highlights', calls: 1, ok: 'Look for Highlights',
             points: ['The game\'s highlights video (GOAL API, from YouTube)', 'Kept once found'] }).then(function (yes) {
             if (!yes) return;
             $('highlightsCard').loading();

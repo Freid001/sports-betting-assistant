@@ -31,6 +31,26 @@ window.LivePostMatch = (function () {
   }
 
   /**
+   * GOAL API's usage box for work about to run, from Steward's offer (/api/allowances/offer?action=&units=; no API
+   * call): what's used and left, when it starts again, and Steward's cost line ("Estimated cost: 6 calls"), with why it
+   * would ask when it doesn't fit or crosses a line. Drawn into top.
+   */
+  var asking = 0;
+  function stewardUsage(top, action, units) {
+    var mine = ++asking;
+    return F.getJson('/api/allowances/offer?action=' + encodeURIComponent(action) + '&units=' + units).then(function (o) {
+      if (mine !== asking) return;   // a newer tick asked since
+      var u = o.usage || {}, all = (o.choices || []).filter(function (c) { return c.kind === 'ALL'; })[0];
+      var line = String(all ? all.text : (o.why || '').split(' needed')[0]).split(' · ')[0].replace(/^about /, '~');
+      var reset = u.resetsAt ? new Date(u.resetsAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : null;
+      top.replaceChildren(F.usage({ api: u.label || 'GOAL API', plan: u.limit > 1000 ? 'Paid' : 'Free',
+        used: u.limit - u.left, limit: u.limit, unit: u.unit || 'calls', period: 'today',
+        reset: reset, cost: all ? all.cost : units, costText: 'Estimated cost: ' + line }));
+      if (o.ask && o.why) top.appendChild(el('div', 'small text-warning-emphasis mt-1', o.why));
+    }).catch(function () { top.replaceChildren(el('div', 'text-muted', 'Couldn\'t check the GOAL API usage.')); });
+  }
+
+  /**
    * The Post-Match pop-up (the kit's UI.confirm): GOAL API's usage today on top, what it fetches (tick what's wanted)
    * and costs, Cancel and Load; Load runs onYes(choice).
    */
@@ -40,7 +60,7 @@ window.LivePostMatch = (function () {
     top.appendChild(UI.loading('Checking…'));
     var parts = el('div', 'row g-2');
     parts.setAttribute('data-pm-parts', '');
-    var choice = postMatchChoice(), usage = null, tiles = {}, off = {};   // off: turned off in Settings
+    var choice = postMatchChoice(), tiles = {}, off = {};   // off: turned off in Settings
     // each part as a tick tile, like Settings' Extra Markets: the whole tile ticks, its cost beside its name; Stats is
     // always fetched (ticked, can't be unticked)
     POST_MATCH_PARTS.forEach(function (p) {
@@ -59,15 +79,7 @@ window.LivePostMatch = (function () {
     var asked = function () {   // what Load asks for: the ticks, less anything off in Settings
       return { events: !!choice.events, commentary: !!choice.commentary && !off.commentary };
     };
-    function drawUsage() {
-      var cost = postMatchCost(asked(), ev);
-      if (!usage) return;
-      var u = usage, limit = parseFloat(u.limit), left = parseFloat(u.remaining);
-      var reset = u.reset && !isNaN(u.reset) ? new Date(Number(u.reset) * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : null;
-      top.replaceChildren(F.usage({ api: 'GOAL API', plan: isNaN(limit) ? null : limit > 1000 ? 'Paid' : 'Free',
-        used: isNaN(limit) || isNaN(left) ? null : limit - left, limit: isNaN(limit) ? 1000 : limit, unit: 'calls', period: 'today',
-        reset: reset, cost: cost, costText: 'Estimated cost: ' + cost + (cost === 1 ? ' call' : ' calls') }));
-    }
+    function drawUsage() { return stewardUsage(top, 'post-match', postMatchCost(asked(), ev)); }   // Steward's numbers
     // Live Commentary off in Settings: its tile is greyed out and not fetched (the choice kept for when it's back on)
     F.getJson('/api/settings').then(function (s) {
       if (s.liveCommentary !== false || !tiles.commentary) return;
@@ -75,8 +87,7 @@ window.LivePostMatch = (function () {
       off.commentary = true;
       drawUsage();
     }).catch(function () { /* as ticked */ });
-    window.Live.getState().then(function (state) { usage = state.usage || {}; drawUsage(); })
-      .catch(function () { top.replaceChildren(el('div', 'text-muted', 'Couldn\'t check the GOAL API usage.')); });
+    drawUsage();
     // no odds: the time to bet has gone, so none are fetched; the page shows the ones saved before and during the game
     var extra = el('div');
     var noOdds = el('div', 'small text-muted mt-2', 'No odds fetched: the match page shows its pre-match odds and any ' +
@@ -97,13 +108,7 @@ window.LivePostMatch = (function () {
   function confirmCalls(o) {
     var top = el('div', 'mb-2');
     top.appendChild(UI.loading('Checking…'));
-    window.Live.getState().then(function (state) {
-      var u = state.usage || {}, limit = parseFloat(u.limit), left = parseFloat(u.remaining);
-      var reset = u.reset && !isNaN(u.reset) ? new Date(Number(u.reset) * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : null;
-      top.replaceChildren(F.usage({ api: 'GOAL API', plan: isNaN(limit) ? null : limit > 1000 ? 'Paid' : 'Free',
-        used: isNaN(limit) || isNaN(left) ? null : limit - left, limit: isNaN(limit) ? 1000 : limit, unit: 'calls', period: 'today',
-        reset: reset, cost: o.calls, costText: 'Estimated cost: ' + o.calls + (o.calls === 1 ? ' call' : ' calls') }));
-    }).catch(function () { top.replaceChildren(el('div', 'text-muted', 'Couldn\'t check the GOAL API usage.')); });
+    stewardUsage(top, o.action, o.calls);   // o.action: the Steward action it runs (e.g. "highlights")
     return UI.confirm({ title: o.title, size: 'lg', top: top, block: o.points, ok: o.ok });
   }
 
