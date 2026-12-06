@@ -4,7 +4,7 @@
 Settings' usage boxes SHALL show each API's bar, line and warnings as Steward reports them, and its usage level as
 Steward judges it against the app's bands (The Odds API: 60 and 25 followed matches a month; GOAL API: 10 and 5 a day).
 
-Checked by: no test yet
+Checked by: `settings-page.test.js`
 
 #### Scenario: Heading for empty
 - **WHEN** Steward warns that The Odds API runs out around 24 Dec

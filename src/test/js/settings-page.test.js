@@ -18,6 +18,14 @@ const OFFER = url => {
   return { ask: false, why: null, usage: {}, choices: [{ kind: 'ALL', units: n, cost: n, fits: true, text, parts: [] }] };
 };
 
+// Steward's usage level (/api/allowances/level): followed matches a period's allowance covers (odds 500, stats 1,000)
+const LEVEL = url => {
+  const q = new URLSearchParams(url.split('?')[1]), each = +q.get('each'), low = +q.get('low'), medium = +q.get('medium');
+  const limit = q.get('resource') === 'odds-api' ? 500 : 1000, times = each > 0 ? Math.floor(limit / each) : 1e9;
+  return { kind: times >= low ? 'LOW' : times >= medium ? 'MEDIUM' : 'HIGH', times, each,
+    text: each > 0 ? 'about ' + times + (limit === 500 ? ' a month' : ' a day') + ' at ' + each + ' each' : 'costs nothing' };
+};
+
 function page(routes) {
   let onLoad = null;
   const shown = [];
@@ -40,7 +48,8 @@ function page(routes) {
       '/api/football/favourites': { teams: [] },
       '/api/football/stats/estimate': { parts: [{ action: 'teams', units: 0 }, { action: 'fixtures', units: 1 },
         { action: 'results', units: 3 }, { action: 'squads', units: 0 }] },
-      '/api/allowances/offer?*': OFFER
+      '/api/allowances/offer?*': OFFER,
+      '/api/allowances/level?*': LEVEL
     }, routes || {}) });
   w.shownInfo = shown;
   w.settingsLoaded = s => onLoad && onLoad(s);
@@ -185,5 +194,25 @@ test('the Odds API rows name their action too: match result, extra markets and a
   assert.match(links[0], /per match result refresh/);
   assert.match(links[1], /per extra markets refresh/);
   assert.match(links[2], /per bet window/);
+});
+
+test('the usage boxes draw Steward\'s answers: its bar line and warnings, and its level (usage-from-steward)', async () => {
+  const reset = new Date(Date.now() + 3 * 3600000);
+  const w = page({ '/api/allowances': { items: [
+    { resource: 'odds-api', unit: 'credits', limit: 500, spent: 150, left: 350, resetsAt: new Date(Date.now() + 20 * 86400000).toISOString(),
+      mode: 'INDIVIDUAL', warnings: [{ text: 'At this rate it runs out around 24 Dec, 7 days before it resets.', certain: false }] },
+    { resource: 'goal-api', unit: 'calls', limit: 1000, spent: 60, left: 940, resetsAt: reset.toISOString(), mode: 'INDIVIDUAL', warnings: [] }] },
+    '/api/football/live': { usage: { limit: '1000', remaining: '900' }, matchCost: { each: 170, left: 850, more: 5 }, tracked: [], fixtures: [] } });
+  await settle();
+  w.settingsLoaded({ odds: true, appSettings: APP(LIVE) });
+  for (let i = 0; i < 5; i++) await settle();
+  const boxes = $(w, 'liveUsage').querySelectorAll('.ui-usage');
+  assert.match(boxes[0].textContent, /At this rate it runs out around 24 Dec, 7 days before it resets\./, 'Steward\'s warning under the bar');
+  assert.ok(boxes[1].textContent.includes('60 of 1,000 calls used · 940 left · resets '
+    + reset.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })), 'the bar line from Steward\'s numbers');
+  const level = boxes[1].querySelectorAll('.badge').filter(b => /Usage$/.test(b.textContent))[0];
+  assert.equal(level.textContent, 'Medium Usage', '1,000 a day covers 5 matches at 170');
+  assert.equal(level.title, 'about 5 a day at 170 each', 'Steward\'s line as the tooltip');
+  assert.ok(w.calls.some(c => c.url === '/api/allowances/level?resource=goal-api&each=170&low=10&medium=5'));
 });
 

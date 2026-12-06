@@ -45,6 +45,8 @@
   var actual = { odds: null, goal: null };
   /** What Steward has noticed about each API (its /api/allowances: no call), shown under its usage bar. */
   var warnings = {};
+  /** Each API's allowance as Steward reports it (/api/allowances): the template's usage box draws its bar, line and warnings. */
+  var allowances = {};
   /**
    * Reads both APIs' usage without reloading the page: GOAL API's from the app (no call) every time; The Odds API's
    * through its free /sports call, at most once a minute (or when forced: page load, a key saved).
@@ -65,8 +67,10 @@
     }).catch(function () { actual.odds = null; liveUsage(); });
     F.getJson('/api/allowances').then(function (a) {
       warnings = {};
+      allowances = {};
       ((a && a.items) || []).forEach(function (n) {
         warnings[n.resource] = (n.warnings || []).map(function (x) { return x.text; });
+        allowances[n.resource] = n;
       });
       liveUsage();
     }).catch(function () { /* none shown */ });
@@ -370,10 +374,13 @@
     // how many more followed matches that leaves
     function api(name, level, rows, now, more, barId) {
       var key = S.keys[barId];
+      // the bar, its line and Steward's warnings: the template's box draws them from Steward's allowance (now); the
+      // page's own numbers only until Steward has answered
+      var steward = allowances[barId] && allowances[barId].limit > 0 ? allowances[barId] : null;
       return { api: name, info: key ? function () { S.showInfo(key); } : null, level: level,
         costs: rows.filter(Boolean).map(function (r) { return r[2] ? [r[0], false, r[2]] : [r[0]]; }),
-        used: now ? now.used : null, limit: now ? now.limit : 0, text: now ? now.text : null, right: more || null,
-        notes: warnings[barId] || null };
+        now: steward || null, used: now ? now.used : null, limit: now ? now.limit : 0, text: now ? now.text : null,
+        right: more || null, notes: steward ? null : warnings[barId] || null };
     }
     var pl = UI.plural;
     // ["11 more matches today", "About 20 followed matches a day at these settings"]
@@ -388,7 +395,7 @@
     box.replaceChildren(Footers.usage([   // the Usage footer template
       // each row: the cost first, then what it's for ("12 credits per match result refresh"); the last one has the
       // per match total in brackets (the box's Low / Medium / High Usage badge goes by it)
-      api('The Odds API Usage', usageLevel(oddsTotal, (limits || {}).odds, 60, 25, 'a month', 'credits'), !oddsOn()
+      api('The Odds API Usage', levelOf('odds-api', oddsTotal, 60, 25), !oddsOn()
         ? [['No odds fetched (Bookmaker: Off)', true]] : [
         // Refresh Odds: the match result (2 credits per competition, shared by all its matches) and the extra markets
         // for favourite teams' upcoming matches (1 per ticked market per match: 0 until any are saved)
@@ -397,7 +404,7 @@
         [oddsPart(1) + ' per extra markets refresh', false, { action: 'extra markets', title: 'Extra Markets Refresh' }],
         [oddsPart(2) + ' per bet window' + (oddsTotal ? ' (' + oddsTotal + ' per match)' : ''), true, { action: 'bet window', title: 'Bet Window' }]],
         actual.odds, many(oddsTotal, (limits || {}).odds, 'a month', actual.odds, 'this month'), 'odds-api'),
-      api('GOAL API Usage', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
+      api('GOAL API Usage', levelOf('goal-api', perMatch, 10, 5), [
         // Refresh Matches (the Football page): its four parts, as in its pop-up
         // "326 calls per squads refresh (max)"
         // each names its action: the template makes it a link to that part's calls (UI.breakdown, call-breakdown)
@@ -412,18 +419,19 @@
   }
 
   /**
-   * Low / Medium / High: how many followed matches the allowance covers at these settings (green: low or more;
-   * yellow: between; red: fewer than mid). [label, colour, tooltip], or null if the allowance isn't known.
+   * Low / Medium / High: Steward's usage level for a followed match costing {@code each} (/api/allowances/level, no
+   * calls), against the app's bands in followed matches per period (60 and 25 a month for odds, 10 and 5 a day for
+   * stats). Asked once per cost; the box is drawn again when it's in (null until then: no badge).
    */
-  function usageLevel(perMatch, allowance, low, mid, per, unit) {
-    // nothing while following games (the refresh buttons still use some): Low Usage
-    if (!perMatch) return ['Low Usage', 'success', 'Nothing used while following games (the refreshes above still use some)'];
-    if (!allowance) return null;
-    var matches = Math.floor(allowance / perMatch);
-    var tip = 'About ' + matches + ' followed match' + (matches === 1 ? '' : 'es') + ' ' + per + ' on your ' +
-      allowance.toLocaleString() + ' ' + unit;
-    return matches >= low ? ['Low Usage', 'success', tip] : matches >= mid ? ['Medium Usage', 'warning', tip]
-      : ['High Usage', 'danger', tip];
+  var levels = {};
+  function levelOf(resource, each, low, medium) {
+    var key = resource + '|' + (each || 0);
+    if (!(key in levels)) {
+      levels[key] = null;
+      F.getJson('/api/allowances/level?resource=' + encodeURIComponent(resource) + '&each=' + (each || 0) + '&low=' + low
+        + '&medium=' + medium).then(function (l) { levels[key] = l; draw(); }).catch(function () { /* no badge */ });
+    }
+    return levels[key];
   }
   var limits = { goal: null, odds: null };   // each API's allowance (filled in by usage())
   /**

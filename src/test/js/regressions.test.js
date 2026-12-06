@@ -318,11 +318,10 @@ test('Settings: each API box\'s title has its Low / Medium / High Usage badge on
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'pages', 'settings-page.js'), 'utf8');
   assert.doesNotMatch(js, /api-matches/);
   assert.match(js, /level: level,/, 'the kit\'s usage box puts the level badge on the title\'s right');   // (settings-page.test.js)
-  assert.match(js, /\['Low Usage', 'success'/);
-  assert.match(js, /\['Medium Usage', 'warning'/);
-  assert.match(js, /\['High Usage', 'danger'/);
-  // nothing used following games (e.g. Data Refresh off): just Low Usage (the refreshes still use some)
-  assert.match(js, /if \(!perMatch\) return \['Low Usage', 'success'/);
+  // the level is Steward's (usage-from-steward): the template's box draws Low / Medium / High from its answer
+  assert.match(js, /levelOf\('odds-api', oddsTotal, 60, 25\)/);
+  assert.match(js, /levelOf\('goal-api', perMatch, 10, 5\)/);
+  assert.doesNotMatch(js, /function usageLevel/);
   assert.doesNotMatch(js, /No Live Usage/);
   assert.doesNotMatch(js, /'No Usage'/);
 });

@@ -74,6 +74,47 @@ paths:
       summary: The calls one declared action would make
       tags:
       - Allowances
+  /api/allowances/level:
+    get:
+      description: "Steward's usage level: LOW, MEDIUM or HIGH, how many runs costing\
+        \ `each` a period covers against the bands (runs per period: `low` or more\
+        \ is low, `medium` or more medium), and its line. No calls; an unknown allowance\
+        \ or bad bands is a 400."
+      operationId: level
+      parameters:
+      - in: query
+        name: resource
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: each
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: query
+        name: low
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: query
+        name: medium
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiAnswerLevel"
+          description: OK
+      summary: How heavy a run is on an allowance
+      tags:
+      - Allowances
   /api/allowances/offer:
     get:
       description: "Steward's offer before it runs: whether to ask, why, and the choices\
@@ -2056,6 +2097,17 @@ components:
           $ref: "#/components/schemas/Meta"
           description: "When the data was fetched, where from, calls spent, warnings:\
             \ only what applies"
+    ApiAnswerLevel:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/Level"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
     ApiAnswerLineups:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
@@ -3077,6 +3129,23 @@ components:
           description: What the app uses it for
           items:
             type: string
+    Level:
+      type: object
+      properties:
+        each:
+          type: integer
+          format: int64
+        kind:
+          type: string
+          enum:
+          - LOW
+          - MEDIUM
+          - HIGH
+        text:
+          type: string
+        times:
+          type: integer
+          format: int64
     LineupPlayer:
       type: object
       properties:
@@ -3649,6 +3718,11 @@ components:
         limit:
           type: integer
           format: int64
+        mode:
+          type: string
+          enum:
+          - INDIVIDUAL
+          - POOLED
         reserve:
           type: integer
           format: int64
