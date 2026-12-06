@@ -44,8 +44,9 @@ as its own change.
 
 **Steward counts every call.** Each client has a guard: before a call is sent, Steward checks the allowance can take
 it, and after the answer it reads the API's own numbers (GOAL API's `X-RateLimit-*` headers, The Odds API's
-`x-requests-remaining` and `x-requests-last`). **The API's count always wins** over the app's. A call Steward refuses
-is never sent.
+`x-requests-remaining`, `x-requests-used` and `x-requests-last`). **The API's count always wins** over the app's. A
+call Steward refuses is never sent. Out of credits, The Odds API's own "0 left" stops every odds call; a refused call
+without credit numbers (a bad key) blocks nothing.
 
 **Spare calls and priorities.** Some of each allowance is kept for the work that matters most:
 
@@ -83,8 +84,24 @@ That figure is used in three places:
 refreshes. Changing a setting (for example Data Refresh from 5 to 2 minutes) starts a new set of records, because the
 cost depends on it.
 
-Refresh Matches and Refresh Odds aren't learnt. They work out their exact cost from what's saved (how many
-competitions, which squads are due) before they start, which is better than any average.
+Refresh Matches and Refresh Odds aren't learnt: their cost is exact. The app counts what only it knows (competitions
+due, squads due, ticked markets, ticked feeds) and **Steward prices it**: every number you see is Steward's.
+
+## Where each number comes from
+
+| You see | From |
+|---|---|
+| A pop-up's usage box, its cost and its choices (All, What Fits, Important Only, Not Now) | Steward's offer for that work (`/api/allowances/offer`), drawn by the template's `UI.offer` |
+| Refresh Matches' four boxes, Refresh Odds' two | Steward's line for each part, number first ("75 calls (max)") |
+| What Fits in Refresh Matches | Steward: the parts in order, the squads cut down to what fits, soonest games first |
+| Show API Costs badges | Steward's line for that button's work (the template's cost badges) |
+| Settings › APIs' rows and its Low / Medium / High badge | the same Steward lines; a followed match is Steward's learnt cost |
+| ▶ follow's "about 72 calls · 11 more today", and its refusal | Steward's room for a whole match |
+| Usage bars (used, left, reset) | Steward's count, corrected by the APIs' own headers |
+
+The app's work is declared to Steward as actions (`config/BettingActions`): teams, fixtures, results, squads (as many
+as fit), history (optional), post-match, highlights, odds, extra markets (as many as fit), bet window (essential), live
+odds test. Squads are fetched again only once the team has played since its squad was saved.
 
 ## What's configured where
 

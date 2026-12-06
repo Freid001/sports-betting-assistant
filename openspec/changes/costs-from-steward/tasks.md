@@ -42,5 +42,5 @@
 
 ## 7. Docs and check
 
-- [ ] 7.1 `docs/api-calls.md`: where each number comes from; a decision replacing B24's "keep their own sums"
-- [ ] 7.2 `openspec validate --all --strict`; `.\run test` green from `C:\Users\firei\Projects`
+- [x] 7.1 `docs/api-calls.md`: where each number comes from; a decision replacing B24's "keep their own sums"
+- [x] 7.2 `openspec validate --all --strict`; `.\run test` green from `C:\Users\firei\Projects`

@@ -189,3 +189,13 @@ only one dropped before its kick-off (called off) is removed. Post-Match fetches
 pre-match odds and whatever bet-window odds were saved while it was followed. A followed game's line-ups are read once
 at its first refresh in play. **Why:** odds are only worth having while a bet can still be placed, and what was saved
 then is the record a review needs; deleting it the moment a game starts lost both.
+
+### B26. Every cost from Steward (6 Dec 2026)
+**Decided:** replaces B24's "Refresh Matches and Refresh Odds keep their exact sums". The app counts only what it
+knows (units: competitions due, squads due, ticked markets and feeds) and declares its work as Steward actions; every
+cost, choice and badge the user sees is Steward's, through Quartermaster's offers (D23, `UI.offer`, cost badges).
+Refresh Matches is a Steward plan with What Fits (Steward 0.3.1); ▶ follow uses Steward's room. Cost lines read
+number first: Steward's "up to 75 calls" shows as "75 calls (max)". The Odds API's 401 isn't read as "out of credits"
+(it may be a bad key): its "0 left" headers stop calls instead. Squads are fetched again only after the team has
+played. Runs stay on the live refresh only, and only it is learnt. **Why:** a pop-up, its badge, Settings and a
+refusal must agree, and four ways of adding up a cost didn't.
