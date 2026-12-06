@@ -32,6 +32,19 @@ final class RefreshPlan {
      */
     record Call(Kind kind, String code, long teamId, String label, String why, String group, boolean due, long units) {
 
+        /** Why it isn't due, in plain words (Steward's breakdown shows it): what's saved is still current. */
+        String notDueBecause() {
+            if (due) {
+                return null;
+            }
+            return switch (kind) {
+                case TEAMS -> "saved this season";
+                case FIXTURES -> "saved under 6 hours ago";
+                case RESULTS, TABLE, SCORERS -> "no game finished since the last refresh";
+                case SQUAD -> "saved after their last game";
+            };
+        }
+
         String part() {
             return RefreshPlan.part(kind);
         }

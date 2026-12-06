@@ -15,9 +15,9 @@ import java.util.function.IntSupplier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 
-import io.github.clockworkcastle.quartermaster.model.ActionBreakdown;
 import io.github.clockworkcastle.quartermaster.model.OfferAnswer;
 import io.github.clockworkcastle.steward.Action;
+import io.github.clockworkcastle.steward.Breakdown;
 import io.github.clockworkcastle.steward.Priority;
 import io.github.freid001.sportsbettingassistant.config.BettingActions;
 import io.github.clockworkcastle.steward.Steward;
@@ -358,9 +358,9 @@ public class StatsRefreshService {
     }
 
     /** The plan's calls of one part (teams, fixtures, results, squads): Settings' breakdowns. */
-    public List<ActionBreakdown.Call> breakdown(String part) {
+    public List<Breakdown.Call> breakdown(String part) {
         return plan(Parts.ALL, Stage.ALL).stream().filter(c -> c.part().equals(part))
-                .map(c -> new ActionBreakdown.Call(c.label(), c.why(), c.group(), c.due())).toList();
+                .map(c -> new Breakdown.Call(c.label(), c.why(), c.group(), c.due(), c.notDueBecause())).toList();
     }
 
     /** Calls per part, of the due calls or of all of them (from fresh), in the parts' order. */
