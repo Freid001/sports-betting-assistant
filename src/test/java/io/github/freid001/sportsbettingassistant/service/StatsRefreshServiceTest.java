@@ -330,6 +330,10 @@ class StatsRefreshServiceTest {
         // 7 hours on: the fixtures are due again, the teams aren't (same season)
         store.markRefreshed("matches/PL/SCHEDULED", Instant.now().minus(Duration.ofHours(7)));
         assertThat(asMap(stats.estimate())).containsEntry("teamsCalls", 0L).containsEntry("fixturesCalls", 1L);
+        // Settings' usage box prices the parts from fresh: the teams list still costs its 1 call there
+        assertThat(stats.estimate().freshParts()).extracting(p -> p.action() + " " + p.units())
+                .contains("teams 1", "fixtures 1");
+        assertThat(stats.estimate().parts()).extracting(p -> p.action() + " " + p.units()).contains("teams 0");
         premierLeagueAnswers(goalTeams("England", "England"));
         stats.start();
         waitUntilDone(stats);
@@ -505,6 +509,8 @@ class StatsRefreshServiceTest {
         // Brentford: saved after its last game, not due; Peterborough: played since, due; Oxford: none saved, due;
         // Leeds: next plays in 20 days, not due. Soonest game first (What Fits takes them in this order)
         assertThat(stats.squadsDue()).containsExactly(2L, 3L);
+        // from fresh (Settings' usage box): every team playing in the next 2 weeks, saved or not; Leeds still too far off
+        assertThat(stats.squadsPlayingSoon()).containsExactlyInAnyOrder(1L, 2L, 3L);
         // What Fits for 1 squad: the soonest game's team only; none picked: none
         assertThat(stats.squadsToFetch(new StatsRefreshService.Parts(true, true, true, false, 1))).containsExactly(2L);
         assertThat(stats.squadsToFetch(new StatsRefreshService.Parts(true, true, true, false, -1))).containsExactly(2L, 3L);
@@ -518,7 +524,7 @@ class StatsRefreshServiceTest {
                 List.of(new io.github.clockworkcastle.quartermaster.model.OfferAnswer.Part("teams", 0),
                         new io.github.clockworkcastle.quartermaster.model.OfferAnswer.Part("fixtures", 6),
                         new io.github.clockworkcastle.quartermaster.model.OfferAnswer.Part("results", 6),
-                        new io.github.clockworkcastle.quartermaster.model.OfferAnswer.Part("squads", 75)));
+                        new io.github.clockworkcastle.quartermaster.model.OfferAnswer.Part("squads", 75)), null);
         io.github.clockworkcastle.steward.Steward steward = new io.github.clockworkcastle.steward.Steward(
                 List.of(new io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance(50)),
                 new io.github.clockworkcastle.steward.MemoryAllowanceStore());

@@ -2534,6 +2534,12 @@ components:
           type: integer
           format: int64
           description: Fixture lists due (over 6 hours old)
+        freshParts:
+          type: array
+          description: "The same parts from fresh, as if nothing were saved (what\
+            \ each part costs: Settings' usage box)"
+          items:
+            $ref: "#/components/schemas/Part"
         gamesKnown:
           type: boolean
           description: "Fixtures are saved, so which competitions have games is known"

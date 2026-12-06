@@ -315,7 +315,7 @@
    * commentary) and about how many a match (as the notes above work them out), plus 1 per event.
    */
   /**
-   * Steward's lines for each row (costs-from-steward): Refresh Matches' four parts (from /stats/estimate's counts),
+   * Steward's lines for each row (costs-from-steward): Refresh Matches' four parts from fresh (/stats/estimate's freshParts: what each costs, not what's due now),
    * Refresh Odds' match result and extra markets, a bet window (from this page's ticks), each priced by Steward
    * (/api/allowances/offer: no API calls). Asked again (once) after a change; the box is drawn again when they're in.
    */
@@ -331,7 +331,9 @@
       }); };
       F.getJson('/api/football/stats/estimate').then(function (est) {
         var u = {};
-        (est.parts || []).forEach(function (p) { u[p.action] = p.units; });
+        // from fresh (what each refresh costs), not what's due now: a teams list already saved is still 6 calls here;
+        // only Refresh Matches' own pop-up says 0 for it
+        (est.freshParts || est.parts || []).forEach(function (p) { u[p.action] = p.units; });
         return Promise.all(['teams', 'squads', 'fixtures', 'results'].map(function (a) { return line(a, u[a]); }));
       }).then(function (r) { lines.matches = r.map(function (x) { return x.text; }); draw(); }).catch(function () { /* '–' */ });
       F.getJson('/api/football/live').then(function (st) {   // the settings just changed: Steward's match at them

@@ -95,7 +95,7 @@ due, squads due, ticked markets, ticked feeds) and **Steward prices it**: every 
 | Refresh Matches' four boxes, Refresh Odds' two | Steward's line for each part, number first ("75 calls (max)") |
 | What Fits in Refresh Matches | Steward: the parts in order, the squads cut down to what fits, soonest games first |
 | Show API Costs badges | Steward's line for that button's work (the template's cost badges) |
-| Settings › APIs' rows and its Low / Medium / High badge | the same Steward lines; a followed match is Steward's learnt cost |
+| Settings › APIs' rows and its Low / Medium / High badge | the same Steward lines, but each refresh priced from fresh (as if nothing were saved: what it costs, not what's due now); a followed match is Steward's learnt cost |
 | ▶ follow's "about 72 calls · 11 more today", and its refusal | Steward's likely cost of a refresh (learnt) × the refreshes in a match, against what Steward says is left |
 | Usage bars (used, left, reset) | Steward's count, corrected by the APIs' own headers |
 

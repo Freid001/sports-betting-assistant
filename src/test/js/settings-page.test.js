@@ -127,6 +127,21 @@ test('the GOAL API box: how many more matches fit is Steward\'s count, and what 
   assert.doesNotMatch(boxes[0].textContent, /usage headers/);
 });
 
+test('the usage box prices each refresh from fresh: a teams list already saved still reads 6 calls (only the pop-up says 0)', async () => {
+  const w = page({
+    '/api/football/stats/estimate': { parts: [{ action: 'teams', units: 0 }, { action: 'fixtures', units: 0 },
+      { action: 'results', units: 0 }, { action: 'squads', units: 0 }],
+      freshParts: [{ action: 'teams', units: 6 }, { action: 'fixtures', units: 6 },
+        { action: 'results', units: 18 }, { action: 'squads', units: 40 }] } });
+  await settle();
+  w.settingsLoaded({ odds: true, appSettings: APP(LIVE) });
+  for (let i = 0; i < 4; i++) await settle();
+  const goal = $(w, 'liveUsage').querySelectorAll('.ui-usage')[1].textContent;
+  assert.match(goal, /6 calls per teams refresh/);
+  assert.doesNotMatch(goal, /\b0 calls per/);
+  assert.ok(w.calls.some(c => c.url === '/api/allowances/offer?action=squads&units=40'), 'the fresh count, not what is due now');
+});
+
 test('the usage boxes\' lines are Steward\'s (costs-from-steward): each refresh part, the odds, a followed match, and the badge by it', async () => {
   const w = page({
     '/api/football/live': { usage: { limit: '1000', remaining: '900' }, matchCost: { each: 170, left: 850, more: 5 }, tracked: [], fixtures: [] },

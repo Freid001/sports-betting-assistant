@@ -25,6 +25,10 @@ Checked by: `settings-page.test.js`, `OddsCacheServiceTest`
 - **WHEN** The Odds API has 120 of 500 credits used
 - **THEN** its bar shows 120 of 500
 
+#### Scenario: Each refresh priced from fresh
+- **WHEN** the teams lists are already saved (Refresh Matches' pop-up would say 0 calls for teams) and there are 6 competitions
+- **THEN** the GOAL API box still reads "6 calls per teams refresh": the box says what each refresh costs, as if nothing were saved
+
 #### Scenario: Steward's count and warnings
 - **WHEN** GOAL API has 900 calls left, Steward says 11 more matches fit, and it warns "GOAL API sent no usage headers lately"
 - **THEN** the GOAL API box reads "11 more matches today" with that warning under its bar

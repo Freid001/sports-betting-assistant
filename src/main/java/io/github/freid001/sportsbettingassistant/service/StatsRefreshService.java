@@ -251,10 +251,14 @@ public class StatsRefreshService {
      * (a player's season stats only change when his team plays). Soonest game first.
      */
     List<Long> squadsDue() {
-        return tables.teamsPlayingWithin(SQUAD_DAYS).stream()
+        return squadsPlayingSoon().stream()
                 .filter(id -> tables.squadSavedAt(id).map(saved -> tables.lastPlayed(id).map(saved::isBefore).orElse(false)).orElse(true))
-                .filter(id -> tables.goalId(id).isPresent())
                 .toList();
+    }
+
+    /** Every team playing in the next 2 weeks that GOAL API knows, saved squad or not (a refresh from fresh). */
+    List<Long> squadsPlayingSoon() {
+        return tables.teamsPlayingWithin(SQUAD_DAYS).stream().filter(id -> tables.goalId(id).isPresent()).toList();
     }
 
     /** The domestic leagues the clubs of these competitions play in (e.g. Bundesliga for Bayern), not already in them. */
@@ -324,13 +328,23 @@ public class StatsRefreshService {
             historyCalls += c;
             history.add(new HistoryLeague(code, Competitions.NAMES.getOrDefault(code, code), c, c == 0));
         }
+        // the same refresh from fresh, as if nothing were saved (Settings' usage box: what each part costs, not what's
+        // due now): every competition's teams and fixtures, results for every competition with games and its other
+        // leagues, and a squad for every team playing in the next 2 weeks
+        List<String> withAnyGames = known ? mine.stream().filter(playing::contains).toList() : mine;
+        long freshResults = withAnyGames.stream().mapToLong(c -> 2 + resultPages(c)).sum()
+                + neededLeagues(withAnyGames).stream().mapToLong(c -> (leagueScorers ? 2 : 1) + resultPages(c)).sum();
+        int freshSquads = known ? squadsPlayingSoon().size() : squads;
+        List<OfferAnswer.Part> fresh = List.of(new OfferAnswer.Part("teams", mine.size()),
+                new OfferAnswer.Part("fixtures", mine.size()), new OfferAnswer.Part("results", freshResults),
+                new OfferAnswer.Part("squads", freshSquads));
         // resultsMax, squadsMax: which numbers are the most it can be rather than a count: results before a season's
         // first download, squads while any are to be fetched (their missing top scorers aren't known until then)
         return new Estimate(mine.size(), teamsCalls, fixturesCalls, active, squads, players, known, statsCalls,
                 !known || withGames.stream().anyMatch(c -> !seasonSaved(c)), !known || squads > 0, others.size(), otherCalls,
                 history, historyCalls, reserve,
                 List.of(new OfferAnswer.Part("teams", teamsCalls), new OfferAnswer.Part("fixtures", fixturesCalls),
-                        new OfferAnswer.Part("results", statsCalls + otherCalls), new OfferAnswer.Part("squads", squads + players)));
+                        new OfferAnswer.Part("results", statsCalls + otherCalls), new OfferAnswer.Part("squads", squads + players)), fresh);
     }
 
     /** One league's History: last season's results and any missing ones (done: nothing left to fetch). */
@@ -356,10 +370,13 @@ public class StatsRefreshService {
                            @Schema(description = "History, if ticked") long historyCalls,
                            @Schema(description = "Calls kept spare for live games") int reserveCalls,
                            @Schema(description = "What Steward prices (POST /api/allowances/offer): each part's action and how many calls it needs")
-                           List<OfferAnswer.Part> parts) {
+                           List<OfferAnswer.Part> parts,
+                           @Schema(description = "The same parts from fresh, as if nothing were saved (what each part costs: Settings' usage box)")
+                           List<OfferAnswer.Part> freshParts) {
         public Estimate {
             historyLeagues = historyLeagues == null ? List.of() : List.copyOf(historyLeagues);
             parts = parts == null ? List.of() : List.copyOf(parts);
+            freshParts = freshParts == null ? parts : List.copyOf(freshParts);
         }
     }
 
