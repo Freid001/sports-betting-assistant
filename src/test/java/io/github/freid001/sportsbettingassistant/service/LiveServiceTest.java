@@ -1556,12 +1556,15 @@ public class LiveServiceTest {
                 .hasMessage("A full match needs about 72 GOAL API calls, 40 left today");
         assertThat(api.calls).hasSize(before);                      // nothing spent on a match that can't be finished
 
-        // the numbers are Steward's room for a whole match (costs-from-steward): with 900 left, 850 above the spare
-        Steward plenty = steward(api, live, 900, new MemoryAllowanceStore());
-        var room = plenty.room(BettingActions.liveRefresh(true), BettingActions.refreshesPerMatch(5), BettingActions.liveSettings(5, true, 1));
+        // learnt: 3 real refreshes of one game cost 4 calls each, so a match (24 refreshes) is about 96, not 4
+        MemoryAllowanceStore learnt = new MemoryAllowanceStore();
+        for (int i = 0; i < 3; i++) {
+            learnt.recordRun(GoalApiAllowance.NAME, "live refresh", BettingActions.liveSettings(5, true, 1), 4, Instant.now());
+        }
+        steward(api, live, 900, learnt);                              // 850 above the spare
         var now = live.matchCost();
-        assertThat(new long[] {now.each(), now.left(), now.more()}).containsExactly(room.each(), room.available(), room.times());
-        assertThat(now.more()).isEqualTo(11);                       // 850 / 72: "about 72 calls · 11 more today"
+        assertThat(now.each()).as("a whole match, not one refresh").isEqualTo(96);
+        assertThat(now.more()).isEqualTo(8);                        // 850 / 96: "about 96 calls · 8 more today"
     }
 
     @Test

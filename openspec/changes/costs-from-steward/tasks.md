@@ -37,8 +37,8 @@
 
 ## 6. ▶ follow
 
-- [x] 6.1 Tests (`LiveServiceTest`): "about 72 calls · 11 more today" and the refusal text come from `room(...)`
-- [x] 6.2 `LiveCosts` uses `room(...)`; `matchCost` keeps its shape
+- [x] 6.1 Tests (`LiveServiceTest`): "about 72 calls · 11 more today" and the refusal text are Steward's numbers; learnt refreshes of 4 calls give a match of 96 (not 4)
+- [x] 6.2 `LiveCosts`: Steward's likely refresh × a match's refreshes (`room(...)` prices a learnt match as one refresh); `matchCost` keeps its shape
 
 ## 7. Docs and check
 

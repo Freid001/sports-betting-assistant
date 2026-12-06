@@ -24,7 +24,7 @@ ask, why, the choices with their costs) and `Plan` (several actions added up), m
   (GOAL API's `ask-above: 0` for it, as now).
 - **Settings' API boxes** (GOAL API Usage, The Odds API Usage): every cost line and the Low / Medium / High badge
   from the same offers as the pop-ups, not the page's own text and sums.
-- **▶ follow** checks a whole match with Steward's `room(...)` ("about 11 more today") instead of the app's sum.
+- **▶ follow** stays Steward's numbers: its learnt refresh × a match's refreshes, against what Steward says is left.
 - **Bet windows** keep running by themselves (essential), priced by Steward: 1 credit per ticked market.
 - **The Odds API's count** also reads `x-requests-used`; an out-of-credits answer stops calls through its own "0 left"
   headers (no 401 rule: a bad key may answer 401 too, and mustn't block the month).

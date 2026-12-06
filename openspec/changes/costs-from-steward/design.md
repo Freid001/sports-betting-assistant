@@ -37,8 +37,8 @@ replaces it. Steward 0.3 already has what's needed: `Action` (cost per unit, pri
    `plan.offer()`; `StatsRefreshService.estimate()` becomes the units it hands over (squads due, competitions due) and
    its own cost sums go. GOAL API keeps `ask-above: 0` for it: Refresh Matches always shows its pop-up.
 4. **What Fits for squads** runs the squads in order of next kick-off, so the soonest games' squads come first.
-5. **▶ follow** uses `room(liveRefresh, games, settings)` for "N more today" and its refusal, instead of
-   `LiveCosts`' own division.
+5. **▶ follow** stays Steward's likely cost of one refresh (learnt) × the refreshes in a match, against Steward's
+   available. Not `room(...)`: a learnt run is one refresh, so room would price a whole match as one refresh.
 6. **Odds headers:** `Headers.left("x-requests-remaining").withUsed("x-requests-used").withCost("x-requests-last")`.
    No used-up rule on 401: The Odds API documents neither status, and a bad key may answer 401 too; out of credits
    comes with "0 left" headers, which stop calls on their own.

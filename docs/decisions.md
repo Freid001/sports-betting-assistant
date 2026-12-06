@@ -194,7 +194,7 @@ then is the record a review needs; deleting it the moment a game starts lost bot
 **Decided:** replaces B24's "Refresh Matches and Refresh Odds keep their exact sums". The app counts only what it
 knows (units: competitions due, squads due, ticked markets and feeds) and declares its work as Steward actions; every
 cost, choice and badge the user sees is Steward's, through Quartermaster's offers (D23, `UI.offer`, cost badges).
-Refresh Matches is a Steward plan with What Fits (Steward 0.3.1); ▶ follow uses Steward's room. Cost lines read
+Refresh Matches is a Steward plan with What Fits (Steward 0.3.1); ▶ follow is Steward's learnt refresh × a match's refreshes (not room(...), which would price a match as one learnt refresh). Cost lines read
 number first: Steward's "up to 75 calls" shows as "75 calls (max)". The Odds API's 401 isn't read as "out of credits"
 (it may be a bad key): its "0 left" headers stop calls instead. Squads are fetched again only after the team has
 played. Runs stay on the live refresh only, and only it is learnt. **Why:** a pop-up, its badge, Settings and a
