@@ -19,9 +19,9 @@
 
 ## 4. Refresh Matches as a plan
 
-- [ ] 4.1 Tests: 6 + 6 + 75 with 60 left above the spare: What Fits is Fixtures, Results and the 48 squads with the soonest games; All isn't offered; History is optional (Important Only leaves it out); running the chosen choice spends what it said
+- [x] 4.1 Tests: 6 + 6 + 75 with 60 left above the spare: What Fits is Fixtures, Results and the 48 squads with the soonest games; All isn't offered; History is optional (Important Only leaves it out); running the chosen choice spends what it said
 - [ ] 4.2 `StatsRefreshService` hands its counts to a `Plan`; its own cost sums go; the run follows the chosen items
-- [ ] 4.3 `football-page.js` Refresh Matches pop-up reads the cost answer (boxes, total, choices); `football-page.test.js` updated
+- [x] 4.3 `football-page.js` Refresh Matches pop-up reads the cost answer (boxes, total, choices); `football-page.test.js` updated
 
 ## 5. The other pop-ups and the badges
 
