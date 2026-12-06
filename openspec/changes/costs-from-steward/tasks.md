@@ -15,7 +15,7 @@
 - [x] 3.0 Needs the template's `steward-offers` change built and installed first
 - [x] 3.1 Tests (`BettingActionsTest`): each piece of work is an `Action` bean with its exact cost and priority (History optional, bet windows essential); the template's offer answer knows each by name
 - [x] 3.2 `config/BettingActions`: action beans for Refresh Matches' parts, Refresh Odds, Refresh Markets, Post-Match feeds, Look for Highlights, bet-window odds
-- [ ] 3.3 An endpoint (or the pop-up's existing one) that hands the units only the app knows (squads due, competitions due, ticked markets) to the page
+- [x] 3.3 An endpoint (or the pop-up's existing one) that hands the units only the app knows (squads due, competitions due, ticked markets) to the page
 
 ## 4. Refresh Matches as a plan
 

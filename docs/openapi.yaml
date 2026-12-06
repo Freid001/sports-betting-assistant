@@ -879,6 +879,16 @@ paths:
         schema:
           type: boolean
           default: false
+      - description: "At most this many squads, soonest games first (Steward's What\
+          \ Fits); -1: all due"
+        example: 48
+        in: query
+        name: squadsLimit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: -1
       responses:
         "200":
           content:
@@ -2546,6 +2556,12 @@ components:
           type: integer
           format: int32
           description: Other leagues the clubs play in
+        parts:
+          type: array
+          description: "What Steward prices (POST /api/allowances/offer): each part's\
+            \ action and how many calls it needs"
+          items:
+            $ref: "#/components/schemas/Part"
         players:
           type: integer
           format: int32

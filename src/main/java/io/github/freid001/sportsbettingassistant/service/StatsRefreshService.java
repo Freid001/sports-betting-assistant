@@ -15,6 +15,7 @@ import java.util.function.IntSupplier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 
+import io.github.clockworkcastle.quartermaster.model.OfferAnswer;
 import io.github.clockworkcastle.steward.Priority;
 import io.github.clockworkcastle.steward.Steward;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
@@ -151,13 +152,19 @@ public class StatsRefreshService {
     /**
      * What a refresh fetches besides the matches (teams and fixtures, always): results (with tables and top
      * scorers) and squads. Untick one to save its calls. (players: top scorers looked up by name: no longer done.)
+     * squadsLimit: at most this many squads, soonest games first (Steward's What Fits); -1: all that are due.
      */
-    public record Parts(boolean results, boolean squads, boolean players, boolean history) {
+    public record Parts(boolean results, boolean squads, boolean players, boolean history, int squadsLimit) {
         public static final Parts ALL = new Parts(true, true, true);
 
         /** The usual parts, without History (spec 001: it's only fetched when ticked). */
         public Parts(boolean results, boolean squads, boolean players) {
             this(results, squads, players, false);
+        }
+
+        /** Every squad that's due. */
+        public Parts(boolean results, boolean squads, boolean players, boolean history) {
+            this(results, squads, players, history, -1);
         }
     }
 
@@ -231,6 +238,12 @@ public class StatsRefreshService {
         Instant ended = Instant.now().minus(GAME_LENGTH);
         return tables.playedBetween(code, last.get().minus(GAME_LENGTH), ended)
                 || tables.awaitingResult(code, Instant.now().minus(RESULT_WAIT), ended);
+    }
+
+    /** The squads a run fetches: none if Squads isn't picked, else those due, at most squadsLimit (soonest first). */
+    List<Long> squadsToFetch(Parts parts) {
+        List<Long> due = parts.squads() ? squadsDue() : List.of();
+        return parts.squadsLimit() >= 0 && parts.squadsLimit() < due.size() ? due.subList(0, parts.squadsLimit()) : due;
     }
 
     /**
@@ -315,7 +328,9 @@ public class StatsRefreshService {
         // first download, squads while any are to be fetched (their missing top scorers aren't known until then)
         return new Estimate(mine.size(), teamsCalls, fixturesCalls, active, squads, players, known, statsCalls,
                 !known || withGames.stream().anyMatch(c -> !seasonSaved(c)), !known || squads > 0, others.size(), otherCalls,
-                teamsCalls + fixturesCalls + statsCalls + otherCalls + squads + players, history, historyCalls, reserve);
+                teamsCalls + fixturesCalls + statsCalls + otherCalls + squads + players, history, historyCalls, reserve,
+                List.of(new OfferAnswer.Part("teams", teamsCalls), new OfferAnswer.Part("fixtures", fixturesCalls),
+                        new OfferAnswer.Part("results", statsCalls + otherCalls), new OfferAnswer.Part("squads", squads + players)));
     }
 
     /** One league's History: last season's results and any missing ones (done: nothing left to fetch). */
@@ -340,9 +355,12 @@ public class StatsRefreshService {
                            @Schema(description = "All of it") long calls,
                            List<HistoryLeague> historyLeagues,
                            @Schema(description = "History, if ticked") long historyCalls,
-                           @Schema(description = "Calls kept spare for live games") int reserveCalls) {
+                           @Schema(description = "Calls kept spare for live games") int reserveCalls,
+                           @Schema(description = "What Steward prices (POST /api/allowances/offer): each part's action and how many calls it needs")
+                           List<OfferAnswer.Part> parts) {
         public Estimate {
             historyLeagues = historyLeagues == null ? List.of() : List.copyOf(historyLeagues);
+            parts = parts == null ? List.of() : List.copyOf(parts);
         }
     }
 
@@ -392,8 +410,8 @@ public class StatsRefreshService {
             }
 
             // Squads (players, positions and each player's games and goals so far) of the teams playing in the next
-            // 2 weeks; fetched again after 3 days so the goals stay current. 1 call per team.
-            List<Long> squads = parts.squads() ? squadsDue() : List.of();
+            // 2 weeks; fetched again once the team has played. 1 call per team (at most squadsLimit, soonest first).
+            List<Long> squads = squadsToFetch(parts);
             s.total += squads.size();
             int n = 0;
             for (long id : squads) {

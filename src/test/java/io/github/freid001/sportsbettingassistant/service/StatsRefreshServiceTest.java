@@ -505,6 +505,31 @@ class StatsRefreshServiceTest {
         // Brentford: saved after its last game, not due; Peterborough: played since, due; Oxford: none saved, due;
         // Leeds: next plays in 20 days, not due. Soonest game first (What Fits takes them in this order)
         assertThat(stats.squadsDue()).containsExactly(2L, 3L);
+        // What Fits for 1 squad: the soonest game's team only; none picked: none
+        assertThat(stats.squadsToFetch(new StatsRefreshService.Parts(true, true, true, false, 1))).containsExactly(2L);
+        assertThat(stats.squadsToFetch(new StatsRefreshService.Parts(true, true, true, false, -1))).containsExactly(2L, 3L);
+        assertThat(stats.squadsToFetch(new StatsRefreshService.Parts(true, false, true, false, -1))).isEmpty();
+    }
+
+    @Test
+    void refreshMatchesIsAPlanStewardPricesWithWhatFitsWhenItDoesntAllFit() {
+        // the estimate hands Steward the parts and their calls; Steward answers the choices (110 left, 50 spare)
+        var est = new StatsRefreshService.Estimate(6, 0, 6, 3, 75, 0, true, 6, false, true, 0, 0, 87, List.of(), 0, 50,
+                List.of(new io.github.clockworkcastle.quartermaster.model.OfferAnswer.Part("teams", 0),
+                        new io.github.clockworkcastle.quartermaster.model.OfferAnswer.Part("fixtures", 6),
+                        new io.github.clockworkcastle.quartermaster.model.OfferAnswer.Part("results", 6),
+                        new io.github.clockworkcastle.quartermaster.model.OfferAnswer.Part("squads", 75)));
+        io.github.clockworkcastle.steward.Steward steward = new io.github.clockworkcastle.steward.Steward(
+                List.of(new io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance(50)),
+                new io.github.clockworkcastle.steward.MemoryAllowanceStore());
+        steward.said(io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance.NAME, 110L, 1000L, null);
+        var offer = new io.github.clockworkcastle.quartermaster.service.Offers(steward,
+                io.github.freid001.sportsbettingassistant.config.BettingActions.DECLARED).plan(est.parts());
+        assertThat(offer.ask()).isTrue();
+        assertThat(offer.choices()).extracting(c -> c.kind()).containsExactly("WHAT_FITS", "NOT_NOW");
+        var fits = offer.choices().get(0);
+        assertThat(fits.text()).isEqualTo("60 calls · squads 48 of the 75");
+        assertThat(fits.parts()).extracting(p -> p.action() + " " + p.units()).containsExactly("teams 0", "fixtures 6", "results 6", "squads 48");
     }
 
     // ---- History (spec 001) ----
