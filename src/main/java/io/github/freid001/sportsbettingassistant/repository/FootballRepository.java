@@ -206,12 +206,12 @@ public class FootballRepository {
         return n < 0 ? null : n;
     }
 
-    /** Teams with a saved fixture (SCHEDULED or TIMED) kicking off between now and {@code days} from now. */
+    /** Teams with a saved fixture (SCHEDULED or TIMED) kicking off between now and {@code days} from now, soonest first. */
     public List<Long> teamsPlayingWithin(int days) {
         Instant now = Instant.now();
-        return db.sql("SELECT DISTINCT t FROM (SELECT home_team_id AS t, kickoff_at, status FROM games UNION ALL "
+        return db.sql("SELECT t FROM (SELECT home_team_id AS t, kickoff_at, status FROM games UNION ALL "
                         + "SELECT away_team_id, kickoff_at, status FROM games) WHERE t IS NOT NULL AND status IN ('SCHEDULED', 'TIMED') "
-                        + "AND kickoff_at >= ? AND kickoff_at <= ? ORDER BY t").params(Sql.values(now.toString(), now.plus(Duration.ofDays(days)).toString())).query(Sql.map(rs -> rs.getLong(1))).list();
+                        + "AND kickoff_at >= ? AND kickoff_at <= ? GROUP BY t ORDER BY MIN(kickoff_at), t").params(Sql.values(now.toString(), now.plus(Duration.ofDays(days)).toString())).query(Sql.map(rs -> rs.getLong(1))).list();
     }
 
     /** Whether GOAL API's game apiId is already saved as finished (its score won't change). */
@@ -309,6 +309,12 @@ public class FootballRepository {
     public Optional<Long> teamIdForGoal(String goalId) {
         return goalId == null ? Optional.empty()
                 : Sql.first(db.sql("SELECT team_id FROM goal_teams WHERE goal_id = ?").params(Sql.values(goalId)).query(Sql.map(rs -> rs.getLong(1))).list());
+    }
+
+    /** When a team last played: its latest FINISHED game's kick-off (empty if none is saved). */
+    public Optional<Instant> lastPlayed(long teamId) {
+        return Sql.first(db.sql("SELECT MAX(kickoff_at) FROM games WHERE status = 'FINISHED' AND (home_team_id = ? OR away_team_id = ?)")
+                .params(Sql.values(teamId, teamId)).query(Sql.map(rs -> rs.getString(1))).list()).map(Instant::parse);
     }
 
     /** A team's GOAL API id, if known. */

@@ -40,7 +40,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public class StatsRefreshService {
 
     static final int SQUAD_DAYS = 14;                          // squads for teams playing within 2 weeks
-    static final Duration SQUAD_KEEP = Duration.ofDays(3);
     static final int TOP_SCORERS = 20;                         // GOAL API's top scorers list: 20 a competition
     static final Duration GAME_LENGTH = Duration.ofHours(2);   // kick-off to full time, about (a game is over by then)
     static final Duration FIXTURES_KEEP = Duration.ofHours(6); // the next 30 days' fixtures: read again after 6 hours
@@ -234,11 +233,13 @@ public class StatsRefreshService {
                 || tables.awaitingResult(code, Instant.now().minus(RESULT_WAIT), ended);
     }
 
-    /** Squads due: teams playing in the next 2 weeks whose squad is missing or older than 3 days. */
-    private List<Long> squadsDue() {
-        Instant soon = Instant.now();
+    /**
+     * Squads due: teams playing in the next 2 weeks with no squad saved, or that have played since theirs was saved
+     * (a player's season stats only change when his team plays). Soonest game first.
+     */
+    List<Long> squadsDue() {
         return tables.teamsPlayingWithin(SQUAD_DAYS).stream()
-                .filter(id -> tables.squadSavedAt(id).map(t -> t.isBefore(soon.minus(SQUAD_KEEP))).orElse(true))
+                .filter(id -> tables.squadSavedAt(id).map(saved -> tables.lastPlayed(id).map(saved::isBefore).orElse(false)).orElse(true))
                 .filter(id -> tables.goalId(id).isPresent())
                 .toList();
     }

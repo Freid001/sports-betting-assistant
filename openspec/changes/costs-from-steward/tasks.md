@@ -7,8 +7,8 @@
 
 ## 2. Squads only after a game
 
-- [ ] 2.1 Tests (`StatsRefreshServiceTest`): squad saved 30 Nov, last game 29 Nov: not due on 5 Dec; played 5 Dec: due; no squad saved: due; next game in 20 days: not due
-- [ ] 2.2 `squadsDue()` uses "a FINISHED game since its squad was saved" instead of `SQUAD_KEEP`; drop `SQUAD_KEEP`
+- [x] 2.1 Tests (`StatsRefreshServiceTest`): squad saved 30 Nov, last game 29 Nov: not due on 5 Dec; played 5 Dec: due; no squad saved: due; next game in 20 days: not due
+- [x] 2.2 `squadsDue()` uses "a FINISHED game since its squad was saved" instead of `SQUAD_KEEP`; drop `SQUAD_KEEP`
 
 ## 3. The actions and the cost answer
 

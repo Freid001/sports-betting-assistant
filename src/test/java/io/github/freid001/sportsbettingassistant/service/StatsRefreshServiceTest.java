@@ -455,7 +455,7 @@ class StatsRefreshServiceTest {
     }
 
     @Test
-    void squadsAreFetchedForTeamsPlayingSoonAndKeptForAMonth() throws Exception {
+    void squadsAreFetchedForTeamsPlayingSoonAndNotAgainUntilTheyHavePlayed() throws Exception {
         premierLeagueHasFixtures();
         api.answer(PL + "/teams", 200, goalTeams("England", "England", "England", "England"));
         api.answer(PL + "/results", 200, EMPTY);
@@ -480,9 +480,31 @@ class StatsRefreshServiceTest {
         assertThat(StatsJson.squadJson(tables, 2)).contains("{\"squad\":[]}");
         assertThat(StatsJson.squadJson(tables, 3)).isEmpty();
 
-        stats.start();   // a second refresh within the month: squads aren't fetched again
+        stats.start();   // a second refresh, team 1 not played since: its squad isn't fetched again
         waitUntilDone(stats);
         assertThat(api.count("/teams/g1/players")).isEqualTo(1);
+    }
+
+    @Test
+    void aSquadIsDueOnlyOnceItsTeamHasPlayedSinceItWasSaved() {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        Db.update(store, "INSERT INTO teams (id, name) VALUES (1, 'Brentford'), (2, 'Peterborough'), (3, 'Oxford'), (4, 'Leeds'), "
+                + "(8, 'Opponent A'), (9, 'Opponent B')");
+        Db.update(store, "INSERT INTO goal_teams (goal_id, team_id) VALUES ('g1', 1), ('g2', 2), ('g3', 3), ('g4', 4)");
+        java.util.function.BiConsumer<Object[], String> game = (t, status) -> Db.update(store,
+                "INSERT INTO games (competition, kickoff_at, home_team_id, away_team_id, status) VALUES ('PL', ?, ?, ?, ?)",
+                t[0], t[1], t[2], status);
+        game.accept(new Object[] {now.minus(Duration.ofDays(3)).toString(), 1L, 8L}, "FINISHED");   // Brentford played before its squad
+        game.accept(new Object[] {now.minus(Duration.ofDays(1)).toString(), 2L, 9L}, "FINISHED");   // Peterborough played since
+        game.accept(new Object[] {now.plus(Duration.ofDays(2)).toString(), 1L, 2L}, "SCHEDULED");   // both play in 2 days
+        game.accept(new Object[] {now.plus(Duration.ofDays(3)).toString(), 3L, 8L}, "SCHEDULED");   // Oxford in 3 days, no squad yet
+        game.accept(new Object[] {now.plus(Duration.ofDays(20)).toString(), 4L, 9L}, "SCHEDULED");  // Leeds in 20 days
+        store.markRefreshed("squad-photos/1", now.minus(Duration.ofDays(2)));
+        store.markRefreshed("squad-photos/2", now.minus(Duration.ofDays(2)));
+
+        // Brentford: saved after its last game, not due; Peterborough: played since, due; Oxford: none saved, due;
+        // Leeds: next plays in 20 days, not due. Soonest game first (What Fits takes them in this order)
+        assertThat(stats.squadsDue()).containsExactly(2L, 3L);
     }
 
     // ---- History (spec 001) ----
