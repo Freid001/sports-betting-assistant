@@ -214,6 +214,22 @@ public class FootballRepository {
                         + "AND kickoff_at >= ? AND kickoff_at <= ? GROUP BY t ORDER BY MIN(kickoff_at), t").params(Sql.values(now.toString(), now.plus(Duration.ofDays(days)).toString())).query(Sql.map(rs -> rs.getLong(1))).list();
     }
 
+    /** A game coming up: its competition, kick-off and teams (ids and names). */
+    public record UpcomingGame(String competition, Instant kickoff, long homeId, String home, long awayId, String away) {
+    }
+
+    /** Saved games kicking off in the next {@code days}, soonest first (call-breakdown: extra markets). */
+    public List<UpcomingGame> upcomingGames(int days) {
+        Instant now = Instant.now();
+        return db.sql("SELECT g.competition, g.kickoff_at, g.home_team_id, COALESCE(h.name, ''), g.away_team_id, COALESCE(a.name, '') "
+                        + "FROM games g LEFT JOIN teams h ON h.id = g.home_team_id LEFT JOIN teams a ON a.id = g.away_team_id "
+                        + "WHERE g.status IN ('SCHEDULED', 'TIMED') AND g.kickoff_at >= ? AND g.kickoff_at <= ? "
+                        + "AND g.home_team_id IS NOT NULL AND g.away_team_id IS NOT NULL ORDER BY g.kickoff_at, g.id")
+                .params(Sql.values(now.toString(), now.plus(Duration.ofDays(days)).toString()))
+                .query(Sql.map(rs -> new UpcomingGame(rs.getString(1), Instant.parse(rs.getString(2)), rs.getLong(3),
+                        rs.getString(4), rs.getLong(5), rs.getString(6)))).list();
+    }
+
     /** A team playing soon: its id, name and next kick-off. */
     public record TeamNext(long id, String name, Instant kickoff) {
     }

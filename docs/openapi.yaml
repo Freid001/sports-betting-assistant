@@ -53,9 +53,10 @@ paths:
       - Allowances
   /api/allowances/breakdown:
     get:
-      description: "The app's list (each call, what it's for, whether it's due now),\
-        \ with the action's priority and What Fits' order. No calls; an action not\
-        \ declared is a 400, one with no breakdown a 404."
+      description: "Steward's answer for the app's list (each call, what it's for,\
+        \ whether it's due now and why not), with the action's priority and What Fits'\
+        \ order. No calls; an action not declared is a 400, one with no breakdown\
+        \ a 404."
       operationId: breakdown
       parameters:
       - in: query
@@ -68,7 +69,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiAnswerBreakdownAnswer"
+                $ref: "#/components/schemas/ApiAnswerAnswer"
           description: OK
       summary: The calls one declared action would make
       tags:
@@ -1775,6 +1776,44 @@ components:
           type: integer
           format: int64
           example: 10
+    Answer:
+      type: object
+      properties:
+        action:
+          type: string
+        api:
+          type: string
+        calls:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+        cost:
+          type: string
+        due:
+          type: integer
+          format: int32
+        priority:
+          type: string
+          enum:
+          - ESSENTIAL
+          - NORMAL
+          - OPTIONAL
+        total:
+          type: integer
+          format: int32
+        unit:
+          type: string
+    ApiAnswerAnswer:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/Answer"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
     ApiAnswerAppSettingValue:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
@@ -1803,17 +1842,6 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/Bookmaker"
-          description: "The answer: always an object (a list is in data.items)"
-        meta:
-          $ref: "#/components/schemas/Meta"
-          description: "When the data was fetched, where from, calls spent, warnings:\
-            \ only what applies"
-    ApiAnswerBreakdownAnswer:
-      type: object
-      description: "An answer: the data, and what's known about it (meta, if anything)"
-      properties:
-        data:
-          $ref: "#/components/schemas/BreakdownAnswer"
           description: "The answer: always an object (a list is in data.items)"
         meta:
           $ref: "#/components/schemas/Meta"
@@ -2389,37 +2417,6 @@ components:
         title:
           type: string
           example: Sky Bet
-    BreakdownAnswer:
-      type: object
-      description: The calls one declared action would make
-      properties:
-        action:
-          type: string
-          description: The action
-          example: squads
-        api:
-          type: string
-          description: Its API
-          example: goal-api
-        calls:
-          type: array
-          description: The calls in order
-          items:
-            $ref: "#/components/schemas/Item"
-        due:
-          type: integer
-          format: int32
-          description: How many are due now
-          example: 2
-        priority:
-          type: string
-          description: "ESSENTIAL, NORMAL or OPTIONAL"
-          example: NORMAL
-        total:
-          type: integer
-          format: int32
-          description: How many in all
-          example: 3
     CallsUsage:
       type: object
       properties:
@@ -2875,25 +2872,17 @@ components:
       properties:
         due:
           type: boolean
-          description: Due now
-          example: true
         group:
           type: string
-          description: Shown under
-          example: Sat 12 Dec
         label:
           type: string
-          description: What it is
-          example: Oxford United · squad
+        notDueBecause:
+          type: string
         order:
           type: integer
           format: int32
-          description: "Place in What Fits' order, or null when not due"
-          example: 1
         why:
           type: string
-          description: What it's for
-          example: players and their season stats
     ItemsCapability:
       type: object
       description: A list

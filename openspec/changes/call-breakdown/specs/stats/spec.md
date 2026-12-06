@@ -24,7 +24,8 @@ Checked by: `StatsRefreshServiceTest`
 
 ### Requirement: Call breakdown
 Each Refresh Matches part (teams, fixtures, results, squads) SHALL have a breakdown in the template's breakdown answer:
-its calls from fresh, in order, each with a plain description, what it's for and whether it's due now. Descriptions
+its calls from fresh, in order (a season's results page by page), each with a plain description, what it's for,
+whether it's due now and, if not, why not ("saved after their last game"). Descriptions
 SHALL NOT contain GOAL API's endpoint paths.
 
 Checked by: `StatsRefreshServiceTest`

@@ -97,7 +97,7 @@ due, squads due, ticked markets, ticked feeds) and **Steward prices it**: every 
 | Show API Costs badges | Steward's line for that button's work (the template's cost badges) |
 | Settings › APIs' rows and its Low / Medium / High badge | the same Steward lines, but each refresh priced from fresh (as if nothing were saved: what it costs, not what's due now); a followed match is Steward's learnt cost |
 | ▶ follow's "about 72 calls · 11 more today", and its refusal | Steward's likely cost of a refresh (learnt) × the refreshes in a match, against what Steward says is left |
-| Clicking a Refresh Matches cost in Settings | the refresh's own list of calls (`RefreshBreakdowns`), with the part's priority and What Fits' order from the template's breakdowns |
+| Clicking a cost in Settings' usage boxes | Steward's breakdown (0.4) of the app's list: Refresh Matches' own plan (`RefreshBreakdowns`) and the Odds API's (`OddsBreakdowns`), with the action's priority, What Fits' order and why a call isn't due |
 | Usage bars (used, left, reset) | Steward's count, corrected by the APIs' own headers |
 
 The app's work is declared to Steward as actions (`config/BettingActions`): teams, fixtures, results, squads (as many

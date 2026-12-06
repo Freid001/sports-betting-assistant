@@ -340,9 +340,10 @@ test('Settings: each competition button says how many teams it has ("Premier Lea
 
 test('Settings: the API usage rows read cost first ("12 credits per match result refresh"); boxes titled "... Usage"', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'pages', 'settings-page.js'), 'utf8');
-  assert.match(js, /\[oddsPart\(0\) \+ ' per match result refresh'\]/);
-  assert.match(js, /\[oddsPart\(1\) \+ ' per extra markets refresh'\]/);
-  assert.match(js, /\[oddsPart\(2\) \+ ' per bet window' \+ \(oddsTotal \? ' \(' \+ oddsTotal \+ ' per match\)' : ''\), true\]/);
+  // (each row also names its action: a link to its calls, call-breakdown)
+  assert.match(js, /\[oddsPart\(0\) \+ ' per match result refresh', false, \{ action: 'odds'/);
+  assert.match(js, /\[oddsPart\(1\) \+ ' per extra markets refresh', false, \{ action: 'extra markets'/);
+  assert.match(js, /\[oddsPart\(2\) \+ ' per bet window' \+ \(oddsTotal \? ' \(' \+ oddsTotal \+ ' per match\)' : ''\), true, \{ action: 'bet window'/);
   assert.match(js, /'~' \+ pl\(perMatch, 'call'\) \+ ' per followed match'/, 'a followed match: Steward\'s learnt cost, number first');
   assert.doesNotMatch(js, /\['Per /);
   assert.match(js, /api\('The Odds API Usage'/);

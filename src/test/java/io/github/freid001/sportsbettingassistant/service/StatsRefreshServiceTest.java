@@ -362,7 +362,9 @@ class StatsRefreshServiceTest {
         Db.update(store, "INSERT INTO games (competition, kickoff_at, home_team_id, away_team_id, status) VALUES ('PL', ?, 1, 2, 'SCHEDULED')",
                 Instant.ofEpochSecond(now).plus(Duration.ofDays(3)).toString());
         assertThat(stats.breakdown("results")).extracting(c -> c.label())
-                .containsExactly("Premier League · results, up to 5 pages", "Premier League · table", "Premier League · top scorers");
+                .containsExactly("Premier League · results, page 1 of up to 5", "Premier League · results, page 2 of up to 5",
+                        "Premier League · results, page 3 of up to 5", "Premier League · results, page 4 of up to 5",
+                        "Premier League · results, page 5 of up to 5", "Premier League · table", "Premier League · top scorers");
         assertThat(stats.estimate().parts()).extracting(p -> p.action() + " " + p.units()).contains("results 7");
     }
 

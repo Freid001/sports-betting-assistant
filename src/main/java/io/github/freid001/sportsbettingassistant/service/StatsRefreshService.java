@@ -359,8 +359,19 @@ public class StatsRefreshService {
 
     /** The plan's calls of one part (teams, fixtures, results, squads): Settings' breakdowns. */
     public List<Breakdown.Call> breakdown(String part) {
-        return plan(Parts.ALL, Stage.ALL).stream().filter(c -> c.part().equals(part))
-                .map(c -> new Breakdown.Call(c.label(), c.why(), c.group(), c.due(), c.notDueBecause())).toList();
+        // one item per call: a season's results not saved yet is up to 5 pages, each a call
+        List<Breakdown.Call> out = new ArrayList<>();
+        for (RefreshPlan.Call c : plan(Parts.ALL, Stage.ALL)) {
+            if (!c.part().equals(part)) {
+                continue;
+            }
+            for (long page = 1; page <= c.units(); page++) {
+                String label = c.units() == 1 ? c.label() : c.label().replaceFirst("results, up to \\d+ pages",
+                        "results, page " + page + " of up to " + c.units());
+                out.add(new Breakdown.Call(label, c.why(), c.group(), c.due(), c.notDueBecause()));
+            }
+        }
+        return out;
     }
 
     /** Calls per part, of the due calls or of all of them (from fresh), in the parts' order. */

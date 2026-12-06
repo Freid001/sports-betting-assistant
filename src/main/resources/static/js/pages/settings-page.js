@@ -392,9 +392,10 @@
         ? [['No odds fetched (Bookmaker: Off)', true]] : [
         // Refresh Odds: the match result (2 credits per competition, shared by all its matches) and the extra markets
         // for favourite teams' upcoming matches (1 per ticked market per match: 0 until any are saved)
-        [oddsPart(0) + ' per match result refresh'],
-        [oddsPart(1) + ' per extra markets refresh'],
-        [oddsPart(2) + ' per bet window' + (oddsTotal ? ' (' + oddsTotal + ' per match)' : ''), true]],
+        // each names its action: a link to its calls (UI.breakdown, call-breakdown)
+        [oddsPart(0) + ' per match result refresh', false, { action: 'odds', title: 'Match Result Refresh' }],
+        [oddsPart(1) + ' per extra markets refresh', false, { action: 'extra markets', title: 'Extra Markets Refresh' }],
+        [oddsPart(2) + ' per bet window' + (oddsTotal ? ' (' + oddsTotal + ' per match)' : ''), true, { action: 'bet window', title: 'Bet Window' }]],
         actual.odds, many(oddsTotal, (limits || {}).odds, 'a month', actual.odds, 'this month'), 'odds-api'),
       api('GOAL API Usage', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
         // Refresh Matches (the Football page): its four parts, as in its pop-up

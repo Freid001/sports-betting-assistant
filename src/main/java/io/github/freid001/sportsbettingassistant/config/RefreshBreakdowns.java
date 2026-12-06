@@ -5,10 +5,11 @@ import org.springframework.context.annotation.Configuration;
 
 import io.github.clockworkcastle.steward.Action;
 import io.github.clockworkcastle.steward.Breakdown;
+import io.github.freid001.sportsbettingassistant.service.OddsBreakdowns;
 import io.github.freid001.sportsbettingassistant.service.StatsRefreshService;
 
 /**
- * Refresh Matches' four parts' calls as Steward breakdowns (call-breakdown): what Settings' GOAL API rows open
+ * Refresh Matches' four parts' and the Odds API's calls as Steward breakdowns (call-breakdown): what Settings' GOAL API rows open
  * (/api/allowances/breakdown?action=squads, and /actuator/steward/goal-api/squads when exposed). From the refresh's own
  * plan, so they're the calls it makes, each with why it isn't due when it isn't. No calls.
  */
@@ -26,4 +27,9 @@ public class RefreshBreakdowns {
     @Bean Breakdown fixturesBreakdown(StatsRefreshService r) { return of("fixtures", r); }
     @Bean Breakdown resultsBreakdown(StatsRefreshService r) { return of("results", r); }
     @Bean Breakdown squadsBreakdown(StatsRefreshService r) { return of("squads", r); }
+
+    // The Odds API's rows: Refresh Odds' match result and extra markets, and a bet window (essential)
+    @Bean Breakdown oddsBreakdown(OddsBreakdowns o) { return Breakdown.of(BettingActions.ODDS_REFRESH, o::matchResult); }
+    @Bean Breakdown extraMarketsBreakdown(OddsBreakdowns o) { return Breakdown.of(BettingActions.EXTRA_MARKETS, o::extraMarkets); }
+    @Bean Breakdown betWindowBreakdown(OddsBreakdowns o) { return Breakdown.of(BettingActions.BET_WINDOW, o::betWindow); }
 }

@@ -139,9 +139,9 @@ Notes:
   a whole match fits today ("A full match needs about 72 GOAL API calls, 40 left today"); the ▶ button says how many
   more fit. Bet-window odds may use the 20 Odds API credits kept for them; nothing else may.
 - **Show API Costs** (Settings › General, off by default) puts a small badge on each button that spends calls.
-- **What a refresh calls:** in Settings' GOAL API box, click a Refresh Matches cost (teams, squads, fixtures, results)
-  to see every call it makes, what each is for, which are due now, and the order What Fits keeps them in. Opening it
-  costs nothing.
+- **What a cost is made of:** in Settings' usage boxes, click a cost (GOAL API: teams, squads, fixtures, results; The
+  Odds API: match result, extra markets, bet window) to see every call or credit behind it, what each is for, which are
+  due now (and why the others aren't), and the order What Fits keeps them in. Opening it costs nothing.
 - GOAL API has no xG, so xG is **estimated** from shot counts: 0.12 per shot inside the box,
   0.035 per shot outside, 0.76 per penalty.
 - Live Stats only refresh while the app is running.

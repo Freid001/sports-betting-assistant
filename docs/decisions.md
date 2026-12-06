@@ -207,3 +207,5 @@ Steward action, each call at its part's priority. **Why:** the estimate and the 
 reasoning and had drifted (top scorer re-reads were made but not counted); a breakdown would have been a third. Running
 each part as its action lets Steward say when a part costs far more or less than declared. **Exit:** if a second app
 needs What Fits to name the exact calls it keeps, the list moves into an itemised Steward plan (D24's exit).
+**Steward's breakdowns (6 Dec 2026):** the lists are Steward 0.4 `Breakdown` beans (each call due or not, and why not),
+and the Odds API's rows have them too (`OddsBreakdowns`, from Settings and saved games).

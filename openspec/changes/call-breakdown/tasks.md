@@ -17,3 +17,10 @@
 - [x] 3.1 Update the "Checked by" lines in this change's spec deltas with the tests' names
 - [x] 3.2 README (Settings: click a cost for its calls), `docs/api-calls.md` (the breakdown row), `docs/decisions.md` entry (one plan for estimate, breakdown and run)
 - [x] 3.3 `.\run test` green; `openspec validate call-breakdown --strict`
+
+## 4. Steward 0.4 and the Odds API
+
+- [x] 4.1 The four breakdowns are Steward `Breakdown` beans with a reason for a call that isn't due; results listed page by page
+- [x] 4.2 `OddsBreakdowns`: match result (2 per competition, out of season not due), extra markets (favourites' matches × ticked markets the bookmaker offers), bet window (essential); `OddsBreakdownsTest`
+- [x] 4.3 Settings' Odds API rows name their actions; `settings-page.test.js`
+

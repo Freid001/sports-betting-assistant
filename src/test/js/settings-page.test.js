@@ -173,3 +173,17 @@ test('the four Refresh Matches rows name their part: the template makes each a l
     ['6 calls per teams refresh', '3 calls (max) per squads refresh', '6 calls per fixtures refresh', '18 calls per results refresh']);
   assert.doesNotMatch(goal.querySelectorAll('a').map(a => a.textContent).join(), /followed match/, 'a match is Steward\'s average, not a list');
 });
+
+test('the Odds API rows name their action too: match result, extra markets and a bet window open their calls', async () => {
+  const w = page();
+  await settle();
+  w.settingsLoaded({ odds: true, appSettings: APP(LIVE) });
+  for (let i = 0; i < 4; i++) await settle();
+  const odds = $(w, 'liveUsage').querySelectorAll('.ui-usage')[0];
+  const links = odds.querySelectorAll('a').map(a => a.textContent);
+  assert.equal(links.length, 3);
+  assert.match(links[0], /per match result refresh/);
+  assert.match(links[1], /per extra markets refresh/);
+  assert.match(links[2], /per bet window/);
+});
+
