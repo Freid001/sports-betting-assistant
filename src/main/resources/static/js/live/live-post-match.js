@@ -118,5 +118,8 @@ window.LivePostMatch = (function () {
       '&events=' + !!choice.events + '&commentary=' + !!choice.commentary);
   }
 
-  return { POST_MATCH_CALLS: POST_MATCH_CALLS, confirmPostMatch: confirmPostMatch, confirmCalls: confirmCalls, replay: replay };
+  /** What Post-Match would load with the ticks remembered: its calls (the units Steward prices). */
+  function postMatchUnits(ev) { return postMatchCost(postMatchChoice(), ev); }
+
+  return { POST_MATCH_CALLS: POST_MATCH_CALLS, postMatchUnits: postMatchUnits, confirmPostMatch: confirmPostMatch, confirmCalls: confirmCalls, replay: replay };
 })();

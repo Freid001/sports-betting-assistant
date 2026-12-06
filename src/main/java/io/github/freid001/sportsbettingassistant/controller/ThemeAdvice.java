@@ -26,12 +26,6 @@ public class ThemeAdvice {
         return settings.stakeBar();
     }
 
-    /** Show API Costs on or off: the page head says which, and api-costs.js badges the buttons that spend calls. */
-    @ModelAttribute("showApiCosts")
-    public boolean showApiCosts() {
-        return settings.showApiCosts();
-    }
-
     /** The match page's alerts: {animations, sounds} (on unless switched off in Settings). */
     @ModelAttribute("matchAlerts")
     public Map<String, Object> matchAlerts() {

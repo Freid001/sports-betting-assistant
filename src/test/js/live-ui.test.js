@@ -384,8 +384,7 @@ test('the play button says what a whole match costs (Steward\'s count) and how m
   await w.Live.renderCard(box, foot, state(), ev);
   await settle();
   const play = host.querySelector('button[data-follow="on"]');
-  assert.equal(play.getAttribute('data-spends'), 'goal-api', 'a Show API Costs badge');
-  assert.equal(play.getAttribute('data-cost'), '72');
+  assert.equal(play.getAttribute('data-cost-text'), '~72 calls', 'its Show API Costs badge: Steward\'s learnt match');
   assert.match(play.title, /A full match: about 72 GOAL API calls · 11 more today$/);
 });
 

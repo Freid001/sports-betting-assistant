@@ -18,10 +18,8 @@
   // ---- the page's title and buttons, then the filters ----
   var refreshOddsBtn = UI.button('Refresh Odds', { size: 'sm', onClick: function () { openRefreshOdds(); } });
   refreshOddsBtn.id = 'refresh';
-  refreshOddsBtn.setAttribute('data-spends', 'odds-api');   // Show API Costs (api-costs.js)
   var refreshStatsBtn = UI.button('Refresh Matches', { size: 'sm', onClick: function () { openRefreshMatches(); } });
   refreshStatsBtn.id = 'refreshStats';
-  refreshStatsBtn.setAttribute('data-spends', 'goal-api');
   var favBtn = UI.button('Favourites', { kind: 'outline', size: 'sm', onClick: function () {
     Favourites.openModal(function (f) { favs = f; render(); });
   } });
@@ -475,5 +473,21 @@
   }
 
   pollStats();
-  load().then(loadLive).then(loadFavs);
+  load().then(loadLive).then(loadFavs).then(priceRefreshButtons);
+
+  /**
+   * Show API Costs: Refresh Matches' and Refresh Odds' badges are Steward's price for each as a whole (the plan their
+   * pop-ups offer), given to the template's badges as is (data-cost-text). Off: nothing asked.
+   */
+  function priceRefreshButtons() {
+    if (window.SHOW_API_COSTS !== true) return;
+    F.getJson('/api/football/stats/estimate').then(function (est) { return F.sendJson('/api/allowances/offer', est.parts || []); })
+      .then(function (o) { refreshStatsBtn.setAttribute('data-cost-text', costLine(o)); }).catch(function () { /* no badge */ });
+    var odds = allMarketsOption({ parts: [{}, {}] });
+    odds.ready.then(function (any) {
+      if (!any) return null;
+      var u = odds.units();
+      return F.sendJson('/api/allowances/offer', [{ action: 'odds', units: u.odds }, { action: 'extra markets', units: u.extra }]);
+    }).then(function (o) { if (o) refreshOddsBtn.setAttribute('data-cost-text', costLine(o)); }).catch(function () { /* no badge */ });
+  }
 })();

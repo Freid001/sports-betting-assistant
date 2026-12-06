@@ -194,12 +194,10 @@ window.Live = (function () {
    * (its badge with Show API Costs, its tooltip) and how many more fit today. Following one that doesn't fit is refused.
    */
   function matchCost(btn) {
-    btn.setAttribute('data-spends', 'goal-api');
     getState().then(function (s) {
       var c = s && s.matchCost;
       if (!c || !(c.each > 0)) return;
-      btn.setAttribute('data-cost', c.each);
-      btn.setAttribute('data-cost-about', '');
+      btn.setAttribute('data-cost-text', '~' + c.each + ' calls');   // Show API Costs: Steward's learnt match, as is
       btn.title += '. A full match: about ' + c.each + ' GOAL API calls · ' + (c.more > 0 ? c.more : 'no') + ' more today';
     }).catch(function () { /* the tooltip stays as it was */ });
   }
@@ -269,7 +267,8 @@ window.Live = (function () {
     var btn = el('button', 'btn btn-sm btn-outline-theme' + (extraClass || ''), label);
     btn.type = 'button';
     btn.setAttribute('data-post-match', '');
-    btn.setAttribute('data-spends', 'goal-api');   // Show API Costs (api-costs.js): its cost is in its pop-up
+    btn.setAttribute('data-action', 'post-match');   // Show API Costs: Steward's cost for what's ticked by default
+    btn.setAttribute('data-units', PM.postMatchUnits(ev));
     var load = function (choice) {
       btn.disabled = true;
       replay(ev, choice).then(function (m) {

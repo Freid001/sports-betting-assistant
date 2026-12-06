@@ -236,10 +236,4 @@ class SettingsServiceTest {
         }
     }
 
-    @Test
-    void showApiCostsIsOffUntilSwitchedOn() {
-        assertThat(settings.showApiCosts()).isFalse();
-        settings.app().set("show-api-costs", "true");
-        assertThat(settings.showApiCosts()).isTrue();
-    }
 }

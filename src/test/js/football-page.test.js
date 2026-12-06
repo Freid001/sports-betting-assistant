@@ -17,8 +17,9 @@ function game(id, hours, home, away, extra) {
 }
 
 /** The page with these games saved for the Premier League (none: nothing saved yet), plus any routes. */
-function page(games, routes, storage) {
-  const w = load(['football-data.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'favourites.js', 'guide.js', 'football-page.js'], { html: HTML, routes: Object.assign({
+function page(games, routes, storage, showCosts) {
+  const w = load(['football-data.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js', 'favourites.js', 'guide.js', 'football-page.js'], { html: HTML,
+    before: win => { win.SHOW_API_COSTS = !!showCosts; }, routes: Object.assign({
     '/api/football/tournaments': { data: { items: [{ name: 'epl', key: 'soccer_epl', cached: games.length > 0 }] } },
     '/api/football/games/soccer_epl': { events: games, fetchedAt: null },
     '/api/football/teams/epl': { teams: [] },
@@ -407,4 +408,26 @@ test('Guide opens the guide to every badge: odds, chance and price verdict, in t
   assert.deepEqual(w.popUp().querySelectorAll('.ui-heading').map(h => h.textContent), ['Stake', 'Odds', 'Chance', 'Price Verdict']);
   assert.ok(w.popUp().querySelector('.badge.odds-very-good'));
   assert.ok(w.popUp().querySelector('.badge.chance-moonshot'));
+});
+
+test('Show API Costs: Refresh Matches and Refresh Odds carry Steward\'s price for their plans; off: nothing asked', async () => {
+  const routes = Object.assign({}, stewardRoutes({ parts: PARTS(0, 2, 6, 11), historyLeagues: [] }),
+    oddsRoutes({ odds: true, refresh: { saved: true, matchResult: true, scope: 'favs', markets: ['btts'] } }, { skybet: ['btts'] }));
+  const plans = [];
+  routes['POST /api/allowances/offer'] = (url, opts) => {
+    const parts = JSON.parse(opts.body); plans.push(parts.map(p => p.action).join(','));
+    const odds = parts[0].action === 'odds';
+    return { ask: false, why: null, usage: odds ? ODDS_USAGE : USAGE,
+      choices: [{ kind: 'ALL', units: 0, cost: odds ? 3 : 19, fits: true, text: odds ? '3 credits · fits' : '19 calls · fits', parts }] };
+  };
+  const w = page([game(1, 20, 'Everton', 'Liverpool')], routes, null, true);
+  for (let i = 0; i < 4; i++) await settle();
+  assert.equal($(w, 'refreshStats').getAttribute('data-cost-text'), '19 calls', 'the plan Refresh Matches would offer');
+  assert.equal($(w, 'refresh').getAttribute('data-cost-text'), '3 credits', 'and Refresh Odds');
+  assert.deepEqual(plans.sort(), ['odds,extra markets', 'teams,fixtures,results,squads'], 'each priced as one plan');
+
+  const off = page([game(1, 20, 'Everton', 'Liverpool')], routes, null, false);
+  for (let i = 0; i < 4; i++) await settle();
+  assert.equal($(off, 'refreshStats').getAttribute('data-cost-text'), null);
+  assert.ok(!off.calls.some(c => /allowances\/offer/.test(c.url)), 'off: Steward isn\'t asked');
 });

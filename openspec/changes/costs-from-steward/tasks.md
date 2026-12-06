@@ -27,8 +27,8 @@
 
 - [x] 5.1 Tests: Refresh Odds, Refresh Markets, Post-Match, Look for Highlights pop-ups show the cost answer's numbers; a failed cost answer says so and keeps OK off
 - [x] 5.2 `football-page.js` (Refresh Odds and Markets), `live-post-match.js`, `match-media.js` read the cost answer; their own sums go
-- [ ] 5.3 Tests: every spending button has `data-action` (and `data-units`), so the kit's badge shows Steward's number ("1 call", "~72 calls")
-- [ ] 5.4 Drop `api-costs.js` and the app's Show API Costs setting (the template's has the same key)
+- [x] 5.3 Tests: every spending button has `data-action` (and `data-units`), so the kit's badge shows Steward's number ("1 call", "~72 calls")
+- [x] 5.4 Drop `api-costs.js` and the app's Show API Costs setting (the template's has the same key)
 
 ## 5b. Settings' API boxes
 

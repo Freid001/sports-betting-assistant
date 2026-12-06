@@ -45,8 +45,6 @@ public class SettingsService {
     public static final AppSetting SOUNDS = AppSetting.onOff("match-sounds", "Sounds", true,
             "The crowd, the referee's whistle and the bet window chime on a match page. Your browser plays them once "
             + "you've clicked on the page.").order(30);
-    public static final AppSetting SHOW_API_COSTS = AppSetting.onOff("show-api-costs", "Show API Costs", false,
-            "A small badge on each button that spends GOAL API calls or The Odds API's credits, with what it costs.").order(40);
     /** Data Refresh: how often followed games are refreshed while they're on, in minutes; 0: Off. In Live Data. */
     public static final AppSetting LIVE_REFRESH = AppSetting.choice("live-refresh", "Data Refresh", "2", null,
             "1", "1'", "2", "2'", "5", "5'", "10", "10'", "0", "Off").placed();
@@ -57,7 +55,7 @@ public class SettingsService {
     public static final AppSetting LIVE_ODDS = AppSetting.onOff("live-odds", "Live Odds", true, null).placed();
     /** Live Commentary: read at each Data Refresh (1 GOAL API call each time). In Live Data. */
     public static final AppSetting LIVE_COMMENTARY = AppSetting.onOff("live-commentary", "Live Commentary", true, null).placed();
-    static final List<AppSetting> DECLARED = List.of(STAKE_BAR, ANIMATIONS, SOUNDS, SHOW_API_COSTS, LIVE_REFRESH, BET_WINDOWS, LIVE_ODDS, LIVE_COMMENTARY);
+    static final List<AppSetting> DECLARED = List.of(STAKE_BAR, ANIMATIONS, SOUNDS, LIVE_REFRESH, BET_WINDOWS, LIVE_ODDS, LIVE_COMMENTARY);
 
     /** The declared settings, as beans for the template. */
     @Configuration
@@ -65,7 +63,6 @@ public class SettingsService {
         @Bean AppSetting stakeBarSetting() { return STAKE_BAR; }
         @Bean AppSetting animationsSetting() { return ANIMATIONS; }
         @Bean AppSetting soundsSetting() { return SOUNDS; }
-        @Bean AppSetting showApiCostsSetting() { return SHOW_API_COSTS; }
         @Bean AppSetting liveRefreshSetting() { return LIVE_REFRESH; }
         @Bean AppSetting betWindowsSetting() { return BET_WINDOWS; }
         @Bean AppSetting liveOddsSetting() { return LIVE_ODDS; }
@@ -262,11 +259,6 @@ public class SettingsService {
 
     public boolean stakeBar() {
         return app.isOn(STAKE_BAR.key());
-    }
-
-    /** Show API Costs: badges on the buttons that spend calls (off unless switched on). */
-    public boolean showApiCosts() {
-        return app.isOn(SHOW_API_COSTS.key());
     }
 
     public boolean animations() {

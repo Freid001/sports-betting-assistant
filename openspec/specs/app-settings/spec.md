@@ -53,7 +53,7 @@ Checked by: `PropertiesTest`, `GoalApiAllowanceTest`; the address by hand
 A General setting, Show API Costs, off by default, SHALL put a small badge on every button that spends API calls: its
 cost, number first, when it's known ("~72 calls" for an average), else the API's name.
 
-Checked by: `api-costs.test.js`, `SettingsServiceTest`, `SettingsControllerTest`
+Checked by: `football-page.test.js`, `live-ui.test.js`, `SettingsControllerTest` (the badges themselves: the template's `cost-badges.test.js`)
 
 #### Scenario: On
 - **WHEN** Show API Costs is on and Look for Highlights costs 1 GOAL API call

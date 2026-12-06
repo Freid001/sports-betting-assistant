@@ -38,7 +38,7 @@
       var looked = v && v.checkedAt ? ' Last looked at ' + F.time(v.checkedAt) + ': none then.' : '';
       box.className = 'p-3';
       box.replaceChildren(UI.empty('No Highlights Yet', 'GOAL API often has a video a few hours after full time.' + looked,
-        UI.button('Look for Highlights', { size: 'sm', onClick: function () {
+        costed(UI.button('Look for Highlights', { size: 'sm', onClick: function () {
           return Live.confirmCalls({ title: 'Look for Highlights', action: 'highlights', calls: 1, ok: 'Look for Highlights',
             points: ['The game\'s highlights video (GOAL API, from YouTube)', 'Kept once found'] }).then(function (yes) {
             if (!yes) return;
@@ -49,8 +49,10 @@
               show(got);
             }).catch(function (e) { $('highlightsCard').loading(false); notify('Couldn\'t look for highlights: ' + e.message, 'danger'); });
           });
-        } })));
+        } }))));
     };
+    /** Show API Costs: Steward's cost for one look (the template's badges). */
+    function costed(btn) { btn.setAttribute('data-action', 'highlights'); btn.setAttribute('data-units', '1'); return btn; }
     F.getJson(url).then(show).catch(function () { /* couldn't read it: the card stays hidden */ });
   }
   /**
