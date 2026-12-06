@@ -41,7 +41,7 @@ ask, why, the choices with their costs) and `Plan` (several actions added up), m
 ### Modified Capabilities
 - `betting-safeguards`: Cost shown before spending: every cost and choice is Steward's, in one wording.
 - `app-settings`: Show API Costs: each badge is Steward's number for that button.
-- `live`: A whole match fits / What a match costs is shown: from Steward's `room(...)`.
+- `live`: A whole match fits / What a match costs is shown: Steward's numbers (its learnt refresh × a match's refreshes).
 - `odds`: Quota: `x-requests-used` read, 401 marks the month used up.
 - `stats`: Squads: re-fetched only after the team has played (the spec's "kept for a month" doesn't match the code's
   3 days today; this replaces both).
