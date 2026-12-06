@@ -37,8 +37,8 @@
 
 ## 6. ▶ follow
 
-- [ ] 6.1 Tests (`LiveServiceTest`): "about 72 calls · 11 more today" and the refusal text come from `room(...)`
-- [ ] 6.2 `LiveCosts` uses `room(...)`; `matchCost` keeps its shape
+- [x] 6.1 Tests (`LiveServiceTest`): "about 72 calls · 11 more today" and the refusal text come from `room(...)`
+- [x] 6.2 `LiveCosts` uses `room(...)`; `matchCost` keeps its shape
 
 ## 7. Docs and check
 

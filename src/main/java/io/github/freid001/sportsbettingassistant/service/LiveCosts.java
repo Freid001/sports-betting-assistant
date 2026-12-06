@@ -1,10 +1,8 @@
 package io.github.freid001.sportsbettingassistant.service;
 
-import io.github.clockworkcastle.steward.Priority;
 import io.github.clockworkcastle.steward.Steward;
 import io.github.freid001.sportsbettingassistant.config.BettingActions;
 import io.github.freid001.sportsbettingassistant.model.live.LiveAnswers;
-import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
 
 /**
  * Steward's part in live: each live refresh is learnt under its settings (LiveRefresher), and following a game first
@@ -25,18 +23,18 @@ final class LiveCosts {
     }
 
     /**
-     * A whole match: Steward's learnt cost of a live refresh for one game under the current settings, times the
-     * refreshes a match takes; what's left today for normal work; and how many whole matches fit. Null without Steward.
+     * A whole match, as Steward's room for it (costs-from-steward): its learnt cost of a live refresh for one game under
+     * the current settings over the refreshes a match takes; what's left today for normal work; and how many whole
+     * matches fit. Null without Steward.
      */
     LiveAnswers.MatchCost matchCost() {
         Steward s = steward;
         if (s == null) {
             return null;
         }
-        int minutes = live.refreshMinutes();
-        long each = s.likely(BettingActions.liveRefresh(live.commentaryOn()), 1, settings(1)) * BettingActions.refreshesPerMatch(minutes);
-        long left = s.available(GoalApiAllowance.NAME, Priority.NORMAL);
-        return new LiveAnswers.MatchCost(each, left, each <= 0 ? Long.MAX_VALUE : left / each);
+        Steward.Room r = s.room(BettingActions.liveRefresh(live.commentaryOn()),
+                BettingActions.refreshesPerMatch(live.refreshMinutes()), settings(1));
+        return new LiveAnswers.MatchCost(r.each(), r.available(), r.times());
     }
 
     /** Refuses (a 503 saying why) following this many more games when a whole match doesn't fit today. */

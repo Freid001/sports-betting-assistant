@@ -30,6 +30,7 @@ import org.springframework.mock.env.MockEnvironment;
 
 import io.github.clockworkcastle.steward.MemoryAllowanceStore;
 import io.github.clockworkcastle.steward.Steward;
+import io.github.freid001.sportsbettingassistant.config.BettingActions;
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
 import io.github.clockworkcastle.quartermaster.repository.Store;
@@ -1554,6 +1555,13 @@ public class LiveServiceTest {
         Assertions.assertThatThrownBy(() -> live.track(List.of("g1"))).isInstanceOf(IllegalStateException.class)
                 .hasMessage("A full match needs about 72 GOAL API calls, 40 left today");
         assertThat(api.calls).hasSize(before);                      // nothing spent on a match that can't be finished
+
+        // the numbers are Steward's room for a whole match (costs-from-steward): with 900 left, 850 above the spare
+        Steward plenty = steward(api, live, 900, new MemoryAllowanceStore());
+        var room = plenty.room(BettingActions.liveRefresh(true), BettingActions.refreshesPerMatch(5), BettingActions.liveSettings(5, true, 1));
+        var now = live.matchCost();
+        assertThat(new long[] {now.each(), now.left(), now.more()}).containsExactly(room.each(), room.available(), room.times());
+        assertThat(now.more()).isEqualTo(11);                       // 850 / 72: "about 72 calls · 11 more today"
     }
 
     @Test
