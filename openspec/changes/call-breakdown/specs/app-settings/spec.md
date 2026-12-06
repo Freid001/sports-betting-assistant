@@ -2,9 +2,7 @@
 
 ### Requirement: Usage rows explain themselves
 In the GOAL API usage box, each Refresh Matches row's cost (teams, squads, fixtures, results) SHALL be a link that opens
-a pop-up listing that part's calls from the call breakdown: grouped by competition (squads by kick-off), numbered in
-What Fits' order, the part's priority as a badge, and each call marked "due now" or "saved: skipped now". Opening it
-SHALL spend no API calls.
+the template's breakdown pop-up for that part. Opening it SHALL spend no API calls.
 
 Checked by: no test yet
 

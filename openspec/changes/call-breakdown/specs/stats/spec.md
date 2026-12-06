@@ -22,8 +22,8 @@ Checked by: no test yet
 - **THEN** the GOAL API box shows "Possibly \"results\" costs about 10 calls, not 7 as declared."
 
 ### Requirement: Call breakdown
-`GET /api/football/stats/breakdown` SHALL answer that list (one part with `?part=`): each call's part, plain
-description, what it's for, whether it's due now, its part's priority and its place in What Fits' order. Descriptions
+Each Refresh Matches part (teams, fixtures, results, squads) SHALL have a breakdown in the template's breakdown answer:
+its calls from fresh, in order, each with a plain description, what it's for and whether it's due now. Descriptions
 SHALL NOT contain GOAL API's endpoint paths.
 
 Checked by: no test yet

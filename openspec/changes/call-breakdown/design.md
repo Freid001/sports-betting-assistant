@@ -4,7 +4,8 @@
 
 `StatsRefreshService` (487 lines) has two copies of the same reasoning: `estimate()` counts calls, `run()` makes them.
 They already disagree slightly (the top-scorer re-read is run but not counted). A breakdown would be a third copy.
-The Settings rows are drawn by the template's usage box (`Footers.usage`), whose cost rows are plain text.
+The template's `action-breakdowns` change adds `ActionBreakdown` beans, `/api/allowances/breakdown` and `UI.breakdown`,
+opened from usage-box rows that name an action.
 
 ## Goals / Non-Goals
 
@@ -34,15 +35,10 @@ pop-up in Settings; no API calls and no new table.
   squad", with `why` per kind ("teams and their GOAL API ids", "kick-off times for the next 30 days", "form and goals
   for the model", "league positions", "top scorers' goals", "players and their season stats for the match page").
   No endpoint paths: those stay in `vendor/goalapi/`.
-- **Endpoint:** `GET /api/football/stats/breakdown?part=` on `FootballStatsController` → `ApiAnswer<CallBreakdown>`
-  (`model/CallBreakdown(part, priority, List<Call>)`, `Call(label, why, competition, due, order, calls)`), records with
-  `@Schema`; an unknown part is a 400.
-- **Template:** `Footers.usage` cost rows accept a third element `onClick` (`[text, bold, onClick]`); when set, the text
-  is a kit link (`UI.link`). Generic, small; the template's usage-box spec line and test change in its own commit
-  (a small fix there, D20: nothing app-specific).
-- **Pop-up:** `static/js/pages/call-breakdown.js` (new, keeps `settings-page.js` under 600): `UI.modal` titled
-  "<Part> Refresh", a priority badge, then `UI.rows` per competition (squads: one row per team with its kick-off),
-  each "1. Premier League · results, up to 5 pages — due now".
+- **Breakdowns:** `config/RefreshBreakdowns` declares four `ActionBreakdown` beans (teams, fixtures, results, squads),
+  each `calls()` = `RefreshPlan.plan(all parts, fresh = true)` filtered to its part, mapped to `Call(label, why,
+  group = competition or kick-off day, due)`. The template adds priority, numbering and the pop-up.
+- **Settings:** the four rows become `[text, false, {action: 'squads'}]`; nothing else in the page.
 
 ## Risks / Trade-offs
 

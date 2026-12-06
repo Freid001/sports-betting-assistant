@@ -15,14 +15,12 @@ and which would be cut first when the day's calls run short, so they can judge w
   what it's for ("form and goals for the model"), and whether it's **due now** or saved and skipped this time.
 - The estimate (pop-up and Settings) counts from that list, and the refresh runs that list: the breakdown can't drift
   from what really runs. This also counts the top-scorer re-reads the estimate currently misses.
-- **`GET /api/football/stats/breakdown?part=squads`**: the list for one part (or all), each with its priority (the
-  part's Steward action in `BettingActions`: normal, optional, essential) and its place in What Fits' order. No API
-  calls, no new table: worked out on demand from saved data.
-- **Settings:** each Refresh Matches row's cost in the GOAL API box is a link. It opens a pop-up listing that part's
-  calls grouped by competition (squads by kick-off), numbered in What Fits' order, with the part's priority as a badge
-  and "due now" / "saved: skipped now" on each. The rows still price the refresh from fresh.
-- **Template (Quartermaster):** the usage box's cost rows (`Footers.usage`'s `costs`) can carry an `onClick`, drawn as
-  a link. Generic (any app can make a cost row explain itself); nothing betting-specific goes there.
+- **The lists go to the template's breakdowns** (Quartermaster change `action-breakdowns`): the app declares an
+  `ActionBreakdown` bean for each of teams, fixtures, results and squads, built from the plan (from fresh, each call
+  marked due or not). The template answers `/api/allowances/breakdown?action=` with the priority (from `BettingActions`)
+  and What Fits' order, and draws the pop-up. No API calls, no new table.
+- **Settings:** the four Refresh Matches rows in the GOAL API box name their action, so the template makes each cost a
+  link to that pop-up. The rows still price the refresh from fresh.
 - **Steward, used more fully (no Steward change):** each Refresh Matches part runs inside `steward.run(action, units,
   …)`, so Steward measures what it really spent and, after 3 runs, warns in Settings if a part costs more than a third
   off what was declared ("Possibly \"results\" costs about 9 calls, not 7 as declared"); and every planned call runs at
@@ -44,15 +42,16 @@ and which would be cut first when the day's calls run short, so they can judge w
 (none)
 
 ### Modified Capabilities
-- `stats`: Refresh Matches' calls come from one plan that the estimate, the breakdown and the run all use; a breakdown
-  endpoint lists them.
+- `stats`: Refresh Matches' calls come from one plan that the estimate, the breakdowns and the run all use; each part
+  runs as its Steward action.
 - `app-settings`: the GOAL API box's Refresh Matches rows open the breakdown pop-up.
 
 ## Impact
 
-- New `service/RefreshPlan.java` (keeps `StatsRefreshService` under 600 lines; it's 487 now), `model` records for the
-  answer, an endpoint on `FootballStatsController` (`@Tag`/`@Operation`, `docs/openapi.yaml` regenerated).
-- `StatsRefreshService.estimate()` and `run()` read the plan.
-- `settings-page.js` (475 lines): rows become links; the pop-up in a new `static/js/pages/call-breakdown.js`.
-- Template: `ui-bits.js` usage box cost rows (`onClick`), its test and the gallery example; a line in its spec.
-- Descriptions are plain words; GOAL API endpoint names stay in `vendor/goalapi/`.
+- Needs Quartermaster's `action-breakdowns` built first (and the template's `steward-offers` archived before it, as
+  both change the "Beans found by type" requirement).
+- New `service/RefreshPlan.java` (keeps `StatsRefreshService` under 600 lines; it's 487 now) and
+  `config/RefreshBreakdowns` (the four `ActionBreakdown` beans).
+- `StatsRefreshService.estimate()` and `run()` read the plan; each part runs inside `steward.run`.
+- `settings-page.js`: the four rows pass `{action}`. No pop-up code of its own.
+- Labels are plain words; GOAL API endpoint names stay in `vendor/goalapi/`.
