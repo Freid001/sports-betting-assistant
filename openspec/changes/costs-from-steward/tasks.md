@@ -2,8 +2,8 @@
 
 ## 1. Odds API's count
 
-- [ ] 1.1 Test (`OddsApiAllowanceTest`): an answer with `x-requests-used: 19` and `x-requests-remaining: 481` gives 19 used, 481 left; a 401 out-of-credits answer leaves 0 until the 1st of next month
-- [ ] 1.2 `OddsApiAllowance.headers()` adds `withUsed("x-requests-used")`; the 401 is its used-up signal
+- [x] 1.1 Test (`OddsApiAllowanceTest`): an answer with `x-requests-used: 19` and `x-requests-remaining: 481` gives 19 used, 481 left; an out-of-credits answer (0 left in its headers) stops every call; a bad key's 401 (no headers) blocks nothing
+- [x] 1.2 `OddsApiAllowance.headers()` adds `withUsed("x-requests-used")` (no 401 rule: the API doesn't say which status is which)
 
 ## 2. Squads only after a game
 

@@ -26,7 +26,8 @@ ask, why, the choices with their costs) and `Plan` (several actions added up), m
   from the same offers as the pop-ups, not the page's own text and sums.
 - **▶ follow** checks a whole match with Steward's `room(...)` ("about 11 more today") instead of the app's sum.
 - **Bet windows** keep running by themselves (essential), priced by Steward: 1 credit per ticked market.
-- **The Odds API's count** also reads `x-requests-used`, and a 401 "out of credits" answer marks the month used up.
+- **The Odds API's count** also reads `x-requests-used`; an out-of-credits answer stops calls through its own "0 left"
+  headers (no 401 rule: a bad key may answer 401 too, and mustn't block the month).
 - **Squads** are fetched again only for teams that have played since their squad was saved (a player's season stats
   only change when his team plays), not every 3 days.
 - **Unchanged on purpose:** Steward runs stay on the live refresh only, and only the live refresh is learnt.
