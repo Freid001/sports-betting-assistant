@@ -51,6 +51,28 @@ paths:
       summary: Each API's allowance now
       tags:
       - Allowances
+  /api/allowances/breakdown:
+    get:
+      description: "The app's list (each call, what it's for, whether it's due now),\
+        \ with the action's priority and What Fits' order. No calls; an action not\
+        \ declared is a 400, one with no breakdown a 404."
+      operationId: breakdown
+      parameters:
+      - in: query
+        name: action
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiAnswerBreakdownAnswer"
+          description: OK
+      summary: The calls one declared action would make
+      tags:
+      - Allowances
   /api/allowances/offer:
     get:
       description: "Steward's offer before it runs: whether to ask, why, and the choices\
@@ -1786,6 +1808,17 @@ components:
           $ref: "#/components/schemas/Meta"
           description: "When the data was fetched, where from, calls spent, warnings:\
             \ only what applies"
+    ApiAnswerBreakdownAnswer:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/BreakdownAnswer"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
     ApiAnswerCommentary:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
@@ -2356,6 +2389,37 @@ components:
         title:
           type: string
           example: Sky Bet
+    BreakdownAnswer:
+      type: object
+      description: The calls one declared action would make
+      properties:
+        action:
+          type: string
+          description: The action
+          example: squads
+        api:
+          type: string
+          description: Its API
+          example: goal-api
+        calls:
+          type: array
+          description: The calls in order
+          items:
+            $ref: "#/components/schemas/Item"
+        due:
+          type: integer
+          format: int32
+          description: How many are due now
+          example: 2
+        priority:
+          type: string
+          description: "ESSENTIAL, NORMAL or OPTIONAL"
+          example: NORMAL
+        total:
+          type: integer
+          format: int32
+          description: How many in all
+          example: 3
     CallsUsage:
       type: object
       properties:
@@ -2806,6 +2870,30 @@ components:
         name:
           type: string
           example: Premier League
+    Item:
+      type: object
+      properties:
+        due:
+          type: boolean
+          description: Due now
+          example: true
+        group:
+          type: string
+          description: Shown under
+          example: Sat 12 Dec
+        label:
+          type: string
+          description: What it is
+          example: Oxford United · squad
+        order:
+          type: integer
+          format: int32
+          description: "Place in What Fits' order, or null when not due"
+          example: 1
+        why:
+          type: string
+          description: What it's for
+          example: players and their season stats
     ItemsCapability:
       type: object
       description: A list

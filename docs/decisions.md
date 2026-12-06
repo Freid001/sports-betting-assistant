@@ -199,3 +199,11 @@ number first: Steward's "up to 75 calls" shows as "75 calls (max)". The Odds API
 (it may be a bad key): its "0 left" headers stop calls instead. Squads are fetched again only after the team has
 played. Runs stay on the live refresh only, and only it is learnt. **Why:** a pop-up, its badge, Settings and a
 refusal must agree, and four ways of adding up a cost didn't.
+
+### B27. Refresh Matches runs its own list of calls (6 Dec 2026)
+**Decided:** one list of Refresh Matches' calls (`StatsRefreshService.plan`, `RefreshPlan`) is what the estimate counts,
+what Settings' breakdowns show (the template's `ActionBreakdown`, D24) and what a refresh makes; each part runs as its
+Steward action, each call at its part's priority. **Why:** the estimate and the run were two copies of the same
+reasoning and had drifted (top scorer re-reads were made but not counted); a breakdown would have been a third. Running
+each part as its action lets Steward say when a part costs far more or less than declared. **Exit:** if a second app
+needs What Fits to name the exact calls it keeps, the list moves into an itemised Steward plan (D24's exit).

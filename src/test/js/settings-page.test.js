@@ -160,3 +160,16 @@ test('the usage boxes\' lines are Steward\'s (costs-from-steward): each refresh 
   assert.match(odds, /2 credits per match result refresh/, '1 competition: 2 credits');
   assert.ok(w.calls.some(c => c.url === '/api/allowances/offer?action=squads&units=75'), 'Steward asked for each part');
 });
+
+test('the four Refresh Matches rows name their part: the template makes each a link to its calls (call-breakdown)', async () => {
+  const w = page({
+    '/api/football/stats/estimate': { parts: [], freshParts: [{ action: 'teams', units: 6 }, { action: 'fixtures', units: 6 },
+      { action: 'results', units: 18 }, { action: 'squads', units: 3 }] } });
+  await settle();
+  w.settingsLoaded({ odds: true, appSettings: APP(LIVE) });
+  for (let i = 0; i < 4; i++) await settle();
+  const goal = $(w, 'liveUsage').querySelectorAll('.ui-usage')[1];
+  assert.deepEqual(goal.querySelectorAll('a').map(a => a.textContent),
+    ['6 calls per teams refresh', '3 calls (max) per squads refresh', '6 calls per fixtures refresh', '18 calls per results refresh']);
+  assert.doesNotMatch(goal.querySelectorAll('a').map(a => a.textContent).join(), /followed match/, 'a match is Steward\'s average, not a list');
+});

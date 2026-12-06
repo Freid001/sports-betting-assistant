@@ -371,7 +371,7 @@
     function api(name, level, rows, now, more, barId) {
       var key = S.keys[barId];
       return { api: name, info: key ? function () { S.showInfo(key); } : null, level: level,
-        costs: rows.filter(Boolean).map(function (r) { return [r[0]]; }),
+        costs: rows.filter(Boolean).map(function (r) { return r[2] ? [r[0], false, r[2]] : [r[0]]; }),
         used: now ? now.used : null, limit: now ? now.limit : 0, text: now ? now.text : null, right: more || null,
         notes: warnings[barId] || null };
     }
@@ -399,10 +399,11 @@
       api('GOAL API Usage', usageLevel(perMatch, (limits || {}).goal, 10, 5, 'a day', 'calls'), [
         // Refresh Matches (the Football page): its four parts, as in its pop-up
         // "326 calls per squads refresh (max)"
-        [part(0) + ' per teams refresh'],
-        [part(1) + ' per squads refresh'],
-        [part(2) + ' per fixtures refresh'],
-        [part(3) + ' per results refresh'],
+        // each names its action: the template makes it a link to that part's calls (UI.breakdown, call-breakdown)
+        [part(0) + ' per teams refresh', false, { action: 'teams', title: 'Teams Refresh' }],
+        [part(1) + ' per squads refresh', false, { action: 'squads', title: 'Squads Refresh' }],
+        [part(2) + ' per fixtures refresh', false, { action: 'fixtures', title: 'Fixtures Refresh' }],
+        [part(3) + ' per results refresh', false, { action: 'results', title: 'Results Refresh' }],
         // a followed match: Steward's learnt cost of a whole one at these settings
         [m ? (perMatch ? '~' + pl(perMatch, 'call') + ' per followed match' : '– per followed match') : 'No live data (Data Refresh off)', true]],
         // under each usage bar: how many more followed matches what's left covers (and how many the whole allowance)

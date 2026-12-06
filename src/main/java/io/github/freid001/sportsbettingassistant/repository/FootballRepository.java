@@ -214,6 +214,20 @@ public class FootballRepository {
                         + "AND kickoff_at >= ? AND kickoff_at <= ? GROUP BY t ORDER BY MIN(kickoff_at), t").params(Sql.values(now.toString(), now.plus(Duration.ofDays(days)).toString())).query(Sql.map(rs -> rs.getLong(1))).list();
     }
 
+    /** A team playing soon: its id, name and next kick-off. */
+    public record TeamNext(long id, String name, Instant kickoff) {
+    }
+
+    /** The teams teamsPlayingWithin lists, in its order, with their names and next kick-off (call-breakdown). */
+    public List<TeamNext> nextGames(int days) {
+        Instant now = Instant.now();
+        return db.sql("SELECT g.t, COALESCE(tm.name, ''), MIN(g.kickoff_at) FROM (SELECT home_team_id AS t, kickoff_at, status FROM games UNION ALL "
+                        + "SELECT away_team_id, kickoff_at, status FROM games) g LEFT JOIN teams tm ON tm.id = g.t "
+                        + "WHERE g.t IS NOT NULL AND g.status IN ('SCHEDULED', 'TIMED') AND g.kickoff_at >= ? AND g.kickoff_at <= ? "
+                        + "GROUP BY g.t ORDER BY MIN(g.kickoff_at), g.t").params(Sql.values(now.toString(), now.plus(Duration.ofDays(days)).toString()))
+                .query(Sql.map(rs -> new TeamNext(rs.getLong(1), rs.getString(2), Instant.parse(rs.getString(3))))).list();
+    }
+
     /** Whether GOAL API's game apiId is already saved as finished (its score won't change). */
     public boolean savedFinished(long apiId) {
         return Sql.first(db.sql("SELECT 1 FROM game_sources s JOIN games g ON g.id = s.game_id WHERE s.source = 'goal-number' "

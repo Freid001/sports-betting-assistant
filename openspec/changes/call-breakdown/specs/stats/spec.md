@@ -5,33 +5,34 @@ Refresh Matches' GOAL API calls SHALL come from one list, worked out from saved 
 refresh makes them (teams lists, fixtures, results, tables and top scorers per competition, then squads, soonest game
 first). The estimate SHALL count from that list and a refresh SHALL make those calls.
 
-Checked by: no test yet
+Checked by: `StatsRefreshServiceTest`
 
 #### Scenario: Estimate matches the list
-- **WHEN** the list has 6 due calls for teams, fixtures, results and squads together
-- **THEN** the estimate's parts add up to 6 and a refresh makes 6 calls
+- **WHEN** a new season's teams list and 7-hour-old fixtures are the only due calls
+- **THEN** the estimate's parts are teams 1, fixtures 1, results 0, squads 0 and a refresh makes exactly 2 calls
 
 ### Requirement: Steward checks what a refresh really costs
 Each Refresh Matches part SHALL run as its declared Steward action, so Steward records what it really spent, and each
 call SHALL run at its part's declared priority.
 
-Checked by: no test yet
+Checked by: `StatsRefreshServiceTest`
 
-#### Scenario: More than declared
-- **WHEN** the results part is declared at 7 calls and three refreshes in a row each make 10
-- **THEN** the GOAL API box shows "Possibly \"results\" costs about 10 calls, not 7 as declared."
+#### Scenario: Recorded as its action
+- **WHEN** a refresh fetches 1 teams list and 1 fixtures list
+- **THEN** Steward has recorded a "teams" run of 1 call and a "fixtures" run of 1 (from 3 such runs, its declared-vs-learnt
+  check warns when a part costs over a third more or less than declared: Steward's own tests)
 
 ### Requirement: Call breakdown
 Each Refresh Matches part (teams, fixtures, results, squads) SHALL have a breakdown in the template's breakdown answer:
 its calls from fresh, in order, each with a plain description, what it's for and whether it's due now. Descriptions
 SHALL NOT contain GOAL API's endpoint paths.
 
-Checked by: no test yet
+Checked by: `StatsRefreshServiceTest`
 
 #### Scenario: Squads soonest first
-- **WHEN** Peterborough (no squad saved) plays in 2 days, Brentford (squad saved after its last game) in 2 days and
-  Oxford (no squad) in 3 days
-- **THEN** the squads breakdown lists Peterborough, Brentford, Oxford in that order, Peterborough and Oxford due now and
+- **WHEN** Brentford (squad saved after its last game) and Peterborough (played since its squad was saved) play each
+  other in 2 days and Oxford (no squad) plays in 3 days
+- **THEN** the squads breakdown lists Brentford, Peterborough, Oxford in that order, Peterborough and Oxford due now and
   Brentford "saved: skipped now", with What Fits places 1 and 2 for the two due, and priority normal
 
 #### Scenario: Results pages

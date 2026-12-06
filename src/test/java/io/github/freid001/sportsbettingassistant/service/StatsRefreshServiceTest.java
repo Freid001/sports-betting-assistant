@@ -55,6 +55,7 @@ class StatsRefreshServiceTest {
     StatsRefreshService stats;
     GoalApiClient client;   // the service's GOAL API client, guarded by Steward (its calls-left count)
     Steward steward;
+    MemoryAllowanceStore runs;   // Steward's store: what each run spent
 
     @BeforeEach
     void setUp() {
@@ -69,7 +70,7 @@ class StatsRefreshServiceTest {
     private StatsRefreshService service(boolean leagueScorers) {
         MockEnvironment env = new MockEnvironment().withProperty("football.tournaments[0]", "epl")
                 .withProperty("stats.other-leagues", "true");   // most tests here check the other leagues' calls
-        steward = new Steward(List.of(new GoalApiAllowance()), new MemoryAllowanceStore());
+        steward = new Steward(List.of(new GoalApiAllowance()), runs = new MemoryAllowanceStore());
         client = new GoalApiClient("k", api.url(), steward);
         GoalStats goal = new GoalStats(client, tables, store);
         return new StatsRefreshService(goal, odds, tables, store, leagueScorers, env);
@@ -320,6 +321,52 @@ class StatsRefreshServiceTest {
     }
 
     @Test
+    void theEstimateIsThePlanAndARefreshMakesExactlyItsCallsEachPartAsItsStewardAction() throws Exception {
+        premierLeagueHasFixtures();
+        premierLeagueAnswers(goalTeams("England", "England"));
+        api.answer("/teams/g1/players", 200, EMPTY);
+        api.answer("/teams/g2/players", 200, EMPTY);
+        stats.start();
+        waitUntilDone(stats);
+        // a new season's teams list and fixtures 7 hours old: those 2 are due, the rest is saved and current
+        store.markRefreshed("teams/PL", GoalStats.seasonStart(LocalDate.now()).minus(Duration.ofDays(1)));
+        store.markRefreshed("matches/PL/SCHEDULED", Instant.now().minus(Duration.ofHours(7)));
+        var est = stats.estimate();
+        assertThat(est.parts()).extracting(p -> p.action() + " " + p.units())
+                .containsExactly("teams 1", "fixtures 1", "results 0", "squads 0");
+        // Settings prices it from fresh: everything listed, due or not
+        assertThat(est.freshParts()).extracting(p -> p.action() + " " + p.units())
+                .contains("teams 1", "fixtures 1", "squads 2");
+        int before = api.total();
+        premierLeagueAnswers(goalTeams("England", "England"));
+        stats.setSteward(steward);
+        stats.start();
+        waitUntilDone(stats);
+        assertThat(api.total() - before).as("the calls the estimate listed, no more").isEqualTo(2);
+        // each part ran as its Steward action, so Steward knows what it really cost (and says if that's far off)
+        assertThat(runs.recentRuns(GoalApiAllowance.NAME, "teams", "", 10)).containsExactly(1L);
+        assertThat(runs.recentRuns(GoalApiAllowance.NAME, "fixtures", "", 10)).containsExactly(1L);
+        // the breakdowns are in plain words: no GOAL API paths
+        for (String part : List.of("teams", "fixtures", "results", "squads")) {
+            assertThat(stats.breakdown(part)).allSatisfy(c -> assertThat(c.label()).doesNotContain("/"));
+        }
+        assertThat(stats.breakdown("results")).extracting(c -> c.label())
+                .containsExactly("Premier League · latest results", "Premier League · table", "Premier League · top scorers");
+    }
+
+    @Test
+    void aSeasonNotSavedYetIsUpToFivePagesOfResults() {
+        // fixtures saved (games in the next 30 days), no results yet: results up to 5 pages, table and top scorers
+        long now = Instant.now().getEpochSecond();
+        Db.update(store, "INSERT INTO teams (id, name) VALUES (1, 'Club 1'), (2, 'Club 2')");
+        Db.update(store, "INSERT INTO games (competition, kickoff_at, home_team_id, away_team_id, status) VALUES ('PL', ?, 1, 2, 'SCHEDULED')",
+                Instant.ofEpochSecond(now).plus(Duration.ofDays(3)).toString());
+        assertThat(stats.breakdown("results")).extracting(c -> c.label())
+                .containsExactly("Premier League · results, up to 5 pages", "Premier League · table", "Premier League · top scorers");
+        assertThat(stats.estimate().parts()).extracting(p -> p.action() + " " + p.units()).contains("results 7");
+    }
+
+    @Test
     void teamsOnceASeasonAndFixturesAfterSixHours() throws Exception {
         premierLeagueHasFixtures();
         premierLeagueAnswers(goalTeams("England", "England"));
@@ -511,6 +558,19 @@ class StatsRefreshServiceTest {
         assertThat(stats.squadsDue()).containsExactly(2L, 3L);
         // from fresh (Settings' usage box): every team playing in the next 2 weeks, saved or not; Leeds still too far off
         assertThat(stats.squadsPlayingSoon()).containsExactlyInAnyOrder(1L, 2L, 3L);
+        // the squads breakdown (Settings): every team playing in the next 2 weeks, soonest first, each due or not
+        assertThat(stats.breakdown("squads")).extracting(c -> c.label() + (c.due() ? " due" : " skipped"))
+                .containsExactly("Brentford · squad skipped", "Peterborough · squad due", "Oxford · squad due");
+        assertThat(stats.breakdown("squads").get(2).group()).startsWith("Playing ");
+        // as the template answers it (/api/allowances/breakdown?action=squads): normal priority, the 2 due numbered, no calls
+        int calls = api.total();
+        var answer = new io.github.clockworkcastle.quartermaster.service.Breakdowns(
+                new io.github.clockworkcastle.quartermaster.service.Offers(steward, io.github.freid001.sportsbettingassistant.config.BettingActions.DECLARED),
+                List.of(io.github.freid001.sportsbettingassistant.config.RefreshBreakdowns.of("squads", stats))).breakdown("squads");
+        assertThat(answer.priority()).isEqualTo("NORMAL");
+        assertThat(answer.calls()).extracting(c -> c.order() + " " + c.label())
+                .containsExactly("null Brentford · squad", "1 Peterborough · squad", "2 Oxford · squad");
+        assertThat(api.total()).as("no calls").isEqualTo(calls);
         // What Fits for 1 squad: the soonest game's team only; none picked: none
         assertThat(stats.squadsToFetch(new StatsRefreshService.Parts(true, true, true, false, 1))).containsExactly(2L);
         assertThat(stats.squadsToFetch(new StatsRefreshService.Parts(true, true, true, false, -1))).containsExactly(2L, 3L);

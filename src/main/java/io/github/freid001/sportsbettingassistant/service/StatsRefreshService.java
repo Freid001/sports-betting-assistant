@@ -15,8 +15,11 @@ import java.util.function.IntSupplier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 
+import io.github.clockworkcastle.quartermaster.model.ActionBreakdown;
 import io.github.clockworkcastle.quartermaster.model.OfferAnswer;
+import io.github.clockworkcastle.steward.Action;
 import io.github.clockworkcastle.steward.Priority;
+import io.github.freid001.sportsbettingassistant.config.BettingActions;
 import io.github.clockworkcastle.steward.Steward;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
 import org.springframework.core.env.Environment;
@@ -297,29 +300,98 @@ public class StatsRefreshService {
         return GoalStats.MAX_PAGES;
     }
 
+    /** Which calls a plan lists: teams lists and fixtures (made first), the rest (after them), or all. */
+    enum Stage { FIRST, REST, ALL }
+
     /**
-     * What a refresh would cost now, from what's saved (no calls): competitions (2 calls each), those with games in the
-     * next 30 days (table, top scorers and 1 call per 100 results, so 3 or more each) and squads due (1 each). Before any matches are saved, which competitions have games
-     * and which squads are due isn't known yet (gamesKnown false): stats counts all of them, squads 0.
+     * Refresh Matches' calls, in the order a refresh makes them, from what's saved (no calls; call-breakdown): each
+     * competition's teams list and fixtures; for those with games in the next 30 days results, table and top scorers;
+     * top scorer re-reads; the other leagues their clubs play in; then a squad per team playing in the next 2 weeks,
+     * soonest first. Every call is listed (a refresh from fresh), each marked due if this refresh with these parts
+     * makes it. Before any fixtures are saved, every competition counts as having games and no squads are listed.
+     */
+    List<RefreshPlan.Call> plan(Parts parts, Stage stage) {
+        List<RefreshPlan.Call> calls = new ArrayList<>();
+        List<String> mine = mine();
+        if (stage != Stage.REST) {
+            mine.forEach(c -> calls.add(RefreshPlan.competition(RefreshPlan.Kind.TEAMS, c, teamsDue(c), 1, true, false)));
+            mine.forEach(c -> calls.add(RefreshPlan.competition(RefreshPlan.Kind.FIXTURES, c, fixturesDue(c), 1, true, false)));
+        }
+        if (stage == Stage.FIRST) {
+            return calls;
+        }
+        List<String> playing = tables.competitionsPlayingWithin(30);
+        boolean known = !playing.isEmpty();
+        // a refresh, after fetching the fixtures, goes by them (none: no results); an estimate before any are saved
+        // counts every competition (better too high than low)
+        List<String> withGames = known || stage == Stage.REST ? mine.stream().filter(playing::contains).toList() : mine;
+        List<String> active = withGames.stream().filter(c -> parts.results() && resultsDue(c)).toList();
+        for (String code : withGames) {
+            competitionCalls(calls, code, active.contains(code), true, false);
+        }
+        for (String code : mine) {   // a scorer table read before its update time: read once more
+            if (parts.results() && !active.contains(code) && tables.scorersNeedReread(code)) {
+                calls.add(RefreshPlan.competition(RefreshPlan.Kind.SCORERS, code, true, 1, true, false));
+            }
+        }
+        List<String> neededNow = neededLeagues(active);
+        for (String code : neededLeagues(withGames)) {
+            competitionCalls(calls, code, neededNow.contains(code), leagueScorers, true);
+        }
+        List<Long> due = squadsToFetch(parts);
+        for (FootballRepository.TeamNext t : tables.nextGames(SQUAD_DAYS)) {
+            if (tables.goalId(t.id()).isPresent()) {
+                calls.add(RefreshPlan.squad(t.id(), t.name(), t.kickoff(), due.contains(t.id())));
+            }
+        }
+        return calls;
+    }
+
+    /** A competition's results, table and (if wanted) top scorers. */
+    private void competitionCalls(List<RefreshPlan.Call> calls, String code, boolean due, boolean scorers, boolean other) {
+        boolean saved = seasonSaved(code);
+        calls.add(RefreshPlan.competition(RefreshPlan.Kind.RESULTS, code, due, resultPages(code), saved, other));
+        calls.add(RefreshPlan.competition(RefreshPlan.Kind.TABLE, code, due, 1, saved, other));
+        if (scorers) {
+            calls.add(RefreshPlan.competition(RefreshPlan.Kind.SCORERS, code, due, 1, saved, other));
+        }
+    }
+
+    /** The plan's calls of one part (teams, fixtures, results, squads): Settings' breakdowns. */
+    public List<ActionBreakdown.Call> breakdown(String part) {
+        return plan(Parts.ALL, Stage.ALL).stream().filter(c -> c.part().equals(part))
+                .map(c -> new ActionBreakdown.Call(c.label(), c.why(), c.group(), c.due())).toList();
+    }
+
+    /** Calls per part, of the due calls or of all of them (from fresh), in the parts' order. */
+    private static List<OfferAnswer.Part> perPart(List<RefreshPlan.Call> calls, boolean dueOnly, long squadsUnknown) {
+        Map<String, Long> n = new LinkedHashMap<>();
+        for (String part : List.of("teams", "fixtures", "results", "squads")) {
+            n.put(part, 0L);
+        }
+        calls.stream().filter(c -> !dueOnly || c.due()).forEach(c -> n.merge(c.part(), c.units(), Long::sum));
+        if (squadsUnknown > 0) {
+            n.put("squads", squadsUnknown);
+        }
+        return n.entrySet().stream().map(e -> new OfferAnswer.Part(e.getKey(), e.getValue())).toList();
+    }
+
+    /**
+     * What a refresh would cost now, from what's saved (no calls): the plan's due calls per part (and all of them, as
+     * Settings shows: freshParts). Before any matches are saved, which squads are due isn't known yet (gamesKnown
+     * false): squads count every team in my competitions (better too high than low).
      */
     public Estimate estimate() {
         List<String> mine = mine();
-        List<String> playing = tables.competitionsPlayingWithin(30);
-        boolean known = !playing.isEmpty();
-        List<String> withGames = known ? mine.stream().filter(playing::contains).filter(this::resultsDue).toList() : mine;
-        long active = withGames.size();
-        // stats per competition: table + top scorers + its results, 100 a page (pages from the results saved so far)
-        long statsCalls = withGames.stream().mapToLong(c -> 2 + resultPages(c)).sum();
-        // the other leagues their clubs play in: results + table (+ top scorers)
-        List<String> others = neededLeagues(withGames);
-        long otherCalls = others.stream().mapToLong(c -> (leagueScorers ? 2 : 1) + resultPages(c)).sum();
-        // before any fixtures are saved: every team in my competitions, national teams too (better too high than low)
-        int squads = known ? squadsDue().size() : mine.stream().mapToInt(c -> Competitions.CLUBS.getOrDefault(c, 0)).sum();
-        // top scorers missing from their club's squad aren't looked up any more (a scorer is matched to his squad entry
-        // by GOAL API's player id; the few who aren't in it keep the scorer table's goals): no calls for them
-        int players = 0;
-        long teamsCalls = mine.stream().filter(this::teamsDue).count();          // once a season
-        long fixturesCalls = mine.stream().filter(this::fixturesDue).count();    // when more than 6 hours old
+        List<RefreshPlan.Call> all = plan(Parts.ALL, Stage.ALL);
+        boolean known = !tables.competitionsPlayingWithin(30).isEmpty();
+        long unknownSquads = known ? 0 : mine.stream().mapToInt(c -> Competitions.CLUBS.getOrDefault(c, 0)).sum();
+        List<OfferAnswer.Part> parts = perPart(all, true, unknownSquads), fresh = perPart(all, false, unknownSquads);
+        long count = all.stream().filter(c -> c.due() && c.kind() == RefreshPlan.Kind.RESULTS && !mine.contains(c.code())).count();
+        long active = all.stream().filter(c -> c.due() && c.kind() == RefreshPlan.Kind.RESULTS && mine.contains(c.code())).count();
+        long otherCalls = all.stream().filter(c -> c.due() && c.part().equals("results") && !mine.contains(c.code())).mapToLong(RefreshPlan.Call::units).sum();
+        long resultsCalls = units(parts, "results");
+        int squads = (int) units(parts, "squads");
         // History (spec 001): last season's results and any missing ones, per league; spent only when ticked
         List<HistoryLeague> history = new ArrayList<>();
         long historyCalls = 0;
@@ -328,23 +400,16 @@ public class StatsRefreshService {
             historyCalls += c;
             history.add(new HistoryLeague(code, Competitions.NAMES.getOrDefault(code, code), c, c == 0));
         }
-        // the same refresh from fresh, as if nothing were saved (Settings' usage box: what each part costs, not what's
-        // due now): every competition's teams and fixtures, results for every competition with games and its other
-        // leagues, and a squad for every team playing in the next 2 weeks
-        List<String> withAnyGames = known ? mine.stream().filter(playing::contains).toList() : mine;
-        long freshResults = withAnyGames.stream().mapToLong(c -> 2 + resultPages(c)).sum()
-                + neededLeagues(withAnyGames).stream().mapToLong(c -> (leagueScorers ? 2 : 1) + resultPages(c)).sum();
-        int freshSquads = known ? squadsPlayingSoon().size() : squads;
-        List<OfferAnswer.Part> fresh = List.of(new OfferAnswer.Part("teams", mine.size()),
-                new OfferAnswer.Part("fixtures", mine.size()), new OfferAnswer.Part("results", freshResults),
-                new OfferAnswer.Part("squads", freshSquads));
         // resultsMax, squadsMax: which numbers are the most it can be rather than a count: results before a season's
-        // first download, squads while any are to be fetched (their missing top scorers aren't known until then)
-        return new Estimate(mine.size(), teamsCalls, fixturesCalls, active, squads, players, known, statsCalls,
-                !known || withGames.stream().anyMatch(c -> !seasonSaved(c)), !known || squads > 0, others.size(), otherCalls,
-                history, historyCalls, reserve,
-                List.of(new OfferAnswer.Part("teams", teamsCalls), new OfferAnswer.Part("fixtures", fixturesCalls),
-                        new OfferAnswer.Part("results", statsCalls + otherCalls), new OfferAnswer.Part("squads", squads + players)), fresh);
+        // first download, squads while any are to be fetched
+        boolean resultsMax = !known || all.stream().anyMatch(c -> c.due() && c.kind() == RefreshPlan.Kind.RESULTS && !seasonSaved(c.code()));
+        return new Estimate(mine.size(), units(parts, "teams"), units(parts, "fixtures"), active, squads, 0, known,
+                resultsCalls - otherCalls, resultsMax, !known || squads > 0, (int) count, otherCalls,
+                history, historyCalls, reserve, parts, fresh);
+    }
+
+    private static long units(List<OfferAnswer.Part> parts, String part) {
+        return parts.stream().filter(p -> p.action().equals(part)).mapToLong(OfferAnswer.Part::units).sum();
     }
 
     /** One league's History: last season's results and any missing ones (done: nothing left to fetch). */
@@ -382,58 +447,10 @@ public class StatsRefreshService {
 
     private void run(Status s, Parts parts) {
         try {
-            List<String> mine = mine();
-            // teams once a season, fixtures when more than 6 hours old: otherwise what's saved is current
-            List<String> teamsDue = mine.stream().filter(this::teamsDue).toList();
-            List<String> fixturesDue = mine.stream().filter(this::fixturesDue).toList();
-            s.total = teamsDue.size() + fixturesDue.size();
-            for (String code : teamsDue) {
-                call(s, "Teams in " + code, () -> { goal.saveTeams(code); return 1; });
-            }
-            for (String code : fixturesDue) {
-                call(s, "Fixtures in " + code, () -> { goal.saveFixtures(code); return 1; });
-            }
-            // those with games in the next 30 days (from the saved fixtures, fetched now or within 6 hours)
-            List<String> playing = tables.competitionsPlayingWithin(30);
-            List<String> active = new ArrayList<>(mine.stream().filter(playing::contains).toList());
-            if (!parts.results()) {
-                active.clear();   // results, tables and top scorers unticked
-            }
-            active.removeIf(code -> !resultsDue(code));   // nothing finished since the last fetch: nothing new
-            s.total += active.size() * 3;   // (results can take more than 1 call: the bar grows as they come)
-            List<String> needed = neededLeagues(active);
-            s.total += needed.size() * (leagueScorers ? 3 : 2);
-
-            for (String code : active) {
-                call(s, "Results in " + code, () -> goal.saveResults(code));
-                call(s, "Table for " + code, () -> { goal.saveStandings(code); return 1; });
-                call(s, "Top scorers in " + code, () -> { goal.saveScorers(code); return 1; });
-            }
-            // a scorer table read before its update time was kept (FootballTables.scorersNeedReread): read once more
-            // (1 call each), so one GOAL API last updated last season is known
-            for (String code : mine) {
-                if (parts.results() && !active.contains(code) && tables.scorersNeedReread(code)) {
-                    s.total++;
-                    call(s, "Top scorers in " + code, () -> { goal.saveScorers(code); return 1; });
-                }
-            }
-            for (String code : needed) {
-                call(s, "Results in " + code, () -> goal.saveResults(code));
-                call(s, "Table for " + code, () -> { goal.saveStandings(code); return 1; });
-                if (leagueScorers) {
-                    call(s, "Top scorers in " + code, () -> { goal.saveScorers(code); return 1; });
-                }
-            }
-
-            // Squads (players, positions and each player's games and goals so far) of the teams playing in the next
-            // 2 weeks; fetched again once the team has played. 1 call per team (at most squadsLimit, soonest first).
-            List<Long> squads = squadsToFetch(parts);
-            s.total += squads.size();
-            int n = 0;
-            for (long id : squads) {
-                String step = "Squads (" + (++n) + " of " + squads.size() + ")";
-                call(s, step, () -> goal.saveSquad(id) ? 1 : 0);
-            }
+            // teams once a season, fixtures when more than 6 hours old; then, from the fixtures just saved, results,
+            // tables and top scorers for competitions with games, and squads (call-breakdown: the plan's due calls)
+            runCalls(s, plan(parts, Stage.FIRST));
+            runCalls(s, plan(parts, Stage.REST));
 
             // History (spec 001), when ticked: each league not yet fetched, while the calls left (less the live
             // reserve) cover it; a league cut short keeps what it saved and is fetched again next time
@@ -470,7 +487,50 @@ public class StatsRefreshService {
         }
     }
 
-    /** One step (it returns the calls it made); errors are noted, not fatal. */
+    /**
+     * Makes the due calls, part by part in order. With Steward, each part runs as its declared action (so Steward learns
+     * what it really costs and says when that's far from declared) and each call at its part's priority.
+     */
+    private void runCalls(Status s, List<RefreshPlan.Call> calls) {
+        List<RefreshPlan.Call> due = calls.stream().filter(RefreshPlan.Call::due).toList();
+        s.total += due.size();   // (a season's results can take more pages: call() adds them as they come)
+        Map<String, List<RefreshPlan.Call>> byPart = new LinkedHashMap<>();
+        due.forEach(c -> byPart.computeIfAbsent(c.part(), k -> new ArrayList<>()).add(c));
+        byPart.forEach((part, list) -> {
+            Runnable work = () -> {
+                int n = 0;
+                for (RefreshPlan.Call c : list) {
+                    String step = c.kind() == RefreshPlan.Kind.SQUAD ? "Squads (" + (++n) + " of " + list.size() + ")" : c.step();
+                    call(s, step, () -> make(c));
+                }
+            };
+            Action action = steward == null ? null : BettingActions.DECLARED.stream().filter(a -> a.name().equals(part)).findFirst().orElse(null);
+            if (action == null) {
+                work.run();
+                return;
+            }
+            long units = list.stream().mapToLong(RefreshPlan.Call::units).sum();
+            try {
+                steward.run(action, units, null, () -> { work.run(); return null; });
+            } catch (Steward.Refused refused) {
+                s.done += list.size();
+                s.errors.add(part + ": " + refused.getMessage());
+            }
+        });
+    }
+
+    /** One planned call: the calls it made. */
+    private int make(RefreshPlan.Call c) {
+        return switch (c.kind()) {
+            case TEAMS -> { goal.saveTeams(c.code()); yield 1; }
+            case FIXTURES -> { goal.saveFixtures(c.code()); yield 1; }
+            case RESULTS -> goal.saveResults(c.code());
+            case TABLE -> { goal.saveStandings(c.code()); yield 1; }
+            case SCORERS -> { goal.saveScorers(c.code()); yield 1; }
+            case SQUAD -> goal.saveSquad(c.teamId()) ? 1 : 0;
+        };
+    }
+
     private void call(Status s, String step, IntSupplier work) {
         s.step = step;
         try {
