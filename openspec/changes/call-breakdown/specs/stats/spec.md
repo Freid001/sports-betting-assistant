@@ -11,6 +11,16 @@ Checked by: no test yet
 - **WHEN** the list has 6 due calls for teams, fixtures, results and squads together
 - **THEN** the estimate's parts add up to 6 and a refresh makes 6 calls
 
+### Requirement: Steward checks what a refresh really costs
+Each Refresh Matches part SHALL run as its declared Steward action, so Steward records what it really spent, and each
+call SHALL run at its part's declared priority.
+
+Checked by: no test yet
+
+#### Scenario: More than declared
+- **WHEN** the results part is declared at 7 calls and three refreshes in a row each make 10
+- **THEN** the GOAL API box shows "Possibly \"results\" costs about 10 calls, not 7 as declared."
+
 ### Requirement: Call breakdown
 `GET /api/football/stats/breakdown` SHALL answer that list (one part with `?part=`): each call's part, plain
 description, what it's for, whether it's due now, its part's priority and its place in What Fits' order. Descriptions

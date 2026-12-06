@@ -22,6 +22,11 @@ pop-up in Settings; no API calls and no new table.
   - `estimate()` = sums of the due calls by part (pages for results); `freshParts` = sums of all of them.
   - `run()` walks the due calls in order and dispatches on `kind`. History stays as it is (own tick, own stop rule).
   - Alternative: compute the breakdown separately next to `estimate()`. Rejected: a third copy that drifts.
+- **Steward around each part:** `run()` wraps each part's due calls in `steward.run(BettingActions.<PART>, units,
+  null, …)` (units = the plan's count for that part), so Steward records what it really spent and its declared-vs-learnt
+  check warns after 3 runs (shown under the GOAL API bar via `/api/allowances`' warnings). Squads, ranged, stop where
+  the allowance can't take the next one, as now. Inside, each call runs at its part's priority via `Steward.at`. Without
+  a Steward bean (some tests) the calls run as now.
 - **Priority and order:** priority is the part's `BettingActions` action's `priority()` (Steward `Action` record).
   What Fits' place numbers the due calls in plan order (teams, fixtures, results, squads; squads soonest first), which
   is the order Steward's `whatFits` takes and `squadsToFetch` cuts.

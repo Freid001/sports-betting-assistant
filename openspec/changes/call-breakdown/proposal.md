@@ -23,7 +23,10 @@ and which would be cut first when the day's calls run short, so they can judge w
   and "due now" / "saved: skipped now" on each. The rows still price the refresh from fresh.
 - **Template (Quartermaster):** the usage box's cost rows (`Footers.usage`'s `costs`) can carry an `onClick`, drawn as
   a link. Generic (any app can make a cost row explain itself); nothing betting-specific goes there.
-- **Steward: nothing.** It counts and prices calls; it never knows which URLs they are, and doesn't need to.
+- **Steward, used more fully (no Steward change):** each Refresh Matches part runs inside `steward.run(action, units,
+  …)`, so Steward measures what it really spent and, after 3 runs, warns in Settings if a part costs more than a third
+  off what was declared ("Possibly \"results\" costs about 9 calls, not 7 as declared"); and every planned call runs at
+  its part's declared priority (`Steward.at`), not only History.
 
 ## Out of scope
 
@@ -31,6 +34,9 @@ and which would be cut first when the day's calls run short, so they can judge w
 - The Odds API rows and the followed-match row (a match is Steward's learnt average, not a list).
 - A "show me" link in Refresh Matches' own pop-up (easy follow-up: same endpoint, due calls only).
 - History's calls (optional, own tick, not a Settings row).
+- Calls made outside any declared action (e.g. a new button nobody declared): still counted in the total, but not
+  attributed. A small Steward follow-up could report them ("12 calls today outside any declared action"), so a user sees
+  where all of an API's usage went.
 
 ## Capabilities
 
