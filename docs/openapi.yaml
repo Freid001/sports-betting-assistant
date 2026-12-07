@@ -3173,6 +3173,9 @@ components:
         each:
           type: integer
           format: int64
+        howMany:
+          type: integer
+          format: int64
         kind:
           type: string
           enum:
@@ -3181,9 +3184,6 @@ components:
           - HIGH
         text:
           type: string
-        times:
-          type: integer
-          format: int64
     LineupPlayer:
       type: object
       properties:
