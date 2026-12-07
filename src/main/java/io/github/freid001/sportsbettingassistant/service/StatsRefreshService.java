@@ -522,7 +522,7 @@ public class StatsRefreshService {
             }
             long units = list.stream().mapToLong(RefreshPlan.Call::units).sum();
             try {
-                steward.run(action, units, null, () -> { work.run(); return null; });
+                steward.run(action.times(units), () -> { work.run(); return null; });
             } catch (Steward.Refused refused) {
                 s.done += list.size();
                 s.errors.add(part + ": " + refused.getMessage());
