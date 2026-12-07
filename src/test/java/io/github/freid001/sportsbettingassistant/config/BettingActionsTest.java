@@ -24,7 +24,7 @@ class BettingActionsTest {
         BettingActions.DECLARED.forEach(a -> byName.put(a.name(), a));
         assertThat(byName.keySet()).containsExactly("teams", "fixtures", "results", "squads", "history", "post-match",
                 "highlights", "odds", "extra markets", "bet window", "live odds test");
-        byName.values().forEach(a -> assertThat(a.cost().perUnit()).as(a.name() + ": 1 call or credit a unit").isEqualTo(1));
+        byName.values().forEach(a -> assertThat(a.estimatedCost().perUnit()).as(a.name() + ": 1 call or credit a unit").isEqualTo(1));
         assertThat(byName.get("history").priority()).isEqualTo(Priority.OPTIONAL);
         assertThat(byName.get("bet window").priority()).isEqualTo(Priority.ESSENTIAL);
         assertThat(byName.get("squads").upTo()).as("as many as fit").isTrue();
