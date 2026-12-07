@@ -17,7 +17,7 @@ import org.springframework.mock.env.MockEnvironment;
 
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.clockworkcastle.steward.Allowance;
-import io.github.clockworkcastle.steward.Breakdown;
+import io.github.clockworkcastle.steward.Calls;
 import io.github.clockworkcastle.steward.MemoryAllowanceStore;
 import io.github.clockworkcastle.steward.Priority;
 import io.github.clockworkcastle.steward.Steward;
@@ -93,10 +93,10 @@ class OddsBreakdownsTest {
 
     @Test
     void aBetWindowIsEssentialAndFetchesTheMatchResultTheTickedMarketsAndTheMainLine() {
-        Breakdown.Answer a = Breakdown.of(BettingActions.BET_WINDOW, breakdowns::betWindow).answer(
+        Calls.Answer a = Calls.of(BettingActions.BET_WINDOW, breakdowns::betWindow).answer(
                 new Steward(List.of(ODDS), new MemoryAllowanceStore()));
         assertThat(a.priority()).isEqualTo(Priority.ESSENTIAL);
-        assertThat(a.calls()).extracting(Breakdown.Item::label)
+        assertThat(a.calls()).extracting(Calls.Item::label)
                 .containsExactly("Home / Draw / Away", "Both Teams to Score", "Over/Under Goals (all lines)", "Main goals line");
         assertThat(a.cost()).isEqualTo("4 credits");
         assertThat(api.total()).as("no calls").isZero();

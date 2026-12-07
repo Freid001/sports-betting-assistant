@@ -9,7 +9,7 @@ import java.util.Map;
 
 import org.springframework.stereotype.Service;
 
-import io.github.clockworkcastle.steward.Breakdown;
+import io.github.clockworkcastle.steward.Calls;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.repository.FavouritesRepository;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
@@ -57,8 +57,8 @@ public class OddsBreakdowns {
     }
 
     /** Refresh Odds' match result: per competition switched on, 2 calls (home / draw / away, the main goals line). */
-    public List<Breakdown.Call> matchResult() {
-        List<Breakdown.Call> out = new ArrayList<>();
+    public List<Calls.Call> matchResult() {
+        List<Calls.Call> out = new ArrayList<>();
         if (!settings.oddsOn()) {
             return out;
         }
@@ -69,7 +69,7 @@ public class OddsBreakdowns {
             // out of season (no games in the next 30 days): it costs nothing (The Odds API has no matches for it)
             boolean games = code == null || playing.isEmpty() || playing.contains(code);
             for (String m : List.of("h2h", "totals")) {
-                out.add(new Breakdown.Call(name + " · " + market(m), "every match's price, for the value check", name,
+                out.add(new Calls.Call(name + " · " + market(m), "every match's price, for the value check", name,
                         games, games ? null : "no games in the next 30 days"));
             }
         }
@@ -77,8 +77,8 @@ public class OddsBreakdowns {
     }
 
     /** Refresh Odds' extra markets: each ticked market the bookmaker offers, for each favourite team's match. */
-    public List<Breakdown.Call> extraMarkets() {
-        List<Breakdown.Call> out = new ArrayList<>();
+    public List<Calls.Call> extraMarkets() {
+        List<Calls.Call> out = new ArrayList<>();
         SettingsService.RefreshOptions opts = settings.refreshOptions();
         if (!settings.oddsOn() || "off".equals(opts.scope())) {
             return out;
@@ -91,28 +91,28 @@ public class OddsBreakdowns {
             }
             String match = g.home() + " v " + g.away() + " · " + DAY.format(g.kickoff());
             for (String m : ticked) {
-                out.add(new Breakdown.Call(market(m), "a favourite team's match", match, true));
+                out.add(new Calls.Call(market(m), "a favourite team's match", match, true));
             }
         }
         return out;
     }
 
     /** A bet window in a followed game: the match result if ticked, each ticked extra market, the main goals line with all lines. */
-    public List<Breakdown.Call> betWindow() {
-        List<Breakdown.Call> out = new ArrayList<>();
+    public List<Calls.Call> betWindow() {
+        List<Calls.Call> out = new ArrayList<>();
         if (!settings.oddsOn()) {
             return out;
         }
         SettingsService.RefreshOptions opts = settings.refreshOptions();
         List<String> offered = odds.extraMarkets(odds.bookmaker());
         if (opts.matchResult()) {
-            out.add(new Breakdown.Call(market("h2h"), "the in-play price at this point of the game", null, true));
+            out.add(new Calls.Call(market("h2h"), "the in-play price at this point of the game", null, true));
         }
         if (!"off".equals(opts.scope())) {
             List<String> ticked = opts.markets().stream().filter(offered::contains).toList();
-            ticked.forEach(m -> out.add(new Breakdown.Call(market(m), "the in-play price at this point of the game", null, true)));
+            ticked.forEach(m -> out.add(new Calls.Call(market(m), "the in-play price at this point of the game", null, true)));
             if (ticked.contains("alternate_totals")) {
-                out.add(new Breakdown.Call(market("totals"), "bookmakers often keep only the main goal line in-play", null, true));
+                out.add(new Calls.Call(market("totals"), "bookmakers often keep only the main goal line in-play", null, true));
             }
         }
         return out;

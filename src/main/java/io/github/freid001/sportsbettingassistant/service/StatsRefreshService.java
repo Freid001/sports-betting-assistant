@@ -17,7 +17,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 
 import io.github.clockworkcastle.quartermaster.model.OfferAnswer;
 import io.github.clockworkcastle.steward.Action;
-import io.github.clockworkcastle.steward.Breakdown;
+import io.github.clockworkcastle.steward.Calls;
 import io.github.clockworkcastle.steward.Priority;
 import io.github.freid001.sportsbettingassistant.config.BettingActions;
 import io.github.clockworkcastle.steward.Steward;
@@ -358,9 +358,9 @@ public class StatsRefreshService {
     }
 
     /** The plan's calls of one part (teams, fixtures, results, squads): Settings' breakdowns. */
-    public List<Breakdown.Call> breakdown(String part) {
+    public List<Calls.Call> breakdown(String part) {
         // one item per call: a season's results not saved yet is up to 5 pages, each a call
-        List<Breakdown.Call> out = new ArrayList<>();
+        List<Calls.Call> out = new ArrayList<>();
         for (RefreshPlan.Call c : plan(Parts.ALL, Stage.ALL)) {
             if (!c.part().equals(part)) {
                 continue;
@@ -368,7 +368,7 @@ public class StatsRefreshService {
             for (long page = 1; page <= c.units(); page++) {
                 String label = c.units() == 1 ? c.label() : c.label().replaceFirst("results, up to \\d+ pages",
                         "results, page " + page + " of up to " + c.units());
-                out.add(new Breakdown.Call(label, c.why(), c.group(), c.due(), c.notDueBecause()));
+                out.add(new Calls.Call(label, c.why(), c.group(), c.due(), c.notDueBecause()));
             }
         }
         return out;
