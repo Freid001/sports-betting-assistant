@@ -32,14 +32,14 @@ class OddsApiAllowanceTest {
         api.answer("/sports", 200, "[]", Map.of("x-requests-remaining", "481", "x-requests-used", "19"));
 
         steward.catchUp(OddsApiAllowance.NAME);                                      // as at start-up: the free call
-        assertThat(steward.now(OddsApiAllowance.NAME).left()).isEqualTo(481);
-        assertThat(steward.now(OddsApiAllowance.NAME).limit()).isEqualTo(500);
+        assertThat(steward.balance(OddsApiAllowance.NAME).remaining()).isEqualTo(481);
+        assertThat(steward.balance(OddsApiAllowance.NAME).limit()).isEqualTo(500);
 
         OddsApiClient odds = new OddsApiClient("k", api.url(), steward);
         api.answer("/sports/soccer_epl/odds", 200, "[]", Map.of("x-requests-remaining", "479", "x-requests-last", "2"));
         odds.get("/sports/soccer_epl/odds", Map.of());
-        assertThat(steward.now(OddsApiAllowance.NAME).left()).isEqualTo(479);
-        assertThat(steward.now(OddsApiAllowance.NAME).spent()).isEqualTo(2);         // what the call really cost
+        assertThat(steward.balance(OddsApiAllowance.NAME).remaining()).isEqualTo(479);
+        assertThat(steward.balance(OddsApiAllowance.NAME).spent()).isEqualTo(2);         // what the call really cost
     }
 
     @Test
@@ -50,8 +50,8 @@ class OddsApiAllowanceTest {
         api.answer("/sports/soccer_epl/odds", 200, "[]",
                 Map.of("x-requests-remaining", "481", "x-requests-used", "19", "x-requests-last", "2"));
         odds.get("/sports/soccer_epl/odds", Map.of());
-        assertThat(steward.now(OddsApiAllowance.NAME).left()).isEqualTo(481);
-        assertThat(steward.now(OddsApiAllowance.NAME).limit()).isEqualTo(500);   // 481 left + 19 used
+        assertThat(steward.balance(OddsApiAllowance.NAME).remaining()).isEqualTo(481);
+        assertThat(steward.balance(OddsApiAllowance.NAME).limit()).isEqualTo(500);   // 481 left + 19 used
     }
 
     @Test
@@ -75,7 +75,7 @@ class OddsApiAllowanceTest {
         } catch (RuntimeException refused) {
             // as above
         }
-        assertThat(steward.now(OddsApiAllowance.NAME).left()).isZero();
+        assertThat(steward.balance(OddsApiAllowance.NAME).remaining()).isZero();
         assertThat(steward.available(OddsApiAllowance.NAME, Priority.ESSENTIAL)).as("out of credits").isZero();
     }
 

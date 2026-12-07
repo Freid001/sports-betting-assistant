@@ -25,7 +25,7 @@ class OddsCreditsTest {
 
         steward.said(OddsApiAllowance.NAME, 300L, 500L, null);
         credits.remember(new Quota(999L, null, null));                // an answer's own number: Steward's wins
-        assertThat(credits.left()).isEqualTo(300);
+        assertThat(credits.remaining()).isEqualTo(300);
         assertThat(credits.resetsAt()).isNotNull();                    // the 1st of next month, from Steward
     }
 
@@ -34,7 +34,7 @@ class OddsCreditsTest {
         OddsCredits credits = new OddsCredits();
         assertThat(credits.known()).isFalse();
         credits.remember(new Quota(481L, 19L, 0));
-        assertThat(credits.left()).isEqualTo(481);
+        assertThat(credits.remaining()).isEqualTo(481);
         assertThat(credits.resetsAt()).isNull();
     }
 }

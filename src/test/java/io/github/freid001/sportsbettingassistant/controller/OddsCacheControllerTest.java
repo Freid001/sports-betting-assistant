@@ -74,7 +74,7 @@ class OddsCacheControllerTest {
         var answer = controller.quota();
         assertThat(answer.data()).isEqualTo(new OddsCacheController.Quota("481", "19", true));
         assertThat(answer.meta().source()).isEqualTo("The Odds API");
-        assertThat(answer.meta().usage().left()).isEqualTo(481L);                         // meta: the credits left
+        assertThat(answer.meta().usage().remaining()).isEqualTo(481L);                         // meta: the credits left
         assertThat(answer.meta().usage().resetsAt()).endsWith("-01T00:00:00Z");           // on the 1st (UTC)
     }
 

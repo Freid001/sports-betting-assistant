@@ -303,7 +303,7 @@ window.Football = (function () {
 
   /**
    * An API's allowance as the kit's usage box (UI.usage, as Settings shows it): its name, its plan, a bar of what's
-   * used with what this refresh will cost as a lighter piece on the end, "used · left · resets" under it and on the
+   * used with what this refresh will cost as a lighter piece on the end, "used · remaining · resets" under it and on the
    * right what this refresh will cost, then when it was last refreshed.
    * u: { api, plan, used, limit, unit ('calls'/'credits'), period ('today'/'this month'), reset, cost, costText, last, warning }.
    */
@@ -316,7 +316,7 @@ window.Football = (function () {
       level: u.plan ? [u.plan + ' Plan', 'muted'] : ['Plan Not Checked Yet', 'muted'],
       used: known ? u.used : null, limit: u.limit, next: u.cost,
       text: known ? fmt(u.used) + ' of ' + fmt(u.limit) + ' ' + u.unit + ' used ' + u.period + ' · ' + fmt(u.limit - u.used) +
-        ' left' + (u.reset ? ' · resets ' + u.reset : '') : 'Usage shows after the first call.',
+        ' remaining' + (u.reset ? ' · resets ' + u.reset : '') : 'Usage shows after the first call.',
       right: u.costText ? [u.costText] : null,
       notes: [u.last ? 'Last refreshed ' + u.last : null, u.warning || null]
     });
@@ -578,7 +578,7 @@ window.Football = (function () {
     return (ev && ev.bookmakers || []).find(function (b) { return b.key === key; }) || null;
   }
 
-  /** Steward's cost line, number first: All's "6 calls · 533 left": "6 calls" (else its why's); "up to 75 calls": "75 calls (max)". */
+  /** Steward's cost line, number first: All's "6 calls · 533 remaining": "6 calls" (else its why's); "up to 75 calls": "75 calls (max)". */
   function costLine(o) {
     var all = ((o && o.choices) || []).filter(function (c) { return c.kind === 'ALL'; })[0];
     var t = String((all ? all.text : ((o && o.why) || '').split(' needed')[0]) || '').split(' · ')[0].replace(/^about /, '~');

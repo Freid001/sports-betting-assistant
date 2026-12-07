@@ -74,7 +74,7 @@ Checked by: `OddsCacheServiceTest`, `StatsRefreshServiceTest`
 
 #### Scenario: History stops early
 - **WHEN** History needs 4 GOAL API calls and 52 of 1,000 are left
-- **THEN** it stops with "History stopped before PL: 4 GOAL API calls needed, 0 left for optional work"
+- **THEN** it stops with "History stopped before PL: 4 GOAL API calls needed, 0 remaining for optional work"
 
 ### Requirement: Choices when work doesn't fit
 When work doesn't fit, or would cross a priority's line, its pop-up SHALL offer Steward's choices, each with its cost:

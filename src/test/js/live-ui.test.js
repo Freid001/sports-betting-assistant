@@ -265,11 +265,11 @@ test('timeline during a live game: only the points reached, then LIVE', async ()
   assert.deepEqual(buttons.map(b => b.disabled), [false, false, false]);
 });
 
-// Steward's offer for GOAL API work (/api/allowances/offer): 973 of 1,000 left; All, "6 calls · 917 left"
+// Steward's offer for GOAL API work (/api/allowances/offer): 973 of 1,000 remaining; All, "6 calls · 917 remaining"
 const GOAL_OFFER = url => {
   const n = +new URLSearchParams(url.split('?')[1]).get('units');
-  return { ask: false, why: null, usage: { resource: 'goal-api', label: 'GOAL API', unit: 'calls', limit: 1000, spent: 27, left: 973, reserve: 50 },
-    choices: [{ kind: 'ALL', units: n, cost: n, fits: true, text: n + (n === 1 ? ' call' : ' calls') + ' · 917 left', parts: [] }] };
+  return { ask: false, why: null, usage: { resource: 'goal-api', label: 'GOAL API', unit: 'calls', limit: 1000, spent: 27, remaining: 973, reserve: 50 },
+    choices: [{ kind: 'ALL', units: n, cost: n, fits: true, text: n + (n === 1 ? ' call' : ' calls') + ' · 917 remaining', parts: [] }] };
 };
 
 test('match card: with the timeline in the page header, the Load button goes there and the timeline replaces it', async () => {

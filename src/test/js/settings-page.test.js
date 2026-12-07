@@ -14,7 +14,7 @@ const LIVE = { 'live-refresh': '5', 'live-commentary': true, 'live-odds': true, 
 const OFFER = url => {
   const q = new URLSearchParams(url.split('?')[1]), a = q.get('action'), n = +q.get('units');
   const credits = /odds|markets|bet window/.test(a), upTo = /squads|markets/.test(a);
-  const text = (upTo ? 'up to ' : '') + n + (credits ? (n === 1 ? ' credit' : ' credits') : (n === 1 ? ' call' : ' calls')) + ' · 800 left';
+  const text = (upTo ? 'up to ' : '') + n + (credits ? (n === 1 ? ' credit' : ' credits') : (n === 1 ? ' call' : ' calls')) + ' · 800 remaining';
   return { ask: false, why: null, usage: {}, choices: [{ kind: 'ALL', units: n, cost: n, fits: true, text, parts: [] }] };
 };
 
@@ -87,8 +87,8 @@ test('the usage boxes (UI.usage): name, ⓘ, Low / Medium / High Usage, what eac
   assert.match(boxes[0].textContent, /per match result refresh.*per extra markets refresh.*per bet window/);
   assert.match(boxes[1].textContent, /per teams refresh.*per squads refresh.*per fixtures refresh.*per results refresh.*per followed match/);
   assert.equal($(w, 'liveUsage').querySelectorAll('.ui-usage td.fw-semibold').length, 0, 'no row is bold');
-  assert.match(boxes[0].textContent, /150 of 500 credits used · 350 left · resets on the 1st/);
-  assert.match(boxes[1].textContent, /100 of 1,000 calls used · 900 left/);
+  assert.match(boxes[0].textContent, /150 of 500 credits used · 350 remaining · resets on the 1st/);
+  assert.match(boxes[1].textContent, /100 of 1,000 calls used · 900 remaining/);
   assert.ok(boxes[1].querySelector('.badge').textContent.endsWith('Usage'), 'Low / Medium / High Usage');
   boxes[1].querySelector('.icon-button').click();
   assert.deepEqual(w.shownInfo, ['goal-api'], 'its ⓘ: the template\'s pop-up for that key');
@@ -199,16 +199,16 @@ test('the Odds API rows name their action too: match result, extra markets and a
 test('the usage boxes draw Steward\'s answers: its bar line and warnings, and its level (usage-from-steward)', async () => {
   const reset = new Date(Date.now() + 3 * 3600000);
   const w = page({ '/api/allowances': { items: [
-    { resource: 'odds-api', unit: 'credits', limit: 500, spent: 150, left: 350, resetsAt: new Date(Date.now() + 20 * 86400000).toISOString(),
+    { resource: 'odds-api', unit: 'credits', limit: 500, spent: 150, remaining: 350, resetsAt: new Date(Date.now() + 20 * 86400000).toISOString(),
       mode: 'INDIVIDUAL', warnings: [{ text: 'At this rate it runs out around 24 Dec, 7 days before it resets.', certain: false }] },
-    { resource: 'goal-api', unit: 'calls', limit: 1000, spent: 60, left: 940, resetsAt: reset.toISOString(), mode: 'INDIVIDUAL', warnings: [] }] },
+    { resource: 'goal-api', unit: 'calls', limit: 1000, spent: 60, remaining: 940, resetsAt: reset.toISOString(), mode: 'INDIVIDUAL', warnings: [] }] },
     '/api/football/live': { usage: { limit: '1000', remaining: '900' }, matchCost: { each: 170, left: 850, more: 5 }, tracked: [], fixtures: [] } });
   await settle();
   w.settingsLoaded({ odds: true, appSettings: APP(LIVE) });
   for (let i = 0; i < 5; i++) await settle();
   const boxes = $(w, 'liveUsage').querySelectorAll('.ui-usage');
   assert.match(boxes[0].textContent, /At this rate it runs out around 24 Dec, 7 days before it resets\./, 'Steward\'s warning under the bar');
-  assert.ok(boxes[1].textContent.includes('60 of 1,000 calls used · 940 left · resets '
+  assert.ok(boxes[1].textContent.includes('60 of 1,000 calls used · 940 remaining · resets '
     + reset.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })), 'the bar line from Steward\'s numbers');
   const level = boxes[1].querySelectorAll('.badge').filter(b => /Usage$/.test(b.textContent))[0];
   assert.equal(level.textContent, 'Medium Usage', '1,000 a day covers 5 matches at 170');

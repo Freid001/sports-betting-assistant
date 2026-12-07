@@ -632,7 +632,7 @@ class StatsRefreshServiceTest {
         steward.said(GoalApiAllowance.NAME, 52L, 1000L, null);   // 52 left: below the optional floor (20%), so no history   // 52 left, 4 needed, 50 kept spare
         stats.start(new StatsRefreshService.Parts(false, false, false, true));
         waitUntilDone(stats);
-        assertThat(stats.status().errors).anyMatch(m -> m.startsWith("History stopped before PL: 4 GOAL API calls needed, 0 left for optional work"));
+        assertThat(stats.status().errors).anyMatch(m -> m.startsWith("History stopped before PL: 4 GOAL API calls needed, 0 remaining for optional work"));
         assertThat(store.refreshedAt(GoalStats.historyName("PL", LocalDate.now(UK_ZONE)))).isEmpty();
     }
 

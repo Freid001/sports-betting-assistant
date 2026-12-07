@@ -476,7 +476,7 @@ public class StatsRefreshService {
                             : goal.remaining() < 0 ? Long.MAX_VALUE : goal.remaining() - reserve;
                     if (cost > can) {
                         String why = "History stopped before " + code + ": " + cost + " GOAL API calls needed, "
-                                + Math.max(0, can) + " left for optional work";
+                                + Math.max(0, can) + " remaining for optional work";
                         s.errors.add(why);
                         break;
                     }

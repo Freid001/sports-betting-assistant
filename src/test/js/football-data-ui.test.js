@@ -146,7 +146,7 @@ test('usage box (the kit\'s UI.usage): name and plan, a bar of what\'s used with
   assert.equal(bars[0].style.width, '41.7%');
   assert.equal(bars[1].style.width, '2.1%');
   assert.ok(bars[1].classList.contains('ui-progress-next'), 'this refresh: the lighter piece');
-  assert.match(box.textContent, /417 of 1,000 calls used today · 583 left · resets 00:00Estimated cost: 21 calls/);
+  assert.match(box.textContent, /417 of 1,000 calls used today · 583 remaining · resets 00:00Estimated cost: 21 calls/);
   assert.match(box.textContent, /Last refreshed 2 minutes ago$/);
 });
 

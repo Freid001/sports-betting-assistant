@@ -82,8 +82,8 @@ final class LiveRefresher {
         }
         // Steward's count and reserve when there is one (always in the app); else the client's count and our reserve
         Steward steward = live.costs.steward;
-        long left = steward != null ? steward.now(GoalApiAllowance.NAME).left() : api.remaining();
-        long spare = steward != null ? steward.now(GoalApiAllowance.NAME).reserve() : reserve;
+        long left = steward != null ? steward.balance(GoalApiAllowance.NAME).remaining() : api.remaining();
+        long spare = steward != null ? steward.balance(GoalApiAllowance.NAME).reserve() : reserve;
         int needed = (int) on.stream().map(f -> f.get("leagueId")).distinct().count() + on.size();
         if (left >= 0 && left - needed < spare) {
             comments.due(on, now);

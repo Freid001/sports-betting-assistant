@@ -308,10 +308,10 @@ test('Cost lines read number first: Steward\'s "up to 326 calls" shows as "326 c
   const src = js.slice(js.indexOf('function costLine'), js.indexOf('function offerFor'));
   const costLine = new Function(src + '; return costLine;')();
   const all = text => ({ choices: [{ kind: 'ALL', text }] });
-  assert.strictEqual(costLine(all('6 calls · 533 left')), '6 calls');
-  assert.strictEqual(costLine(all('up to 326 calls · 533 left')), '326 calls (max)', 'the most it can be: number first, (max) after');
-  assert.strictEqual(costLine(all('about 72 calls · 533 left')), '~72 calls', 'learnt');
-  assert.strictEqual(costLine({ why: '87 calls needed, 60 left', choices: [] }), '87 calls', 'doesn\'t fit: the amount needed');
+  assert.strictEqual(costLine(all('6 calls · 533 remaining')), '6 calls');
+  assert.strictEqual(costLine(all('up to 326 calls · 533 remaining')), '326 calls (max)', 'the most it can be: number first, (max) after');
+  assert.strictEqual(costLine(all('about 72 calls · 533 remaining')), '~72 calls', 'learnt');
+  assert.strictEqual(costLine({ why: '87 calls needed, 60 remaining', choices: [] }), '87 calls', 'doesn\'t fit: the amount needed');
 });
 
 test('Settings: each API box\'s title has its Low / Medium / High Usage badge on its right (no "About 21 matches a month")', () => {

@@ -59,9 +59,9 @@
     if (oddsDue) F.getJson('/api/odds/cache/quota').then(function (q) {
       var left = parseFloat(q.remaining), used = parseFloat(q.used);
       keyValid['odds-api'] = !!q.ok;
-      actual.odds = !q.ok || isNaN(left) || isNaN(used) ? null : { used: used, limit: Math.round(left + used), left: left,
+      actual.odds = !q.ok || isNaN(left) || isNaN(used) ? null : { used: used, limit: Math.round(left + used), remaining: left,
         text: Math.round(used).toLocaleString('en-GB') + ' of ' + Math.round(left + used).toLocaleString('en-GB') +
-          ' credits used · ' + Math.round(left).toLocaleString('en-GB') + ' left · resets on the 1st' };
+          ' credits used · ' + Math.round(left).toLocaleString('en-GB') + ' remaining · resets on the 1st' };
       limits.odds = actual.odds ? actual.odds.limit : null;
       liveUsage();
     }).catch(function () { actual.odds = null; liveUsage(); });
@@ -80,9 +80,9 @@
       // how many more whole matches fit today: Steward's (learnt from the live refreshes, its reserve kept) if known
       var more = st.matchCost && st.matchCost.more >= 0 && st.matchCost.each > 0 ? st.matchCost.more : null;
       matchEach = st.matchCost && st.matchCost.each > 0 ? st.matchCost.each : null;   // Steward's learnt whole match
-      actual.goal = isNaN(limit) || isNaN(left) ? null : { used: limit - left, limit: limit, left: left, more: more,
+      actual.goal = isNaN(limit) || isNaN(left) ? null : { used: limit - left, limit: limit, remaining: left, more: more,
         text: Math.round(limit - left).toLocaleString('en-GB') + ' of ' + limit.toLocaleString('en-GB') +
-          ' calls used · ' + Math.round(left).toLocaleString('en-GB') + ' left' +
+          ' calls used · ' + Math.round(left).toLocaleString('en-GB') + ' remaining' +
           (reset && !isNaN(reset) ? ' · resets ' + reset.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '') };
       limits.goal = actual.goal ? actual.goal.limit : null;
       liveUsage();
@@ -386,7 +386,7 @@
     // ["11 more matches today", "About 20 followed matches a day at these settings"]
     var many = function (perMatchCost, allowance, per, now, perLeft) {
       if (!perMatchCost || !allowance || !now) return null;
-      var n = Math.floor(allowance / perMatchCost), more = now.more != null ? now.more : Math.floor(now.left / perMatchCost);
+      var n = Math.floor(allowance / perMatchCost), more = now.more != null ? now.more : Math.floor(now.remaining / perMatchCost);
       return [more + ' more match' + (more === 1 ? '' : 'es') + ' ' + perLeft,
               'About ' + n + ' followed match' + (n === 1 ? '' : 'es') + ' ' + per + ' at these settings'];
     };

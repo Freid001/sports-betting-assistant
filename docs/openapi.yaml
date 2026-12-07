@@ -46,7 +46,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiAnswerItemsNow"
+                $ref: "#/components/schemas/ApiAnswerItemsBalance"
           description: OK
       summary: Each API's allowance now
       tags:
@@ -1976,6 +1976,17 @@ components:
           $ref: "#/components/schemas/Meta"
           description: "When the data was fetched, where from, calls spent, warnings:\
             \ only what applies"
+    ApiAnswerItemsBalance:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/ItemsBalance"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
     ApiAnswerItemsCapability:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
@@ -2015,17 +2026,6 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/ItemsMatch"
-          description: "The answer: always an object (a list is in data.items)"
-        meta:
-          $ref: "#/components/schemas/Meta"
-          description: "When the data was fetched, where from, calls spent, warnings:\
-            \ only what applies"
-    ApiAnswerItemsNow:
-      type: object
-      description: "An answer: the data, and what's known about it (meta, if anything)"
-      properties:
-        data:
-          $ref: "#/components/schemas/ItemsNow"
           description: "The answer: always an object (a list is in data.items)"
         meta:
           $ref: "#/components/schemas/Meta"
@@ -2432,6 +2432,44 @@ components:
           description: "On | Off: true / false; one of a few: its value; any of a\
             \ few: the values picked"
           example: 2
+    Balance:
+      type: object
+      properties:
+        checkedAt:
+          type: string
+          format: date-time
+        fromApi:
+          type: boolean
+        label:
+          type: string
+        limit:
+          type: integer
+          format: int64
+        mode:
+          type: string
+          enum:
+          - INDIVIDUAL
+          - POOLED
+        remaining:
+          type: integer
+          format: int64
+        reserve:
+          type: integer
+          format: int64
+        resetsAt:
+          type: string
+          format: date-time
+        resource:
+          type: string
+        spent:
+          type: integer
+          format: int64
+        unit:
+          type: string
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/Warning"
     BbcCoverage:
       type: object
       description: BBC coverage of a game
@@ -2935,6 +2973,14 @@ components:
           format: int32
         why:
           type: string
+    ItemsBalance:
+      type: object
+      description: A list
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Balance"
     ItemsCapability:
       type: object
       description: A list
@@ -2967,14 +3013,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Match"
-    ItemsNow:
-      type: object
-      description: A list
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/Now"
     ItemsRefreshed:
       type: object
       description: A list
@@ -3702,44 +3740,6 @@ components:
           type: string
           description: "off, favs or all"
           example: favs
-    Now:
-      type: object
-      properties:
-        checkedAt:
-          type: string
-          format: date-time
-        fromApi:
-          type: boolean
-        label:
-          type: string
-        left:
-          type: integer
-          format: int64
-        limit:
-          type: integer
-          format: int64
-        mode:
-          type: string
-          enum:
-          - INDIVIDUAL
-          - POOLED
-        reserve:
-          type: integer
-          format: int64
-        resetsAt:
-          type: string
-          format: date-time
-        resource:
-          type: string
-        spent:
-          type: integer
-          format: int64
-        unit:
-          type: string
-        warnings:
-          type: array
-          items:
-            $ref: "#/components/schemas/Warning"
     OddsOn:
       type: object
       properties:
@@ -3762,7 +3762,7 @@ components:
           items:
             $ref: "#/components/schemas/Choice"
         usage:
-          $ref: "#/components/schemas/Now"
+          $ref: "#/components/schemas/Balance"
           description: The API's usage now
         why:
           type: string
@@ -4350,9 +4350,9 @@ components:
           example: 200
     Usage:
       type: object
-      description: Calls spent and left
+      description: Calls spent and remaining
       properties:
-        left:
+        remaining:
           type: integer
           format: int64
           example: 478

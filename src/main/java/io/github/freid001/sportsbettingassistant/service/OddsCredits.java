@@ -22,26 +22,26 @@ final class OddsCredits {
     /** When the credits start again, as Steward knows it (null: no Steward). */
     Instant resetsAt() {
         Steward s = steward;
-        return s == null ? null : s.now(OddsApiAllowance.NAME).resetsAt();
+        return s == null ? null : s.balance(OddsApiAllowance.NAME).resetsAt();
     }
 
-    /** Notes the credits left from an answer's quota (if it says). */
+    /** Notes the credits remaining from an answer's quota (if it says). */
     void remember(Quota quota) {
         if (quota != null && quota.remaining() != null) {
             left = quota.remaining();
         }
     }
 
-    long left() {
+    long remaining() {
         Steward s = steward;
-        return s == null ? left : s.now(OddsApiAllowance.NAME).left();
+        return s == null ? left : s.balance(OddsApiAllowance.NAME).remaining();
     }
 
     boolean known() {
-        return left() >= 0;
+        return remaining() >= 0;
     }
 
     boolean none() {
-        return left() == 0;
+        return remaining() == 0;
     }
 }

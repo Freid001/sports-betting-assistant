@@ -161,14 +161,14 @@ public class OddsCacheService {
 
     /** An answer's usage: the credits it spent, those left (as the provider last said; null: not known) and when they reset. */
     public Meta.Usage usage(int spent) {
-        long left = credits.left();
+        long left = credits.remaining();
         Instant reset = credits.resetsAt();
         return Meta.Usage.of(spent, left < 0 ? null : left, reset != null ? reset : provider.resetsAt());
     }
 
     /** Odds credits left this month, as of the last call (-1 if unknown). */
     public long creditsLeft() {
-        return credits.left();
+        return credits.remaining();
     }
 
     /** The allowance now (a free call). */

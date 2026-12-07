@@ -128,21 +128,21 @@ test('a finished game without a saved score yet shows FT from the clock, a dash 
   assert.equal(ft && ft.title, 'Score not saved yet: run Refresh Matches.');
 });
 
-// Steward's answers as the template gives them (/api/allowances/offer): GOAL API 583 left of 1,000
-const USAGE = { resource: 'goal-api', label: 'GOAL API', unit: 'calls', limit: 1000, spent: 417, left: 583, reserve: 50 };
+// Steward's answers as the template gives them (/api/allowances/offer): GOAL API 583 remaining of 1,000
+const USAGE = { resource: 'goal-api', label: 'GOAL API', unit: 'calls', limit: 1000, spent: 417, remaining: 583, reserve: 50 };
 const calls = n => n + (n === 1 ? ' call' : ' calls');
-/** One part's offer: All, "6 calls · 533 left" ("up to" for squads and history, which can be cut down). */
+/** One part's offer: All, "6 calls · 533 remaining" ("up to" for squads and history, which can be cut down). */
 const oneOffer = url => {
   const q = new URLSearchParams(url.split('?')[1]), n = +q.get('units'), upTo = /squads|history/.test(q.get('action'));
   return { ask: false, why: null, usage: USAGE,
-    choices: [{ kind: 'ALL', units: n, cost: n, fits: true, text: (upTo ? 'up to ' : '') + calls(n) + ' · 533 left', parts: [] }] };
+    choices: [{ kind: 'ALL', units: n, cost: n, fits: true, text: (upTo ? 'up to ' : '') + calls(n) + ' · 533 remaining', parts: [] }] };
 };
 const PARTS = (teams, squads, fixtures, results) => [{ action: 'teams', units: teams }, { action: 'fixtures', units: fixtures },
   { action: 'results', units: results }, { action: 'squads', units: squads }];
 /** A plan's offer: All of these parts, or (doesn't fit) What Fits with these parts and Not Now. */
 const planOffer = (parts, fits) => fits === undefined
   ? { ask: false, why: null, usage: USAGE, choices: [{ kind: 'ALL', units: 0, cost: 25, fits: true, text: '25 calls · fits', parts }] }
-  : { ask: true, why: '87 calls needed, 60 left', usage: USAGE,
+  : { ask: true, why: '87 calls needed, 60 remaining', usage: USAGE,
       choices: [{ kind: 'WHAT_FITS', units: 0, cost: 60, fits: true, text: '60 calls · squads 48 of the 75', parts: fits },
                 { kind: 'NOT_NOW', units: 0, cost: 0, fits: true, text: 'Not now: starts again at 00:00 UTC', parts: [] }] };
 const stewardRoutes = (est, plan, history) => ({
@@ -159,7 +159,7 @@ test('Refresh Matches pop-up: Steward\'s usage box and choices, and each box wit
   $(w, 'refreshStats').click();
   await settle(); await settle();
   assert.match(usageText(w), /^GOAL API/);
-  assert.match(usageText(w), /417 of 1000 calls used · 583 left/);
+  assert.match(usageText(w), /417 of 1000 calls used · 583 remaining/);
   // in order: Teams, Squads, Fixtures, Results; the names and words agreed on; the cost beside the name is Steward's
   assert.deepEqual(boxTexts(w), ['Teams6 callsFetches the teams in each competition.',
     "Squads2 calls (max)Fetches each upcoming team's player stats.",
@@ -181,7 +181,7 @@ test('Refresh Matches pop-up: when it doesn\'t all fit, What Fits runs the squad
   await settle();
   $(w, 'refreshStats').click();
   await settle(); await settle();
-  assert.match(w.popUp().textContent, /87 calls needed, 60 left/, 'Steward\'s why');
+  assert.match(w.popUp().textContent, /87 calls needed, 60 remaining/, 'Steward\'s why');
   const radios = w.popUp().querySelectorAll('input[type=radio]');
   assert.deepEqual(radios.map(r => r.closest('label').textContent), ['What Fits60 calls · squads 48 of the 75', 'Not NowNot now: starts again at 00:00 UTC']);
   okBtn(w).click();
@@ -233,7 +233,7 @@ test('spec 001: Refresh Matches offers History (last season), with Steward\'s li
 test('spec 001: History is greyed out when Steward says it doesn\'t fit (optional work), and gone once fetched', async () => {
   const est = { parts: PARTS(0, 0, 1, 3), historyCalls: 4, reserveCalls: 50,
     historyLeagues: [{ code: 'PL', name: 'Premier League', calls: 4, done: false }] };
-  const no = { ask: true, why: 'up to 4 calls needed, 0 left for optional work', usage: USAGE,
+  const no = { ask: true, why: 'up to 4 calls needed, 0 remaining for optional work', usage: USAGE,
     choices: [{ kind: 'NOT_NOW', units: 0, cost: 0, fits: true, text: 'Not now: starts again at 00:00 UTC', parts: [] }] };
   const w = page([game(1, 20, 'Everton', 'Liverpool')], stewardRoutes(est, null, no));
   await settle();
@@ -241,7 +241,7 @@ test('spec 001: History is greyed out when Steward says it doesn\'t fit (optiona
   await settle(); await settle();
   const tick = w.popUp().querySelector('#historyTick');
   assert.equal(tick.disabled, true);
-  assert.match(tick.closest('label').textContent, /Not enough calls left today: up to 4 calls needed, 0 left for optional work/);
+  assert.match(tick.closest('label').textContent, /Not enough calls left today: up to 4 calls needed, 0 remaining for optional work/);
 
   const done = Object.assign({}, est, { historyLeagues: [{ code: 'PL', name: 'Premier League', calls: 0, done: true }], historyCalls: 0 });
   const w2 = page([game(1, 20, 'Everton', 'Liverpool')], stewardRoutes(done));
@@ -274,11 +274,11 @@ test('Refresh Matches: when the run finishes the list reloads, so the new matche
   assert.equal($(w, 'refreshStats').disabled, false, 'and free again');
 });
 
-const ODDS_USAGE = { resource: 'odds-api', label: 'The Odds API', unit: 'credits', limit: 500, spent: 150, left: 350, reserve: 20 };
+const ODDS_USAGE = { resource: 'odds-api', label: 'The Odds API', unit: 'credits', limit: 500, spent: 150, remaining: 350, reserve: 20 };
 const oddsOffer = url => {
   const q = new URLSearchParams(url.split('?')[1]), n = +q.get('units'), upTo = q.get('action') === 'extra markets';
   return { ask: false, why: null, usage: ODDS_USAGE,
-    choices: [{ kind: 'ALL', units: n, cost: n, fits: true, text: (upTo ? 'up to ' : '') + n + (n === 1 ? ' credit' : ' credits') + ' · 330 left', parts: [] }] };
+    choices: [{ kind: 'ALL', units: n, cost: n, fits: true, text: (upTo ? 'up to ' : '') + n + (n === 1 ? ' credit' : ' credits') + ' · 330 remaining', parts: [] }] };
 };
 const oddsRoutes = (settings, extra, plan) => ({
   '/api/odds/cache/extra-markets': extra, '/api/settings': settings,
@@ -296,7 +296,7 @@ test('Refresh Odds pop-up: Steward\'s usage box and choices, Match Result and Ex
   $(w, 'refresh').click();
   await settle(); await settle();
   assert.match(usageText(w), /^The Odds API/);
-  assert.match(usageText(w), /150 of 500 credits used · 350 left/);
+  assert.match(usageText(w), /150 of 500 credits used · 350 remaining/);
   const plan = JSON.parse(w.calls.find(c => c.method === 'POST' && c.url === '/api/allowances/offer').body);
   // 2 (match result: 1 competition with games) and 2 markets x 1 favourite's match (Everton)
   assert.deepEqual(plan, [{ action: 'odds', units: 2 }, { action: 'extra markets', units: 2 }]);

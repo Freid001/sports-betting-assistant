@@ -85,10 +85,10 @@ public class GoalApiClient {
         if (steward == null) {
             return Map.of();
         }
-        Steward.Now n = steward.now(GoalApiAllowance.NAME);
+        Steward.Balance n = steward.balance(GoalApiAllowance.NAME);
         Map<String, Object> u = new LinkedHashMap<>();
         u.put("limit", String.valueOf(n.limit()));
-        u.put("remaining", String.valueOf(n.left()));
+        u.put("remaining", String.valueOf(n.remaining()));
         u.put("reset", n.resetsAt() == null ? null : String.valueOf(n.resetsAt().getEpochSecond()));
         u.put("checkedAt", n.checkedAt() == null ? null : n.checkedAt().toString());
         return u;
@@ -96,7 +96,7 @@ public class GoalApiClient {
 
     /** Remaining calls today (Steward's count, the API's when it said), or -1 without a Steward (tests). */
     public long remaining() {
-        return steward == null ? -1 : steward.now(GoalApiAllowance.NAME).left();
+        return steward == null ? -1 : steward.balance(GoalApiAllowance.NAME).remaining();
     }
 
     /** One GET, parsed. Throws with GOAL API's message if it fails. */

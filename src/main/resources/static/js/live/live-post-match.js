@@ -32,7 +32,7 @@ window.LivePostMatch = (function () {
 
   /**
    * GOAL API's usage box for work about to run, from Steward's offer (/api/allowances/offer?action=&units=; no API
-   * call): what's used and left, when it starts again, and Steward's cost line ("Estimated cost: 6 calls"), with why it
+   * call): what's used and remaining, when it starts again, and Steward's cost line ("Estimated cost: 6 calls"), with why it
    * would ask when it doesn't fit or crosses a line. Drawn into top.
    */
   var asking = 0;
@@ -44,7 +44,7 @@ window.LivePostMatch = (function () {
       var line = String(all ? all.text : (o.why || '').split(' needed')[0]).split(' · ')[0].replace(/^about /, '~');
       var reset = u.resetsAt ? new Date(u.resetsAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : null;
       top.replaceChildren(F.usage({ api: u.label || 'GOAL API', plan: u.limit > 1000 ? 'Paid' : 'Free',
-        used: u.limit - u.left, limit: u.limit, unit: u.unit || 'calls', period: 'today',
+        used: u.limit - u.remaining, limit: u.limit, unit: u.unit || 'calls', period: 'today',
         reset: reset, cost: all ? all.cost : units, costText: 'Estimated cost: ' + line }));
       if (o.ask && o.why) top.appendChild(el('div', 'small text-warning-emphasis mt-1', o.why));
     }).catch(function () { top.replaceChildren(el('div', 'text-muted', 'Couldn\'t check the GOAL API usage.')); });
