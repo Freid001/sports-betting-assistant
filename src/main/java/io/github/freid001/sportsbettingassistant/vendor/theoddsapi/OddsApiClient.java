@@ -95,9 +95,9 @@ public class OddsApiClient {
                             builder.queryParam(name, value.trim());
                         }
                     });
-                    builder.queryParam("apiKey", apiKey);
                     return builder.build();
                 })
+                .header("x-api-key", apiKey)      // a header, never the address: addresses end up in logs
                 .exchange((request, response) -> {
                     HttpHeaders out = new HttpHeaders();
                     out.setContentType(MediaType.APPLICATION_JSON);

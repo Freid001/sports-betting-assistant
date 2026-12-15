@@ -67,6 +67,16 @@ Checked by: `OddsCacheServiceTest`, `LiveOddsAtPointsTest`, `live-ui.test.js`, `
 - **WHEN** 10 credits are left, 20 kept spare
 - **THEN** a bet window's odds are fetched, while testing the live markets is refused ("kept spare")
 
+### Requirement: The key in a header
+Every call to The Odds API SHALL send the key in the `x-api-key` header, never in the address, so it stays out of
+logs (the app's, a proxy's, the API's).
+
+Checked by: `OddsApiClientTest`
+
+#### Scenario: Odds for the Premier League
+- **WHEN** the app asks for `/sports/soccer_epl/odds` with the markets h2h and the key "secret"
+- **THEN** the address's query is `markets=h2h`, and the request has the header `x-api-key: secret`
+
 ### Requirement: Quota
 The credits left SHALL be Steward's, which reads every answer's credit headers (credits left, used and the call's
 cost) and catches up through the free sports call; an answer without credit numbers SHALL count as zero. An

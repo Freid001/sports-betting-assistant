@@ -33,7 +33,7 @@ public class OddsApiAllowance implements Allowance {
     public long reserve() { return 20; }
     public double optionalFloor() { return 0.2; }
     public Headers headers() {
-        return Headers.left("x-requests-remaining").withUsed("x-requests-used").withCost("x-requests-last");
+        return Headers.remaining("x-requests-remaining").withUsed("x-requests-used").withCost("x-requests-last");
     }
     // (no usedUp rule: The Odds API doesn't say which status means out of credits, and a bad key may answer 401 too;
     // an out-of-credits answer carries x-requests-remaining: 0, which stops every call on its own)

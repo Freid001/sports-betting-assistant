@@ -47,7 +47,8 @@ class OddsApiClientTest {
         assertThat(res.getHeaders().getFirst("x-requests-remaining")).isEqualTo("481");
         assertThat(res.getHeaders().getFirst("x-requests-last")).isEqualTo("2");
         assertThat(res.getHeaders().getFirst("x-other")).isNull();
-        assertThat(api.last().query()).isEqualTo("markets=h2h&apiKey=secret");
+        assertThat(api.last().query()).isEqualTo("markets=h2h");                // the key is never in the address
+        assertThat(api.last().header("x-api-key")).isEqualTo("secret");         // but in a header, kept out of logs
     }
 
     @Test

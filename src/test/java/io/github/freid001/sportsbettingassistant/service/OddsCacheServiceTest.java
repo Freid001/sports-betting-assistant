@@ -444,7 +444,8 @@ class OddsCacheServiceTest {
         assertThat(out.credits()).isEqualTo(1);
         assertThat(out.bookmakers()).isEqualTo(Map.of("skybet", List.of("h2h"),
                 "betfred_uk", List.of("btts", "h2h", "totals")));
-        assertThat(api.last().query()).startsWith("regions=uk&");
+        assertThat(api.last().query()).isEqualTo("regions=uk");                 // the key goes in a header, not here
+        assertThat(api.last().header("x-api-key")).isNotBlank();
         api.answer("/sports/soccer_epl/events/gone/markets", 404, "{\"message\":\"Event not found\"}");
         assertThatThrownBy(() -> cache.availableMarkets("soccer_epl", "gone", "uk")).hasMessageContaining("404: Event not found");
     }
