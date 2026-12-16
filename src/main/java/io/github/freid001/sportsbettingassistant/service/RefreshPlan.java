@@ -10,7 +10,7 @@ final class RefreshPlan {
     /** Which GoalEndpoints call it is. */
     enum Kind { TEAMS, FIXTURES, RESULTS, TABLE, SCORERS, SQUAD }
 
-    /** A refresh part's Steward action (BettingActions): teams, fixtures, results or squads. */
+    /** A refresh part (its Steward action class in model/actions): teams, fixtures, results or squads. */
     static String part(Kind kind) {
         return switch (kind) {
             case TEAMS -> "teams";

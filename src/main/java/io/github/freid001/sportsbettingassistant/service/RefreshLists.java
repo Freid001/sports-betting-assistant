@@ -1,20 +1,22 @@
 package io.github.freid001.sportsbettingassistant.service;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 import org.springframework.stereotype.Component;
 
+import io.github.clockworkcastle.steward.endpoint.Values;
 import io.github.freid001.sportsbettingassistant.config.StatsProperties;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 
 /**
- * What Refresh Matches' endpoints are called for (their @ForEach values, as {@code @refreshLists}): my competitions,
+ * What Refresh Matches' endpoints are called for (their @ForEach values: Mine, ResultsLeagues...): my competitions,
  * those with games in the next 30 days and the leagues their clubs play in, and the teams playing in the next 2
  * weeks. From what's saved and the settings: no calls.
  */
-@Component("refreshLists")
+@Component
 public class RefreshLists {
 
     static final int SQUAD_DAYS = 14;                                 // squads for teams playing within 2 weeks
@@ -100,5 +102,32 @@ public class RefreshLists {
     /** The leagues the settings allow (History, other leagues). */
     public List<String> leagues() {
         return leagues;
+    }
+
+    // ---- the endpoints' @ForEach values (GoalEndpoints)
+
+    /** My competitions: teams lists and fixtures. */
+    public record Mine(RefreshLists lists) implements Values {
+        public Collection<?> values() { return lists.competitions(); }
+    }
+
+    /** Results and tables. */
+    public record ResultsLeagues(RefreshLists lists) implements Values {
+        public Collection<?> values() { return lists.resultsLeagues(); }
+    }
+
+    /** Top scorers. */
+    public record ScorersLeagues(RefreshLists lists) implements Values {
+        public Collection<?> values() { return lists.scorersLeagues(); }
+    }
+
+    /** Squads. */
+    public record TeamsPlayingSoon(RefreshLists lists) implements Values {
+        public Collection<?> values() { return lists.teamsPlayingSoon(); }
+    }
+
+    /** All four, for Endpoints outside Spring (tests). */
+    public Object[] forEach() {
+        return new Object[] {new Mine(this), new ResultsLeagues(this), new ScorersLeagues(this), new TeamsPlayingSoon(this)};
     }
 }

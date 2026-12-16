@@ -618,8 +618,11 @@ class StatsRefreshServiceTest {
                 List.of(new io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance(50)),
                 new io.github.clockworkcastle.steward.MemoryAllowanceStore());
         steward.said(io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance.NAME, 110L, 1000L, null);
-        var offer = io.github.clockworkcastle.steward.Actions.of(steward,
-                io.github.freid001.sportsbettingassistant.config.BettingActions.DECLARED, List.of()).confirmation(est.parts());
+        var offer = io.github.clockworkcastle.steward.Actions.of(steward, List.of(), List.of(), List.of(
+                io.github.freid001.sportsbettingassistant.model.actions.Teams.class,
+                io.github.freid001.sportsbettingassistant.model.actions.Fixtures.class,
+                io.github.freid001.sportsbettingassistant.model.actions.Results.class,
+                io.github.freid001.sportsbettingassistant.model.actions.Squads.class)).confirmation(est.parts());
         assertThat(offer.ask()).isTrue();
         assertThat(offer.choices()).extracting(c -> c.kind()).containsExactly("WHAT_FITS", "NOT_NOW");
         var fits = offer.choices().get(0);

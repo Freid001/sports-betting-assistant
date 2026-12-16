@@ -227,3 +227,14 @@ always fetched fresh. Its Settings rows stay the app's own preview (`OddsBreakdo
 Refresh Odds and Refresh Markets fetch when pressed; once that choice moves to the server, they can be Steward's calls
 lists (written calls and `@ForEach` items, added to Steward for it, are ready).
 
+### B29. Every action a class; no code in Steward's annotations (16 Dec 2026)
+
+The app declared its Steward work three ways (`Action.of` constants in `BettingActions`, two action classes, the
+endpoint interfaces), and the endpoints held code as text (`@SaveWith("@goalStats.saveFixtures(#league, #response)")`).
+Now every action is a record in `model/actions/` (`Squads`, `BetWindow`, `LiveRefresh`...) with its API, cost, priority
+and "up to" as annotations; `LiveRefresh` works its cost out (2 a game, 3 with commentary). The endpoints name classes
+(`@ForEach(RefreshLists.Mine.class)`, `@Pages(until = GoalStats.ResultsDone.class)`), show their cost (`@Cost(1)` on
+`GoalEndpoints`; `@CostEach String markets` on the odds calls), and `GoalCalls` saves with `Endpoints.save(...)`.
+`BettingActions` and `BettingActionBeans` went; `StewardRulesTest` keeps expressions and `Action.of` out. Four names
+changed to their class's kebab case ("extra markets" → "extra-markets", "bet window", "live refresh", "live odds test"):
+Steward re-learns live refresh's real cost within a few refreshes rather than the app copying rows in Steward's tables.

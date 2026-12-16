@@ -25,6 +25,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import io.github.clockworkcastle.steward.endpoint.LastPage;
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
@@ -150,6 +151,14 @@ public class GoalStats {
     /** Whether the results page just saved was the last one wanted (GoalEndpoints.results' @Pages until). */
     public boolean lastResultsPage(String code) {
         return resultsDone.getOrDefault(code, true);
+    }
+
+    /** GoalEndpoints.results' @Pages until: the page just saved was the last one wanted. */
+    public record ResultsDone(GoalStats stats) implements LastPage<Map<String, Object>, ResultsDone.League> {
+        public record League(String league) {
+        }
+
+        public boolean last(Map<String, Object> page, League call) { return stats.lastResultsPage(call.league()); }
     }
 
     /** GOAL API calls left today, as its last answer said (-1: not known yet). */

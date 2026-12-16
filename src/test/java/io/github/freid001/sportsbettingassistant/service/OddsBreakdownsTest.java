@@ -21,8 +21,8 @@ import io.github.clockworkcastle.steward.Calls;
 import io.github.clockworkcastle.steward.MemoryAllowanceStore;
 import io.github.clockworkcastle.steward.Priority;
 import io.github.clockworkcastle.steward.Steward;
+import io.github.freid001.sportsbettingassistant.model.actions.BetWindow;
 import io.github.freid001.sportsbettingassistant.support.OddsCache;
-import io.github.freid001.sportsbettingassistant.config.BettingActions;
 import io.github.freid001.sportsbettingassistant.repository.FavouritesRepository;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.support.Db;
@@ -93,7 +93,7 @@ class OddsBreakdownsTest {
 
     @Test
     void aBetWindowIsEssentialAndFetchesTheMatchResultTheTickedMarketsAndTheMainLine() {
-        Calls.Answer a = Calls.of(BettingActions.BET_WINDOW, breakdowns::betWindow).answer(
+        Calls.Answer a = Calls.of(BetWindow.class, breakdowns::betWindow).answer(
                 new Steward(List.of(ODDS), new MemoryAllowanceStore()));
         assertThat(a.priority()).isEqualTo(Priority.ESSENTIAL);
         assertThat(a.calls()).extracting(Calls.Item::label)

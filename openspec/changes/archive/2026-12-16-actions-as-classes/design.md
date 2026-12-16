@@ -15,14 +15,14 @@ supplies the `@ForEach` values.
 
 ## Decisions
 
-- **Names unchanged.** A class's name is its kebab case, so `PostMatch` is "post-match", `Odds` "odds",
-  `ExtraMarkets` "extra-markets"; the two whose names have spaces today ("extra markets", "live refresh", "bet window",
-  "live odds test") become hyphenated. The pages and `RefreshBreakdowns` follow; Steward's learnt costs for those four
-  are carried over by `FetchLogCarryOver`'s pattern (rename in the fetch log once, marker `actions-renamed`).
+- **Names.** A class's name is its kebab case, so `PostMatch` is "post-match" and `Odds` "odds"; the four with spaces
+  today become "extra-markets", "live-refresh", "bet-window", "live-odds-test". The pages follow. Their learnt costs
+  aren't copied over (that would mean the app writing into Steward's own tables): only live refresh's is learnt, and
+  it re-learns within a few refreshes.
 - **Units kept.** Counted actions (`Squads`, `Results`, `ExtraMarkets`...) have no fields; the app runs and confirms
   them `units` times, as now, so the pages don't change.
-- **Values classes** sit beside `RefreshLists` in `service/refresh/` (one small bean each); `RefreshLists` keeps only
-  what several of them share.
+- **Values classes** are small records inside `RefreshLists` (`Mine`, `ResultsLeagues`, `ScorersLeagues`,
+  `TeamsPlayingSoon`), each asking it for one list; the results' last page is `GoalStats.ResultsDone`.
 - **Saving in `GoalCalls`:** each method fetches, then `Endpoints.save(() -> stats.saveX(..., body))`, then returns the
   body: the fetch-log row and the save stay one transaction (Steward's guarantee), and a failed or empty answer still
   can't wipe saved data (`GoalStats`' existing checks).
@@ -31,5 +31,5 @@ supplies the `@ForEach` values.
 
 ## Risks / Trade-offs
 
-- Renaming four actions loses their learnt cost unless carried over: handled by the one-off rename.
+- Renaming four actions loses live refresh's learnt cost: it falls back to the declared 2 or 3 until relearnt.
 - About a dozen small classes appear; `BettingActions` (80 lines) and `BettingActionBeans` go.

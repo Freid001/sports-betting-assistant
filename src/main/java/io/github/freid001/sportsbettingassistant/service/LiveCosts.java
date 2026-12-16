@@ -2,7 +2,7 @@ package io.github.freid001.sportsbettingassistant.service;
 
 import io.github.clockworkcastle.steward.Priority;
 import io.github.clockworkcastle.steward.Steward;
-import io.github.freid001.sportsbettingassistant.config.BettingActions;
+import io.github.freid001.sportsbettingassistant.model.actions.LiveRefresh;
 import io.github.freid001.sportsbettingassistant.model.live.LiveAnswers;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
 
@@ -21,7 +21,7 @@ final class LiveCosts {
 
     /** The settings a live refresh's cost depends on now, for this many games. */
     String settings(int games) {
-        return BettingActions.liveSettings(live.refreshMinutes(), live.commentaryOn(), games);
+        return LiveRefresh.settings(live.refreshMinutes(), live.commentaryOn(), games);
     }
 
     /**
@@ -35,8 +35,8 @@ final class LiveCosts {
         if (s == null) {
             return null;
         }
-        long each = s.likely(BettingActions.liveRefresh(live.commentaryOn()), 1, settings(1))
-                * BettingActions.refreshesPerMatch(live.refreshMinutes());
+        long each = s.likely(new LiveRefresh(live.commentaryOn()).times(1).action(), 1, settings(1))
+                * LiveRefresh.perMatch(live.refreshMinutes());
         long left = s.available(GoalApiAllowance.NAME, Priority.NORMAL);
         return new LiveAnswers.MatchCost(each, left, each <= 0 ? Long.MAX_VALUE : left / each);
     }

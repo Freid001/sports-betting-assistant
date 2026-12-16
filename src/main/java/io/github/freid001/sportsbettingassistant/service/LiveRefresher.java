@@ -1,7 +1,7 @@
 package io.github.freid001.sportsbettingassistant.service;
 
 import io.github.clockworkcastle.steward.Steward;
-import io.github.freid001.sportsbettingassistant.config.BettingActions;
+import io.github.freid001.sportsbettingassistant.model.actions.LiveRefresh;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -99,7 +99,7 @@ final class LiveRefresher {
             return;
         }
         // one live refresh, its commentary included: Steward learns what it really costs under these settings
-        steward.run(BettingActions.liveRefresh(live.commentaryOn()), on.size(), live.costs.settings(on.size()),
+        steward.run(new LiveRefresh(live.commentaryOn()).times(on.size(), live.costs.settings(on.size())),
                 () -> {
                     comments.due(on, now);
                     refreshCalls(on, now);

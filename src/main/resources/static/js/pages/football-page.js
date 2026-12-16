@@ -212,10 +212,10 @@
     return Promise.all([all.ready, all.cost]).then(function (r) {
       var units = all.units();
       if (!r[0]) { notify('Nothing to fetch: Match Result and Extra Markets are off in Settings.', 'info'); return null; }
-      var plan = [{ action: 'odds', units: units.odds }, { action: 'extra markets', units: units.extra }];
+      var plan = [{ action: 'odds', units: units.odds }, { action: 'extra-markets', units: units.extra }];
       return Promise.all([F.sendJson('/api/allowances/confirmation', plan),
         offerFor('odds', units.odds).then(costLine, function () { return ''; }),
-        offerFor('extra markets', units.extra).then(costLine, function () { return ''; })])
+        offerFor('extra-markets', units.extra).then(costLine, function () { return ''; })])
         .then(function (q) {
           var boxes = UI.boxes(o.parts.map(function (p, i) { return UI.box(p.title, [p.text], null, q[i + 1]); }));
           return UI.offer({ title: 'Refresh Odds', offer: q[0], ok: 'Refresh', always: true, size: 'lg', extra: boxes,
@@ -227,7 +227,7 @@
       (choice.parts || []).forEach(function (p) { picked[p.action] = p.units; });
       state.matchResult = state.matchResult && (picked.odds || 0) > 0;
       // What Fits cut the extra markets down: as many matches as the credits cover (each takes one per market)
-      var extra = picked['extra markets'] || 0;
+      var extra = picked['extra-markets'] || 0;
       state.maxMatches = state.markets.length ? Math.floor(extra / state.markets.length) : 0;
       if (!state.maxMatches) state.markets = [];
       refreshOdds(state);
@@ -479,7 +479,7 @@
     odds.ready.then(function (any) {
       if (!any) return null;
       var u = odds.units();
-      return F.sendJson('/api/allowances/confirmation', [{ action: 'odds', units: u.odds }, { action: 'extra markets', units: u.extra }]);
+      return F.sendJson('/api/allowances/confirmation', [{ action: 'odds', units: u.odds }, { action: 'extra-markets', units: u.extra }]);
     }).then(function (o) { if (o) refreshOddsBtn.setAttribute('data-cost-text', costLine(o)); }).catch(function () { /* no badge */ });
   }
 })();

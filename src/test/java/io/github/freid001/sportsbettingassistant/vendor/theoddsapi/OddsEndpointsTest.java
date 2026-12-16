@@ -28,7 +28,7 @@ class OddsEndpointsTest {
         api = new FakeServer();
         steward = new Steward(List.of(new OddsApiAllowance(new StaticListableBeanFactory().getBeanProvider(OddsApiClient.class))),
                 new MemoryAllowanceStore());
-        endpoints = new Endpoints(steward, Map.of());
+        endpoints = new Endpoints(steward);
         calls = endpoints.register(OddsEndpoints.class, new OddsCalls(new OddsApiClient("k", api.url(), steward)));
     }
 

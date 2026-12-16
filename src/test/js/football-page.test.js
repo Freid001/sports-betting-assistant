@@ -277,7 +277,7 @@ test('Refresh Matches: when the run finishes the list reloads, so the new matche
 
 const ODDS_USAGE = { resource: 'odds-api', label: 'The Odds API', unit: 'credits', limit: 500, spent: 150, remaining: 350, reserve: 20 };
 const oddsOffer = url => {
-  const q = new URLSearchParams(url.split('?')[1]), n = +q.get('units'), upTo = actionOf(url) === 'extra markets';
+  const q = new URLSearchParams(url.split('?')[1]), n = +q.get('units'), upTo = actionOf(url) === 'extra-markets';
   return { ask: false, why: null, usage: ODDS_USAGE,
     choices: [{ kind: 'ALL', units: n, cost: n, fits: true, text: (upTo ? 'up to ' : '') + n + (n === 1 ? ' credit' : ' credits') + ' · 330 remaining', parts: [] }] };
 };
@@ -300,7 +300,7 @@ test('Refresh Odds pop-up: Steward\'s usage box and choices, Match Result and Ex
   assert.match(usageText(w), /150 of 500 credits used · 350 remaining/);
   const plan = JSON.parse(w.calls.find(c => c.method === 'POST' && c.url === '/api/allowances/confirmation').body);
   // 2 (match result: 1 competition with games) and 2 markets x 1 favourite's match (Everton)
-  assert.deepEqual(plan, [{ action: 'odds', units: 2 }, { action: 'extra markets', units: 2 }]);
+  assert.deepEqual(plan, [{ action: 'odds', units: 2 }, { action: 'extra-markets', units: 2 }]);
   const boxes = boxTexts(w);
   assert.match(boxes[0], /^Match Result2 credits.*from Sky Bet, for every match\./);
   assert.match(boxes[1], /^Extra Markets2 credits \(max\)/);
@@ -317,7 +317,7 @@ test('Refresh Odds: Extra Markets only for favourite teams\' matches, also with 
   await settle(); await settle();
   assert.match(boxTexts(w)[0], /for every match\./, 'the match result: every match');
   const plan = JSON.parse(w.calls.find(c => c.method === 'POST' && c.url === '/api/allowances/confirmation').body);
-  assert.deepEqual(plan[1], { action: 'extra markets', units: 0 }, 'no favourites: no match gets the extra markets');
+  assert.deepEqual(plan[1], { action: 'extra-markets', units: 0 }, 'no favourites: no match gets the extra markets');
 });
 
 test('Refresh Odds: nothing to fetch says so, and nothing opens or is asked', async () => {
@@ -425,7 +425,7 @@ test('Show API Costs: Refresh Matches and Refresh Odds carry Steward\'s price fo
   for (let i = 0; i < 4; i++) await settle();
   assert.equal($(w, 'refreshStats').getAttribute('data-cost-text'), '19 calls', 'the plan Refresh Matches would offer');
   assert.equal($(w, 'refresh').getAttribute('data-cost-text'), '3 credits', 'and Refresh Odds');
-  assert.deepEqual(plans.sort(), ['odds,extra markets', 'teams,fixtures,results,squads'], 'each priced as one plan');
+  assert.deepEqual(plans.sort(), ['odds,extra-markets', 'teams,fixtures,results,squads'], 'each priced as one plan');
 
   const off = page([game(1, 20, 'Everton', 'Liverpool')], routes, null, false);
   for (let i = 0; i < 4; i++) await settle();

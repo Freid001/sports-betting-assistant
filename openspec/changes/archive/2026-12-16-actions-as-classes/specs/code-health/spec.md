@@ -8,7 +8,7 @@ Checked by: `StewardRulesTest`
 
 #### Scenario: An expression creeps back
 - **WHEN** `GoalEndpoints` gets `@SaveWith("@goalStats.saveTeams(#league, #response)")`
-- **THEN** `StewardRulesTest` fails naming `GoalEndpoints.teams`
+- **THEN** `StewardRulesTest` fails naming `GoalEndpoints.java`
 
 #### Scenario: A value action
 - **WHEN** a service declares `Action.of("goal-api", "lineups", Cost.each(1))`

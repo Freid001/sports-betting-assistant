@@ -7,9 +7,16 @@ import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import io.github.clockworkcastle.steward.Action;
+import io.github.clockworkcastle.steward.StewardAction;
 import io.github.clockworkcastle.steward.Calls;
 import io.github.clockworkcastle.steward.Endpoints;
+import io.github.freid001.sportsbettingassistant.model.actions.BetWindow;
+import io.github.freid001.sportsbettingassistant.model.actions.ExtraMarkets;
+import io.github.freid001.sportsbettingassistant.model.actions.Fixtures;
+import io.github.freid001.sportsbettingassistant.model.actions.Odds;
+import io.github.freid001.sportsbettingassistant.model.actions.Results;
+import io.github.freid001.sportsbettingassistant.model.actions.Squads;
+import io.github.freid001.sportsbettingassistant.model.actions.Teams;
 import io.github.freid001.sportsbettingassistant.service.OddsBreakdowns;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints;
 
@@ -23,8 +30,13 @@ public class RefreshBreakdowns {
 
     /** One Refresh Matches part's calls: teams, fixtures, results (with tables and top scorers) or squads. */
     public static Calls of(String part, Endpoints endpoints) {
-        Action action = BettingActions.DECLARED.stream().filter(a -> a.name().equals(part)).findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("No action named " + part));
+        Class<? extends StewardAction> action = switch (part) {
+            case "teams" -> Teams.class;
+            case "fixtures" -> Fixtures.class;
+            case "results" -> Results.class;
+            case "squads" -> Squads.class;
+            default -> throw new IllegalArgumentException("No Refresh Matches part named " + part);
+        };
         return Calls.of(action, () -> switch (part) {
             case "teams" -> endpoints.calls(GoalEndpoints::teams).calls();
             case "fixtures" -> endpoints.calls(GoalEndpoints::fixtures).calls();
@@ -53,7 +65,7 @@ public class RefreshBreakdowns {
     @Bean Calls squadsBreakdown(Endpoints e) { return of("squads", e); }
 
     // The Odds API's rows: Refresh Odds' match result and extra markets, and a bet window (essential)
-    @Bean Calls oddsBreakdown(OddsBreakdowns o) { return Calls.of(BettingActions.ODDS_REFRESH, o::matchResult); }
-    @Bean Calls extraMarketsBreakdown(OddsBreakdowns o) { return Calls.of(BettingActions.EXTRA_MARKETS, o::extraMarkets); }
-    @Bean Calls betWindowBreakdown(OddsBreakdowns o) { return Calls.of(BettingActions.BET_WINDOW, o::betWindow); }
+    @Bean Calls oddsBreakdown(OddsBreakdowns o) { return Calls.of(Odds.class, o::matchResult); }
+    @Bean Calls extraMarketsBreakdown(OddsBreakdowns o) { return Calls.of(ExtraMarkets.class, o::extraMarkets); }
+    @Bean Calls betWindowBreakdown(OddsBreakdowns o) { return Calls.of(BetWindow.class, o::betWindow); }
 }

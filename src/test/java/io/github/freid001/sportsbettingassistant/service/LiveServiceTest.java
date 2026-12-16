@@ -30,7 +30,7 @@ import org.springframework.mock.env.MockEnvironment;
 
 import io.github.clockworkcastle.steward.MemoryAllowanceStore;
 import io.github.clockworkcastle.steward.Steward;
-import io.github.freid001.sportsbettingassistant.config.BettingActions;
+import io.github.freid001.sportsbettingassistant.model.actions.LiveRefresh;
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
 import io.github.clockworkcastle.quartermaster.repository.Store;
@@ -1559,7 +1559,7 @@ public class LiveServiceTest {
         // learnt: 3 real refreshes of one game cost 4 calls each, so a match (24 refreshes) is about 96, not 4
         MemoryAllowanceStore learnt = new MemoryAllowanceStore();
         for (int i = 0; i < 3; i++) {
-            learnt.recordRun(GoalApiAllowance.NAME, "live refresh", BettingActions.liveSettings(5, true, 1), 4, Instant.now());
+            learnt.recordRun(GoalApiAllowance.NAME, "live-refresh", LiveRefresh.settings(5, true, 1), 4, Instant.now());
         }
         steward(api, live, 900, learnt);                              // 850 above the spare
         var now = live.matchCost();
@@ -1582,8 +1582,8 @@ public class LiveServiceTest {
 
         live.track(List.of("g1"));
         String settings = "every 5 min, commentary, 1 game";         // what a refresh's cost depends on
-        waitFor(() -> !saved.recentRuns(GoalApiAllowance.NAME, "live refresh", settings, 10).isEmpty());
-        assertThat(saved.recentRuns(GoalApiAllowance.NAME, "live refresh", settings, 10))
+        waitFor(() -> !saved.recentRuns(GoalApiAllowance.NAME, "live-refresh", settings, 10).isEmpty());
+        assertThat(saved.recentRuns(GoalApiAllowance.NAME, "live-refresh", settings, 10))
                 .containsExactly((long) (api.calls.size() - before));   // every call the refresh made, counted
     }
 

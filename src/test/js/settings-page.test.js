@@ -13,7 +13,7 @@ const LIVE = { 'live-refresh': '5', 'live-commentary': true, 'live-odds': true, 
 // Steward's offers (/api/allowances/actions/{action}/confirmation): All, "N calls" or "N credits" ("up to" for squads and extra markets)
 const OFFER = url => {
   const q = new URLSearchParams(url.split('?')[1]), a = decodeURIComponent(url.split('?')[0].split('/')[4]), n = +q.get('units');
-  const credits = /odds|markets|bet window/.test(a), upTo = /squads|markets/.test(a);
+  const credits = /odds|markets|bet.window/.test(a), upTo = /squads|markets/.test(a);
   const text = (upTo ? 'up to ' : '') + n + (credits ? (n === 1 ? ' credit' : ' credits') : (n === 1 ? ' call' : ' calls')) + ' · 800 remaining';
   return { ask: false, why: null, usage: {}, choices: [{ kind: 'ALL', units: n, cost: n, fits: true, text, parts: [] }] };
 };

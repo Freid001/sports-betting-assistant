@@ -345,8 +345,8 @@
         if (each !== matchEach) { matchEach = each; draw(); }
       }).catch(function () { /* as it was */ });
       var extra = preMatchScope === 'off' ? 0 : (preMatchCredits || 0) * preMatchFavGames;
-      Promise.all([line('odds', competitions ? 2 * competitions : 0), line('extra markets', extra),
-                   line('bet window', oddsPerWindow || 0), line('extra markets', preMatchCredits || 0)])
+      Promise.all([line('odds', competitions ? 2 * competitions : 0), line('extra-markets', extra),
+                   line('bet-window', oddsPerWindow || 0), line('extra-markets', preMatchCredits || 0)])
         .then(function (r) {
           lines.odds = [r[0].text, r[1].text, r[2].text];
           lines.oddsCost = { window: r[2].cost, extraPerMatch: r[3].cost };
@@ -401,8 +401,8 @@
         // for favourite teams' upcoming matches (1 per ticked market per match: 0 until any are saved)
         // each names its action: a link to its calls (UI.breakdown, call-breakdown)
         [oddsPart(0) + ' per match result refresh', false, { action: 'odds', title: 'Match Result Refresh' }],
-        [oddsPart(1) + ' per extra markets refresh', false, { action: 'extra markets', title: 'Extra Markets Refresh' }],
-        [oddsPart(2) + ' per bet window' + (oddsTotal ? ' (' + oddsTotal + ' per match)' : ''), true, { action: 'bet window', title: 'Bet Window' }]],
+        [oddsPart(1) + ' per extra markets refresh', false, { action: 'extra-markets', title: 'Extra Markets Refresh' }],
+        [oddsPart(2) + ' per bet window' + (oddsTotal ? ' (' + oddsTotal + ' per match)' : ''), true, { action: 'bet-window', title: 'Bet Window' }]],
         actual.odds, many(oddsTotal, (limits || {}).odds, 'a month', actual.odds, 'this month'), 'odds-api'),
       api('GOAL API Usage', levelOf('goal-api', perMatch, 10, 5), [
         // Refresh Matches (the Football page): its four parts, as in its pop-up

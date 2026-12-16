@@ -17,10 +17,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 
 import io.github.clockworkcastle.steward.Confirmation;
-import io.github.clockworkcastle.steward.Action;
 import io.github.clockworkcastle.steward.Calls;
 import io.github.clockworkcastle.steward.Priority;
-import io.github.freid001.sportsbettingassistant.config.BettingActions;
+import io.github.clockworkcastle.steward.StewardAction;
+import io.github.freid001.sportsbettingassistant.model.actions.History;
 import io.github.clockworkcastle.steward.Endpoints;
 import io.github.clockworkcastle.steward.Steward;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
@@ -57,8 +57,6 @@ public class StatsRefreshService {
 
     private volatile Status status = new Status();
     private final Endpoints endpoints;      // Steward's: GoalEndpoints' calls, which are due, fetching them
-    /** The parts now made through GoalEndpoints (steward-endpoints moves the rest over, one at a time). */
-    private static final Set<String> ENDPOINT_PARTS = Set.of("teams", "fixtures", "results", "squads");
     private final RefreshLists lists;
 
     @Autowired
@@ -455,8 +453,8 @@ public class StatsRefreshService {
                     call(s, step, () -> make(c));
                 }
             };
-            Action action = steward == null || ENDPOINT_PARTS.contains(part) ? null   // endpoints: Steward runs and learns each call
-                    : BettingActions.DECLARED.stream().filter(a -> a.name().equals(part)).findFirst().orElse(null);
+            StewardAction action = steward == null || !"history".equals(part) ? null   // the rest are endpoints: Steward runs each call
+                    : new History();
             if (action == null) {
                 work.run();
                 return;
