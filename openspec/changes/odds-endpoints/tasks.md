@@ -1,7 +1,7 @@
 ## 1. Endpoints under the adapter
 
-- [ ] 1.1 `OddsEndpointsTest`: each method's path, parameters and declared cost against the fake server; sports and events free
-- [ ] 1.2 `OddsEndpoints`, `OddsCalls`; `TheOddsApiOdds` through them; `OddsCacheServiceTest`, `LiveOddsAtPointsTest` and the controller tests green unchanged
+- [x] 1.1 `OddsEndpointsTest`: each method's path, parameters and declared cost against the fake server; sports and events free
+- [x] 1.2 `OddsEndpoints`, `OddsCalls`; `TheOddsApiOdds` through them; `OddsCacheServiceTest`, `LiveOddsAtPointsTest` and the controller tests green unchanged
 
 ## 2. The rows from Steward
 

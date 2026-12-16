@@ -23,8 +23,8 @@ public interface OddsProvider {
     /** A sport's matches kicking off between two times, without prices. Free. */
     OddsAnswer<List<Match>> listMatches(String sport, Instant from, Instant to);
 
-    /** A sport's matches between two times with these markets from these bookmakers: one call for them all. */
-    OddsAnswer<List<Match>> matchOdds(String sport, List<String> markets, List<String> bookmakers, Instant from, Instant to);
+    /** A sport's matches starting in the next {@code days} with these markets from these bookmakers: one call for them all. */
+    OddsAnswer<List<Match>> matchOdds(String sport, List<String> markets, List<String> bookmakers, int days);
 
     /** One match's markets from one bookmaker, before or during the match. */
     OddsAnswer<Match> eventOdds(String sport, String eventId, List<String> markets, String bookmaker);

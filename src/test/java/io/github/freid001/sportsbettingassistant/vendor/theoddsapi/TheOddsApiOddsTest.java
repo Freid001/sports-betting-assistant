@@ -65,14 +65,13 @@ class TheOddsApiOddsTest {
     void theCallsAskForDecimalOddsAndReadTheQuotaHeaders() {
         api.answer("/sports/soccer_epl/odds", 200, "[" + EVENT + "]",
                 Map.of("x-requests-last", "2", "x-requests-remaining", "478", "x-requests-used", "22"));
-        var answer = odds.matchOdds("soccer_epl", List.of("h2h", "totals"), List.of("skybet"),
-                Instant.parse("2026-11-20T00:00:00Z"), Instant.parse("2026-12-20T00:00:00Z"));
+        var answer = odds.matchOdds("soccer_epl", List.of("h2h", "totals"), List.of("skybet"), 30);   // the next 30 days
         assertThat(answer.value()).hasSize(1);
         assertThat(answer.quota().remaining()).isEqualTo(478L);
         assertThat(answer.quota().used()).isEqualTo(22L);
         assertThat(answer.quota().cost()).isEqualTo(2);
         assertThat(api.last().query()).contains("markets=h2h,totals").contains("bookmakers=skybet").contains("oddsFormat=decimal")
-                .contains("commenceTimeFrom=2026-11-20T00:00:00Z");
+                .contains("commenceTimeFrom=").contains("commenceTimeTo=");
 
         api.answer("/sports", 200, "[{\"key\":\"soccer_epl\"},{\"key\":\"tennis_atp\"}]");
         assertThat(odds.activeSports().value()).containsExactly("soccer_epl", "tennis_atp");

@@ -33,9 +33,17 @@ import io.github.freid001.sportsbettingassistant.model.odds.Quota;
 public class TheOddsApiOdds implements OddsProvider {
 
     private final OddsApiClient client;
+    private final OddsEndpoints calls;   // Steward's: every call checked, counted and planned (odds-endpoints)
 
-    public TheOddsApiOdds(OddsApiClient client) {
+    @org.springframework.beans.factory.annotation.Autowired
+    public TheOddsApiOdds(OddsApiClient client, OddsEndpoints calls) {
         this.client = client;
+        this.calls = calls;
+    }
+
+    /** Tests of the answers only: the calls made straight (not through Steward). */
+    public TheOddsApiOdds(OddsApiClient client) {
+        this(client, new OddsCalls(client));
     }
 
     @Override
@@ -56,7 +64,7 @@ public class TheOddsApiOdds implements OddsProvider {
 
     @Override
     public OddsAnswer<Set<String>> activeSports() {
-        ResponseEntity<String> res = call("/sports", Map.of());
+        ResponseEntity<String> res = checked(calls.sports());
         Set<String> keys = new LinkedHashSet<>();
         for (Map<String, Object> s : JsonMaps.maps(JsonMaps.parse("{\"s\":" + body(res) + "}").get("s"))) {
             String key = JsonMaps.text(s.get("key"));
@@ -69,41 +77,31 @@ public class TheOddsApiOdds implements OddsProvider {
 
     @Override
     public OddsAnswer<List<Match>> listMatches(String sport, Instant from, Instant to) {
-        Map<String, String> params = new LinkedHashMap<>();
-        params.put("dateFormat", "iso");
-        params.put("commenceTimeFrom", from.toString());
-        params.put("commenceTimeTo", to.toString());
-        ResponseEntity<String> res = call("/sports/" + OddsIds.safe(sport) + "/events", params);
+        ResponseEntity<String> res = checked(calls.events(sport, from.toString(), to.toString()));
         return new OddsAnswer<>(matches(body(res), sport), quota(res));
     }
 
     @Override
-    public OddsAnswer<List<Match>> matchOdds(String sport, List<String> markets, List<String> bookmakers, Instant from,
-                                             Instant to) {
-        Map<String, String> params = priced(markets, String.join(",", bookmakers));
-        params.put("commenceTimeFrom", from.toString());
-        params.put("commenceTimeTo", to.toString());
-        ResponseEntity<String> res = call("/sports/" + OddsIds.safe(sport) + "/odds", params);
+    public OddsAnswer<List<Match>> matchOdds(String sport, List<String> markets, List<String> bookmakers, int days) {
+        ResponseEntity<String> res = checked(calls.odds(sport, String.join(",", markets), String.join(",", bookmakers), days));
         return new OddsAnswer<>(matches(body(res), sport), quota(res));
     }
 
     @Override
     public OddsAnswer<Match> eventOdds(String sport, String eventId, List<String> markets, String bookmaker) {
-        ResponseEntity<String> res = call("/sports/" + OddsIds.safe(sport) + "/events/" + OddsIds.safe(eventId) + "/odds",
-                priced(markets, bookmaker));
+        ResponseEntity<String> res = checked(calls.eventOdds(sport, eventId, String.join(",", markets), bookmaker));
         return new OddsAnswer<>(match(res.getBody(), sport, eventId), quota(res));
     }
 
     @Override
     public OddsAnswer<Match> availableMarkets(String sport, String eventId, String regions) {
-        ResponseEntity<String> res = call("/sports/" + OddsIds.safe(sport) + "/events/" + OddsIds.safe(eventId) + "/markets",
-                Map.of("regions", regions));
+        ResponseEntity<String> res = checked(calls.markets(sport, eventId, regions));
         return new OddsAnswer<>(match(res.getBody(), sport, eventId), quota(res));
     }
 
     @Override
     public Quota quota() {
-        return quota(call("/sports", Map.of()));
+        return quota(checked(calls.sports()));
     }
 
     // ---------------------------------------------------------------- The Odds API's answers into our records
@@ -168,18 +166,8 @@ public class TheOddsApiOdds implements OddsProvider {
 
     // ---------------------------------------------------------------- calls
 
-    private static Map<String, String> priced(List<String> markets, String bookmakers) {
-        Map<String, String> params = new LinkedHashMap<>();
-        params.put("markets", String.join(",", markets));
-        params.put("bookmakers", bookmakers);
-        params.put("oddsFormat", "decimal");
-        params.put("dateFormat", "iso");
-        return params;
-    }
-
     /** One call; a refusal (no key, 4xx, 5xx) is an {@link OddsRefused} with The Odds API's own message. */
-    private ResponseEntity<String> call(String path, Map<String, String> params) {
-        ResponseEntity<String> res = client.get(path, params);
+    private static ResponseEntity<String> checked(ResponseEntity<String> res) {
         if (!res.getStatusCode().is2xxSuccessful()) {
             Map<String, Object> err = JsonMaps.parse(res.getBody() == null || res.getBody().isBlank() ? "{}" : res.getBody());
             String reason = JsonMaps.text(err.get("message"));

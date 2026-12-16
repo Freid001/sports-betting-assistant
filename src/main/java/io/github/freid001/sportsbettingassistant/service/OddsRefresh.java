@@ -68,8 +68,7 @@ final class OddsRefresh {
     /** One call for every match in the sport starting within {@code days}; saved. Returns what it cost. */
     int refresh(String sport, String markets, String bookmakers, int days) {
         Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
-        OddsAnswer<List<Match>> answer = provider.matchOdds(sport, List.of(markets.split(",")), List.of(bookmakers.split(",")),
-                now, now.plus(days, ChronoUnit.DAYS));
+        OddsAnswer<List<Match>> answer = provider.matchOdds(sport, List.of(markets.split(",")), List.of(bookmakers.split(",")), days);
         save(sport, now.toString(), days, markets, bookmakers, answer.quota().lastCost(), answer.value());
         return answer.quota().cost();
     }
