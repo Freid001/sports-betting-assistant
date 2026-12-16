@@ -1,5 +1,7 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import io.github.clockworkcastle.steward.Steward;
+import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiAllowance;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -29,13 +31,13 @@ final class OddsLive {
     private final OddsProvider provider;
     private final Store store;
     private final OddsRepository odds;
-    private final OddsCredits credits;
+    private final Steward steward;   // the credits left (it reads every answer's headers)
 
-    OddsLive(OddsProvider provider, Store store, OddsRepository odds, OddsCredits credits) {
+    OddsLive(OddsProvider provider, Store store, OddsRepository odds, Steward steward) {
         this.provider = provider;
         this.store = store;
         this.odds = odds;
-        this.credits = credits;
+        this.steward = steward;
     }
 
     /** The markets to ask for: exactly {@code only} (those the bookmaker offers; h2h and totals always), or the usual. */
@@ -60,11 +62,10 @@ final class OddsLive {
      * full time, or the bookmaker has suspended its markets) keeps what was saved and says so.
      */
     OddsAnswers.Live fetch(String sport, String eventId, String bookmaker, String point, List<String> markets, boolean save) {
-        if (credits.none()) {
+        if (steward.balance(OddsApiAllowance.NAME).remaining() == 0) {
             throw new IllegalStateException("No odds credits left this month.");
         }
         OddsAnswer<Match> answer = provider.eventOdds(sport, eventId, markets, bookmaker);
-        credits.remember(answer.quota());
         List<Market> got = new ArrayList<>();
         for (Bookmaker b : answer.value().bookmakers()) {
             if (bookmaker.equals(b.key())) {

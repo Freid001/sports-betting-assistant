@@ -21,6 +21,7 @@ import io.github.clockworkcastle.steward.Calls;
 import io.github.clockworkcastle.steward.MemoryAllowanceStore;
 import io.github.clockworkcastle.steward.Priority;
 import io.github.clockworkcastle.steward.Steward;
+import io.github.freid001.sportsbettingassistant.support.OddsCache;
 import io.github.freid001.sportsbettingassistant.config.BettingActions;
 import io.github.freid001.sportsbettingassistant.repository.FavouritesRepository;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
@@ -55,8 +56,7 @@ class OddsBreakdownsTest {
         store = TempStore.in(tmp);
         settings = SettingsService.on(store);
         favourites = new FavouritesRepository(JdbcClient.create(store.dataSource()));
-        OddsCacheService odds = new OddsCacheService(new TheOddsApiOdds(new OddsApiClient("k", api.url())), store,
-                new MockEnvironment().withProperty("football.tournaments[0]", "epl").withProperty("football.tournaments[1]", "uefa_champs_league")
+        OddsCacheService odds = OddsCache.of(api, store, new MockEnvironment().withProperty("football.tournaments[0]", "epl").withProperty("football.tournaments[1]", "uefa_champs_league")
                         .withProperty("odds-api.bookmakers.skybet", "btts,alternate_totals"));
         odds.setSettings(settings);
         breakdowns = new OddsBreakdowns(odds, settings, new FootballRepository(store), favourites);

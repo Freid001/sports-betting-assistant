@@ -12,6 +12,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.env.MockEnvironment;
 
 import io.github.clockworkcastle.quartermaster.repository.Store;
+import io.github.freid001.sportsbettingassistant.support.OddsCache;
 import io.github.freid001.sportsbettingassistant.service.LiveService;
 import io.github.freid001.sportsbettingassistant.support.FakeServer;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
@@ -32,7 +33,7 @@ class LiveOddsAtPointsTest {
         api = new FakeServer();
         store = TempStore.in(tmp);
         MockEnvironment env = new MockEnvironment().withProperty("football.tournaments[0]", "epl");
-        points = new LiveOddsAtPoints(new OddsCacheService(new TheOddsApiOdds(new OddsApiClient("k", api.url())), store, env));
+        points = new LiveOddsAtPoints(OddsCache.of(api, store, env));
     }
 
     @AfterEach

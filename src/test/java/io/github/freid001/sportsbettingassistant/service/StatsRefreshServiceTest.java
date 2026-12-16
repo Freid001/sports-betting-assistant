@@ -21,6 +21,7 @@ import org.springframework.boot.json.BasicJsonParser;
 import org.springframework.mock.env.MockEnvironment;
 
 import io.github.clockworkcastle.quartermaster.repository.Store;
+import io.github.freid001.sportsbettingassistant.support.OddsCache;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
@@ -62,8 +63,7 @@ class StatsRefreshServiceTest {
         api = new FakeServer();
         store = TempStore.in(tmp);
         tables = new FootballRepository(store);
-        odds = new OddsCacheService(new TheOddsApiOdds(new OddsApiClient("k", api.url())),
-                store, new MockEnvironment().withProperty("football.tournaments[0]", "epl"));
+        odds = OddsCache.of(api, store, new MockEnvironment().withProperty("football.tournaments[0]", "epl"));
         stats = service(true);
     }
 

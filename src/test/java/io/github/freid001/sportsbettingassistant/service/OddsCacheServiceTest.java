@@ -21,6 +21,7 @@ import org.springframework.mock.env.MockEnvironment;
 
 import io.github.clockworkcastle.steward.MemoryAllowanceStore;
 import io.github.clockworkcastle.steward.Steward;
+import io.github.freid001.sportsbettingassistant.support.OddsCache;
 import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiAllowance;
 
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
@@ -59,7 +60,7 @@ class OddsCacheServiceTest {
                 .withProperty("football.tournaments[0]", "epl")
                 .withProperty("football.tournaments[1]", " uefa_champs_league ")
                 .withProperty("football.tournaments[2]", "fifa_world_cup");
-        cache = new OddsCacheService(new TheOddsApiOdds(new OddsApiClient("k", api.url())), store, env);
+        cache = OddsCache.of(api, store, env);
     }
 
     /** The Odds API's events (its JSON) as our matches, as its adapter reads them. */
@@ -355,8 +356,7 @@ class OddsCacheServiceTest {
 
     @Test
     void extraMarketsComeFromTheSettingsPerBookmaker() {
-        OddsCacheService custom = new OddsCacheService(new TheOddsApiOdds(new OddsApiClient("k", api.url())), store,
-                new MockEnvironment().withProperty("odds-api.bookmakers.betway", " btts, alternate_totals_corners "));
+        OddsCacheService custom = OddsCache.of(api, store, new MockEnvironment().withProperty("odds-api.bookmakers.betway", " btts, alternate_totals_corners "));
         assertThat(custom.extraMarkets()).containsOnlyKeys("betway");
         assertThat(custom.extraMarkets("betway")).containsExactly("btts", "alternate_totals_corners");
         assertThatThrownBy(() -> custom.extraMarkets("skybet")).hasMessageContaining("betway");
@@ -374,7 +374,7 @@ class OddsCacheServiceTest {
 
     @Test
     void eachBookmakersPricesAreKeptSeparately() {
-        OddsCacheService two = new OddsCacheService(new TheOddsApiOdds(new OddsApiClient("k", api.url())), store, new MockEnvironment()
+        OddsCacheService two = OddsCache.of(api, store, new MockEnvironment()
                 .withProperty("odds-api.bookmakers.skybet", "btts").withProperty("odds-api.bookmakers.betway", "btts,alternate_totals_corners"));
         String match = "{\"id\":\"e1\",\"commence_time\":\"" + soon(48) + "\",\"home_team\":\"Arsenal\",\"away_team\":\"Chelsea\",\"bookmakers\":[";
         two.save("soccer_epl", "2026-11-19T12:00:00Z", 30, "h2h", "skybet", 1, matches("[" + match
@@ -460,9 +460,7 @@ class OddsCacheServiceTest {
     void aBetWindowsPricesMaySpendTheCreditsKeptSpareButOtherOddsWorkMayNot() {
         var clients = new StaticListableBeanFactory().getBeanProvider(OddsApiClient.class);
         Steward steward = new Steward(List.of(new OddsApiAllowance(clients)), new MemoryAllowanceStore());
-        OddsCacheService guarded = new OddsCacheService(new TheOddsApiOdds(new OddsApiClient("k", api.url(), steward)), store,
-                new MockEnvironment().withProperty("football.tournaments[0]", "epl"));
-        guarded.setSteward(steward);
+        OddsCacheService guarded = OddsCache.of(api, store, new MockEnvironment().withProperty("football.tournaments[0]", "epl"), steward);
         steward.said(OddsApiAllowance.NAME, 10L, 500L, null);        // 10 left: below the 20 kept for bet windows
         api.answer("/sports/soccer_epl/events/e1/odds", 200, LIVE, Map.of("x-requests-last", "3"));
 
@@ -592,12 +590,22 @@ class OddsCacheServiceTest {
 
     @Test
     void theBookmakerPickedInRefreshOddsIsKeptOnTheServerForTheWholeApp() {
-        OddsCacheService two = new OddsCacheService(new TheOddsApiOdds(new OddsApiClient("k", api.url())), store, new MockEnvironment()
+        OddsCacheService two = OddsCache.of(api, store, new MockEnvironment()
                 .withProperty("odds-api.bookmakers.skybet", "btts").withProperty("odds-api.bookmakers.betway", "btts"));
         assertThat(two.bookmaker()).isEqualTo("skybet");                   // nothing picked yet
         assertThat(two.setBookmaker("betway")).isEqualTo("betway");
         assertThat(two.bookmaker()).isEqualTo("betway");
         assertThatThrownBy(() -> two.setBookmaker("nobody")).isInstanceOf(IllegalArgumentException.class);
         assertThat(two.bookmaker()).isEqualTo("betway");
+    }
+
+    @Test
+    void theCreditsLeftAreStewards() {   // odds spec, Quota: "Steward's count"
+        Steward steward = OddsCache.steward();
+        OddsCacheService counted = OddsCache.of(api, store, new MockEnvironment(), steward);
+        steward.said(OddsApiAllowance.NAME, 300L, 500L, null);
+        assertThat(counted.creditsLeft()).isEqualTo(300);
+        assertThat(counted.usage(0).remaining()).isEqualTo(300L);
+        assertThat(counted.usage(0).resetsAt()).isNotNull();          // the 1st of next month, from Steward
     }
 }

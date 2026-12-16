@@ -83,7 +83,7 @@ cost) and catches up through the free sports call; an answer without credit numb
 out-of-credits answer (0 left in its headers) SHALL stop every odds call; a refused answer without credit numbers (a
 bad key) SHALL NOT block the month.
 
-Checked by: `OddsCacheServiceTest`, `OddsApiAllowanceTest`, `OddsCreditsTest`
+Checked by: `OddsCacheServiceTest` (Steward's count), `OddsApiAllowanceTest`
 
 #### Scenario: No header
 - **WHEN** an answer has no credits header

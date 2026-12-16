@@ -14,6 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.env.MockEnvironment;
 
 import io.github.clockworkcastle.quartermaster.repository.Store;
+import io.github.freid001.sportsbettingassistant.support.OddsCache;
 import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
 import io.github.freid001.sportsbettingassistant.service.SettingsService;
 import io.github.freid001.sportsbettingassistant.support.FakeServer;
@@ -38,7 +39,7 @@ class OddsCacheControllerTest {
         MockEnvironment env = new MockEnvironment().withProperty("football.tournaments[0]", "epl")
                 .withProperty("odds-api.bookmakers.skybet", "alternate_totals,btts")   // as in application.yaml
                 .withProperty("odds-api.bookmakers.betway", "alternate_totals,btts,alternate_totals_corners,alternate_totals_cards");
-        controller = new OddsCacheController(new OddsCacheService(new TheOddsApiOdds(new OddsApiClient("k", api.url())), store, env));
+        controller = new OddsCacheController(OddsCache.of(api, store, env));
     }
 
     @AfterEach
@@ -51,7 +52,7 @@ class OddsCacheControllerTest {
     void competitionsSwitchedOffInSettingsAreLeftOutOfEveryRefreshButStillListed() {
         MockEnvironment env = new MockEnvironment().withProperty("football.tournaments[0]", "epl")
                 .withProperty("football.tournaments[1]", "fifa_world_cup");
-        OddsCacheService cache = new OddsCacheService(new TheOddsApiOdds(new OddsApiClient("k", api.url())), store, env);
+        OddsCacheService cache = OddsCache.of(api, store, env);
         var settings = SettingsService.on(store);
         cache.setSettings(settings);
         OddsCacheController c = new OddsCacheController(cache);

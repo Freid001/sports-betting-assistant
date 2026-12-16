@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 
 import io.github.clockworkcastle.steward.Priority;
 import io.github.clockworkcastle.steward.Steward;
+import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiAllowance;
 import io.github.clockworkcastle.quartermaster.api.Meta;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.config.FootballProperties;
@@ -54,7 +55,7 @@ public class OddsCacheService {
     private final List<String> tournaments;
     /** Bookmakers you can pick (odds-api.bookmakers) and the extra markets each offers, in settings order. */
     private final Map<String, List<String>> bookmakerMarkets;
-    private final OddsCredits credits = new OddsCredits();
+    private final Steward steward;   // the credits: Steward reads every answer's headers (the client is guarded)
     private final OddsRefresh refresh;
     private final OddsExtras extras;
     private final OddsLive live;
@@ -64,8 +65,9 @@ public class OddsCacheService {
 
     @Autowired
     public OddsCacheService(OddsProvider provider, Store store, OddsApiProperties oddsApi, FootballProperties football,
-                            OddsRepository odds, GameRepository games) {
+                            OddsRepository odds, GameRepository games, Steward steward) {
         this.provider = provider;
+        this.steward = steward;
         this.store = store;
         this.odds = odds;
         this.games = games;
@@ -76,22 +78,16 @@ public class OddsCacheService {
         this.bookmakerMarkets = Collections.unmodifiableMap(markets);
         this.tournaments = football.tournaments().stream().map(String::trim).filter(t -> !t.isEmpty())
                 .map(t -> FOOTBALL_API_PREFIX + OddsIds.safe(t)).toList();
-        this.refresh = new OddsRefresh(provider, store, odds, games, credits);
-        this.extras = new OddsExtras(provider, store, odds, credits);
-        this.live = new OddsLive(provider, store, odds, credits);
+        this.refresh = new OddsRefresh(provider, store, odds, games);
+        this.extras = new OddsExtras(provider, store, odds, steward);
+        this.live = new OddsLive(provider, store, odds, steward);
         this.reads = new OddsReads(odds, games);
     }
 
-    /** Tests: odds-api and football from these settings. */
-    public OddsCacheService(OddsProvider provider, Store store, Environment env) {
+    /** Tests: odds-api and football from these settings, and the Steward their client is guarded by. */
+    public OddsCacheService(OddsProvider provider, Store store, Environment env, Steward steward) {
         this(provider, store, OddsApiProperties.from(env), FootballProperties.from(env), new OddsRepository(store),
-                new GameRepository(store));
-    }
-
-    /** Steward's count of the credits (the client is guarded): the app's; tests without one keep the answers' own. */
-    @Autowired(required = false)
-    public void setSteward(Steward steward) {
-        credits.useSteward(steward);
+                new GameRepository(store), steward);
     }
 
     @Autowired(required = false)
@@ -159,23 +155,20 @@ public class OddsCacheService {
         return provider.name();
     }
 
-    /** An answer's usage: the credits it spent, those left (as the provider last said; null: not known) and when they reset. */
+    /** An answer's usage: the credits it spent, those left (Steward's count) and when they reset. */
     public Meta.Usage usage(int spent) {
-        long left = credits.remaining();
-        Instant reset = credits.resetsAt();
-        return Meta.Usage.of(spent, left < 0 ? null : left, reset != null ? reset : provider.resetsAt());
+        Steward.Balance b = steward.balance(OddsApiAllowance.NAME);
+        return Meta.Usage.of(spent, b.remaining(), b.resetsAt() != null ? b.resetsAt() : provider.resetsAt());
     }
 
-    /** Odds credits left this month, as of the last call (-1 if unknown). */
+    /** Odds credits left this month, as Steward counts them. */
     public long creditsLeft() {
-        return credits.remaining();
+        return steward.balance(OddsApiAllowance.NAME).remaining();
     }
 
     /** The allowance now (a free call). */
     public Quota quota() {
-        Quota q = provider.quota();
-        credits.remember(q);
-        return q;
+        return provider.quota();
     }
 
     // ---------------------------------------------------------------- Refresh Odds and the free match list

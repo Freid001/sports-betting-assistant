@@ -17,6 +17,7 @@ import org.springframework.mock.env.MockEnvironment;
 import org.springframework.web.ErrorResponseException;
 
 import io.github.clockworkcastle.quartermaster.repository.Store;
+import io.github.freid001.sportsbettingassistant.support.OddsCache;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.sportsbettingassistant.repository.PlayerRepository;
@@ -66,7 +67,7 @@ class FootballStatsControllerTest {
         tables = new FootballRepository(store);
         MockEnvironment env = new MockEnvironment();
         GoalStats goal = new GoalStats(new GoalApiClient("k", api.url()), tables, store);
-        OddsCacheService odds = new OddsCacheService(new TheOddsApiOdds(new OddsApiClient("k", api.url())), store, env);
+        OddsCacheService odds = OddsCache.of(api, store, env);
         StatsRefreshService refresh = new StatsRefreshService(goal, odds, tables, store, true, env);
         controller = new FootballStatsController(goal, refresh, tables);
     }

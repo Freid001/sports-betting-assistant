@@ -1,5 +1,7 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import io.github.clockworkcastle.steward.Steward;
+import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiAllowance;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Collection;
@@ -28,13 +30,13 @@ final class OddsExtras {
     private final OddsProvider provider;
     private final Store store;
     private final OddsRepository odds;
-    private final OddsCredits credits;
+    private final Steward steward;   // the credits left (it reads every answer's headers)
 
-    OddsExtras(OddsProvider provider, Store store, OddsRepository odds, OddsCredits credits) {
+    OddsExtras(OddsProvider provider, Store store, OddsRepository odds, Steward steward) {
         this.provider = provider;
         this.store = store;
         this.odds = odds;
-        this.credits = credits;
+        this.steward = steward;
     }
 
     /**
@@ -48,14 +50,11 @@ final class OddsExtras {
         if (onlyIds != null) {
             ids = ids.stream().filter(onlyIds::contains).toList();
         }
-        if (!credits.known() && !ids.isEmpty()) {
-            credits.remember(provider.quota());   // free, just to know how many credits are left
-        }
         Map<String, Integer> returned = new TreeMap<>();
         int matches = 0, spent = 0, errors = 0;
         String stopped = null, lastError = null;
         for (String id : ids) {
-            if (credits.none()) {
+            if (steward.balance(OddsApiAllowance.NAME).remaining() == 0) {
                 stopped = "Stopped: no credits left this month.";
                 break;
             }
@@ -71,7 +70,6 @@ final class OddsExtras {
                 lastError = "HTTP " + e.status() + ": " + e.reason();
                 continue;
             }
-            credits.remember(answer.quota());
             int cost = answer.quota().cost();
             List<Bookmaker> books = answer.value().bookmakers();
             Set<String> got = new TreeSet<>();
@@ -94,7 +92,6 @@ final class OddsExtras {
         } catch (OddsRefused e) {
             throw new IllegalArgumentException(provider.name() + " answered " + e.status() + ": " + e.reason(), e);
         }
-        credits.remember(answer.quota());
         Map<String, List<String>> books = new TreeMap<>();
         for (Bookmaker b : answer.value().bookmakers()) {
             books.put(b.key(), b.markets().stream().map(m -> m.key()).sorted().toList());

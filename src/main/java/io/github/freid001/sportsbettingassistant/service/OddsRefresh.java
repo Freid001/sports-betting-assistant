@@ -32,15 +32,13 @@ final class OddsRefresh {
     private final Store store;
     private final OddsRepository odds;
     private final GameRepository games;
-    private final OddsCredits credits;
     private volatile Instant lastListed;
 
-    OddsRefresh(OddsProvider provider, Store store, OddsRepository odds, GameRepository games, OddsCredits credits) {
+    OddsRefresh(OddsProvider provider, Store store, OddsRepository odds, GameRepository games) {
         this.provider = provider;
         this.store = store;
         this.odds = odds;
         this.games = games;
-        this.credits = credits;
     }
 
     /** Clear Data: the matches are listed again next time. */
@@ -72,7 +70,6 @@ final class OddsRefresh {
         Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
         OddsAnswer<List<Match>> answer = provider.matchOdds(sport, List.of(markets.split(",")), List.of(bookmakers.split(",")),
                 now, now.plus(days, ChronoUnit.DAYS));
-        credits.remember(answer.quota());
         save(sport, now.toString(), days, markets, bookmakers, answer.quota().lastCost(), answer.value());
         return answer.quota().cost();
     }
@@ -155,7 +152,6 @@ final class OddsRefresh {
     private Set<String> activeSports() {
         try {
             OddsAnswer<Set<String>> answer = provider.activeSports();
-            credits.remember(answer.quota());
             return answer.value();
         } catch (OddsRefused e) {
             throw new IllegalStateException("Could not load the sports list: " + e.getMessage(), e);

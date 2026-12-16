@@ -19,6 +19,7 @@ import org.springframework.mock.env.MockEnvironment;
 import org.springframework.ui.ExtendedModelMap;
 
 import io.github.clockworkcastle.quartermaster.repository.Store;
+import io.github.freid001.sportsbettingassistant.support.OddsCache;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
@@ -51,7 +52,7 @@ class FootballControllerTest {
                 .withProperty("football.tournaments[0]", "epl")
                 .withProperty("football.tournaments[1]", "fifa_world_cup");
         tables = new FootballRepository(store);
-        odds = new OddsCacheService(new TheOddsApiOdds(new OddsApiClient("k", api.url())), store, env);
+        odds = OddsCache.of(api, store, env);
         controller = new FootballController(odds, new TeamLogoService(new GoalStats(new GoalApiClient("", api.url()), tables, store), tables));
     }
 
