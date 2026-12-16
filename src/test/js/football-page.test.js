@@ -128,12 +128,13 @@ test('a finished game without a saved score yet shows FT from the clock, a dash 
   assert.equal(ft && ft.title, 'Score not saved yet: run Refresh Matches.');
 });
 
-// Steward's answers as the template gives them (/api/allowances/offer): GOAL API 583 remaining of 1,000
+// Steward's answers as the template gives them (/api/steward/actions/{action}/confirmation, POST /api/steward/confirmation): GOAL API 583 remaining of 1,000
 const USAGE = { resource: 'goal-api', label: 'GOAL API', unit: 'calls', limit: 1000, spent: 417, remaining: 583, reserve: 50 };
 const calls = n => n + (n === 1 ? ' call' : ' calls');
 /** One part's offer: All, "6 calls · 533 remaining" ("up to" for squads and history, which can be cut down). */
+const actionOf = url => decodeURIComponent(url.split('?')[0].split('/')[4]);   // /api/steward/actions/{action}/confirmation
 const oneOffer = url => {
-  const q = new URLSearchParams(url.split('?')[1]), n = +q.get('units'), upTo = /squads|history/.test(q.get('action'));
+  const q = new URLSearchParams(url.split('?')[1]), n = +q.get('units'), upTo = /squads|history/.test(actionOf(url));
   return { ask: false, why: null, usage: USAGE,
     choices: [{ kind: 'ALL', units: n, cost: n, fits: true, text: (upTo ? 'up to ' : '') + calls(n) + ' · 533 remaining', parts: [] }] };
 };
@@ -148,8 +149,8 @@ const planOffer = (parts, fits) => fits === undefined
 const stewardRoutes = (est, plan, history) => ({
   '/api/football/stats/refresh': { running: false, done: 0, total: 0 },
   '/api/football/stats/estimate': est,
-  'POST /api/allowances/offer': plan || planOffer(est.parts),
-  '/api/allowances/offer?*': url => /action=history/.test(url) && history ? history : oneOffer(url)
+  'POST /api/steward/confirmation': plan || planOffer(est.parts),
+  '/api/steward/actions/*': url => /\/actions\/history\//.test(url) && history ? history : oneOffer(url)
 });
 
 test('Refresh Matches pop-up: Steward\'s usage box and choices, and each box with Steward\'s line for it', async () => {
@@ -165,7 +166,7 @@ test('Refresh Matches pop-up: Steward\'s usage box and choices, and each box wit
     "Squads2 calls (max)Fetches each upcoming team's player stats.",
     'Fixtures6 callsFetches the fixtures in each competition for the next 30 days.',
     'Results11 callsFetches match results, league tables and top scorers.']);
-  assert.ok(w.calls.some(c => c.method === 'POST' && c.url === '/api/allowances/offer'), 'the plan priced by Steward');
+  assert.ok(w.calls.some(c => c.method === 'POST' && c.url === '/api/steward/confirmation'), 'the plan priced by Steward');
   const choices = w.popUp().querySelectorAll('input[type=radio]').map(r => r.closest('label').textContent);
   assert.deepEqual(choices, ['All25 calls · fits'], 'it fits: All, shown every time');
   assert.equal(w.popUp().querySelectorAll('input[type=checkbox]').length, 0, 'no History to offer: no tick boxes');
@@ -276,16 +277,16 @@ test('Refresh Matches: when the run finishes the list reloads, so the new matche
 
 const ODDS_USAGE = { resource: 'odds-api', label: 'The Odds API', unit: 'credits', limit: 500, spent: 150, remaining: 350, reserve: 20 };
 const oddsOffer = url => {
-  const q = new URLSearchParams(url.split('?')[1]), n = +q.get('units'), upTo = q.get('action') === 'extra markets';
+  const q = new URLSearchParams(url.split('?')[1]), n = +q.get('units'), upTo = actionOf(url) === 'extra markets';
   return { ask: false, why: null, usage: ODDS_USAGE,
     choices: [{ kind: 'ALL', units: n, cost: n, fits: true, text: (upTo ? 'up to ' : '') + n + (n === 1 ? ' credit' : ' credits') + ' · 330 remaining', parts: [] }] };
 };
 const oddsRoutes = (settings, extra, plan) => ({
   '/api/odds/cache/extra-markets': extra, '/api/settings': settings,
   '/api/football/favourites': { teams: [{ name: 'Everton', shortName: 'Everton' }] },
-  'POST /api/allowances/offer': (url, opts) => plan || { ask: false, why: null, usage: ODDS_USAGE,
+  'POST /api/steward/confirmation': (url, opts) => plan || { ask: false, why: null, usage: ODDS_USAGE,
     choices: [{ kind: 'ALL', units: 0, cost: 4, fits: true, text: '4 credits · fits', parts: JSON.parse(opts.body) }] },
-  '/api/allowances/offer?*': oddsOffer
+  '/api/steward/actions/*': oddsOffer
 });
 
 test('Refresh Odds pop-up: Steward\'s usage box and choices, Match Result and Extra Markets with Steward\'s lines, the Settings link', async () => {
@@ -297,7 +298,7 @@ test('Refresh Odds pop-up: Steward\'s usage box and choices, Match Result and Ex
   await settle(); await settle();
   assert.match(usageText(w), /^The Odds API/);
   assert.match(usageText(w), /150 of 500 credits used · 350 remaining/);
-  const plan = JSON.parse(w.calls.find(c => c.method === 'POST' && c.url === '/api/allowances/offer').body);
+  const plan = JSON.parse(w.calls.find(c => c.method === 'POST' && c.url === '/api/steward/confirmation').body);
   // 2 (match result: 1 competition with games) and 2 markets x 1 favourite's match (Everton)
   assert.deepEqual(plan, [{ action: 'odds', units: 2 }, { action: 'extra markets', units: 2 }]);
   const boxes = boxTexts(w);
@@ -315,7 +316,7 @@ test('Refresh Odds: Extra Markets only for favourite teams\' matches, also with 
   $(w, 'refresh').click();
   await settle(); await settle();
   assert.match(boxTexts(w)[0], /for every match\./, 'the match result: every match');
-  const plan = JSON.parse(w.calls.find(c => c.method === 'POST' && c.url === '/api/allowances/offer').body);
+  const plan = JSON.parse(w.calls.find(c => c.method === 'POST' && c.url === '/api/steward/confirmation').body);
   assert.deepEqual(plan[1], { action: 'extra markets', units: 0 }, 'no favourites: no match gets the extra markets');
 });
 
@@ -414,7 +415,7 @@ test('Show API Costs: Refresh Matches and Refresh Odds carry Steward\'s price fo
   const routes = Object.assign({}, stewardRoutes({ parts: PARTS(0, 2, 6, 11), historyLeagues: [] }),
     oddsRoutes({ odds: true, refresh: { saved: true, matchResult: true, scope: 'favs', markets: ['btts'] } }, { skybet: ['btts'] }));
   const plans = [];
-  routes['POST /api/allowances/offer'] = (url, opts) => {
+  routes['POST /api/steward/confirmation'] = (url, opts) => {
     const parts = JSON.parse(opts.body); plans.push(parts.map(p => p.action).join(','));
     const odds = parts[0].action === 'odds';
     return { ask: false, why: null, usage: odds ? ODDS_USAGE : USAGE,

@@ -43,9 +43,9 @@
    * its free sports list) and GOAL API's calls today (the app's last count: no call). Read again every minute.
    */
   var actual = { odds: null, goal: null };
-  /** What Steward has noticed about each API (its /api/allowances: no call), shown under its usage bar. */
+  /** What Steward has noticed about each API (its /api/steward/allowances: no call), shown under its usage bar. */
   var warnings = {};
-  /** Each API's allowance as Steward reports it (/api/allowances): the template's usage box draws its bar, line and warnings. */
+  /** Each API's allowance as Steward reports it (/api/steward/allowances): the template's usage box draws its bar, line and warnings. */
   var allowances = {};
   /**
    * Reads both APIs' usage without reloading the page: GOAL API's from the app (no call) every time; The Odds API's
@@ -65,10 +65,10 @@
       limits.odds = actual.odds ? actual.odds.limit : null;
       liveUsage();
     }).catch(function () { actual.odds = null; liveUsage(); });
-    F.getJson('/api/allowances').then(function (a) {
+    F.getJson('/api/steward/allowances').then(function (a) {
       warnings = {};
       allowances = {};
-      ((a && a.items) || []).forEach(function (n) {
+      (a || []).forEach(function (n) {
         warnings[n.resource] = (n.warnings || []).map(function (x) { return x.text; });
         allowances[n.resource] = n;
       });
@@ -321,7 +321,7 @@
   /**
    * Steward's lines for each row (costs-from-steward): Refresh Matches' four parts from fresh (/stats/estimate's freshParts: what each costs, not what's due now),
    * Refresh Odds' match result and extra markets, a bet window (from this page's ticks), each priced by Steward
-   * (/api/allowances/offer: no API calls). Asked again (once) after a change; the box is drawn again when they're in.
+   * (/api/steward/actions/{action}/confirmation: no API calls). Asked again (once) after a change; the box is drawn again when they're in.
    */
   var matchEach = null;     // Steward's learnt cost of a whole followed match (the live state's matchCost)
   var lines = { matches: null, odds: null, oddsCost: null }, askTimer = null;
@@ -419,7 +419,7 @@
   }
 
   /**
-   * Low / Medium / High: Steward's usage level for a followed match costing {@code each} (/api/allowances/level, no
+   * Low / Medium / High: Steward's usage level for a followed match costing {@code each} (/api/steward/allowances/{resource}/level, no
    * calls), against the app's bands in followed matches per period (60 and 25 a month for odds, 10 and 5 a day for
    * stats). Asked once per cost; the box is drawn again when it's in (null until then: no badge).
    */
@@ -428,7 +428,7 @@
     var key = resource + '|' + (each || 0);
     if (!(key in levels)) {
       levels[key] = null;
-      F.getJson('/api/allowances/level?resource=' + encodeURIComponent(resource) + '&each=' + (each || 0) + '&low=' + low
+      F.getJson('/api/steward/allowances/' + encodeURIComponent(resource) + '/level?each=' + (each || 0) + '&low=' + low
         + '&medium=' + medium).then(function (l) { levels[key] = l; draw(); }).catch(function () { /* no badge */ });
     }
     return levels[key];

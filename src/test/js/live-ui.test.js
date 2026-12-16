@@ -265,7 +265,7 @@ test('timeline during a live game: only the points reached, then LIVE', async ()
   assert.deepEqual(buttons.map(b => b.disabled), [false, false, false]);
 });
 
-// Steward's offer for GOAL API work (/api/allowances/offer): 973 of 1,000 remaining; All, "6 calls · 917 remaining"
+// Steward's offer for GOAL API work (/api/steward/actions/{action}/confirmation): 973 of 1,000 remaining; All, "6 calls · 917 remaining"
 const GOAL_OFFER = url => {
   const n = +new URLSearchParams(url.split('?')[1]).get('units');
   return { ask: false, why: null, usage: { resource: 'goal-api', label: 'GOAL API', unit: 'calls', limit: 1000, spent: 27, remaining: 973, reserve: 50 },
@@ -277,7 +277,7 @@ test('match card: with the timeline in the page header, the Load button goes the
   const replayed = { fixture: fx('g1', { status: 'FINISHED', homeScore: '2', awayScore: '0', kickoff: past }), refreshMinutes: 5,
     stats: { updatedAt: NOW, final: true, rows: ROWS_FT, homePlayers: [], awayPlayers: [] },
     snapshots: [{ period: 'FT', homeScore: '2', awayScore: '0', rows: ROWS_FT }] };
-  const w = load(['football-data.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js'], { routes: { '/api/allowances/offer?*': GOAL_OFFER, '/api/football/live/replay*': replayed, '/api/football/live': state() } });
+  const w = load(['football-data.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js'], { routes: { '/api/steward/actions/*': GOAL_OFFER, '/api/football/live/replay*': replayed, '/api/football/live': state() } });
   const box = w.document.createElement('div'), foot = w.document.createElement('span'), host = w.document.createElement('div');
   w.Live.setTimelineHost(host);
   await w.Live.renderCard(box, foot, state(), { sportKey: 'soccer_epl', homeName: 'Tottenham Hotspur', awayName: 'Ipswich Town', kickoffAt: past });
@@ -675,7 +675,7 @@ test('the Stats and Commentary tabs say "Updated x ago" the same way', () => {
 
 test('Post-Match Analysis: a game whose result Refresh Matches hasn\'t saved costs 1 more call to find', async () => {
   const past = '2026-11-21T15:00:00Z';
-  const w = load(['football-data.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js'], { routes: { '/api/allowances/offer?*': GOAL_OFFER, '/api/football/live': state() } });
+  const w = load(['football-data.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js'], { routes: { '/api/steward/actions/*': GOAL_OFFER, '/api/football/live': state() } });
   const box = w.document.createElement('div'), foot = w.document.createElement('span'), host = w.document.createElement('div');
   w.Live.setTimelineHost(host);
   const ev = { id: 'e9', sportKey: 'soccer_epl', homeName: 'Tottenham Hotspur', awayName: 'Ipswich Town', kickoffAt: past };
@@ -686,7 +686,7 @@ test('Post-Match Analysis: a game whose result Refresh Matches hasn\'t saved cos
   assert.match(pop.querySelector('[data-pm-parts]').textContent, /^Stats2 calls.*Its result isn't saved yet/);
   assert.match(pop.querySelector('[data-pm-usage]').textContent, /Estimated cost: 6 calls/, '2 + 3 + 1');
 
-  const saved = load(['football-data.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js'], { routes: { '/api/allowances/offer?*': GOAL_OFFER, '/api/football/live': state() } });
+  const saved = load(['football-data.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js'], { routes: { '/api/steward/actions/*': GOAL_OFFER, '/api/football/live': state() } });
   const h2 = saved.document.createElement('div');
   saved.Live.setTimelineHost(h2);
   await saved.Live.renderCard(saved.document.createElement('div'), saved.document.createElement('span'), state(), Object.assign({ result: '2–0' }, ev));
@@ -697,7 +697,7 @@ test('Post-Match Analysis: a game whose result Refresh Matches hasn\'t saved cos
 
 test('Post-Match Analysis follows Settings: Live Commentary off greys out Commentary and it isn\'t asked for', async () => {
   const past = '2026-11-21T15:00:00Z';
-  const w = load(['football-data.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js'], { routes: { '/api/allowances/offer?*': GOAL_OFFER, '/api/football/live': state(), '/api/settings': { liveCommentary: false },
+  const w = load(['football-data.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js'], { routes: { '/api/steward/actions/*': GOAL_OFFER, '/api/football/live': state(), '/api/settings': { liveCommentary: false },
     '/api/football/live/replay*': { fixture: fx('g1', { status: 'FINISHED', kickoff: past }), stats: null, snapshots: [] } } });
   const host = w.document.createElement('div');
   w.Live.setTimelineHost(host);
@@ -718,10 +718,10 @@ test('Post-Match Analysis follows Settings: Live Commentary off greys out Commen
 
 test('Look for Highlights (and any one GOAL API call asked for): its usage and cost are Steward\'s offer for that action', async () => {
   const w = load(['football-data.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js'],
-    { routes: { '/api/allowances/offer?*': GOAL_OFFER, '/api/football/live': state() } });
+    { routes: { '/api/steward/actions/*': GOAL_OFFER, '/api/football/live': state() } });
   w.Live.confirmCalls({ title: 'Look for Highlights', action: 'highlights', calls: 1, ok: 'Look for Highlights',
     points: ['The game\'s highlights video (GOAL API, from YouTube)'] });
   await settle(); await settle();
-  assert.ok(w.calls.some(c => c.url === '/api/allowances/offer?action=highlights&units=1'), 'Steward asked for that action');
+  assert.ok(w.calls.some(c => c.url === '/api/steward/actions/highlights/confirmation?units=1'), 'Steward asked for that action');
   assert.match(w.popUp().textContent, /27 of 1,000 calls used today.*Estimated cost: 1 call/);
 });

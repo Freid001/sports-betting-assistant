@@ -21,7 +21,7 @@ public final class BettingActions {
     public static final Action LIVE_REFRESH_COMMENTARY = Action.of(GoalApiAllowance.NAME, "live refresh", Cost.each(3)).stepByStep();
 
     // ---- The work the person starts (costs-from-steward): declared to Steward as beans (BettingActionBeans), so the
-    // template prices it (/api/allowances/offer), its pop-ups and its Show API Costs badges. Exact: 1 call or credit
+    // template prices it (/api/steward/…/confirmation), its pop-ups and its Show API Costs badges. Exact: 1 call or credit
     // a unit; the app counts the units (squads due, competitions, ticked markets...).
     private static final String GOAL = GoalApiAllowance.NAME, ODDS = OddsApiAllowance.NAME;
     /** Refresh Matches: a competition's teams list (once a season). */

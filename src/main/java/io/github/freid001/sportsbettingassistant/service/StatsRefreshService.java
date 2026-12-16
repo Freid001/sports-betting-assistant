@@ -15,7 +15,7 @@ import java.util.function.IntSupplier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 
-import io.github.clockworkcastle.quartermaster.model.OfferAnswer;
+import io.github.clockworkcastle.steward.Confirmation;
 import io.github.clockworkcastle.steward.Action;
 import io.github.clockworkcastle.steward.Calls;
 import io.github.clockworkcastle.steward.Priority;
@@ -375,7 +375,7 @@ public class StatsRefreshService {
     }
 
     /** Calls per part, of the due calls or of all of them (from fresh), in the parts' order. */
-    private static List<OfferAnswer.Part> perPart(List<RefreshPlan.Call> calls, boolean dueOnly, long squadsUnknown) {
+    private static List<Confirmation.Part> perPart(List<RefreshPlan.Call> calls, boolean dueOnly, long squadsUnknown) {
         Map<String, Long> n = new LinkedHashMap<>();
         for (String part : List.of("teams", "fixtures", "results", "squads")) {
             n.put(part, 0L);
@@ -384,7 +384,7 @@ public class StatsRefreshService {
         if (squadsUnknown > 0) {
             n.put("squads", squadsUnknown);
         }
-        return n.entrySet().stream().map(e -> new OfferAnswer.Part(e.getKey(), e.getValue())).toList();
+        return n.entrySet().stream().map(e -> new Confirmation.Part(e.getKey(), e.getValue())).toList();
     }
 
     /**
@@ -397,7 +397,7 @@ public class StatsRefreshService {
         List<RefreshPlan.Call> all = plan(Parts.ALL, Stage.ALL);
         boolean known = !tables.competitionsPlayingWithin(30).isEmpty();
         long unknownSquads = known ? 0 : mine.stream().mapToInt(c -> Competitions.CLUBS.getOrDefault(c, 0)).sum();
-        List<OfferAnswer.Part> parts = perPart(all, true, unknownSquads), fresh = perPart(all, false, unknownSquads);
+        List<Confirmation.Part> parts = perPart(all, true, unknownSquads), fresh = perPart(all, false, unknownSquads);
         long count = all.stream().filter(c -> c.due() && c.kind() == RefreshPlan.Kind.RESULTS && !mine.contains(c.code())).count();
         long active = all.stream().filter(c -> c.due() && c.kind() == RefreshPlan.Kind.RESULTS && mine.contains(c.code())).count();
         long otherCalls = all.stream().filter(c -> c.due() && c.part().equals("results") && !mine.contains(c.code())).mapToLong(RefreshPlan.Call::units).sum();
@@ -419,8 +419,8 @@ public class StatsRefreshService {
                 history, historyCalls, reserve, parts, fresh);
     }
 
-    private static long units(List<OfferAnswer.Part> parts, String part) {
-        return parts.stream().filter(p -> p.action().equals(part)).mapToLong(OfferAnswer.Part::units).sum();
+    private static long units(List<Confirmation.Part> parts, String part) {
+        return parts.stream().filter(p -> p.action().equals(part)).mapToLong(Confirmation.Part::units).sum();
     }
 
     /** One league's History: last season's results and any missing ones (done: nothing left to fetch). */
@@ -445,10 +445,10 @@ public class StatsRefreshService {
                            List<HistoryLeague> historyLeagues,
                            @Schema(description = "History, if ticked") long historyCalls,
                            @Schema(description = "Calls kept spare for live games") int reserveCalls,
-                           @Schema(description = "What Steward prices (POST /api/allowances/offer): each part's action and how many calls it needs")
-                           List<OfferAnswer.Part> parts,
+                           @Schema(description = "What Steward prices (POST /api/steward/confirmation): each part's action and how many calls it needs")
+                           List<Confirmation.Part> parts,
                            @Schema(description = "The same parts from fresh, as if nothing were saved (what each part costs: Settings' usage box)")
-                           List<OfferAnswer.Part> freshParts) {
+                           List<Confirmation.Part> freshParts) {
         public Estimate {
             historyLeagues = historyLeagues == null ? List.of() : List.copyOf(historyLeagues);
             parts = parts == null ? List.of() : List.copyOf(parts);

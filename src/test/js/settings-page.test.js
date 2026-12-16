@@ -10,18 +10,18 @@ const HTML = '<span id="navStake"></span><div id="apisCard"></div><div id="alert
 const APP = v => Object.keys(v).map(key => ({ key, value: v[key] }));
 const LIVE = { 'live-refresh': '5', 'live-commentary': true, 'live-odds': true, 'bet-windows': ['HT', '60'] };
 
-// Steward's offers (/api/allowances/offer): All, "N calls" or "N credits" ("up to" for squads and extra markets)
+// Steward's offers (/api/steward/actions/{action}/confirmation): All, "N calls" or "N credits" ("up to" for squads and extra markets)
 const OFFER = url => {
-  const q = new URLSearchParams(url.split('?')[1]), a = q.get('action'), n = +q.get('units');
+  const q = new URLSearchParams(url.split('?')[1]), a = decodeURIComponent(url.split('?')[0].split('/')[4]), n = +q.get('units');
   const credits = /odds|markets|bet window/.test(a), upTo = /squads|markets/.test(a);
   const text = (upTo ? 'up to ' : '') + n + (credits ? (n === 1 ? ' credit' : ' credits') : (n === 1 ? ' call' : ' calls')) + ' · 800 remaining';
   return { ask: false, why: null, usage: {}, choices: [{ kind: 'ALL', units: n, cost: n, fits: true, text, parts: [] }] };
 };
 
-// Steward's usage level (/api/allowances/level): followed matches a period's allowance covers (odds 500, stats 1,000)
+// Steward's usage level (/api/steward/allowances/{resource}/level): followed matches a period's allowance covers (odds 500, stats 1,000)
 const LEVEL = url => {
   const q = new URLSearchParams(url.split('?')[1]), each = +q.get('each'), low = +q.get('low'), medium = +q.get('medium');
-  const limit = q.get('resource') === 'odds-api' ? 500 : 1000, times = each > 0 ? Math.floor(limit / each) : 1e9;
+  const limit = url.split('?')[0].split('/')[4] === 'odds-api' ? 500 : 1000, times = each > 0 ? Math.floor(limit / each) : 1e9;
   return { kind: times >= low ? 'LOW' : times >= medium ? 'MEDIUM' : 'HIGH', times, each,
     text: each > 0 ? 'about ' + times + (limit === 500 ? ' a month' : ' a day') + ' at ' + each + ' each' : 'costs nothing' };
 };
@@ -48,8 +48,8 @@ function page(routes) {
       '/api/football/favourites': { teams: [] },
       '/api/football/stats/estimate': { parts: [{ action: 'teams', units: 0 }, { action: 'fixtures', units: 1 },
         { action: 'results', units: 3 }, { action: 'squads', units: 0 }] },
-      '/api/allowances/offer?*': OFFER,
-      '/api/allowances/level?*': LEVEL
+      '/api/steward/actions/*': OFFER,
+      '/api/steward/allowances/*': LEVEL
     }, routes || {}) });
   w.shownInfo = shown;
   w.settingsLoaded = s => onLoad && onLoad(s);
@@ -125,8 +125,8 @@ test('Try them are the kit\'s buttons', async () => {
 test('the GOAL API box: how many more matches fit is Steward\'s count, and what Steward noticed goes under the bar', async () => {
   const w = page({
     '/api/football/live': { usage: { limit: '1000', remaining: '900' }, matchCost: { each: 72, left: 850, more: 11 }, tracked: [], fixtures: [] },
-    '/api/allowances': { data: { items: [{ resource: 'goal-api', warnings: [{ text: 'GOAL API sent no usage headers lately', certain: false }] },
-      { resource: 'odds-api', warnings: [] }] } } });
+    '/api/steward/allowances': [{ resource: 'goal-api', warnings: [{ text: 'GOAL API sent no usage headers lately', certain: false }] },
+      { resource: 'odds-api', warnings: [] }] });
   await settle();
   w.settingsLoaded({ odds: true, appSettings: APP(LIVE) });
   await settle(); await settle();
@@ -148,7 +148,7 @@ test('the usage box prices each refresh from fresh: a teams list already saved s
   const goal = $(w, 'liveUsage').querySelectorAll('.ui-usage')[1].textContent;
   assert.match(goal, /6 calls per teams refresh/);
   assert.doesNotMatch(goal, /\b0 calls per/);
-  assert.ok(w.calls.some(c => c.url === '/api/allowances/offer?action=squads&units=40'), 'the fresh count, not what is due now');
+  assert.ok(w.calls.some(c => c.url === '/api/steward/actions/squads/confirmation?units=40'), 'the fresh count, not what is due now');
 });
 
 test('the usage boxes\' lines are Steward\'s (costs-from-steward): each refresh part, the odds, a followed match, and the badge by it', async () => {
@@ -167,7 +167,7 @@ test('the usage boxes\' lines are Steward\'s (costs-from-steward): each refresh 
   assert.match(goal, /Medium Usage/, '1,000 a day covers about 5 matches at 170');
   const odds = $(w, 'liveUsage').querySelectorAll('.ui-usage')[0].textContent;
   assert.match(odds, /2 credits per match result refresh/, '1 competition: 2 credits');
-  assert.ok(w.calls.some(c => c.url === '/api/allowances/offer?action=squads&units=75'), 'Steward asked for each part');
+  assert.ok(w.calls.some(c => c.url === '/api/steward/actions/squads/confirmation?units=75'), 'Steward asked for each part');
 });
 
 test('the four Refresh Matches rows name their part: the template makes each a link to its calls (call-breakdown)', async () => {
@@ -198,10 +198,10 @@ test('the Odds API rows name their action too: match result, extra markets and a
 
 test('the usage boxes draw Steward\'s answers: its bar line and warnings, and its level (usage-from-steward)', async () => {
   const reset = new Date(Date.now() + 3 * 3600000);
-  const w = page({ '/api/allowances': { items: [
+  const w = page({ '/api/steward/allowances': [
     { resource: 'odds-api', unit: 'credits', limit: 500, spent: 150, remaining: 350, resetsAt: new Date(Date.now() + 20 * 86400000).toISOString(),
       mode: 'INDIVIDUAL', warnings: [{ text: 'At this rate it runs out around 24 Dec, 7 days before it resets.', certain: false }] },
-    { resource: 'goal-api', unit: 'calls', limit: 1000, spent: 60, remaining: 940, resetsAt: reset.toISOString(), mode: 'INDIVIDUAL', warnings: [] }] },
+    { resource: 'goal-api', unit: 'calls', limit: 1000, spent: 60, remaining: 940, resetsAt: reset.toISOString(), mode: 'INDIVIDUAL', warnings: [] }],
     '/api/football/live': { usage: { limit: '1000', remaining: '900' }, matchCost: { each: 170, left: 850, more: 5 }, tracked: [], fixtures: [] } });
   await settle();
   w.settingsLoaded({ odds: true, appSettings: APP(LIVE) });
@@ -213,6 +213,6 @@ test('the usage boxes draw Steward\'s answers: its bar line and warnings, and it
   const level = boxes[1].querySelectorAll('.badge').filter(b => /Usage$/.test(b.textContent))[0];
   assert.equal(level.textContent, 'Medium Usage', '1,000 a day covers 5 matches at 170');
   assert.equal(level.title, 'about 5 a day at 170 each', 'Steward\'s line as the tooltip');
-  assert.ok(w.calls.some(c => c.url === '/api/allowances/level?resource=goal-api&each=170&low=10&medium=5'));
+  assert.ok(w.calls.some(c => c.url === '/api/steward/allowances/goal-api/level?each=170&low=10&medium=5'));
 });
 

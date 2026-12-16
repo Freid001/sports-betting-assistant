@@ -10,7 +10,7 @@ import io.github.freid001.sportsbettingassistant.service.StatsRefreshService;
 
 /**
  * Refresh Matches' four parts' and the Odds API's calls as Steward breakdowns (call-breakdown): what Settings' GOAL API rows open
- * (/api/allowances/breakdown?action=squads, and /actuator/steward/goal-api/squads when exposed). From the refresh's own
+ * (/api/steward/actions/squads/calls, and /actuator/steward/goal-api/squads when exposed). From the refresh's own
  * plan, so they're the calls it makes, each with why it isn't due when it isn't. No calls.
  */
 @Configuration(proxyBeanMethods = false)

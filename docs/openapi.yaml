@@ -26,9 +26,6 @@ tags:
   name: Debugging
 - description: Where each capability (odds today; stats and live later) comes from.
   name: Capabilities
-- description: "What each outside API's allowance gives, what's spent and left, and\
-    \ when it starts again."
-  name: Allowances
 - description: "Following games live (GOAL API): scores, stats, timeline, commentary,\
     \ line-ups and highlights. Reading what's saved is free; refreshes use GOAL API\
     \ calls."
@@ -36,140 +33,11 @@ tags:
 - description: "The Football page: my tournaments, their games with saved odds, team\
     \ crests, and refreshing odds."
   name: Football
+- description: "Steward's web API: each API's allowance, usage level, whether to ask\
+    \ before work that costs, and an action's calls. No calls out; answers in Steward's\
+    \ own format."
+  name: Steward
 paths:
-  /api/allowances:
-    get:
-      description: "Limit, spent, left, kept spare and when it resets. No calls."
-      operationId: allowances
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiAnswerItemsBalance"
-          description: OK
-      summary: Each API's allowance now
-      tags:
-      - Allowances
-  /api/allowances/breakdown:
-    get:
-      description: "Steward's answer for the app's list (each call, what it's for,\
-        \ whether it's due now and why not), with the action's priority and What Fits'\
-        \ order. No calls; an action not declared is a 400, one with no breakdown\
-        \ a 404."
-      operationId: breakdown
-      parameters:
-      - in: query
-        name: action
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiAnswerAnswer"
-          description: OK
-      summary: The calls one declared action would make
-      tags:
-      - Allowances
-  /api/allowances/level:
-    get:
-      description: "Steward's usage level: LOW, MEDIUM or HIGH, how many runs costing\
-        \ `each` a period covers against the bands (runs per period: `low` or more\
-        \ is low, `medium` or more medium), and its line. No calls; an unknown allowance\
-        \ or bad bands is a 400."
-      operationId: level
-      parameters:
-      - in: query
-        name: resource
-        required: true
-        schema:
-          type: string
-      - in: query
-        name: each
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - in: query
-        name: low
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - in: query
-        name: medium
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiAnswerLevel"
-          description: OK
-      summary: How heavy a run is on an allowance
-      tags:
-      - Allowances
-  /api/allowances/offer:
-    get:
-      description: "Steward's offer before it runs: whether to ask, why, and the choices\
-        \ with their cost. No calls; an action not declared is a 400."
-      operationId: offer
-      parameters:
-      - in: query
-        name: action
-        required: true
-        schema:
-          type: string
-      - in: query
-        name: units
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - in: query
-        name: settings
-        required: false
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiAnswerOfferAnswer"
-          description: OK
-      summary: What one declared action would cost
-      tags:
-      - Allowances
-    post:
-      description: "Steward's offer for them as one plan on one API: whether to ask,\
-        \ why, and the choices (all, what fits, only the important parts, not now).\
-        \ No calls."
-      operationId: plan
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: array
-              items:
-                $ref: "#/components/schemas/Part"
-        required: true
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiAnswerOfferAnswer"
-          description: OK
-      summary: What several declared actions would cost together
-      tags:
-      - Allowances
   /api/app/status:
     get:
       description: "When it started and whether a restart is needed to pick up changed\
@@ -1804,6 +1672,141 @@ paths:
       summary: Pick the theme
       tags:
       - Settings
+  /api/steward/actions/{action}/calls:
+    get:
+      operationId: calls
+      parameters:
+      - in: path
+        name: action
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Answer"
+          description: OK
+      tags:
+      - Steward
+  /api/steward/actions/{action}/confirmation:
+    get:
+      operationId: confirmation_1
+      parameters:
+      - in: path
+        name: action
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: units
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: query
+        name: settings
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Confirmation"
+          description: OK
+      tags:
+      - Steward
+  /api/steward/allowances:
+    get:
+      operationId: allowances
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Balance"
+          description: OK
+      tags:
+      - Steward
+  /api/steward/allowances/{resource}:
+    get:
+      operationId: allowance
+      parameters:
+      - in: path
+        name: resource
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Balance"
+          description: OK
+      tags:
+      - Steward
+  /api/steward/allowances/{resource}/level:
+    get:
+      operationId: level
+      parameters:
+      - in: path
+        name: resource
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: each
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: query
+        name: low
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: query
+        name: medium
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Level"
+          description: OK
+      tags:
+      - Steward
+  /api/steward/confirmation:
+    post:
+      operationId: confirmation
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "#/components/schemas/Part"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Confirmation"
+          description: OK
+      tags:
+      - Steward
 components:
   schemas:
     Aggregates:
@@ -1844,17 +1847,6 @@ components:
           format: int32
         unit:
           type: string
-    ApiAnswerAnswer:
-      type: object
-      description: "An answer: the data, and what's known about it (meta, if anything)"
-      properties:
-        data:
-          $ref: "#/components/schemas/Answer"
-          description: "The answer: always an object (a list is in data.items)"
-        meta:
-          $ref: "#/components/schemas/Meta"
-          description: "When the data was fetched, where from, calls spent, warnings:\
-            \ only what applies"
     ApiAnswerAppSettingValue:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
@@ -1976,17 +1968,6 @@ components:
           $ref: "#/components/schemas/Meta"
           description: "When the data was fetched, where from, calls spent, warnings:\
             \ only what applies"
-    ApiAnswerItemsBalance:
-      type: object
-      description: "An answer: the data, and what's known about it (meta, if anything)"
-      properties:
-        data:
-          $ref: "#/components/schemas/ItemsBalance"
-          description: "The answer: always an object (a list is in data.items)"
-        meta:
-          $ref: "#/components/schemas/Meta"
-          description: "When the data was fetched, where from, calls spent, warnings:\
-            \ only what applies"
     ApiAnswerItemsCapability:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
@@ -2092,17 +2073,6 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/KeySaved"
-          description: "The answer: always an object (a list is in data.items)"
-        meta:
-          $ref: "#/components/schemas/Meta"
-          description: "When the data was fetched, where from, calls spent, warnings:\
-            \ only what applies"
-    ApiAnswerLevel:
-      type: object
-      description: "An answer: the data, and what's known about it (meta, if anything)"
-      properties:
-        data:
-          $ref: "#/components/schemas/Level"
           description: "The answer: always an object (a list is in data.items)"
         meta:
           $ref: "#/components/schemas/Meta"
@@ -2240,17 +2210,6 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/OddsOn"
-          description: "The answer: always an object (a list is in data.items)"
-        meta:
-          $ref: "#/components/schemas/Meta"
-          description: "When the data was fetched, where from, calls spent, warnings:\
-            \ only what applies"
-    ApiAnswerOfferAnswer:
-      type: object
-      description: "An answer: the data, and what's known about it (meta, if anything)"
-      properties:
-        data:
-          $ref: "#/components/schemas/OfferAnswer"
           description: "The answer: always an object (a list is in data.items)"
         meta:
           $ref: "#/components/schemas/Meta"
@@ -2540,33 +2499,19 @@ components:
         cost:
           type: integer
           format: int64
-          description: What it costs
-          example: 60
         fits:
           type: boolean
-          description: Whether it fits now
-          example: true
         kind:
           type: string
-          description: "ALL, WHAT_FITS, IMPORTANT_ONLY or NOT_NOW"
-          example: WHAT_FITS
         parts:
           type: array
-          description: A plan's parts in this choice
-          example:
-          - action: squads
-            units: 48
           items:
             $ref: "#/components/schemas/Part"
         text:
           type: string
-          description: "Its line, number first"
-          example: 60
         units:
           type: integer
           format: int64
-          description: "Units, for one action"
-          example: 48
     Commentary:
       type: object
       description: A game's commentary
@@ -2635,6 +2580,19 @@ components:
           - soccer_uefa_nations_league
           items:
             type: string
+    Confirmation:
+      type: object
+      properties:
+        ask:
+          type: boolean
+        choices:
+          type: array
+          items:
+            $ref: "#/components/schemas/Choice"
+        usage:
+          $ref: "#/components/schemas/Balance"
+        why:
+          type: string
     Deleted:
       type: object
       description: "Everything deleted: where it's kept now (in memory), and Setup\
@@ -2711,8 +2669,8 @@ components:
           description: Other leagues the clubs play in
         parts:
           type: array
-          description: "What Steward prices (POST /api/allowances/offer): each part's\
-            \ action and how many calls it needs"
+          description: "What Steward prices (POST /api/steward/confirmation): each\
+            \ part's action and how many calls it needs"
           items:
             $ref: "#/components/schemas/Part"
         players:
@@ -2973,14 +2931,6 @@ components:
           format: int32
         why:
           type: string
-    ItemsBalance:
-      type: object
-      description: A list
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/Balance"
     ItemsCapability:
       type: object
       description: A list
@@ -3747,27 +3697,6 @@ components:
           type: boolean
           description: "Off: no odds fetched"
           example: true
-    OfferAnswer:
-      type: object
-      description: Steward's offer before work that costs
-      properties:
-        ask:
-          type: boolean
-          description: Whether the person should be asked first
-          example: true
-        choices:
-          type: array
-          description: "The choices: all, what fits, only the important parts, not\
-            \ now"
-          items:
-            $ref: "#/components/schemas/Choice"
-        usage:
-          $ref: "#/components/schemas/Balance"
-          description: The API's usage now
-        why:
-          type: string
-          description: "Why it asks, or null"
-          example: 75
     PageMapStringObject:
       type: object
       description: One page of a list
@@ -3799,13 +3728,9 @@ components:
       properties:
         action:
           type: string
-          description: A declared action's name
-          example: squads
         units:
           type: integer
           format: int64
-          description: How many units
-          example: 75
     Place:
       type: object
       description: A suggested place for the data

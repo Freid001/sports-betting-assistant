@@ -7,7 +7,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-import io.github.clockworkcastle.quartermaster.service.Offers;
+import io.github.clockworkcastle.steward.Actions;
 import io.github.clockworkcastle.steward.Action;
 import io.github.clockworkcastle.steward.MemoryAllowanceStore;
 import io.github.clockworkcastle.steward.Priority;
@@ -42,10 +42,10 @@ class BettingActionsTest {
     }
 
     @Test
-    void theTemplatesOffersKnowThemAll() {
+    void stewardsActionsKnowThemAll() {
         Steward steward = new Steward(List.of(), new MemoryAllowanceStore());
-        Offers offers = new Offers(steward, BettingActions.DECLARED);   // two with one name would fail here
+        Actions actions = Actions.of(steward, BettingActions.DECLARED, List.of());   // two with one name would fail here
         assertThat(BettingActions.DECLARED).hasSize(11);
-        assertThat(offers).isNotNull();
+        assertThat(actions.all()).hasSize(11);
     }
 }

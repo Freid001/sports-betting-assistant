@@ -564,7 +564,7 @@ class StatsRefreshServiceTest {
         assertThat(stats.breakdown("squads")).extracting(c -> c.label() + (c.due() ? " due" : " skipped"))
                 .containsExactly("Brentford · squad skipped", "Peterborough · squad due", "Oxford · squad due");
         assertThat(stats.breakdown("squads").get(2).group()).startsWith("Playing ");
-        // as the template answers it (/api/allowances/breakdown?action=squads): normal priority, the 2 due numbered, no calls
+        // as the template answers it (/api/steward/actions/squads/calls): normal priority, the 2 due numbered, no calls
         int calls = api.total();
         var answer = io.github.freid001.sportsbettingassistant.config.RefreshBreakdowns.of("squads", stats).answer(steward);
         assertThat(answer.priority()).isEqualTo(io.github.clockworkcastle.steward.Priority.NORMAL);
@@ -583,16 +583,16 @@ class StatsRefreshServiceTest {
     void refreshMatchesIsAPlanStewardPricesWithWhatFitsWhenItDoesntAllFit() {
         // the estimate hands Steward the parts and their calls; Steward answers the choices (110 left, 50 spare)
         var est = new StatsRefreshService.Estimate(6, 0, 6, 3, 75, 0, true, 6, false, true, 0, 0, List.of(), 0, 50,
-                List.of(new io.github.clockworkcastle.quartermaster.model.OfferAnswer.Part("teams", 0),
-                        new io.github.clockworkcastle.quartermaster.model.OfferAnswer.Part("fixtures", 6),
-                        new io.github.clockworkcastle.quartermaster.model.OfferAnswer.Part("results", 6),
-                        new io.github.clockworkcastle.quartermaster.model.OfferAnswer.Part("squads", 75)), null);
+                List.of(new io.github.clockworkcastle.steward.Confirmation.Part("teams", 0),
+                        new io.github.clockworkcastle.steward.Confirmation.Part("fixtures", 6),
+                        new io.github.clockworkcastle.steward.Confirmation.Part("results", 6),
+                        new io.github.clockworkcastle.steward.Confirmation.Part("squads", 75)), null);
         io.github.clockworkcastle.steward.Steward steward = new io.github.clockworkcastle.steward.Steward(
                 List.of(new io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance(50)),
                 new io.github.clockworkcastle.steward.MemoryAllowanceStore());
         steward.said(io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance.NAME, 110L, 1000L, null);
-        var offer = new io.github.clockworkcastle.quartermaster.service.Offers(steward,
-                io.github.freid001.sportsbettingassistant.config.BettingActions.DECLARED).plan(est.parts());
+        var offer = io.github.clockworkcastle.steward.Actions.of(steward,
+                io.github.freid001.sportsbettingassistant.config.BettingActions.DECLARED, List.of()).confirmation(est.parts());
         assertThat(offer.ask()).isTrue();
         assertThat(offer.choices()).extracting(c -> c.kind()).containsExactly("WHAT_FITS", "NOT_NOW");
         var fits = offer.choices().get(0);
