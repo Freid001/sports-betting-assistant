@@ -18,5 +18,8 @@ balances, confirmations and calls lists. The app's hand-written classes duplicat
 
 ## Risks / Trade-offs
 
+- The breakdown pop-ups' words now come from Steward. Task 4.0 compares groups and lines per part, so the person sees
+  the same pop-ups.
+
 - Steward's due rule must match today's exactly or a refresh calls more than before. Each part's test compares the
   calls Steward plans with today's `RefreshPlan` for the same saved data before the old class goes.
