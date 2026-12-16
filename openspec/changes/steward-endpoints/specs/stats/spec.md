@@ -13,3 +13,15 @@ Checked by: `StatsRefreshServiceTest`
 #### Scenario: Empty answer
 - **WHEN** GOAL API answers squads for Brentford with an empty list
 - **THEN** Brentford's 25 saved players are kept
+
+### Requirement: A game's end makes its data due
+Before each refresh and estimate, the app SHALL publish `GameFinished` for each game that kicked off 2 hours or more
+ago since its last check, and for each game of the last 3 days still without a result; only that game's league and its
+two teams' data SHALL become due.
+
+Checked by: `GameEndsTest`
+
+#### Scenario: Arsenal v Chelsea
+- **WHEN** Arsenal v Chelsea (PL) kicked off at 15:00 and the refresh starts at 17:30
+- **THEN** PL's results, table and scorers and Arsenal's and Chelsea's squads are due, and ELC's are not
+

@@ -1,25 +1,28 @@
-## 1. Fixtures
+## 1. The app's actions
 
-- [ ] 1.1 Test: Steward's planned fixture calls equal `RefreshPlan`'s for the same saved data; empty answer keeps saved fixtures
-- [ ] 1.2 `ScoresApi.fixtures` with `@ForEach` and `@SaveWith` into the fixtures table; the refresh and settings page from Steward's plan; the app's fixture due checks removed
+- [ ] 1.1 `GameEndsTest`: a game that kicked off 3 hours ago publishes `GameFinished("PL", game, [home, away])` once; one 1 hour ago doesn't; one of the last 3 days without a result publishes again each time; 1 July publishes `NewSeason` once
+- [ ] 1.2 `GameFinished`, `NewSeason`, `GameEnds` (its last check in settings), run before each refresh and estimate
 
-## 2. Squads and results
+## 2. Fixtures and teams
 
-- [ ] 2.1 Tests as 1.1 for squads (`atMost`, `after`, `@StepByStep`) and results (`@Pages`)
-- [ ] 2.2 Move both onto endpoints
+- [ ] 2.1 Test: Steward's planned teams and fixtures calls equal `RefreshPlan`'s for the same saved data; an empty answer keeps saved fixtures
+- [ ] 2.2 `GoalEndpoints` and `GoalCalls` with `teams` and `fixtures`; `GoalStats` split into fetch and save; the refresh's first stage from Steward's plan; `teamsDue`, `fixturesDue` removed
 
-## 3. Odds
+## 3. Results, table, scorers and squads
 
-- [ ] 3.1 Tests: match result, extra markets (`@With`, `@Cost` from markets × regions), bet windows (essential); credits from Steward's balance
-- [ ] 3.2 The Odds API interface in `vendor/theoddsapi`; `OddsCredits` replaced by `steward.balance("odds-api")`
+- [ ] 3.1 Tests as 2.1 for each, and for a finished game making only its league and its two teams due
+- [ ] 3.2 Move them onto endpoints (`@Pages` for results, the scorers re-read as a `StalenessPolicy`, `RefreshLists`); `resultsDue`, `squadsDue` and `RefreshPlan` removed
 
 ## 4. The pop-ups read the same
 
-- [ ] 4.0 For each part (fixtures, squads, results, the three odds rows): a test that the breakdown pop-up's groups (competition, kick-off day) and lines (what each call is for, why it isn't due) match today's. Where they differ, fix Steward's wording if it's generic, or give the app's own labels through the annotations; never a hand-written list
+- [ ] 4.0 For each row (teams, fixtures, results, squads, the three odds rows): a test that the breakdown pop-up's groups and lines match today's, through `@Describe` and `CallNames`; decide squads' grouping (design 6)
+- [ ] 4.1 `RefreshBreakdowns` removed; Settings' rows open Steward's calls lists
 
-## 5. Live and clean-up
+## 5. Odds
 
-- [ ] 5.1 Test: following a game asks Steward to confirm a whole match (live's "A whole match fits" scenarios still pass)
-- [ ] 5.2 `LiveCosts` replaced by a plan's confirmation
-- [ ] 5.3 Remove `RefreshPlan`, `RefreshBreakdowns`, `OddsBreakdowns`, `OddsCredits`, `LiveCosts` and their tests; fix the "Checked by:" lines naming them (app-settings, odds)
-- [ ] 5.4 README if what the user sees changed; a decision in `docs/decisions.md`; `openspec validate --all --strict`; `.\run test` green
+- [ ] 5.1 Tests: match result, extra markets, bet windows as endpoints plan the same calls as today
+- [ ] 5.2 The Odds API endpoints in `vendor/theoddsapi`; `OddsBreakdowns` removed
+
+## 6. Wrap-up
+
+- [ ] 6.1 README if what the user sees changed; a decision in `docs/decisions.md`; `openspec validate --all --strict`; `.\run test` green
