@@ -25,6 +25,6 @@
 
 ## 6. Wrap-up
 
-- [ ] 6.0 Carry the app's own "last refreshed" times into Steward's fetch log once, so the first refresh after the move doesn't fetch everything again (needs a small Steward addition: marking a call fetched at a time)
+- [x] 6.0 Carry the app's own "last refreshed" times into Steward's fetch log once, so the first refresh after the move doesn't fetch everything again (needs a small Steward addition: marking a call fetched at a time)
 
 - [ ] 6.1 README if what the user sees changed; a decision in `docs/decisions.md`; `openspec validate --all --strict`; `.\run test` green

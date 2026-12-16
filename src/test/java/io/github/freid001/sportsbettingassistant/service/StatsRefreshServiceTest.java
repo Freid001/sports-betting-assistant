@@ -666,4 +666,20 @@ class StatsRefreshServiceTest {
         assertThat(store.refreshedAt(GoalStats.historyName("PL", LocalDate.now(UK_ZONE)))).isPresent();
         assertThat(asMap(stats.estimate())).containsEntry("historyCalls", 0L);
     }
+
+    @Test
+    void theAppsOwnRefreshTimesCarryOverSoTheFirstRefreshOnStewardIsANormalOne() {
+        Instant hourAgo = Instant.now().minus(Duration.ofHours(1)).truncatedTo(ChronoUnit.SECONDS);
+        for (String marker : List.of("teams/PL", "matches/PL/SCHEDULED", "matches/PL/FINISHED", "scorers/PL", "scorers-read-v2/PL")) {
+            store.markRefreshed(marker, hourAgo);
+        }
+        FetchLogCarryOver carry = new FetchLogCarryOver(endpoints, lists, tables, store);
+        carry.run();
+        assertThat(store.refreshedAt("game-ends")).as("GameEnds looks from the oldest: games since still count").contains(hourAgo);
+        assertThat(stats.estimate().parts()).extracting(p -> p.action() + " " + p.units())
+                .contains("teams 0", "fixtures 0", "results 0");          // (squads: no fixtures saved, so every club counts)
+        store.markRefreshed("teams/PL", Instant.now());
+        carry.run();                                                          // once only
+        assertThat(api.total()).as("no calls").isZero();
+    }
 }
