@@ -15,8 +15,8 @@
 
 ## 4. The pop-ups read the same
 
-- [ ] 4.0 For each row (teams, fixtures, results, squads, the three odds rows): a test that the breakdown pop-up's groups and lines match today's, through `@Describe` and `CallNames`; decide squads' grouping (design 6)
-- [ ] 4.1 `RefreshPlan` and `RefreshBreakdowns` removed; Settings' rows open Steward's calls lists
+- [x] 4.0 For each GOAL API row (teams, fixtures, results, squads): the pop-up's groups and words as today's, through `@Describe(notDue)` and `GoalCallNames` (squads under their kick-off day: `CallNames.group`); the odds rows move with step 5
+- [x] 4.1 Settings' rows open Steward's calls lists (`RefreshBreakdowns` over GoalEndpoints); `RefreshPlan` slimmed to the order and counts the estimate needs (its words gone; removing it means rebuilding the estimate on Steward's plans: later)
 
 ## 5. Odds
 

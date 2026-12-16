@@ -266,8 +266,8 @@ public class StatsRefreshService {
         List<String> mine = mine();
         if (stage != Stage.REST) {
             Set<Object> teams = due(GoalEndpoints::teams), fixtures = due(GoalEndpoints::fixtures);   // Steward's
-            mine.forEach(c -> calls.add(RefreshPlan.competition(RefreshPlan.Kind.TEAMS, c, teams.contains(c), 1, true, false)));
-            mine.forEach(c -> calls.add(RefreshPlan.competition(RefreshPlan.Kind.FIXTURES, c, fixtures.contains(c), 1, true, false)));
+            mine.forEach(c -> calls.add(RefreshPlan.competition(RefreshPlan.Kind.TEAMS, c, teams.contains(c), 1)));
+            mine.forEach(c -> calls.add(RefreshPlan.competition(RefreshPlan.Kind.FIXTURES, c, fixtures.contains(c), 1)));
         }
         if (stage == Stage.FIRST) {
             return calls;
@@ -286,7 +286,7 @@ public class StatsRefreshService {
         }
         for (String code : mine) {   // a scorer table read before its update time: read once more (GoalStaleness)
             if (!withGames.contains(code) && scorers.contains(code) && tables.scorersNeedReread(code)) {
-                calls.add(RefreshPlan.competition(RefreshPlan.Kind.SCORERS, code, true, 1, true, false));
+                calls.add(RefreshPlan.competition(RefreshPlan.Kind.SCORERS, code, true, 1));
             }
         }
         for (String code : lists.otherLeagues(withGames)) {
@@ -296,7 +296,7 @@ public class StatsRefreshService {
         List<Long> due = squadsToFetch(parts);
         for (FootballRepository.TeamNext t : tables.nextGames(RefreshLists.SQUAD_DAYS)) {
             if (tables.goalId(t.id()).isPresent()) {
-                calls.add(RefreshPlan.squad(t.id(), t.name(), t.kickoff(), due.contains(t.id())));
+                calls.add(RefreshPlan.squad(t.id(), due.contains(t.id())));
             }
         }
         return calls;
@@ -305,29 +305,11 @@ public class StatsRefreshService {
     /** A competition's results, table and (if wanted) top scorers. */
     private void competitionCalls(List<RefreshPlan.Call> calls, String code, boolean results, boolean table, boolean scorersDue,
                                   boolean scorers, boolean other) {
-        boolean saved = seasonSaved(code);
-        calls.add(RefreshPlan.competition(RefreshPlan.Kind.RESULTS, code, results, resultPages(code), saved, other));
-        calls.add(RefreshPlan.competition(RefreshPlan.Kind.TABLE, code, table, 1, saved, other));
+        calls.add(RefreshPlan.competition(RefreshPlan.Kind.RESULTS, code, results, resultPages(code)));
+        calls.add(RefreshPlan.competition(RefreshPlan.Kind.TABLE, code, table, 1));
         if (scorers) {
-            calls.add(RefreshPlan.competition(RefreshPlan.Kind.SCORERS, code, scorersDue, 1, saved, other));
+            calls.add(RefreshPlan.competition(RefreshPlan.Kind.SCORERS, code, scorersDue, 1));
         }
-    }
-
-    /** The plan's calls of one part (teams, fixtures, results, squads): Settings' breakdowns. */
-    public List<Calls.Call> breakdown(String part) {
-        // one item per call: a season's results not saved yet is up to 5 pages, each a call
-        List<Calls.Call> out = new ArrayList<>();
-        for (RefreshPlan.Call c : plan(Parts.ALL, Stage.ALL)) {
-            if (!c.part().equals(part)) {
-                continue;
-            }
-            for (long page = 1; page <= c.units(); page++) {
-                String label = c.units() == 1 ? c.label() : c.label().replaceFirst("results, up to \\d+ pages",
-                        "results, page " + page + " of up to " + c.units());
-                out.add(new Calls.Call(label, c.why(), c.group(), c.due(), c.notDueBecause()));
-            }
-        }
-        return out;
     }
 
     /** Calls per part, of the due calls or of all of them (from fresh), in the parts' order. */

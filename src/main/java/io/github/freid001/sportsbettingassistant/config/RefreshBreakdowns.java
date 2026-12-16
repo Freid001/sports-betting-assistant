@@ -1,32 +1,56 @@
 package io.github.freid001.sportsbettingassistant.config;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import io.github.clockworkcastle.steward.Action;
 import io.github.clockworkcastle.steward.Calls;
+import io.github.clockworkcastle.steward.Endpoints;
 import io.github.freid001.sportsbettingassistant.service.OddsBreakdowns;
-import io.github.freid001.sportsbettingassistant.service.StatsRefreshService;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints;
 
 /**
- * Refresh Matches' four parts' and the Odds API's calls as Steward breakdowns (call-breakdown): what Settings' GOAL API rows open
- * (/api/steward/actions/squads/calls, and /actuator/steward/goal-api/squads when exposed). From the refresh's own
- * plan, so they're the calls it makes, each with why it isn't due when it isn't. No calls.
+ * What Settings' rows open (/api/steward/actions/squads/calls): Refresh Matches' four parts as Steward's calls lists
+ * of GoalEndpoints, in the app's words (@Describe, GoalCallNames), each due or not and why; and the Odds API's.
+ * No calls.
  */
 @Configuration(proxyBeanMethods = false)
 public class RefreshBreakdowns {
 
-    /** The breakdown of one Refresh Matches part (teams, fixtures, results, squads). */
-    public static Calls of(String part, StatsRefreshService refresh) {
+    /** One Refresh Matches part's calls: teams, fixtures, results (with tables and top scorers) or squads. */
+    public static Calls of(String part, Endpoints endpoints) {
         Action action = BettingActions.DECLARED.stream().filter(a -> a.name().equals(part)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("No action named " + part));
-        return Calls.of(action, () -> refresh.breakdown(part));
+        return Calls.of(action, () -> switch (part) {
+            case "teams" -> endpoints.calls(GoalEndpoints::teams).calls();
+            case "fixtures" -> endpoints.calls(GoalEndpoints::fixtures).calls();
+            case "squads" -> endpoints.calls(GoalEndpoints::squad).calls();
+            default -> byCompetition(endpoints.calls(GoalEndpoints::results).calls(), endpoints.calls(GoalEndpoints::table).calls(),
+                    endpoints.calls(GoalEndpoints::scorers).calls());
+        });
     }
 
-    @Bean Calls teamsBreakdown(StatsRefreshService r) { return of("teams", r); }
-    @Bean Calls fixturesBreakdown(StatsRefreshService r) { return of("fixtures", r); }
-    @Bean Calls resultsBreakdown(StatsRefreshService r) { return of("results", r); }
-    @Bean Calls squadsBreakdown(StatsRefreshService r) { return of("squads", r); }
+    /** Results, tables and top scorers, a competition at a time (in the order its results are listed), as a refresh makes them. */
+    @SafeVarargs
+    private static List<Calls.Call> byCompetition(List<Calls.Call>... lists) {
+        List<Calls.Call> all = new ArrayList<>();
+        List<String> order = new ArrayList<>();
+        for (List<Calls.Call> list : lists) {
+            all.addAll(list);
+            list.stream().map(Calls.Call::group).filter(g -> !order.contains(g)).forEach(order::add);
+        }
+        all.sort(Comparator.comparingInt(c -> order.indexOf(c.group())));   // stable: results, table, scorers within each
+        return all;
+    }
+
+    @Bean Calls teamsBreakdown(Endpoints e) { return of("teams", e); }
+    @Bean Calls fixturesBreakdown(Endpoints e) { return of("fixtures", e); }
+    @Bean Calls resultsBreakdown(Endpoints e) { return of("results", e); }
+    @Bean Calls squadsBreakdown(Endpoints e) { return of("squads", e); }
 
     // The Odds API's rows: Refresh Odds' match result and extra markets, and a bet window (essential)
     @Bean Calls oddsBreakdown(OddsBreakdowns o) { return Calls.of(BettingActions.ODDS_REFRESH, o::matchResult); }

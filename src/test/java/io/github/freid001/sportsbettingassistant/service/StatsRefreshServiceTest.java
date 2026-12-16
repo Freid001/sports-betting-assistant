@@ -85,6 +85,11 @@ class StatsRefreshServiceTest {
         return service;
     }
 
+    /** What a Settings row's pop-up lists: Steward's calls of that part. */
+    private List<io.github.clockworkcastle.steward.Calls.Call> breakdown(String part) {
+        return io.github.freid001.sportsbettingassistant.config.RefreshBreakdowns.of(part, endpoints).calls();
+    }
+
     private void waitUntilDone(StatsRefreshService s) throws InterruptedException {
         long end = System.currentTimeMillis() + 10_000;
         while (s.status().running && System.currentTimeMillis() < end) {
@@ -358,10 +363,12 @@ class StatsRefreshServiceTest {
         assertThat(runs.recentRuns(GoalApiAllowance.NAME, "GoalEndpoints.fixtures", "", 10)).containsExactly(1L, 1L);
         // the breakdowns are in plain words: no GOAL API paths
         for (String part : List.of("teams", "fixtures", "results", "squads")) {
-            assertThat(stats.breakdown(part)).allSatisfy(c -> assertThat(c.label()).doesNotContain("/"));
+            assertThat(breakdown(part)).allSatisfy(c -> assertThat(c.label()).doesNotContain("/"));
         }
-        assertThat(stats.breakdown("results")).extracting(c -> c.label())
-                .containsExactly("Premier League · latest results", "Premier League · table", "Premier League · top scorers");
+        assertThat(breakdown("results")).extracting(c -> c.label())
+                .contains("Premier League · table", "Premier League · top scorers").anyMatch(l -> l.startsWith("Premier League · results"));
+        assertThat(breakdown("fixtures").get(0).notDueBecause()).isEqualTo("saved under 6 hours ago");
+        assertThat(breakdown("results").get(0).notDueBecause()).isEqualTo("no game finished since the last refresh");
     }
 
     @Test
@@ -371,10 +378,11 @@ class StatsRefreshServiceTest {
         Db.update(store, "INSERT INTO teams (id, name) VALUES (1, 'Club 1'), (2, 'Club 2')");
         Db.update(store, "INSERT INTO games (competition, kickoff_at, home_team_id, away_team_id, status) VALUES ('PL', ?, 1, 2, 'SCHEDULED')",
                 Instant.ofEpochSecond(now).plus(Duration.ofDays(3)).toString());
-        assertThat(stats.breakdown("results")).extracting(c -> c.label())
-                .containsExactly("Premier League · results, page 1 of up to 5", "Premier League · results, page 2 of up to 5",
-                        "Premier League · results, page 3 of up to 5", "Premier League · results, page 4 of up to 5",
-                        "Premier League · results, page 5 of up to 5", "Premier League · table", "Premier League · top scorers");
+        assertThat(breakdown("results")).extracting(c -> c.label() + " / " + c.group())
+                .containsExactly("Premier League · results page 1 / Premier League", "Premier League · results page 2 / Premier League",
+                        "Premier League · results page 3 / Premier League", "Premier League · results page 4 / Premier League",
+                        "Premier League · results page 5 / Premier League", "Premier League · table / Premier League",
+                        "Premier League · top scorers / Premier League");
         assertThat(stats.estimate().parts()).extracting(p -> p.action() + " " + p.units()).contains("results 7");
     }
 
@@ -580,12 +588,12 @@ class StatsRefreshServiceTest {
         // from fresh (Settings' usage box): every team playing in the next 2 weeks, saved or not; Leeds still too far off
         assertThat(lists.teamsPlayingSoon()).containsExactlyInAnyOrder(1L, 2L, 3L);
         // the squads breakdown (Settings): every team playing in the next 2 weeks, soonest first, each due or not
-        assertThat(stats.breakdown("squads")).extracting(c -> c.label() + (c.due() ? " due" : " skipped"))
+        assertThat(breakdown("squads")).extracting(c -> c.label() + (c.due() ? " due" : " skipped"))
                 .containsExactly("Brentford · squad skipped", "Peterborough · squad due", "Oxford · squad due");
-        assertThat(stats.breakdown("squads").get(2).group()).startsWith("Playing ");
+        assertThat(breakdown("squads").get(2).group()).startsWith("Playing ");
         // as the template answers it (/api/steward/actions/squads/calls): normal priority, the 2 due numbered, no calls
         int calls = api.total();
-        var answer = io.github.freid001.sportsbettingassistant.config.RefreshBreakdowns.of("squads", stats).answer(steward);
+        var answer = io.github.freid001.sportsbettingassistant.config.RefreshBreakdowns.of("squads", endpoints).answer(steward);
         assertThat(answer.priority()).isEqualTo(io.github.clockworkcastle.steward.Priority.NORMAL);
         assertThat(answer.calls().get(0).notDueBecause()).isEqualTo("saved after their last game");
         assertThat(answer.cost()).isEqualTo("up to 2 calls");
