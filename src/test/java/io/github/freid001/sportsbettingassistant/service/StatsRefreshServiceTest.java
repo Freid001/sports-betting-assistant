@@ -591,7 +591,7 @@ class StatsRefreshServiceTest {
         assertThat(breakdown("squads")).extracting(c -> c.label() + (c.due() ? " due" : " skipped"))
                 .containsExactly("Brentford · squad skipped", "Peterborough · squad due", "Oxford · squad due");
         assertThat(breakdown("squads").get(2).group()).startsWith("Playing ");
-        // as the template answers it (/api/steward/actions/squads/calls): normal priority, the 2 due numbered, no calls
+        // as the template answers it (/api/allowances/actions/squads/calls): normal priority, the 2 due numbered, no calls
         int calls = api.total();
         var answer = io.github.freid001.sportsbettingassistant.config.RefreshBreakdowns.of("squads", endpoints).answer(steward);
         assertThat(answer.priority()).isEqualTo(io.github.clockworkcastle.steward.Priority.NORMAL);

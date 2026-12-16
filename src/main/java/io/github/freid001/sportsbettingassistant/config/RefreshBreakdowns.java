@@ -14,7 +14,7 @@ import io.github.freid001.sportsbettingassistant.service.OddsBreakdowns;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints;
 
 /**
- * What Settings' rows open (/api/steward/actions/squads/calls): Refresh Matches' four parts as Steward's calls lists
+ * What Settings' rows open (/api/allowances/actions/squads/calls): Refresh Matches' four parts as Steward's calls lists
  * of GoalEndpoints, in the app's words (@Describe, GoalCallNames), each due or not and why; and the Odds API's.
  * No calls.
  */

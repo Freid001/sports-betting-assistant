@@ -16,7 +16,7 @@ Checked by: `settings-page.test.js`, `SettingsServiceTest`
 
 ### Requirement: APIs card
 An APIs card SHALL show each API's usage, how many more followed matches fit today (Steward's count, from the live
-state's `matchCost`), and what Steward has noticed about the API (`/api/steward/allowances`' warnings) under its bar; and the
+state's `matchCost`), and what Steward has noticed about the API (`/api/allowances`' warnings) under its bar; and the
 odds options: bookmaker, extra markets and which live-odds markets each bet window fetches.
 
 Checked by: `settings-page.test.js`, `OddsCacheServiceTest`

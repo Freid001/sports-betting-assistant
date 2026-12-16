@@ -91,15 +91,15 @@ due, squads due, ticked markets, ticked feeds) and **Steward prices it**: every 
 
 | You see | From |
 |---|---|
-| A pop-up's usage box, its cost and its choices (All, What Fits, Important Only, Not Now) | Steward's offer for that work (`/api/steward/…/confirmation`), drawn by the template's `UI.offer` |
+| A pop-up's usage box, its cost and its choices (All, What Fits, Important Only, Not Now) | Steward's offer for that work (`/api/allowances/…/confirmation`), drawn by the template's `UI.offer` |
 | Refresh Matches' four boxes, Refresh Odds' two | Steward's line for each part, number first ("75 calls (max)") |
 | What Fits in Refresh Matches | Steward: the parts in order, the squads cut down to what fits, soonest games first |
 | Show API Costs badges | Steward's line for that button's work (the template's cost badges) |
 | Settings › APIs' rows | the same Steward lines, but each refresh priced from fresh (as if nothing were saved: what it costs, not what's due now); a followed match is Steward's learnt cost |
 | ▶ follow's "about 72 calls · 11 more today", and its refusal | Steward's likely cost of a refresh (learnt) × the refreshes in a match, against what Steward says is left |
 | Clicking a cost in Settings' usage boxes | Steward's breakdown (0.4) of the app's list: Refresh Matches' own plan (`RefreshBreakdowns`) and the Odds API's (`OddsBreakdowns`), with the action's priority, What Fits' order and why a call isn't due |
-| Usage bars (used, left, reset) and the warnings under them | Steward's allowance (`/api/steward/allowances`), drawn by the template's usage box: its count, corrected by the APIs' own headers, and its warnings ("runs out around …", "ran out on 4 of the last 7 days …") |
-| The Low / Medium / High badge | Steward's usage level for a followed match (`/api/steward/allowances/{resource}/level`), against the app's bands: 60 and 25 a month (odds), 10 and 5 a day (stats) |
+| Usage bars (used, left, reset) and the warnings under them | Steward's allowance (`/api/allowances`), drawn by the template's usage box: its count, corrected by the APIs' own headers, and its warnings ("runs out around …", "ran out on 4 of the last 7 days …") |
+| The Low / Medium / High badge | Steward's usage level for a followed match (`/api/allowances/{resource}/level`), against the app's bands: 60 and 25 a month (odds), 10 and 5 a day (stats) |
 
 The app's work is declared to Steward as actions (`config/BettingActions`): teams, fixtures, results, squads (as many
 as fit), history (optional), post-match, highlights, odds, extra markets (as many as fit), bet window (essential), live
@@ -124,5 +124,5 @@ odds test. Squads are fetched again only once the team has played since its squa
 - **Settings › APIs**: each API's usage bar (used, left, when it resets), what each thing costs at your settings, how
   many more matches fit, and anything Steward has noticed (for example an API that stopped sending its usage headers).
 - **Show API Costs**: a small badge on each button that spends calls ("1 call", "~72 calls").
-- **`GET /api/steward/allowances`**: each allowance now (limit, spent, left, spare, reset, warnings). No calls.
+- **`GET /api/allowances`**: each allowance now (limit, spent, left, spare, reset, warnings). No calls.
 - **`GET /api/football/live`**: the live state, with `matchCost` (`each`, `left`, `more`). No calls.

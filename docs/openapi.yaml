@@ -36,8 +36,143 @@ tags:
 - description: "Steward's web API: each API's allowance, usage level, whether to ask\
     \ before work that costs, and an action's calls. No calls out; answers in Steward's\
     \ own format."
-  name: Steward
+  name: Allowances
 paths:
+  /api/allowances:
+    get:
+      operationId: allowances
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Balance"
+          description: OK
+      tags:
+      - Allowances
+  /api/allowances/actions/{action}/calls:
+    get:
+      operationId: calls
+      parameters:
+      - in: path
+        name: action
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Answer"
+          description: OK
+      tags:
+      - Allowances
+  /api/allowances/actions/{action}/confirmation:
+    get:
+      operationId: confirmation_1
+      parameters:
+      - in: path
+        name: action
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: units
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - in: query
+        name: settings
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Confirmation"
+          description: OK
+      tags:
+      - Allowances
+  /api/allowances/confirmation:
+    post:
+      operationId: confirmation
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "#/components/schemas/Part"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Confirmation"
+          description: OK
+      tags:
+      - Allowances
+  /api/allowances/{resource}:
+    get:
+      operationId: allowance
+      parameters:
+      - in: path
+        name: resource
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Balance"
+          description: OK
+      tags:
+      - Allowances
+  /api/allowances/{resource}/level:
+    get:
+      operationId: level
+      parameters:
+      - in: path
+        name: resource
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: each
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: query
+        name: low
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: query
+        name: medium
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Level"
+          description: OK
+      tags:
+      - Allowances
   /api/app/status:
     get:
       description: "When it started and whether a restart is needed to pick up changed\
@@ -1672,141 +1807,6 @@ paths:
       summary: Pick the theme
       tags:
       - Settings
-  /api/steward/actions/{action}/calls:
-    get:
-      operationId: calls
-      parameters:
-      - in: path
-        name: action
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/Answer"
-          description: OK
-      tags:
-      - Steward
-  /api/steward/actions/{action}/confirmation:
-    get:
-      operationId: confirmation_1
-      parameters:
-      - in: path
-        name: action
-        required: true
-        schema:
-          type: string
-      - in: query
-        name: units
-        required: false
-        schema:
-          type: integer
-          format: int64
-      - in: query
-        name: settings
-        required: false
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/Confirmation"
-          description: OK
-      tags:
-      - Steward
-  /api/steward/allowances:
-    get:
-      operationId: allowances
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Balance"
-          description: OK
-      tags:
-      - Steward
-  /api/steward/allowances/{resource}:
-    get:
-      operationId: allowance
-      parameters:
-      - in: path
-        name: resource
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/Balance"
-          description: OK
-      tags:
-      - Steward
-  /api/steward/allowances/{resource}/level:
-    get:
-      operationId: level
-      parameters:
-      - in: path
-        name: resource
-        required: true
-        schema:
-          type: string
-      - in: query
-        name: each
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - in: query
-        name: low
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - in: query
-        name: medium
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/Level"
-          description: OK
-      tags:
-      - Steward
-  /api/steward/confirmation:
-    post:
-      operationId: confirmation
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: array
-              items:
-                $ref: "#/components/schemas/Part"
-        required: true
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/Confirmation"
-          description: OK
-      tags:
-      - Steward
 components:
   schemas:
     Aggregates:
@@ -2669,7 +2669,7 @@ components:
           description: Other leagues the clubs play in
         parts:
           type: array
-          description: "What Steward prices (POST /api/steward/confirmation): each\
+          description: "What Steward prices (POST /api/allowances/confirmation): each\
             \ part's action and how many calls it needs"
           items:
             $ref: "#/components/schemas/Part"

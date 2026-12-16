@@ -384,7 +384,7 @@ public class StatsRefreshService {
                            List<HistoryLeague> historyLeagues,
                            @Schema(description = "History, if ticked") long historyCalls,
                            @Schema(description = "Calls kept spare for live games") int reserveCalls,
-                           @Schema(description = "What Steward prices (POST /api/steward/confirmation): each part's action and how many calls it needs")
+                           @Schema(description = "What Steward prices (POST /api/allowances/confirmation): each part's action and how many calls it needs")
                            List<Confirmation.Part> parts,
                            @Schema(description = "The same parts from fresh, as if nothing were saved (what each part costs: Settings' usage box)")
                            List<Confirmation.Part> freshParts) {

@@ -203,7 +203,7 @@
   /**
    * Refresh Odds (costs-from-steward): what Settings says to fetch (allMarketsOption counts the credits: 2 a
    * competition for the match result, 1 a market a favourite's match for extra markets) priced by Steward as one plan
-   * (/api/steward/confirmation) and shown with the kit's UI.offer: each box with Steward's line, All / What Fits / Not Now.
+   * (/api/allowances/confirmation) and shown with the kit's UI.offer: each box with Steward's line, All / What Fits / Not Now.
    * Nothing to fetch: it says so, and nothing opens.
    */
   function openRefreshOdds() {
@@ -213,7 +213,7 @@
       var units = all.units();
       if (!r[0]) { notify('Nothing to fetch: Match Result and Extra Markets are off in Settings.', 'info'); return null; }
       var plan = [{ action: 'odds', units: units.odds }, { action: 'extra markets', units: units.extra }];
-      return Promise.all([F.sendJson('/api/steward/confirmation', plan),
+      return Promise.all([F.sendJson('/api/allowances/confirmation', plan),
         offerFor('odds', units.odds).then(costLine, function () { return ''; }),
         offerFor('extra markets', units.extra).then(costLine, function () { return ''; })])
         .then(function (q) {
@@ -381,7 +381,7 @@
 
   /**
    * Refresh Matches (costs-from-steward): the app counts what's due (/stats/estimate: its parts and their calls) and
-   * Steward prices it as one plan (/api/steward/confirmation): the pop-up is the kit's UI.offer, always shown, with each
+   * Steward prices it as one plan (/api/allowances/confirmation): the pop-up is the kit's UI.offer, always shown, with each
    * part's box and Steward's line for it, then Steward's choices (All; What Fits: as much as fits, squads with the
    * soonest games first; Not Now). History is its own tick (optional: Steward stops it at 20% of the day left).
    */
@@ -394,7 +394,7 @@
     return F.getJson('/api/football/stats/estimate').then(function (est) {
       (est.parts || []).forEach(function (p) { units[p.action] = p.units; });
       var todo = (est.historyLeagues || []).filter(function (l) { return !l.done; });
-      return Promise.all([F.sendJson('/api/steward/confirmation', est.parts || []),
+      return Promise.all([F.sendJson('/api/allowances/confirmation', est.parts || []),
         Promise.all(BOXES.map(function (b) { return offerFor(b[0], units[b[0]]).then(costLine, function () { return ''; }); })),
         todo.length ? offerFor('history', est.historyCalls) : Promise.resolve(null)])
         .then(function (r) {
@@ -473,13 +473,13 @@
    */
   function priceRefreshButtons() {
     if (window.SHOW_API_COSTS !== true) return;
-    F.getJson('/api/football/stats/estimate').then(function (est) { return F.sendJson('/api/steward/confirmation', est.parts || []); })
+    F.getJson('/api/football/stats/estimate').then(function (est) { return F.sendJson('/api/allowances/confirmation', est.parts || []); })
       .then(function (o) { refreshStatsBtn.setAttribute('data-cost-text', costLine(o)); }).catch(function () { /* no badge */ });
     var odds = allMarketsOption({ parts: [{}, {}] });
     odds.ready.then(function (any) {
       if (!any) return null;
       var u = odds.units();
-      return F.sendJson('/api/steward/confirmation', [{ action: 'odds', units: u.odds }, { action: 'extra markets', units: u.extra }]);
+      return F.sendJson('/api/allowances/confirmation', [{ action: 'odds', units: u.odds }, { action: 'extra markets', units: u.extra }]);
     }).then(function (o) { if (o) refreshOddsBtn.setAttribute('data-cost-text', costLine(o)); }).catch(function () { /* no badge */ });
   }
 })();

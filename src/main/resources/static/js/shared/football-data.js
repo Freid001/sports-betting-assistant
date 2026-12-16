@@ -585,7 +585,7 @@ window.Football = (function () {
     return /^up to /.test(t) ? t.slice(6) + ' (max)' : t;
   }
   /** Steward's offer for one declared action and this many units (no API call). */
-  function offerFor(action, units) { return getJson('/api/steward/actions/' + encodeURIComponent(action) + '/confirmation?units=' + (units || 0)); }
+  function offerFor(action, units) { return getJson('/api/allowances/actions/' + encodeURIComponent(action) + '/confirmation?units=' + (units || 0)); }
 
   return { costLine: costLine, offerFor: offerFor, pois: pois, pmf: pmf, grid: grid, chanceTag: chanceTag, tagBadge: tagBadge, chanceBadge: chanceBadge,
            loadTeams: loadTeams, findTeam: findTeam, logo: logo, el: el, title: title, ago: ago, day: day, time: time, loadAll: loadAll, fairChances: fairChances, fraction: fraction, nearestFraction: nearestFraction, fractionAtLeast: fractionAtLeast, clockStatus: clockStatus, statusBadge: statusBadge,
