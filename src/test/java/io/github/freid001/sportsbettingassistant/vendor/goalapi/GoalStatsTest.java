@@ -35,13 +35,41 @@ public class GoalStatsTest {
     Store store;
     FootballRepository tables;
     GoalStats goal;
+    io.github.clockworkcastle.steward.Endpoints endpoints;   // the calls as the app makes them: GoalEndpoints
 
     @BeforeEach
     void setUp() {
         api = new FakeServer();
         store = TempStore.in(tmp);
         tables = new FootballRepository(store);
-        goal = new GoalStats(new GoalApiClient("k", api.url()), tables, store);
+        GoalApiClient client = new GoalApiClient("k", api.url());
+        goal = new GoalStats(client, tables, store);
+        var steward = new io.github.clockworkcastle.steward.Steward(java.util.List.of(new GoalApiAllowance()),
+                new io.github.clockworkcastle.steward.MemoryAllowanceStore());
+        var lists = new io.github.freid001.sportsbettingassistant.service.RefreshLists(null, tables,
+                new io.github.freid001.sportsbettingassistant.config.StatsProperties(true, false, null));
+        endpoints = io.github.freid001.sportsbettingassistant.support.GoalRefresh.endpoints(steward, client, goal, lists, tables);
+    }
+
+    /** A competition's results through its endpoint, as a refresh fetches them: how many pages (calls) it took. */
+    int results(String code) {
+        int before = api.total();
+        endpoints.calls(GoalEndpoints::results).fetch(new Object[] {code, 1});
+        return api.total() - before;
+    }
+
+    void table(String code) { endpoints.calls(GoalEndpoints::table).fetch(new Object[] {code}); }
+
+    void scorers(String code) { endpoints.calls(GoalEndpoints::scorers).fetch(new Object[] {code}); }
+
+    /** A team's squad through its endpoint: false if GOAL API doesn't know the team (no call). */
+    boolean squad(long team) {
+        try {
+            endpoints.calls(GoalEndpoints::squad).fetch(new Object[] {team});
+            return true;
+        } catch (IllegalStateException unknown) {
+            return false;
+        }
     }
 
     @AfterEach
@@ -104,7 +132,7 @@ public class GoalStatsTest {
                 + game(619746, "2025/2026", "FINISHED", "Everton", 3073, "Brentford", 3086, "2026-03-05T20:00:00.000Z", "1-3", "1-3")
                 + "],\"pagination\":{\"hasMore\":true}}");
 
-        assertThat(goal.saveResults("PL")).isEqualTo(1);   // last season reached: no second page
+        assertThat(results("PL")).isEqualTo(1);   // last season reached: no second page
         String json = StatsJson.teamResults(tables, 3086).orElseThrow();
         assertThat(json).contains("\"id\":" + gameId(812752)).contains("\"utcDate\":\"2026-11-23T20:00:00Z\"")
                 .contains("\"score\":{\"fullTime\":{\"home\":4,\"away\":0},\"halfTime\":{\"home\":2,\"away\":0}}")
@@ -125,7 +153,7 @@ public class GoalStatsTest {
                 + game(900003, "2025/2026", "FINISHED", "Everton", 3073, "Brentford", 3086, "2026-08-23T15:00:00.000Z", "0-1", "0-0") + ","
                 + game(900004, "2025/2026", "FINISHED", "Brentford", 3086, "Everton", 3073, "2026-05-24T15:00:00.000Z", "3-3", "1-1")
                 + "],\"pagination\":{\"hasMore\":true}}");
-        assertThat(goal.saveResults("PL")).isEqualTo(1);
+        assertThat(results("PL")).isEqualTo(1);
         String json = StatsJson.teamResults(tables, 3086).orElseThrow();
         assertThat(json).contains("\"id\":" + gameId(900001)).contains("\"id\":" + gameId(900002)).contains("\"id\":" + gameId(900003));
         assertThat(new GameRepository(store).game(GameRepository.GOAL_NUMBER, "900004")).isEmpty();
@@ -158,14 +186,14 @@ public class GoalStatsTest {
         page.append("],\"pagination\":{\"hasMore\":true}}");
         api.answer(PL + "/results", 200, page.toString());
         api.answer(PL + "/results", 200, "{\"data\":[],\"pagination\":{\"hasMore\":false}}");
-        assertThat(goal.saveResults("PL")).isEqualTo(2);
+        assertThat(results("PL")).isEqualTo(2);
         Db.update(store, "DELETE FROM refreshes WHERE name LIKE 'results-full/%'");   // as before the marker existed
 
         api.answer(PL + "/results", 200, page.toString());
         api.answer(PL + "/results", 200, "{\"data\":[],\"pagination\":{\"hasMore\":false}}");
-        assertThat(goal.saveResults("PL")).as("all saved, but not marked complete: reads on").isEqualTo(2);
+        assertThat(results("PL")).as("all saved, but not marked complete: reads on").isEqualTo(2);
         api.answer(PL + "/results", 200, page.toString());
-        assertThat(goal.saveResults("PL")).as("now complete: the newest page is enough").isEqualTo(1);
+        assertThat(results("PL")).as("now complete: the newest page is enough").isEqualTo(1);
     }
 
     @Test
@@ -177,7 +205,7 @@ public class GoalStatsTest {
         api.answer(PL + "/results", 200, page.append("],\"pagination\":{\"hasMore\":true}}").toString());
         api.answer(PL + "/results", 200, "{\"data\":[" + game(5, "2026/2027", "FINISHED", "A", 1, "B", 2, "2026-08-21T19:00:00Z", "0-2", "0-1")
                 + "],\"pagination\":{\"hasMore\":false}}");
-        assertThat(goal.saveResults("PL")).isEqualTo(2);
+        assertThat(results("PL")).isEqualTo(2);
         assertThat(Db.first(store, "SELECT COUNT(*) FROM games", rs -> rs.getInt(1))).contains(101);   // both pages: 100 + 1
         assertThat(StatsJson.teamResults(tables, 1).orElseThrow()).contains("\"utcDate\":\"2026-11-01T15:00:00Z\"");   // the newest 30
         assertThat(Db.first(store, "SELECT kickoff_at FROM games WHERE id = ?", rs -> rs.getString(1), gameId(5))).contains("2026-08-21T19:00:00Z");
@@ -185,7 +213,7 @@ public class GoalStatsTest {
 
         // the next refresh: the newest page reaches games already saved, so the rest isn't downloaded again
         api.answer(PL + "/results", 200, page.toString());
-        assertThat(goal.saveResults("PL")).isEqualTo(1);
+        assertThat(results("PL")).isEqualTo(1);
         assertThat(api.last().query()).contains("offset=0");
         assertThat(Db.first(store, "SELECT COUNT(*) FROM games", rs -> rs.getInt(1))).contains(101);   // the older game kept
     }
@@ -213,7 +241,7 @@ public class GoalStatsTest {
                 + "\"overallLeaguePlayed\":\"11\",\"overallLeagueW\":\"5\",\"overallLeagueD\":\"2\",\"overallLeagueL\":\"4\","
                 + "\"overallLeagueGF\":\"20\",\"overallLeagueGA\":\"11\",\"overallLeaguePTS\":\"17\"},"
                 + "{\"teamId\":\"unknown\",\"teamName\":\"Nobody FC\",\"overallLeaguePosition\":\"20\"}]}");
-        goal.saveStandings("PL");
+        table("PL");
         String json = StatsJson.standingsJson(tables, "PL").orElseThrow();
         assertThat(json).contains("\"position\":6,\"team\":{\"id\":3086,\"name\":\"Brentford\",\"shortName\":\"Brentford\"}")
                 .contains("\"playedGames\":11").contains("\"points\":17").contains("\"goalDifference\":9")
@@ -226,7 +254,7 @@ public class GoalStatsTest {
         api.answer(PL + "/top-scorers", 200, "{\"data\":[{\"playerKey\":\"659972248\",\"playerName\":\"Bryan Mbeumo\","
                 + "\"teamName\":\"Manchester Utd\",\"goals\":\"9\",\"assists\":\"2\",\"penaltyGoals\":\"1\"},"
                 + "{\"playerKey\":\"1\",\"playerName\":\"Someone\",\"teamName\":\"Elsewhere\",\"goals\":\"3\"}]}");
-        goal.saveScorers("PL");
+        scorers("PL");
         assertThat(StatsJson.scorersJson(tables, "PL").orElseThrow())
                 .contains("\"player\":{\"id\":" + new PlayerRepository(store).player(PlayerRepository.GOAL_SCORER, "659972248").orElseThrow()
                         + ",\"name\":\"Bryan Mbeumo\"")   // our id for him (GOAL API's scorer id is kept in player_sources)
@@ -240,13 +268,13 @@ public class GoalStatsTest {
         plTeams();
         api.answer(PL + "/top-scorers", 200, "{\"metadata\":{\"lastUpdated\":\"2026-05-04T18:00:00Z\"},\"data\":[{\"playerKey\":\"7\","
                 + "\"playerName\":\"Bryan Mbeumo\",\"teamName\":\"Manchester Utd\",\"goals\":\"9\"}]}");
-        goal.saveScorers("PL");
+        scorers("PL");
         assertThat(StatsJson.scorersJson(tables, "PL").orElseThrow()).contains("\"updatedAt\":\"2026-05-04T18:00:00Z\"");
         // no metadata: its rows' latest, in GOAL API's other way of writing a time
         api.answer(PL + "/top-scorers", 200, "{\"data\":[{\"playerKey\":\"7\",\"playerName\":\"Bryan Mbeumo\",\"teamName\":\"Manchester Utd\","
                 + "\"goals\":\"9\",\"updatedAt\":\"2026-11-30 09:12:00\"},{\"playerKey\":\"8\",\"playerName\":\"Someone\",\"goals\":\"3\","
                 + "\"updatedAt\":\"2026-11-02 10:00:00\"}]}");
-        goal.saveScorers("PL");
+        scorers("PL");
         assertThat(StatsJson.scorersJson(tables, "PL").orElseThrow()).contains("\"updatedAt\":\"2026-11-30T09:12:00Z\"");
         assertThat(tables.scorersNeedReread("PL")).as("read with its update time kept: not again").isFalse();
     }
@@ -263,11 +291,11 @@ public class GoalStatsTest {
         plTeams();
         api.answer("/teams/g3086/players", 200, "{\"data\":[{\"apiId\":\"3975994970\",\"name\":\"Mark Flekken\",\"type\":\"Goalkeepers\"},"
                 + "{\"name\":\"no id\"}]}");
-        assertThat(goal.saveSquad(3086)).isTrue();
+        assertThat(squad(3086)).isTrue();
         assertThat(StatsJson.squadJson(tables, 3086).orElseThrow()).contains("\"id\":" + new PlayerRepository(store).player(PlayerRepository.GOAL, "3975994970")
                 .orElseThrow() + ",\"name\":\"Mark Flekken\",\"position\":\"Goalkeepers\"")
                 .doesNotContain("no id");
-        assertThat(goal.saveSquad(999)).isFalse();
+        assertThat(squad(999)).isFalse();
         assertThat(api.count("/teams/g3086/players")).isEqualTo(1);
     }
 

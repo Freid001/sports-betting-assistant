@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.controller;
 
+import io.github.freid001.sportsbettingassistant.service.RefreshLists;
 import java.util.List;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
 import io.github.clockworkcastle.steward.MemoryAllowanceStore;
@@ -75,8 +76,9 @@ class FootballStatsControllerTest {
         GoalStats goal = new GoalStats(client, tables, store);
         OddsCacheService odds = OddsCache.of(api, store, env);
         Steward steward = new Steward(List.of(new GoalApiAllowance()), new MemoryAllowanceStore());
-        StatsRefreshService refresh = new StatsRefreshService(goal, odds, tables, store, true, env,
-                GoalRefresh.endpoints(steward, client, goal, odds));
+        RefreshLists lists = GoalRefresh.lists(odds, tables, env, true);
+        StatsRefreshService refresh = new StatsRefreshService(goal, odds, tables, store,
+                GoalRefresh.endpoints(steward, client, goal, lists, tables), lists);
         controller = new FootballStatsController(goal, refresh, tables);
     }
 

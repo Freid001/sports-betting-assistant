@@ -4,10 +4,12 @@ import java.util.Map;
 
 import io.github.clockworkcastle.steward.endpoint.Describe;
 import io.github.clockworkcastle.steward.endpoint.ForEach;
+import io.github.clockworkcastle.steward.endpoint.Pages;
 import io.github.clockworkcastle.steward.endpoint.SaveWith;
 import io.github.clockworkcastle.steward.endpoint.StaleAfter;
 import io.github.clockworkcastle.steward.endpoint.StaleOn;
 import io.github.clockworkcastle.steward.endpoint.StewardApi;
+import io.github.freid001.sportsbettingassistant.model.actions.GameFinished;
 import io.github.freid001.sportsbettingassistant.model.actions.NewSeason;
 
 /**
@@ -29,4 +31,29 @@ public interface GoalEndpoints {
     @SaveWith("@goalStats.saveFixtures(#league, #response)")
     @Describe(what = "fixtures", why = "kick-off times for the next 30 days", group = "league")
     Map<String, Object> fixtures(String league);
+
+    @ForEach(param = "league", values = "@refreshLists.resultsLeagues()", after = "fixtures")
+    @Pages(param = "page", atMost = GoalStats.MAX_PAGES, until = "@goalStats.lastResultsPage(#league)")
+    @StaleOn(GameFinished.class)                                  // a game in that league has finished
+    @SaveWith("@goalStats.saveResultsPage(#league, #page, #response)")
+    @Describe(what = "results", why = "scores for form and the model", group = "league")
+    Map<String, Object> results(String league, int page);
+
+    @ForEach(param = "league", values = "@refreshLists.resultsLeagues()", after = "fixtures")
+    @StaleOn(GameFinished.class)
+    @SaveWith("@goalStats.saveStandings(#league, #response)")
+    @Describe(what = "table", why = "league positions", group = "league")
+    Map<String, Object> table(String league);
+
+    @ForEach(param = "league", values = "@refreshLists.scorersLeagues()", after = "fixtures")
+    @StaleOn(GameFinished.class)                                  // and read again once its table updates: GoalStaleness
+    @SaveWith("@goalStats.saveScorers(#league, #response)")
+    @Describe(what = "top scorers", why = "goalscorers for the player odds and pop-ups", group = "league")
+    Map<String, Object> scorers(String league);
+
+    @ForEach(param = "team", values = "@refreshLists.teamsPlayingSoon()", after = "fixtures")
+    @StaleOn(GameFinished.class)                                  // the team has played: its players' season stats moved
+    @SaveWith("@goalStats.saveSquad(#team, #response)")
+    @Describe(what = "squad", why = "players and their season stats for the match page")
+    Map<String, Object> squad(long team);
 }

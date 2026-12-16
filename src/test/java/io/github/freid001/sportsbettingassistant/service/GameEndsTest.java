@@ -52,7 +52,9 @@ class GameEndsTest {
                 published.add(action);
             }
         };
-        ends = new GameEnds(steward, new FootballRepository(store), store, clock);
+        FootballRepository tables = new FootballRepository(store);
+        ends = new GameEnds(steward, tables, store, new RefreshLists(null, tables,
+                new io.github.freid001.sportsbettingassistant.config.StatsProperties(true, false, null)), clock);
     }
 
     @AfterEach

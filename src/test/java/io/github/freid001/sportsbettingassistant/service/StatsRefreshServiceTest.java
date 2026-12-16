@@ -59,6 +59,8 @@ class StatsRefreshServiceTest {
     GoalApiClient client;   // the service's GOAL API client, guarded by Steward (its calls-left count)
     Steward steward;
     MemoryAllowanceStore runs;   // Steward's store: what each run spent
+    io.github.clockworkcastle.steward.Endpoints endpoints;   // Refresh Matches' GoalEndpoints, as Steward has them
+    io.github.freid001.sportsbettingassistant.service.RefreshLists lists;
     final GameEndsTest.Moving clock = new GameEndsTest.Moving(Instant.now());   // Steward's: how old its fetches are
 
     @BeforeEach
@@ -76,7 +78,11 @@ class StatsRefreshServiceTest {
         steward = new Steward(List.of(new GoalApiAllowance()), runs = new MemoryAllowanceStore(), clock);
         client = new GoalApiClient("k", api.url(), steward);
         GoalStats goal = new GoalStats(client, tables, store);
-        return new StatsRefreshService(goal, odds, tables, store, leagueScorers, env, GoalRefresh.endpoints(steward, client, goal, odds));
+        lists = GoalRefresh.lists(odds, tables, env, leagueScorers);
+        endpoints = GoalRefresh.endpoints(steward, client, goal, lists, tables);
+        StatsRefreshService service = new StatsRefreshService(goal, odds, tables, store, endpoints, lists);
+        service.setGameEnds(new GameEnds(steward, tables, store, lists, clock));   // as Spring wires it
+        return service;
     }
 
     private void waitUntilDone(StatsRefreshService s) throws InterruptedException {
@@ -270,12 +276,12 @@ class StatsRefreshServiceTest {
                 .containsEntry("statsCalls", 0L).containsEntry("squads", 0).containsEntry("players", 0);
 
         // a game that finished since the last fetch (yesterday's): its results are due again
-        store.markRefreshed("matches/PL/FINISHED", Instant.now().minus(Duration.ofDays(1)));
         String played = Instant.now().minus(Duration.ofHours(5)).truncatedTo(ChronoUnit.SECONDS).toString();
         tables.saveMatches("PL", "FINISHED", "{\"competition\":{\"code\":\"PL\",\"name\":\"Premier League\"},\"matches\":[{\"id\":7100,"
                 + "\"utcDate\":\"" + played + "\",\"status\":\"FINISHED\",\"homeTeam\":{\"id\":1,\"name\":\"A\"},"
                 + "\"awayTeam\":{\"id\":2,\"name\":\"B\"},\"score\":{\"fullTime\":{\"home\":1,\"away\":0}}}]}");
-        store.markRefreshed("matches/PL/FINISHED", Instant.now().minus(Duration.ofDays(1)));   // (saving marked it now)
+        store.markRefreshed("game-ends", Instant.now().minus(Duration.ofDays(1)));   // GameEnds last looked yesterday
+        clock.now = clock.now.plusSeconds(60);
         assertThat(asMap(stats.estimate())).containsEntry("statsCalls", 3L);
     }
 
@@ -312,6 +318,7 @@ class StatsRefreshServiceTest {
         Db.update(store, "INSERT INTO games (competition, kickoff_at, home_team_id, away_team_id, status) SELECT competition, ?, "
                         + "away_team_id, home_team_id, 'SCHEDULED' FROM games WHERE competition = 'PL' LIMIT 1",
                 Instant.now().minus(Duration.ofHours(3)).toString());
+        clock.now = clock.now.plusSeconds(60);
         assertThat(asMap(stats.estimate())).as("its results are still due").containsEntry("statsCalls", 3L);
         premierLeagueAnswers(goalTeams("England", "England"));
         stats.start();
@@ -482,8 +489,9 @@ class StatsRefreshServiceTest {
         GoalApiClient plainClient = new GoalApiClient("k", api.url());
         GoalStats plainGoal = new GoalStats(plainClient, tables, store);
         Steward plainSteward = new Steward(List.of(new GoalApiAllowance()), new MemoryAllowanceStore());
-        StatsRefreshService plain = new StatsRefreshService(plainGoal, odds, tables, store, true, env,
-                GoalRefresh.endpoints(plainSteward, plainClient, plainGoal, odds));
+        RefreshLists plainLists = GoalRefresh.lists(odds, tables, env, true);
+        StatsRefreshService plain = new StatsRefreshService(plainGoal, odds, tables, store,
+                GoalRefresh.endpoints(plainSteward, plainClient, plainGoal, plainLists, tables), plainLists);
         premierLeagueHasFixtures();
         premierLeagueAnswers(goalTeams("England", "Germany", "Narnia"));
         plain.start();
@@ -546,7 +554,7 @@ class StatsRefreshServiceTest {
     }
 
     @Test
-    void aSquadIsDueOnlyOnceItsTeamHasPlayedSinceItWasSaved() {
+    void aSquadIsDueWhenNeverFetchedOrItsTeamHasPlayedSince() {
         Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
         Db.update(store, "INSERT INTO teams (id, name) VALUES (1, 'Brentford'), (2, 'Peterborough'), (3, 'Oxford'), (4, 'Leeds'), "
                 + "(8, 'Opponent A'), (9, 'Opponent B')");
@@ -559,14 +567,18 @@ class StatsRefreshServiceTest {
         game.accept(new Object[] {now.plus(Duration.ofDays(2)).toString(), 1L, 2L}, "SCHEDULED");   // both play in 2 days
         game.accept(new Object[] {now.plus(Duration.ofDays(3)).toString(), 3L, 8L}, "SCHEDULED");   // Oxford in 3 days, no squad yet
         game.accept(new Object[] {now.plus(Duration.ofDays(20)).toString(), 4L, 9L}, "SCHEDULED");  // Leeds in 20 days
-        store.markRefreshed("squad-photos/1", now.minus(Duration.ofDays(2)));
-        store.markRefreshed("squad-photos/2", now.minus(Duration.ofDays(2)));
+        api.answer("/teams/g1/players", 200, EMPTY);
+        api.answer("/teams/g2/players", 200, EMPTY);
+        endpoints.calls(io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints::squad).fetch(new Object[] {1L});
+        endpoints.calls(io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints::squad).fetch(new Object[] {2L});
+        clock.now = clock.now.plusSeconds(60);
+        steward.publish(new io.github.freid001.sportsbettingassistant.model.actions.GameFinished("PL", 99, List.of(2L, 9L)));   // Peterborough played
 
-        // Brentford: saved after its last game, not due; Peterborough: played since, due; Oxford: none saved, due;
+        // Brentford: fetched, not played since, not due; Peterborough: played since, due; Oxford: never fetched, due;
         // Leeds: next plays in 20 days, not due. Soonest game first (What Fits takes them in this order)
         assertThat(stats.squadsDue()).containsExactly(2L, 3L);
         // from fresh (Settings' usage box): every team playing in the next 2 weeks, saved or not; Leeds still too far off
-        assertThat(stats.squadsPlayingSoon()).containsExactlyInAnyOrder(1L, 2L, 3L);
+        assertThat(lists.teamsPlayingSoon()).containsExactlyInAnyOrder(1L, 2L, 3L);
         // the squads breakdown (Settings): every team playing in the next 2 weeks, soonest first, each due or not
         assertThat(stats.breakdown("squads")).extracting(c -> c.label() + (c.due() ? " due" : " skipped"))
                 .containsExactly("Brentford · squad skipped", "Peterborough · squad due", "Oxford · squad due");

@@ -37,13 +37,9 @@ final class GoalPlayers {
      * A team's squad: every player, his position and his season so far (games, goals, shots) (1 call). False if we
      * don't know the team's GOAL API id.
      */
-    boolean saveSquad(long teamId) {
-        Optional<String> goalId = tables.goalId(teamId);
-        if (goalId.isEmpty()) {
-            return false;
-        }
+    boolean saveSquad(long teamId, Map<String, Object> body) {
         List<Map<String, Object>> squad = new ArrayList<>();
-        for (Map<String, Object> p : data(calls.get("/teams/" + goalId.get() + "/players", Map.of("limit", String.valueOf(GoalStats.PAGE))))) {
+        for (Map<String, Object> p : data(body)) {
             Long id = whole(p.get("apiId"));
             String name = JsonMaps.text(p.get("name"));
             if (id == null || name == null) {

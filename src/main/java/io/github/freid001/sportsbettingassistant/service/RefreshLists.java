@@ -5,19 +5,33 @@ import java.util.List;
 
 import org.springframework.stereotype.Component;
 
+import io.github.freid001.sportsbettingassistant.config.StatsProperties;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
+import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 
 /**
- * The lists Refresh Matches' endpoints are called for (their @ForEach values, as {@code @refreshLists}): my
- * competitions GOAL API has, from the tournaments with odds. From what's saved and the settings: no calls.
+ * What Refresh Matches' endpoints are called for (their @ForEach values, as {@code @refreshLists}): my competitions,
+ * those with games in the next 30 days and the leagues their clubs play in, and the teams playing in the next 2
+ * weeks. From what's saved and the settings: no calls.
  */
 @Component("refreshLists")
 public class RefreshLists {
 
-    private final OddsCacheService odds;
+    static final int SQUAD_DAYS = 14;                                 // squads for teams playing within 2 weeks
+    static final List<String> DEFAULT_LEAGUES = List.of("PL", "ELC", "BL1", "SA", "PD", "FL1", "DED", "PPL");
 
-    public RefreshLists(OddsCacheService odds) {
+    private final OddsCacheService odds;
+    private final FootballRepository tables;
+    private final List<String> leagues;
+    private final boolean leagueScorers;
+    private final boolean otherLeagues;   // also the domestic leagues of the clubs (off: saves ~19 calls a refresh)
+
+    public RefreshLists(OddsCacheService odds, FootballRepository tables, StatsProperties stats) {
         this.odds = odds;
+        this.tables = tables;
+        this.leagueScorers = stats.leagueScorers();
+        this.otherLeagues = stats.otherLeagues();
+        this.leagues = stats.leagues() == null ? DEFAULT_LEAGUES : List.copyOf(stats.leagues());
     }
 
     /** My competitions GOAL API has (not only those with saved odds), in the settings' order. */
@@ -30,5 +44,61 @@ public class RefreshLists {
             }
         }
         return mine;
+    }
+
+    /** Mine with games in the next 30 days; before any fixtures are saved, all of mine (better too many than few). */
+    public List<String> withGames() {
+        List<String> playing = tables.competitionsPlayingWithin(30);
+        return playing.isEmpty() ? competitions() : competitions().stream().filter(playing::contains).toList();
+    }
+
+    /** The domestic leagues the clubs of these competitions play in (e.g. Bundesliga for Bayern), not already in them. */
+    public List<String> otherLeagues(List<String> of) {
+        List<String> needed = new ArrayList<>();
+        if (!otherLeagues) {
+            return needed;   // a team's history is its games in my competitions only (e.g. Champions League games)
+        }
+        for (String code : of) {
+            for (String country : tables.countries(code)) {
+                String league = Competitions.COUNTRY_LEAGUES.get(country);
+                if (league != null && leagues.contains(league) && !of.contains(league) && !needed.contains(league)) {
+                    needed.add(league);
+                }
+            }
+        }
+        return needed;
+    }
+
+    /** Results and tables: competitions with games, then the other leagues their clubs play in. */
+    public List<String> resultsLeagues() {
+        List<String> with = withGames();
+        List<String> all = new ArrayList<>(with);
+        all.addAll(otherLeagues(with));
+        return all;
+    }
+
+    /** Top scorers: competitions with games, mine whose table needs reading again, and (if wanted) the other leagues. */
+    public List<String> scorersLeagues() {
+        List<String> with = withGames();
+        List<String> all = new ArrayList<>(with);
+        competitions().stream().filter(c -> !all.contains(c) && tables.scorersNeedReread(c)).forEach(all::add);
+        if (leagueScorers) {
+            otherLeagues(with).stream().filter(c -> !all.contains(c)).forEach(all::add);
+        }
+        return all;
+    }
+
+    /** Teams playing in the next 2 weeks that GOAL API knows, soonest game first. */
+    public List<Long> teamsPlayingSoon() {
+        return tables.teamsPlayingWithin(SQUAD_DAYS).stream().filter(id -> tables.goalId(id).isPresent()).toList();
+    }
+
+    public boolean leagueScorers() {
+        return leagueScorers;
+    }
+
+    /** The leagues the settings allow (History, other leagues). */
+    public List<String> leagues() {
+        return leagues;
     }
 }

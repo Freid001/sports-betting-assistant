@@ -38,14 +38,16 @@ public class GameEnds {
     private final FootballRepository tables;
     private final Store store;
     private final Clock clock;
+    private final RefreshLists lists;
 
     @Autowired
-    public GameEnds(Steward steward, FootballRepository tables, Store store) {
-        this(steward, tables, store, Clock.systemUTC());
+    public GameEnds(Steward steward, FootballRepository tables, Store store, RefreshLists lists) {
+        this(steward, tables, store, lists, Clock.systemUTC());
     }
 
-    GameEnds(Steward steward, FootballRepository tables, Store store, Clock clock) {
+    GameEnds(Steward steward, FootballRepository tables, Store store, RefreshLists lists, Clock clock) {
         this.steward = steward;
+        this.lists = lists;
         this.tables = tables;
         this.store = store;
         this.clock = clock;
@@ -60,7 +62,12 @@ public class GameEnds {
             Map<Long, FootballRepository.KickedOff> games = new LinkedHashMap<>();
             tables.kickedOff(last.get().minus(GAME_LENGTH), ended, false).forEach(g -> games.put(g.id(), g));
             tables.kickedOff(now.minus(RESULT_WAIT), ended, true).forEach(g -> games.putIfAbsent(g.id(), g));
-            games.values().forEach(g -> steward.publish(new GameFinished(g.competition(), g.id(), teams(g))));
+            for (FootballRepository.KickedOff g : games.values()) {
+                steward.publish(new GameFinished(g.competition(), g.id(), teams(g)));
+                for (String other : lists.otherLeagues(List.of(g.competition()))) {   // the leagues its clubs play in
+                    steward.publish(new GameFinished(other, g.id(), List.of()));
+                }
+            }
             Instant season = GoalStats.seasonStart(LocalDate.ofInstant(now, UK));
             if (last.get().isBefore(season) && !now.isBefore(season)) {
                 steward.publish(new NewSeason());

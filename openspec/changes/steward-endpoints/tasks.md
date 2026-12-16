@@ -10,13 +10,13 @@
 
 ## 3. Results, table, scorers and squads
 
-- [ ] 3.1 Tests as 2.1 for each, and for a finished game making only its league and its two teams due
-- [ ] 3.2 Move them onto endpoints (`@Pages` for results, the scorers re-read as a `StalenessPolicy`, `RefreshLists`); `resultsDue`, `squadsDue` and `RefreshPlan` removed
+- [x] 3.1 Tests as 2.1 for each, and for a finished game making only its league and its two teams due
+- [x] 3.2 Move them onto endpoints (`@Pages` for results, the scorers re-read as a `StalenessPolicy`, `RefreshLists`); `resultsDue` and the old squads rule removed (`RefreshPlan` goes with the pop-ups, 4.1)
 
 ## 4. The pop-ups read the same
 
 - [ ] 4.0 For each row (teams, fixtures, results, squads, the three odds rows): a test that the breakdown pop-up's groups and lines match today's, through `@Describe` and `CallNames`; decide squads' grouping (design 6)
-- [ ] 4.1 `RefreshBreakdowns` removed; Settings' rows open Steward's calls lists
+- [ ] 4.1 `RefreshPlan` and `RefreshBreakdowns` removed; Settings' rows open Steward's calls lists
 
 ## 5. Odds
 

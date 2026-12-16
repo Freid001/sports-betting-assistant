@@ -2,13 +2,18 @@ package io.github.freid001.sportsbettingassistant.support;
 
 import java.util.Map;
 
+import org.springframework.core.env.Environment;
+
 import io.github.clockworkcastle.steward.Endpoints;
 import io.github.clockworkcastle.steward.Steward;
+import io.github.freid001.sportsbettingassistant.config.StatsProperties;
+import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
 import io.github.freid001.sportsbettingassistant.service.RefreshLists;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalCalls;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStaleness;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
 
 /** Refresh Matches' endpoints as the app has them: GoalCalls on this client, registered with Steward, saving through GoalStats. */
@@ -17,9 +22,15 @@ public final class GoalRefresh {
     private GoalRefresh() {
     }
 
-    public static Endpoints endpoints(Steward steward, GoalApiClient client, GoalStats goal, OddsCacheService odds) {
-        Endpoints endpoints = new Endpoints(steward, Map.of("refreshLists", new RefreshLists(odds), "goalStats", goal));
-        endpoints.register(GoalEndpoints.class, new GoalCalls(client));
+    /** The app's lists, from these settings (league scorers as given). */
+    public static RefreshLists lists(OddsCacheService odds, FootballRepository tables, Environment env, boolean leagueScorers) {
+        return new RefreshLists(odds, tables, StatsProperties.from(env).withLeagueScorers(leagueScorers));
+    }
+
+    public static Endpoints endpoints(Steward steward, GoalApiClient client, GoalStats goal, RefreshLists lists, FootballRepository tables) {
+        Endpoints endpoints = new Endpoints(steward, Map.of("refreshLists", lists, "goalStats", goal));
+        endpoints.use(new GoalStaleness(tables));
+        endpoints.register(GoalEndpoints.class, new GoalCalls(client, tables));
         return endpoints;
     }
 }

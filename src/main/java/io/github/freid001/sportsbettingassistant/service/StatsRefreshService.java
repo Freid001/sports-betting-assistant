@@ -30,7 +30,6 @@ import org.springframework.stereotype.Service;
 import io.github.clockworkcastle.quartermaster.debug.ApiCalls;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.config.GoalApiProperties;
-import io.github.freid001.sportsbettingassistant.config.StatsProperties;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
@@ -46,46 +45,31 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @Service
 public class StatsRefreshService {
 
-    static final int SQUAD_DAYS = 14;                          // squads for teams playing within 2 weeks
     static final int TOP_SCORERS = 20;                         // GOAL API's top scorers list: 20 a competition
     static final Duration GAME_LENGTH = Duration.ofHours(2);   // kick-off to full time, about (a game is over by then)
     static final Duration FIXTURES_KEEP = Duration.ofHours(6); // the next 30 days' fixtures: read again after 6 hours
     private static final ZoneId UK = ZoneId.of("Europe/London");     // ...fetched again after 3 days (goals so far)
-    static final List<String> DEFAULT_LEAGUES = List.of("PL", "ELC", "BL1", "SA", "PD", "FL1", "DED", "PPL");
 
     private final GoalStats goal;
     private final OddsCacheService odds;
     private final FootballRepository tables;
     private final Store store;
-    private final List<String> leagues;
-    private final boolean leagueScorers;
-    private final boolean otherLeagues;   // also the domestic leagues of the clubs (off: saves ~19 calls a refresh)
 
     private volatile Status status = new Status();
     private final Endpoints endpoints;      // Steward's: GoalEndpoints' calls, which are due, fetching them
     /** The parts now made through GoalEndpoints (steward-endpoints moves the rest over, one at a time). */
-    private static final Set<String> ENDPOINT_PARTS = Set.of("teams", "fixtures");
+    private static final Set<String> ENDPOINT_PARTS = Set.of("teams", "fixtures", "results", "squads");
     private final RefreshLists lists;
 
     @Autowired
     public StatsRefreshService(GoalStats goal, OddsCacheService odds, FootballRepository tables, Store store,
-                               StatsProperties stats, Endpoints endpoints) {
+                               Endpoints endpoints, RefreshLists lists) {
         this.endpoints = endpoints;
-        this.lists = new RefreshLists(odds);
+        this.lists = lists;
         this.goal = goal;
         this.odds = odds;
         this.tables = tables;
         this.store = store;
-        this.leagueScorers = stats.leagueScorers();
-        this.otherLeagues = stats.otherLeagues();
-        this.leagues = stats.leagues() == null ? DEFAULT_LEAGUES : List.copyOf(stats.leagues());
-    }
-
-    /** Tests: stats from these settings, league-scorers as given, and the endpoints GoalRefresh registers. */
-    public StatsRefreshService(GoalStats goal, OddsCacheService odds, FootballRepository tables, Store store,
-                               boolean leagueScorers, Environment env, Endpoints endpoints) {
-        this(goal, odds, tables, store,
-                StatsProperties.from(env).withLeagueScorers(leagueScorers), endpoints);
     }
 
     private int reserve = 50;   // GOAL API calls kept spare for live games (goal-api.reserve-calls)
@@ -119,7 +103,7 @@ public class StatsRefreshService {
     /** The leagues History covers: my competitions, and the leagues their clubs play in (if those are fetched). */
     private List<String> historyLeagues() {
         List<String> all = new ArrayList<>(mine());
-        all.addAll(neededLeagues(mine()));
+        all.addAll(lists.otherLeagues(mine()));
         return all;
     }
 
@@ -228,26 +212,12 @@ public class StatsRefreshService {
     }
 
     /** The values Steward says an endpoint's calls are due for now (its fetch log and @StaleAfter / @StaleOn). */
-    private Set<Object> due(Endpoints.M2<GoalEndpoints, String, ?> m) {
+    private <P> Set<Object> due(Endpoints.M2<GoalEndpoints, P, ?> m) {
         return endpoints.calls(m).dueArgs().stream().map(a -> a[0]).collect(java.util.stream.Collectors.toSet());
     }
 
-    /** How long a played game without a result keeps its results due (GOAL API can take hours to publish one). */
-    static final Duration RESULT_WAIT = Duration.ofDays(3);
-
-    /**
-     * Whether a competition's results (and table, top scorers) are worth fetching: never fetched, a game has
-     * finished since they last were (kicked off at least 2 hours ago, after the last fetch less 2 hours), or a game
-     * played in the last 3 days still has no result (GOAL API's results came without it: ask again).
-     */
-    private boolean resultsDue(String code) {
-        Optional<Instant> last = store.refreshedAt("matches/" + code + "/FINISHED");
-        if (last.isEmpty()) {
-            return true;
-        }
-        Instant ended = Instant.now().minus(GAME_LENGTH);
-        return tables.playedBetween(code, last.get().minus(GAME_LENGTH), ended)
-                || tables.awaitingResult(code, Instant.now().minus(RESULT_WAIT), ended);
+    private Set<Object> due(Endpoints.M3<GoalEndpoints, String, Integer, ?> m) {
+        return endpoints.calls(m).dueArgs().stream().map(a -> a[0]).collect(java.util.stream.Collectors.toSet());
     }
 
     /** The squads a run fetches: none if Squads isn't picked, else those due, at most squadsLimit (soonest first). */
@@ -256,36 +226,10 @@ public class StatsRefreshService {
         return parts.squadsLimit() >= 0 && parts.squadsLimit() < due.size() ? due.subList(0, parts.squadsLimit()) : due;
     }
 
-    /**
-     * Squads due: teams playing in the next 2 weeks with no squad saved, or that have played since theirs was saved
-     * (a player's season stats only change when his team plays). Soonest game first.
-     */
+    /** Squads due, as Steward says (never fetched, or the team has played since: GameFinished), soonest game first. */
     List<Long> squadsDue() {
-        return squadsPlayingSoon().stream()
-                .filter(id -> tables.squadSavedAt(id).map(saved -> tables.lastPlayed(id).map(saved::isBefore).orElse(false)).orElse(true))
-                .toList();
-    }
-
-    /** Every team playing in the next 2 weeks that GOAL API knows, saved squad or not (a refresh from fresh). */
-    List<Long> squadsPlayingSoon() {
-        return tables.teamsPlayingWithin(SQUAD_DAYS).stream().filter(id -> tables.goalId(id).isPresent()).toList();
-    }
-
-    /** The domestic leagues the clubs of these competitions play in (e.g. Bundesliga for Bayern), not already in them. */
-    private List<String> neededLeagues(List<String> active) {
-        List<String> needed = new ArrayList<>();
-        if (!otherLeagues) {
-            return needed;   // a team's history is its games in my competitions only (e.g. Champions League games)
-        }
-        for (String code : active) {
-            for (String country : tables.countries(code)) {
-                String league = Competitions.COUNTRY_LEAGUES.get(country);
-                if (league != null && leagues.contains(league) && !active.contains(league) && !needed.contains(league)) {
-                    needed.add(league);
-                }
-            }
-        }
-        return needed;
+        Set<Object> due = due(GoalEndpoints::squad);
+        return lists.teamsPlayingSoon().stream().filter(due::contains).toList();
     }
 
     /**
@@ -333,21 +277,24 @@ public class StatsRefreshService {
         // a refresh, after fetching the fixtures, goes by them (none: no results); an estimate before any are saved
         // counts every competition (better too high than low)
         List<String> withGames = known || stage == Stage.REST ? mine.stream().filter(playing::contains).toList() : mine;
-        List<String> active = withGames.stream().filter(c -> parts.results() && resultsDue(c)).toList();
+        // which are due is Steward's (never fetched, or GameFinished since); unticked results: none
+        Set<Object> results = parts.results() ? due(GoalEndpoints::results) : Set.of();
+        Set<Object> table = parts.results() ? due(GoalEndpoints::table) : Set.of();
+        Set<Object> scorers = parts.results() ? due(GoalEndpoints::scorers) : Set.of();
         for (String code : withGames) {
-            competitionCalls(calls, code, active.contains(code), true, false);
+            competitionCalls(calls, code, results.contains(code), table.contains(code), scorers.contains(code), true, false);
         }
-        for (String code : mine) {   // a scorer table read before its update time: read once more
-            if (parts.results() && !active.contains(code) && tables.scorersNeedReread(code)) {
+        for (String code : mine) {   // a scorer table read before its update time: read once more (GoalStaleness)
+            if (!withGames.contains(code) && scorers.contains(code) && tables.scorersNeedReread(code)) {
                 calls.add(RefreshPlan.competition(RefreshPlan.Kind.SCORERS, code, true, 1, true, false));
             }
         }
-        List<String> neededNow = neededLeagues(active);
-        for (String code : neededLeagues(withGames)) {
-            competitionCalls(calls, code, neededNow.contains(code), leagueScorers, true);
+        for (String code : lists.otherLeagues(withGames)) {
+            competitionCalls(calls, code, results.contains(code), table.contains(code), scorers.contains(code),
+                    lists.leagueScorers(), true);
         }
         List<Long> due = squadsToFetch(parts);
-        for (FootballRepository.TeamNext t : tables.nextGames(SQUAD_DAYS)) {
+        for (FootballRepository.TeamNext t : tables.nextGames(RefreshLists.SQUAD_DAYS)) {
             if (tables.goalId(t.id()).isPresent()) {
                 calls.add(RefreshPlan.squad(t.id(), t.name(), t.kickoff(), due.contains(t.id())));
             }
@@ -356,12 +303,13 @@ public class StatsRefreshService {
     }
 
     /** A competition's results, table and (if wanted) top scorers. */
-    private void competitionCalls(List<RefreshPlan.Call> calls, String code, boolean due, boolean scorers, boolean other) {
+    private void competitionCalls(List<RefreshPlan.Call> calls, String code, boolean results, boolean table, boolean scorersDue,
+                                  boolean scorers, boolean other) {
         boolean saved = seasonSaved(code);
-        calls.add(RefreshPlan.competition(RefreshPlan.Kind.RESULTS, code, due, resultPages(code), saved, other));
-        calls.add(RefreshPlan.competition(RefreshPlan.Kind.TABLE, code, due, 1, saved, other));
+        calls.add(RefreshPlan.competition(RefreshPlan.Kind.RESULTS, code, results, resultPages(code), saved, other));
+        calls.add(RefreshPlan.competition(RefreshPlan.Kind.TABLE, code, table, 1, saved, other));
         if (scorers) {
-            calls.add(RefreshPlan.competition(RefreshPlan.Kind.SCORERS, code, due, 1, saved, other));
+            calls.add(RefreshPlan.competition(RefreshPlan.Kind.SCORERS, code, scorersDue, 1, saved, other));
         }
     }
 
@@ -546,10 +494,10 @@ public class StatsRefreshService {
         return switch (c.kind()) {
             case TEAMS -> { endpoints.calls(GoalEndpoints::teams).fetch(new Object[] {c.code()}); yield 1; }      // saved and logged by Steward
             case FIXTURES -> { endpoints.calls(GoalEndpoints::fixtures).fetch(new Object[] {c.code()}); yield 1; }
-            case RESULTS -> goal.saveResults(c.code());
-            case TABLE -> { goal.saveStandings(c.code()); yield 1; }
-            case SCORERS -> { goal.saveScorers(c.code()); yield 1; }
-            case SQUAD -> goal.saveSquad(c.teamId()) ? 1 : 0;
+            case RESULTS -> { endpoints.calls(GoalEndpoints::results).fetch(new Object[] {c.code(), 1}); yield 1; }   // its pages
+            case TABLE -> { endpoints.calls(GoalEndpoints::table).fetch(new Object[] {c.code()}); yield 1; }
+            case SCORERS -> { endpoints.calls(GoalEndpoints::scorers).fetch(new Object[] {c.code()}); yield 1; }
+            case SQUAD -> { endpoints.calls(GoalEndpoints::squad).fetch(new Object[] {c.teamId()}); yield 1; }
         };
     }
 
