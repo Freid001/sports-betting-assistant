@@ -259,6 +259,19 @@ public class FootballRepository {
         return n;
     }
 
+    /** A game that has kicked off: its competition, our id, and its teams' ids (null: not known). */
+    public record KickedOff(String competition, long id, Long homeId, Long awayId) {
+    }
+
+    /** Saved games that kicked off after {@code from} and by {@code to}; only those still without a result if {@code waiting}. */
+    public List<KickedOff> kickedOff(Instant from, Instant to, boolean waiting) {
+        return db.sql("SELECT competition, id, home_team_id, away_team_id FROM games WHERE kickoff_at > ? AND kickoff_at <= ?"
+                        + (waiting ? " AND status IN ('SCHEDULED', 'TIMED', 'IN_PLAY', 'PAUSED', 'LIVE')" : "") + " ORDER BY kickoff_at, id")
+                .params(Sql.values(from.toString(), to.toString()))
+                .query(Sql.map(rs -> new KickedOff(rs.getString(1), rs.getLong(2), rs.getObject(3) == null ? null : rs.getLong(3),
+                        rs.getObject(4) == null ? null : rs.getLong(4)))).list();
+    }
+
     /** Whether a competition has a saved game kicking off between these times (finished or not). */
     public boolean playedBetween(String code, Instant from, Instant to) {
         return Sql.first(db.sql("SELECT 1 FROM games WHERE competition = ? AND kickoff_at > ? AND kickoff_at <= ? LIMIT 1").params(Sql.values(code, from.toString(), to.toString())).query(Sql.map(rs -> rs.getInt(1))).list()).isPresent();

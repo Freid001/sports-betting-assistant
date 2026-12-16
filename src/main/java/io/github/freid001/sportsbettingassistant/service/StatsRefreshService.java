@@ -80,6 +80,18 @@ public class StatsRefreshService {
     }
 
     private int reserve = 50;   // GOAL API calls kept spare for live games (goal-api.reserve-calls)
+    private GameEnds gameEnds;  // tells Steward which games finished since the last look (none in some tests)
+
+    @Autowired(required = false)
+    public void setGameEnds(GameEnds gameEnds) {
+        this.gameEnds = gameEnds;
+    }
+
+    private void gamesEnded() {
+        if (gameEnds != null) {
+            gameEnds.check();
+        }
+    }
 
     /** Steward (the app's): history is optional work, stopped at its floor. Tests without one keep the reserve check. */
     private Steward steward;
@@ -393,6 +405,7 @@ public class StatsRefreshService {
      * false): squads count every team in my competitions (better too high than low).
      */
     public Estimate estimate() {
+        gamesEnded();
         List<String> mine = mine();
         List<RefreshPlan.Call> all = plan(Parts.ALL, Stage.ALL);
         boolean known = !tables.competitionsPlayingWithin(30).isEmpty();
@@ -458,6 +471,7 @@ public class StatsRefreshService {
 
     private void run(Status s, Parts parts) {
         try {
+            gamesEnded();
             // teams once a season, fixtures when more than 6 hours old; then, from the fixtures just saved, results,
             // tables and top scorers for competitions with games, and squads (call-breakdown: the plan's due calls)
             runCalls(s, plan(parts, Stage.FIRST));

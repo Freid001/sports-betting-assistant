@@ -1,7 +1,7 @@
 ## 1. The app's actions
 
-- [ ] 1.1 `GameEndsTest`: a game that kicked off 3 hours ago publishes `GameFinished("PL", game, [home, away])` once; one 1 hour ago doesn't; one of the last 3 days without a result publishes again each time; 1 July publishes `NewSeason` once
-- [ ] 1.2 `GameFinished`, `NewSeason`, `GameEnds` (its last check in settings), run before each refresh and estimate
+- [x] 1.1 `GameEndsTest`: a game that kicked off 3 hours ago publishes `GameFinished("PL", game, [home, away])` once; one 1 hour ago doesn't; one of the last 3 days without a result publishes again each time; 1 July publishes `NewSeason` once
+- [x] 1.2 `GameFinished`, `NewSeason`, `GameEnds` (its last check in settings), run before each refresh and estimate
 
 ## 2. Fixtures and teams
 
