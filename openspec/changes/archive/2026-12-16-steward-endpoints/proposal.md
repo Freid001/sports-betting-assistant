@@ -27,13 +27,14 @@ the app only describes its APIs and says when games finish; Steward plans, count
 
 ### Modified Capabilities
 - `stats`: refreshes follow Steward's plan; a game's end makes its data due.
-- `odds`: odds calls as endpoints.
+- `odds`: credits left from Steward's balance (odds calls stay as they are: decision B28).
 
 ## Out of Scope
 
 - Changing what the pages show, the value rule, or the cost limits.
 - Any real API call while building: tests use `support/FakeServer`.
 - The BBC scraper (not an allowance) and live refreshes (already Steward actions).
+- The Odds API's calls as endpoints: no due logic to hand over (B28); in the ideas backlog.
 
 ## Impact
 

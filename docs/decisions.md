@@ -209,3 +209,18 @@ each part as its action lets Steward say when a part costs far more or less than
 needs What Fits to name the exact calls it keeps, the list moves into an itemised Steward plan (D24's exit).
 **Steward's breakdowns (6 Dec 2026):** the lists are Steward 0.4 `Breakdown` beans (each call due or not, and why not),
 and the Odds API's rows have them too (`OddsBreakdowns`, from Settings and saved games).
+
+### B28. Refresh Matches on Steward's endpoints; odds stay as they are (16 Dec 2026)
+
+GOAL API's Refresh Matches calls are Steward endpoints (`GoalEndpoints`, made by `GoalCalls`, saved by `GoalStats`):
+Steward decides what's due and fetches it, and the app only says when games end. `GameEnds` publishes `GameFinished`
+(and `NewSeason` on 1 July) from the saved fixtures before each refresh and estimate; results, tables, top scorers and
+squads are `@StaleOn(GameFinished)`, fixtures `@StaleAfter("6h")`, teams `@StaleOn(NewSeason)`. The app's own due
+checks are gone (B27's list keeps only the order and counts the estimate needs), and Settings' pop-ups are Steward's
+calls lists in the app's words (`@Describe(notDue)`, `GoalCallNames`). On first start `FetchLogCarryOver` copies the
+app's own refresh times into Steward's fetch log, so the move cost no extra calls. Fetches stay manual: fetching
+straight away when a game ends (`now = true`) would spend calls without showing the cost first, so it waits for a
+setting of its own (ideas backlog). **The Odds API stays as it is:** it has no "is it due" logic to hand over (prices are
+always fetched fresh), its credits are already Steward's, and its pop-ups come from the app's settings
+(`OddsBreakdowns`). It moves onto endpoints when the odds side changes anyway (our own data model).
+

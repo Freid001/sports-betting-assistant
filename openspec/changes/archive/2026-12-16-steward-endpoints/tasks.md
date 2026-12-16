@@ -20,11 +20,11 @@
 
 ## 5. Odds
 
-- [ ] 5.1 Tests: match result, extra markets, bet windows as endpoints plan the same calls as today
-- [ ] 5.2 The Odds API endpoints in `vendor/theoddsapi`; `OddsBreakdowns` removed
+- [x] 5.1 Odds left as they are (decision B28: no due logic to hand over, credits already Steward's); odds as endpoints is in the ideas backlog
+- [x] 5.2 (moved out with 5.1)
 
 ## 6. Wrap-up
 
 - [x] 6.0 Carry the app's own "last refreshed" times into Steward's fetch log once, so the first refresh after the move doesn't fetch everything again (needs a small Steward addition: marking a call fetched at a time)
 
-- [ ] 6.1 README if what the user sees changed; a decision in `docs/decisions.md`; `openspec validate --all --strict`; `.\run test` green
+- [x] 6.1 README unchanged (what the user sees is the same); decision B28; `openspec validate --all --strict`; `.\run test` green
