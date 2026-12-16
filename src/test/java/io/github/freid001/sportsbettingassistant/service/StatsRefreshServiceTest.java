@@ -26,6 +26,8 @@ import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
 import io.github.freid001.sportsbettingassistant.support.FakeServer;
+import io.github.freid001.sportsbettingassistant.support.GoalRefresh;
+import io.github.freid001.sportsbettingassistant.model.actions.NewSeason;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.clockworkcastle.steward.MemoryAllowanceStore;
 import io.github.clockworkcastle.steward.Steward;
@@ -57,6 +59,7 @@ class StatsRefreshServiceTest {
     GoalApiClient client;   // the service's GOAL API client, guarded by Steward (its calls-left count)
     Steward steward;
     MemoryAllowanceStore runs;   // Steward's store: what each run spent
+    final GameEndsTest.Moving clock = new GameEndsTest.Moving(Instant.now());   // Steward's: how old its fetches are
 
     @BeforeEach
     void setUp() {
@@ -70,10 +73,10 @@ class StatsRefreshServiceTest {
     private StatsRefreshService service(boolean leagueScorers) {
         MockEnvironment env = new MockEnvironment().withProperty("football.tournaments[0]", "epl")
                 .withProperty("stats.other-leagues", "true");   // most tests here check the other leagues' calls
-        steward = new Steward(List.of(new GoalApiAllowance()), runs = new MemoryAllowanceStore());
+        steward = new Steward(List.of(new GoalApiAllowance()), runs = new MemoryAllowanceStore(), clock);
         client = new GoalApiClient("k", api.url(), steward);
         GoalStats goal = new GoalStats(client, tables, store);
-        return new StatsRefreshService(goal, odds, tables, store, leagueScorers, env);
+        return new StatsRefreshService(goal, odds, tables, store, leagueScorers, env, GoalRefresh.endpoints(steward, client, goal, odds));
     }
 
     private void waitUntilDone(StatsRefreshService s) throws InterruptedException {
@@ -329,8 +332,8 @@ class StatsRefreshServiceTest {
         stats.start();
         waitUntilDone(stats);
         // a new season's teams list and fixtures 7 hours old: those 2 are due, the rest is saved and current
-        store.markRefreshed("teams/PL", GoalStats.seasonStart(LocalDate.now()).minus(Duration.ofDays(1)));
-        store.markRefreshed("matches/PL/SCHEDULED", Instant.now().minus(Duration.ofHours(7)));
+        clock.now = clock.now.plus(Duration.ofHours(7));
+        steward.publish(new NewSeason());
         var est = stats.estimate();
         assertThat(est.parts()).extracting(p -> p.action() + " " + p.units())
                 .containsExactly("teams 1", "fixtures 1", "results 0", "squads 0");
@@ -343,9 +346,9 @@ class StatsRefreshServiceTest {
         stats.start();
         waitUntilDone(stats);
         assertThat(api.total() - before).as("the calls the estimate listed, no more").isEqualTo(2);
-        // each part ran as its Steward action, so Steward knows what it really cost (and says if that's far off)
-        assertThat(runs.recentRuns(GoalApiAllowance.NAME, "teams", "", 10)).containsExactly(1L);
-        assertThat(runs.recentRuns(GoalApiAllowance.NAME, "fixtures", "", 10)).containsExactly(1L);
+        // each call ran as its endpoint, so Steward knows what it really cost (and says if that's far off)
+        assertThat(runs.recentRuns(GoalApiAllowance.NAME, "GoalEndpoints.teams", "", 10)).containsExactly(1L, 1L);
+        assertThat(runs.recentRuns(GoalApiAllowance.NAME, "GoalEndpoints.fixtures", "", 10)).containsExactly(1L, 1L);
         // the breakdowns are in plain words: no GOAL API paths
         for (String part : List.of("teams", "fixtures", "results", "squads")) {
             assertThat(stats.breakdown(part)).allSatisfy(c -> assertThat(c.label()).doesNotContain("/"));
@@ -377,7 +380,7 @@ class StatsRefreshServiceTest {
         stats.start();
         waitUntilDone(stats);
         // 7 hours on: the fixtures are due again, the teams aren't (same season)
-        store.markRefreshed("matches/PL/SCHEDULED", Instant.now().minus(Duration.ofHours(7)));
+        clock.now = clock.now.plus(Duration.ofHours(7));
         assertThat(asMap(stats.estimate())).containsEntry("teamsCalls", 0L).containsEntry("fixturesCalls", 1L);
         // Settings' usage box prices the parts from fresh: the teams list still costs its 1 call there
         assertThat(stats.estimate().freshParts()).extracting(p -> p.action() + " " + p.units())
@@ -388,8 +391,9 @@ class StatsRefreshServiceTest {
         waitUntilDone(stats);
         assertThat(api.count(PL + "/fixtures")).isEqualTo(2);
         assertThat(api.count(PL + "/teams")).isEqualTo(1);
-        // teams fetched last season: due again
-        store.markRefreshed("teams/PL", GoalStats.seasonStart(LocalDate.now()).minus(Duration.ofDays(1)));
+        // a new season: the teams list is due again
+        clock.now = clock.now.plusSeconds(60);
+        steward.publish(new NewSeason());
         assertThat(asMap(stats.estimate())).containsEntry("teamsCalls", 1L);
     }
 
@@ -475,8 +479,11 @@ class StatsRefreshServiceTest {
     @Test
     void otherLeaguesAreOffByDefaultSoAGermanClubCostsNoBundesligaCalls() throws Exception {
         MockEnvironment env = new MockEnvironment().withProperty("football.tournaments[0]", "epl");
-        StatsRefreshService plain = new StatsRefreshService(new GoalStats(new GoalApiClient("k", api.url()), tables, store),
-                odds, tables, store, true, env);
+        GoalApiClient plainClient = new GoalApiClient("k", api.url());
+        GoalStats plainGoal = new GoalStats(plainClient, tables, store);
+        Steward plainSteward = new Steward(List.of(new GoalApiAllowance()), new MemoryAllowanceStore());
+        StatsRefreshService plain = new StatsRefreshService(plainGoal, odds, tables, store, true, env,
+                GoalRefresh.endpoints(plainSteward, plainClient, plainGoal, odds));
         premierLeagueHasFixtures();
         premierLeagueAnswers(goalTeams("England", "Germany", "Narnia"));
         plain.start();

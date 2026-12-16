@@ -7,6 +7,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Executor;
@@ -20,6 +21,7 @@ import io.github.clockworkcastle.steward.Action;
 import io.github.clockworkcastle.steward.Calls;
 import io.github.clockworkcastle.steward.Priority;
 import io.github.freid001.sportsbettingassistant.config.BettingActions;
+import io.github.clockworkcastle.steward.Endpoints;
 import io.github.clockworkcastle.steward.Steward;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
 import org.springframework.core.env.Environment;
@@ -32,6 +34,7 @@ import io.github.freid001.sportsbettingassistant.config.StatsProperties;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -59,10 +62,16 @@ public class StatsRefreshService {
     private final boolean otherLeagues;   // also the domestic leagues of the clubs (off: saves ~19 calls a refresh)
 
     private volatile Status status = new Status();
+    private final Endpoints endpoints;      // Steward's: GoalEndpoints' calls, which are due, fetching them
+    /** The parts now made through GoalEndpoints (steward-endpoints moves the rest over, one at a time). */
+    private static final Set<String> ENDPOINT_PARTS = Set.of("teams", "fixtures");
+    private final RefreshLists lists;
 
     @Autowired
     public StatsRefreshService(GoalStats goal, OddsCacheService odds, FootballRepository tables, Store store,
-                               StatsProperties stats) {
+                               StatsProperties stats, Endpoints endpoints) {
+        this.endpoints = endpoints;
+        this.lists = new RefreshLists(odds);
         this.goal = goal;
         this.odds = odds;
         this.tables = tables;
@@ -72,11 +81,11 @@ public class StatsRefreshService {
         this.leagues = stats.leagues() == null ? DEFAULT_LEAGUES : List.copyOf(stats.leagues());
     }
 
-    /** Tests: stats from these settings, league-scorers as given. */
+    /** Tests: stats from these settings, league-scorers as given, and the endpoints GoalRefresh registers. */
     public StatsRefreshService(GoalStats goal, OddsCacheService odds, FootballRepository tables, Store store,
-                               boolean leagueScorers, Environment env) {
+                               boolean leagueScorers, Environment env, Endpoints endpoints) {
         this(goal, odds, tables, store,
-                StatsProperties.from(env).withLeagueScorers(leagueScorers));
+                StatsProperties.from(env).withLeagueScorers(leagueScorers), endpoints);
     }
 
     private int reserve = 50;   // GOAL API calls kept spare for live games (goal-api.reserve-calls)
@@ -215,26 +224,12 @@ public class StatsRefreshService {
      */
     /** My competitions GOAL API has (not only those with saved odds). */
     private List<String> mine() {
-        List<String> mine = new ArrayList<>();
-        for (String sport : odds.tournaments()) {
-            String code = Competitions.CODES.get(OddsCacheService.footballName(sport));
-            if (code != null && Competitions.GOAL_LEAGUES.containsKey(code) && !mine.contains(code)) {
-                mine.add(code);
-            }
-        }
-        return mine;
+        return lists.competitions();
     }
 
-    /** A competition's teams: once a season (they change between seasons, not during one), or if never fetched. */
-    private boolean teamsDue(String code) {
-        return store.refreshedAt("teams/" + code).map(t -> t.isBefore(GoalStats.seasonStart(LocalDate.now(UK))))
-                .orElse(true);
-    }
-
-    /** A competition's fixtures: if more than 6 hours old (new games come into the 30 days, kick-offs move), or never. */
-    private boolean fixturesDue(String code) {
-        return store.refreshedAt("matches/" + code + "/SCHEDULED").map(t -> t.isBefore(Instant.now().minus(FIXTURES_KEEP)))
-                .orElse(true);
+    /** The values Steward says an endpoint's calls are due for now (its fetch log and @StaleAfter / @StaleOn). */
+    private Set<Object> due(Endpoints.M2<GoalEndpoints, String, ?> m) {
+        return endpoints.calls(m).dueArgs().stream().map(a -> a[0]).collect(java.util.stream.Collectors.toSet());
     }
 
     /** How long a played game without a result keeps its results due (GOAL API can take hours to publish one). */
@@ -326,8 +321,9 @@ public class StatsRefreshService {
         List<RefreshPlan.Call> calls = new ArrayList<>();
         List<String> mine = mine();
         if (stage != Stage.REST) {
-            mine.forEach(c -> calls.add(RefreshPlan.competition(RefreshPlan.Kind.TEAMS, c, teamsDue(c), 1, true, false)));
-            mine.forEach(c -> calls.add(RefreshPlan.competition(RefreshPlan.Kind.FIXTURES, c, fixturesDue(c), 1, true, false)));
+            Set<Object> teams = due(GoalEndpoints::teams), fixtures = due(GoalEndpoints::fixtures);   // Steward's
+            mine.forEach(c -> calls.add(RefreshPlan.competition(RefreshPlan.Kind.TEAMS, c, teams.contains(c), 1, true, false)));
+            mine.forEach(c -> calls.add(RefreshPlan.competition(RefreshPlan.Kind.FIXTURES, c, fixtures.contains(c), 1, true, false)));
         }
         if (stage == Stage.FIRST) {
             return calls;
@@ -529,7 +525,8 @@ public class StatsRefreshService {
                     call(s, step, () -> make(c));
                 }
             };
-            Action action = steward == null ? null : BettingActions.DECLARED.stream().filter(a -> a.name().equals(part)).findFirst().orElse(null);
+            Action action = steward == null || ENDPOINT_PARTS.contains(part) ? null   // endpoints: Steward runs and learns each call
+                    : BettingActions.DECLARED.stream().filter(a -> a.name().equals(part)).findFirst().orElse(null);
             if (action == null) {
                 work.run();
                 return;
@@ -547,8 +544,8 @@ public class StatsRefreshService {
     /** One planned call: the calls it made. */
     private int make(RefreshPlan.Call c) {
         return switch (c.kind()) {
-            case TEAMS -> { goal.saveTeams(c.code()); yield 1; }
-            case FIXTURES -> { goal.saveFixtures(c.code()); yield 1; }
+            case TEAMS -> { endpoints.calls(GoalEndpoints::teams).fetch(new Object[] {c.code()}); yield 1; }      // saved and logged by Steward
+            case FIXTURES -> { endpoints.calls(GoalEndpoints::fixtures).fetch(new Object[] {c.code()}); yield 1; }
             case RESULTS -> goal.saveResults(c.code());
             case TABLE -> { goal.saveStandings(c.code()); yield 1; }
             case SCORERS -> { goal.saveScorers(c.code()); yield 1; }

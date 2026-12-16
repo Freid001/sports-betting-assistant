@@ -5,8 +5,8 @@
 
 ## 2. Fixtures and teams
 
-- [ ] 2.1 Test: Steward's planned teams and fixtures calls equal `RefreshPlan`'s for the same saved data; an empty answer keeps saved fixtures
-- [ ] 2.2 `GoalEndpoints` and `GoalCalls` with `teams` and `fixtures`; `GoalStats` split into fetch and save; the refresh's first stage from Steward's plan; `teamsDue`, `fixturesDue` removed
+- [x] 2.1 Test: Steward's planned teams and fixtures calls equal `RefreshPlan`'s for the same saved data; an empty answer keeps saved fixtures
+- [x] 2.2 `GoalEndpoints` and `GoalCalls` with `teams` and `fixtures`; `GoalStats` split into fetch and save; the refresh's first stage from Steward's plan; `teamsDue`, `fixturesDue` removed
 
 ## 3. Results, table, scorers and squads
 
@@ -24,5 +24,7 @@
 - [ ] 5.2 The Odds API endpoints in `vendor/theoddsapi`; `OddsBreakdowns` removed
 
 ## 6. Wrap-up
+
+- [ ] 6.0 Carry the app's own "last refreshed" times into Steward's fetch log once, so the first refresh after the move doesn't fetch everything again (needs a small Steward addition: marking a call fetched at a time)
 
 - [ ] 6.1 README if what the user sees changed; a decision in `docs/decisions.md`; `openspec validate --all --strict`; `.\run test` green

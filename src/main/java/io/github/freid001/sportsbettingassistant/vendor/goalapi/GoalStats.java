@@ -73,8 +73,13 @@ public class GoalStats {
 
     /** A competition's teams, with badges and countries (1 call). */
     public void saveTeams(String code) {
+        saveTeams(code, GoalCalls.teams(api, code));
+    }
+
+    /** Saves a competition's teams from GOAL API's answer (GoalEndpoints.teams' @SaveWith). */
+    public void saveTeams(String code, Map<String, Object> body) {
         List<Map<String, Object>> teams = new ArrayList<>();
-        for (Map<String, Object> t : data(get("/leagues/" + league(code) + "/teams", Map.of("limit", String.valueOf(PAGE))))) {
+        for (Map<String, Object> t : data(body)) {
             String badge = JsonMaps.text(t.get("badge")), name = JsonMaps.text(t.get("name"));
             Long id = teamId(t.get("apiId"), badge);
             if (id == null || name == null) {
@@ -242,10 +247,13 @@ public class GoalStats {
 
     /** The next 30 days' fixtures (1 call). Returns how many there are. */
     public int saveFixtures(String code) {
-        LocalDate today = LocalDate.now(UK);
+        return saveFixtures(code, GoalCalls.fixtures(api, code));
+    }
+
+    /** Saves a competition's fixtures from GOAL API's answer (GoalEndpoints.fixtures' @SaveWith): those not yet finished. */
+    public int saveFixtures(String code, Map<String, Object> body) {
         List<Map<String, Object>> rows = new ArrayList<>();
-        for (Map<String, Object> m : data(get("/leagues/" + league(code) + "/fixtures", Map.of(
-                "from", today.toString(), "to", today.plusDays(30).toString(), "limit", String.valueOf(PAGE))))) {
+        for (Map<String, Object> m : data(body)) {
             if (!"FINISHED".equalsIgnoreCase(JsonMaps.text(m.get("matchStatus")))) {
                 rows.add(m);
             }

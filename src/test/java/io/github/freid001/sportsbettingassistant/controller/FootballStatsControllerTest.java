@@ -1,5 +1,10 @@
 package io.github.freid001.sportsbettingassistant.controller;
 
+import java.util.List;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
+import io.github.clockworkcastle.steward.MemoryAllowanceStore;
+import io.github.clockworkcastle.steward.Steward;
+import io.github.freid001.sportsbettingassistant.support.GoalRefresh;
 import static io.github.freid001.sportsbettingassistant.support.JsonOf.json;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -66,9 +71,12 @@ class FootballStatsControllerTest {
         store = TempStore.in(tmp);
         tables = new FootballRepository(store);
         MockEnvironment env = new MockEnvironment();
-        GoalStats goal = new GoalStats(new GoalApiClient("k", api.url()), tables, store);
+        GoalApiClient client = new GoalApiClient("k", api.url());
+        GoalStats goal = new GoalStats(client, tables, store);
         OddsCacheService odds = OddsCache.of(api, store, env);
-        StatsRefreshService refresh = new StatsRefreshService(goal, odds, tables, store, true, env);
+        Steward steward = new Steward(List.of(new GoalApiAllowance()), new MemoryAllowanceStore());
+        StatsRefreshService refresh = new StatsRefreshService(goal, odds, tables, store, true, env,
+                GoalRefresh.endpoints(steward, client, goal, odds));
         controller = new FootballStatsController(goal, refresh, tables);
     }
 
