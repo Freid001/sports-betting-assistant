@@ -16,21 +16,20 @@ things, Steward should know each odds call too: what it costs, how it reads, and
   plans each call.
 - **Stable call keys:** match odds take the number of days ahead, not exact times, so Steward's fetch log keeps one row
   per competition and settings, not one per refresh.
-- **The pop-ups from Steward:** an `OddsLists` bean (competitions with odds, favourites' games, ticked markets) feeds
-  `@ForEach`/`@With`; Refresh Odds' and Refresh Markets' rows become Steward's calls lists with `@Describe`, as they
-  read today. The bet window row lists the markets a window would fetch, from the same lists.
-- **Removed:** `OddsBreakdowns`.
+- **The Settings odds rows stay the app's own preview** (`OddsBreakdowns`): the page chooses what Refresh Odds and
+  Refresh Markets fetch when pressed, so a Steward calls list would only be a second copy of that choice.
 
 ## Capabilities
 
 ### Modified Capabilities
-- `odds`: odds calls are Steward endpoints; the Settings rows are Steward's calls lists.
+- `odds`: odds calls are Steward endpoints.
 
 ## Out of Scope
 
 - Changing what's fetched, when, or what it costs; the value rule.
 - Any real API call while building: tests use `support/FakeServer`.
 - Live refreshes, Post-Match and Highlights (Steward actions already; typed action classes later).
+- Moving the choice of what to fetch from the page to the server (then the rows can be Steward's): ideas backlog.
 
 ## Impact
 

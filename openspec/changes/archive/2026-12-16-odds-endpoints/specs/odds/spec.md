@@ -13,12 +13,3 @@ Checked by: `OddsCacheServiceTest`, `OddsEndpointsTest`
 #### Scenario: Free lists
 - **WHEN** the sports in season are read
 - **THEN** Steward plans a call costing 0 credits
-
-### Requirement: The odds rows are Steward's calls lists
-Settings' Refresh Odds and Refresh Markets rows SHALL open Steward's calls lists of those endpoints, reading as today.
-
-Checked by: `OddsEndpointsTest`
-
-#### Scenario: Refresh Odds
-- **WHEN** the Premier League and Championship have odds switched on
-- **THEN** the row lists "Premier League · match result" and "Championship · match result", grouped by competition

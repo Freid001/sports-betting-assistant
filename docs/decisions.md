@@ -220,7 +220,10 @@ checks are gone (B27's list keeps only the order and counts the estimate needs),
 calls lists in the app's words (`@Describe(notDue)`, `GoalCallNames`). On first start `FetchLogCarryOver` copies the
 app's own refresh times into Steward's fetch log, so the move cost no extra calls. Fetches stay manual: fetching
 straight away when a game ends (`now = true`) would spend calls without showing the cost first, so it waits for a
-setting of its own (ideas backlog). **The Odds API stays as it is:** it has no "is it due" logic to hand over (prices are
-always fetched fresh), its credits are already Steward's, and its pop-ups come from the app's settings
-(`OddsBreakdowns`). It moves onto endpoints when the odds side changes anyway (our own data model).
+setting of its own (ideas backlog). **The Odds API (odds-endpoints, same day):** its calls are Steward endpoints too
+(`OddsEndpoints`, made by `OddsCalls` under the `TheOddsApiOdds` adapter, priced per market, the lists free; match odds
+by days ahead, so Steward's fetch log keeps one row per competition and settings). Nothing goes stale by age: prices are
+always fetched fresh. Its Settings rows stay the app's own preview (`OddsBreakdowns`), because the page chooses what
+Refresh Odds and Refresh Markets fetch when pressed; once that choice moves to the server, they can be Steward's calls
+lists (written calls and `@ForEach` items, added to Steward for it, are ready).
 
