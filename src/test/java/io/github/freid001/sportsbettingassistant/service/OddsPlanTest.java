@@ -99,15 +99,19 @@ class OddsPlanTest {
         Calls.Answer a = plan.betWindowCalls().answer(wired.steward());
         assertThat(a.action()).isEqualTo("bet-window");
         assertThat(a.priority()).isEqualTo(Priority.ESSENTIAL);
-        assertThat(a.calls()).extracting(Calls.Item::label)
-                .containsExactly("Home / Draw / Away, Both Teams to Score, Over/Under Goals (all lines), Main goals line");
-        assertThat(plan.betWindowCalls().action().estimatedCost().total(1)).isEqualTo(4);
+        assertThat(a.calls()).as("one per bet window picked: HT, 60, 80").hasSize(3).allSatisfy(i -> {
+            assertThat(i.label()).isEqualTo("Home / Draw / Away, Both Teams to Score, Over/Under Goals (all lines), Main goals line");
+            assertThat(i.cost()).isEqualTo(4);
+        });
+        assertThat(a.amount()).as("a whole match").isEqualTo(12);
+        settings.setLiveOdds(false);
+        assertThat(plan.betWindowCalls().calls()).as("Live Odds off").isEmpty();
     }
 
     @Test
     void withExtraMarketsOffABetWindowIsTheMatchResultOnly() {
         settings.setRefreshOptions(true, "off", List.of("btts", "alternate_totals"));
-        assertThat(plan.betWindowCalls().calls()).extracting(Calls.Call::label).containsExactly("Home / Draw / Away");
+        assertThat(plan.betWindowCalls().calls()).extracting(Calls.Call::label).containsOnly("Home / Draw / Away");
     }
 
     @Test

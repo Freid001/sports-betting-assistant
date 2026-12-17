@@ -424,5 +424,6 @@ test('Settings: the page holds no prices: every cost is Steward\'s (settings-cos
   assert.doesNotMatch(js, /'· 1 credit'|2 \* competitions|perWindow|'2 credits per competition'|' · 2 calls per refresh'|1 call per refresh/);
   assert.doesNotMatch(js, /actions\/' \+ a \+ '\/confirmation|line\('(odds|extra-markets|bet-window)'/, 'no counts priced for the Odds API rows');
   assert.match(js, /\/price/);
+  assert.doesNotMatch(js, /markets=h2h|odds \* windows|BET_WINDOWS \|\| \[\]\)\.length/, 'nor which markets a refresh asks, nor how many windows');
 });
 

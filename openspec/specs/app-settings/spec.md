@@ -117,7 +117,7 @@ Every cost Settings shows (the usage rows, the notes next to toggles, the Live O
 Steward's: a row from its calls list's total, a note from Steward's price of that action with the values the toggle
 stands for. The page SHALL hold no prices, and SHALL ask again after a change is saved.
 
-Checked by: `settings-page.test.js`, `regressions.test.js`
+Checked by: `settings-page.test.js`, `regressions.test.js`, `OddsPlanTest`
 
 #### Scenario: A market tile
 - **WHEN** Steward prices `extra-markets` with `markets=btts` at 1 credit
@@ -130,3 +130,8 @@ Checked by: `settings-page.test.js`, `regressions.test.js`
 #### Scenario: After a toggle
 - **WHEN** Both Teams to Score is ticked
 - **THEN** the refresh options are saved before Steward is asked for the rows again
+
+#### Scenario: Per match
+- **WHEN** HT and 60 are the bet windows picked and each window's call is 3 credits in Steward's bet window list
+- **THEN** the row reads "3 credits per bet window (6 per match)", the 6 being the list's total, and the Match Result
+  tile reads the cost of one call in Steward's match result list ("· 2 credits per competition")

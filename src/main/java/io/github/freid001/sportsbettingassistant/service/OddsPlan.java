@@ -178,12 +178,17 @@ public class OddsPlan {
         });
     }
 
-    /** A bet window in a followed game: one call with every market it asks (none with the odds off). */
+    /**
+     * A followed game's bet windows: one call per window picked, each with every market it asks, so the list's total is
+     * what a match costs (none with the odds, live odds or data refresh off).
+     */
     public Calls betWindowCalls() {
         return live(() -> {
             String book = bookmaker(), markets = betWindowMarkets();
+            boolean live = settings.liveOdds() && settings.liveRefreshMinutes() > 0;
+            int windows = live && !markets.isEmpty() ? settings.betWindows().size() : 0;
             return endpoints.calls(OddsEndpoints.class, o -> o.eventOdds(null, null, null, book))
-                    .forEach("markets", markets.isEmpty() ? List.of() : List.of(markets)).as(BetWindow.class);
+                    .forEach("markets", List.of(markets)).times(windows).as(BetWindow.class);
         });
     }
 

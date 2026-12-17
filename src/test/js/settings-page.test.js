@@ -25,11 +25,12 @@ const PRICE = url => {
   return { cost: n, unit: credits ? 'credits' : 'calls', text: n + (credits ? (n === 1 ? ' credit' : ' credits') : (n === 1 ? ' call' : ' calls')) };
 };
 // Steward's calls lists (/api/allowances/actions/{action}/calls): 1 competition (2 credits), no favourite's match, a
-// bet window of 3 credits
+// call of 3 credits per bet window picked
 const CALLS = {
-  odds: { action: 'odds', due: 1, cost: '2 credits', amount: 2, calls: [{ order: 1, due: true, cost: 2, label: 'Premier League · match odds' }] },
+  odds: { action: 'odds', unit: 'credits', due: 1, cost: '2 credits', amount: 2, calls: [{ order: 1, due: true, cost: 2, label: 'Premier League · match odds' }] },
   'extra-markets': { action: 'extra-markets', due: 0, cost: '0 credits', amount: 0, calls: [] },
-  'bet-window': { action: 'bet-window', due: 1, cost: '3 credits', amount: 3, calls: [{ order: 1, due: true, cost: 3, label: 'Home / Draw / Away' }] }
+  'bet-window': { action: 'bet-window', unit: 'credits', due: 2, cost: '6 credits', amount: 6,   // HT and 60 picked
+    calls: [{ order: 1, due: true, cost: 3, label: 'Home / Draw / Away' }, { order: 2, due: true, cost: 3, label: 'Home / Draw / Away' }] }
 };
 const STEWARD = url => /\/price(\?|$)/.test(url) ? PRICE(url) : /\/calls$/.test(url) ? CALLS[url.split('/')[4]] : OFFER(url);
 
@@ -240,12 +241,12 @@ test('every cost on the page is Steward\'s: rows from its calls lists, tile and 
   for (let i = 0; i < 4; i++) await settle();
   const odds = $(w, 'liveUsage').querySelectorAll('.ui-usage')[0].textContent;
   assert.match(odds, /2 credits per match result refresh.*0 credits per extra markets refresh.*3 credits per bet window/, 'the lists\' totals');
-  assert.match(odds, /\(6 per match\)/, '3 credits a window, 2 windows picked');
+  assert.match(odds, /\(6 per match\)/, 'Steward\'s list: a call per window picked (HT, 60), 3 credits each');
   const tile = $(w, 'refreshBox').textContent;
   assert.match(tile, /· 2 credits per competition/, 'Match Result: Steward\'s price of h2h and totals');
   assert.match(tile, /· 1 credit/, 'a market: Steward\'s price');
   assert.ok(w.calls.some(c => c.url === '/api/allowances/actions/extra-markets/price?markets=btts'));
-  assert.ok(w.calls.some(c => c.url === '/api/allowances/actions/odds/price?markets=h2h,totals'));
+  assert.ok(!w.calls.some(c => /odds\/price/.test(c.url)), 'the Match Result tile: a call of Steward\'s list, no markets known here');
   assert.ok(!w.calls.some(c => /\/actions\/(odds|extra-markets|bet-window)\/confirmation/.test(c.url)), 'no counts made by the page');
   assert.match($(w, 'liveCommentaryNote').textContent, /3 calls per refresh with it/);
 });

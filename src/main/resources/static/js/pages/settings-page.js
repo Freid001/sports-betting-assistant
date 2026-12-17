@@ -276,9 +276,17 @@
     prices[url].then(function (p) { fill(p ? p.text : '–'); });
   }
 
-  /** The Match Result tile: Steward's price of the match result (home / draw / away and the main line) a competition. */
+  /** The Match Result tile: what one competition's call costs in Steward's match result list ("· 2 credits per competition"). */
+  var matchResultTile = null;
   function matchResultNote(note) {
-    priced('odds', 'markets=h2h,totals', function (t) { note.textContent = '· ' + t + ' per competition'; });
+    matchResultTile = note;
+    var each = (lines.oddsCost || {}).competition;
+    note.textContent = each ? '· ' + each + ' per competition' : '· – per competition';
+  }
+
+  /** A number of Steward's units in words: 1 credit, 3 credits (the unit is Steward's, from its answer). */
+  function units(n, unit) {
+    return n + ' ' + (n === 1 ? String(unit || '').replace(/s$/, '') : unit);
   }
 
   /** The Live Odds note: what it does, and Steward's price of a bet window as the saved choices make it. */
@@ -293,7 +301,7 @@
 
   /**
    * The Live Data card's footer: what one followed live game costs with these settings.
-   * Odds API: credits per bet window × bet windows. GOAL API: calls per data refresh (score and stats, plus the
+   * Odds API: Steward's bet windows list (a call per window picked). GOAL API: calls per data refresh (score and stats, plus the
    * commentary) and about how many a match (as the notes above work them out), plus 1 per event.
    */
   /**
@@ -326,11 +334,15 @@
       Promise.all(['odds', 'extra-markets', 'bet-window'].map(function (a) {
         return F.getJson('/api/allowances/actions/' + a + '/calls');
       })).then(function (r) {
-        var match = (r[1].calls || []).filter(function (c) { return c.due; })[0];   // one favourite's match
-        lines.odds = r.map(function (a) { return a.cost; });
-        lines.oddsCost = { window: r[2].amount || 0, windowText: r[2].cost, extraPerMatch: match ? match.cost : 0 };
+        var first = function (a) { return (a.calls || []).filter(function (c) { return c.due; })[0]; };
+        var match = first(r[1]), win = first(r[2]), competition = first(r[0]);   // one of each, at its cost
+        var windowText = units(win ? win.cost : 0, r[2].unit);
+        lines.odds = [r[0].cost, r[1].cost, windowText];
+        lines.oddsCost = { windowText: windowText, match: r[2].amount || 0, extraPerMatch: match ? match.cost : 0,
+          competition: competition ? units(competition.cost, r[0].unit) : null };
         draw();
         liveOddsNote();
+        if (matchResultTile) matchResultNote(matchResultTile);
       }).catch(function () { /* '–' */ });
     }, 0);
   }
@@ -339,10 +351,10 @@
   function draw() {
     var box = $('liveUsage');
     if (!box) return;
-    var m = liveRefreshNow, windows = m ? (window.BET_WINDOWS || []).length : 0;
+    var m = liveRefreshNow;
     var c = lines.oddsCost || { window: 0, extraPerMatch: 0 };
-    var odds = m && window.LIVE_ODDS !== false && oddsOn() ? c.window : 0;
-    var pre = oddsOn() ? c.extraPerMatch : 0, oddsTotal = pre + odds * windows;
+    // a match: one favourite's extra markets and its bet windows, both Steward's (the list has a call per window picked)
+    var pre = oddsOn() ? c.extraPerMatch || 0 : 0, oddsTotal = pre + (oddsOn() ? c.match || 0 : 0);
     var perMatch = m && matchEach ? matchEach : 0;   // Steward's learnt whole match (its fallback until it has learnt)
     // one API: the kit's usage box (UI.usage): its name (its ⓘ: what it's for, plans, getting a key) and Low / Medium /
     // High Usage, what each thing costs (one line each, none bold), and at the bottom how much of the plan is used and
