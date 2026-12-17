@@ -3129,6 +3129,9 @@ components:
           - LOW
           - MEDIUM
           - HIGH
+        left:
+          type: integer
+          format: int64
         text:
           type: string
     LineupPlayer:
@@ -3521,6 +3524,12 @@ components:
           type: integer
           format: int64
           description: Estimated number of whole matches that fit
+          example: 3
+        refresh:
+          type: integer
+          format: int64
+          description: Estimated calls a data refresh of one game (Steward's likely
+            cost)
           example: 3
     MatchTeam:
       type: object

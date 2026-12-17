@@ -325,7 +325,7 @@ test('Settings: the API usage rows read cost first ("12 credits per match result
   assert.match(js, /\[oddsPart\(0\) \+ ' per match result refresh', false, \{ action: 'odds'/);
   assert.match(js, /\[oddsPart\(1\) \+ ' per extra markets refresh', false, \{ action: 'extra-markets'/);
   assert.match(js, /\[oddsPart\(2\) \+ ' per bet window' \+ \(oddsTotal \? ' \(' \+ oddsTotal \+ ' per match\)' : ''\), true, \{ action: 'bet-window'/);
-  assert.match(js, /'~' \+ pl\(perMatch, 'call'\) \+ ' per followed match'/, 'a followed match: Steward\'s learnt cost, number first');
+  assert.match(js, /' per data refresh \(~' \+ perMatch \+ ' per match\)'/, 'a followed match like a bet window: a refresh, then the match in brackets');
   assert.doesNotMatch(js, /\['Per /);
   assert.match(js, /api\('The Odds API Usage'/);
   assert.match(js, /api\('GOAL API Usage'/);

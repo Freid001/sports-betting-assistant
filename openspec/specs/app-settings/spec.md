@@ -30,8 +30,12 @@ Checked by: `settings-page.test.js`, `OddsCacheServiceTest`
 - **THEN** the GOAL API box still reads "6 calls per teams refresh": the box says what each refresh costs, as if nothing were saved
 
 #### Scenario: Steward's count and warnings
-- **WHEN** GOAL API has 900 calls left, Steward says 11 more matches fit, and it warns "GOAL API sent no usage headers lately"
-- **THEN** the GOAL API box reads "11 more matches today" with that warning under its bar
+- **WHEN** GOAL API has 850 calls left after its reserve, a followed match costs 72, and Steward warns "GOAL API sent no usage headers lately"
+- **THEN** the GOAL API box reads "11 more matches today" (Steward's usage level: what's left ÷ a match, worked out by Steward, not the page) with that warning under its bar
+
+#### Scenario: A followed match, like a bet window
+- **WHEN** Steward's likely data refresh of one game is 3 calls and a whole match 180 (60 refreshes every 2 minutes)
+- **THEN** the GOAL API box reads "~3 calls per data refresh (~180 per match)"
 
 ### Requirement: Clear keeps favourites
 Clear Data SHALL keep favourites, and the Clear / Reset / Delete pop-ups SHALL say what the app's data is.

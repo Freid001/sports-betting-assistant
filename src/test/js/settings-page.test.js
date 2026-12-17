@@ -39,10 +39,14 @@ const stewardWith = lists => url => /\/price(\?|$)/.test(url) ? PRICE(url) : /\/
 const STEWARD = stewardWith(LISTS);
 
 // Steward's usage level (/api/allowances/{resource}/level): followed matches a period's allowance covers (odds 500, stats 1,000)
+// (as Steward answers it: howMany a period covers, and left: how many more fit in what's left now, its reserve kept:
+// 850 GOAL API calls, 330 credits)
 const LEVEL = url => {
   const q = new URLSearchParams(url.split('?')[1]), each = +q.get('each'), low = +q.get('low'), medium = +q.get('medium');
-  const limit = url.split('?')[0].split('/')[4] === 'odds-api' ? 500 : 1000, times = each > 0 ? Math.floor(limit / each) : 1e9;
-  return { kind: !(each > 0) ? 'NONE' : times >= low ? 'LOW' : times >= medium ? 'MEDIUM' : 'HIGH', times, each,
+  const odds = url.split('?')[0].split('/')[4] === 'odds-api', limit = odds ? 500 : 1000, left = odds ? 330 : 850;
+  const times = each > 0 ? Math.floor(limit / each) : 1e9;
+  return { kind: !(each > 0) ? 'NONE' : times >= low ? 'LOW' : times >= medium ? 'MEDIUM' : 'HIGH', howMany: times, each,
+    left: each > 0 ? Math.floor(left / each) : 1e9,
     text: each > 0 ? 'about ' + times + (limit === 500 ? ' a month' : ' a day') + ' at ' + each + ' each' : 'costs nothing' };
 };
 
@@ -106,7 +110,7 @@ test('the usage boxes (UI.usage): name, ⓘ, Low / Medium / High Usage, what eac
   assert.match(boxes[0].textContent, /^The Odds API Usage/);
   assert.match(boxes[1].textContent, /^GOAL API Usage/);
   assert.match(boxes[0].textContent, /per match result refresh.*per extra markets refresh.*per bet window/);
-  assert.match(boxes[1].textContent, /per teams refresh.*per squads refresh.*per fixtures refresh.*per results refresh.*per followed match/);
+  assert.match(boxes[1].textContent, /per teams refresh.*per squads refresh.*per fixtures refresh.*per results refresh.*per data refresh/);
   assert.equal($(w, 'liveUsage').querySelectorAll('.ui-usage td.fw-semibold').length, 0, 'no row is bold');
   assert.match(boxes[0].textContent, /150 of 500 credits used · 350 remaining · resets on the 1st/);
   assert.match(boxes[1].textContent, /100 of 1,000 calls used · 900 remaining/);
@@ -152,7 +156,8 @@ test('the GOAL API box: how many more matches fit is Steward\'s count, and what 
   w.settingsLoaded({ odds: true, appSettings: APP(LIVE) });
   await settle(); await settle();
   const boxes = $(w, 'liveUsage').querySelectorAll('.ui-usage');
-  assert.match(boxes[1].textContent, /11 more matches today/);
+  assert.match(boxes[1].textContent, /11 more matches today/, 'Steward\'s level: 850 left at 72 a match');
+  assert.ok(w.calls.some(c => c.url === '/api/allowances/goal-api/level?each=72&low=10&medium=5'));
   assert.match(boxes[1].textContent, /GOAL API sent no usage headers lately/);
   assert.doesNotMatch(boxes[0].textContent, /usage headers/);
 });
@@ -171,7 +176,7 @@ test('the usage box prices each refresh from fresh: a teams list already saved s
 
 test('the usage boxes\' lines are Steward\'s (costs-from-steward): each refresh part, the odds, a followed match, and the badge by it', async () => {
   const w = page({
-    '/api/football/live': { usage: { limit: '1000', remaining: '900' }, matchCost: { each: 170, left: 850, more: 5 }, tracked: [], fixtures: [] },
+    '/api/football/live': { usage: { limit: '1000', remaining: '900' }, matchCost: { each: 170, left: 850, more: 5, refresh: 3 }, tracked: [], fixtures: [] },
     '/api/allowances/actions/*': stewardWith({ teams: 6, fixtures: 6, results: 6, squads: 75 }) });
   await settle();
   w.settingsLoaded({ odds: true, appSettings: APP(LIVE) });
@@ -180,7 +185,7 @@ test('the usage boxes\' lines are Steward\'s (costs-from-steward): each refresh 
   assert.match(goal, /6 calls per teams refresh/);
   assert.match(goal, /75 calls \(max\) per squads refresh/, 'number first, as agreed');
   assert.match(goal, /6 calls per fixtures refresh.*6 calls per results refresh/);
-  assert.match(goal, /~170 calls per followed match/, 'Steward\'s learnt match');
+  assert.match(goal, /~3 calls per data refresh \(~170 per match\)/, 'Steward\'s learnt refresh and match, like the odds\' bet window');
   assert.match(goal, /Medium Usage/, '1,000 a day covers about 5 matches at 170');
   const odds = $(w, 'liveUsage').querySelectorAll('.ui-usage')[0].textContent;
   assert.match(odds, /2 credits per match result refresh/, '1 competition: 2 credits');
@@ -218,7 +223,7 @@ test('the usage boxes draw Steward\'s answers: its bar line and warnings, and it
     { resource: 'odds-api', unit: 'credits', limit: 500, spent: 150, remaining: 350, resetsAt: new Date(Date.now() + 20 * 86400000).toISOString(),
       mode: 'INDIVIDUAL', warnings: [{ text: 'At this rate it runs out around 24 Dec, 7 days before it resets.', certain: false }] },
     { resource: 'goal-api', unit: 'calls', limit: 1000, spent: 60, remaining: 940, resetsAt: reset.toISOString(), mode: 'INDIVIDUAL', warnings: [] }],
-    '/api/football/live': { usage: { limit: '1000', remaining: '900' }, matchCost: { each: 170, left: 850, more: 5 }, tracked: [], fixtures: [] } });
+    '/api/football/live': { usage: { limit: '1000', remaining: '900' }, matchCost: { each: 170, left: 850, more: 5, refresh: 3 }, tracked: [], fixtures: [] } });
   await settle();
   w.settingsLoaded({ odds: true, appSettings: APP(LIVE) });
   for (let i = 0; i < 5; i++) await settle();

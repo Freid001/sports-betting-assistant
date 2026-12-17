@@ -54,6 +54,7 @@
   var oddsCheckedAt = 0;
   function usage(force) {
     if (!$('liveUsage')) return;   // (Setup has no usage boxes: no calls)
+    levels = {};   // Steward's levels say what's left now: ask again with the balances
     var oddsDue = force === true || Date.now() - oddsCheckedAt >= 60000;
     if (oddsDue) oddsCheckedAt = Date.now();
     if (oddsDue) F.getJson('/api/odds/cache/quota').then(function (q) {
@@ -62,7 +63,6 @@
       actual.odds = !q.ok || isNaN(left) || isNaN(used) ? null : { used: used, limit: Math.round(left + used), remaining: left,
         text: Math.round(used).toLocaleString('en-GB') + ' of ' + Math.round(left + used).toLocaleString('en-GB') +
           ' credits used · ' + Math.round(left).toLocaleString('en-GB') + ' remaining · resets on the 1st' };
-      limits.odds = actual.odds ? actual.odds.limit : null;
       liveUsage();
     }).catch(function () { actual.odds = null; liveUsage(); });
     F.getJson('/api/allowances').then(function (a) {
@@ -77,14 +77,12 @@
     F.getJson('/api/football/live').then(function (st) {
       var u = st.usage || {}, limit = parseFloat(u.limit), left = parseFloat(u.remaining);
       var reset = u.reset ? new Date(parseFloat(u.reset) * 1000) : null;
-      // how many more whole matches fit today: Steward's (learnt from the live refreshes, its reserve kept) if known
-      var more = st.matchCost && st.matchCost.more >= 0 && st.matchCost.each > 0 ? st.matchCost.more : null;
       matchEach = st.matchCost && st.matchCost.each > 0 ? st.matchCost.each : null;   // Steward's learnt whole match
-      actual.goal = isNaN(limit) || isNaN(left) ? null : { used: limit - left, limit: limit, remaining: left, more: more,
+      matchRefresh = st.matchCost && st.matchCost.refresh > 0 ? st.matchCost.refresh : null;   // and one data refresh of it
+      actual.goal = isNaN(limit) || isNaN(left) ? null : { used: limit - left, limit: limit, remaining: left,
         text: Math.round(limit - left).toLocaleString('en-GB') + ' of ' + limit.toLocaleString('en-GB') +
           ' calls used · ' + Math.round(left).toLocaleString('en-GB') + ' remaining' +
           (reset && !isNaN(reset) ? ' · resets ' + reset.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '') };
-      limits.goal = actual.goal ? actual.goal.limit : null;
       liveUsage();
     }).catch(function () { actual.goal = null; liveUsage(); });
   }
@@ -323,6 +321,7 @@
    * (/api/allowances/actions/{action}/confirmation: no API calls). Asked again (once) after a change; the box is drawn again when they're in.
    */
   var matchEach = null;     // Steward's learnt cost of a whole followed match (the live state's matchCost)
+  var matchRefresh = null;  // and of one data refresh of it
   var lines = { matches: null, odds: null, oddsCost: null }, askTimer = null;
   function matchesRefresh() { askSteward(); }
   function askSteward() {
@@ -338,7 +337,8 @@
         .then(function (r) { lines.matches = r.map(function (x) { return x.text; }); draw(); }).catch(function () { /* '–' */ });
       F.getJson('/api/football/live').then(function (st) {   // the settings just changed: Steward's match at them
         var each = st.matchCost && st.matchCost.each > 0 ? st.matchCost.each : null;
-        if (each !== matchEach) { matchEach = each; draw(); }
+        var refresh = st.matchCost && st.matchCost.refresh > 0 ? st.matchCost.refresh : null;
+        if (each !== matchEach || refresh !== matchRefresh) { matchEach = each; matchRefresh = refresh; draw(); }
       }).catch(function () { /* as it was */ });
       // The Odds API's rows: Steward's calls lists of what Refresh Odds and a bet window fetch, each call at its cost
       Promise.all(['odds', 'extra-markets', 'bet-window'].map(function (a) {
@@ -387,18 +387,21 @@
     }
     var pl = UI.plural;
     // ["11 more matches today", "About 20 followed matches a day at these settings"]
-    var many = function (perMatchCost, allowance, per, now, perLeft) {
-      if (!perMatchCost || !allowance || !now) return null;
-      var n = Math.floor(allowance / perMatchCost), more = now.more != null ? now.more : Math.floor(now.remaining / perMatchCost);
+    // both Steward's (its usage level for a followed match): how many more fit in what's left now (its reserve kept)
+    // and how many a whole period covers; the page divides nothing
+    var many = function (level, per, perLeft) {
+      if (!level || !(level.each > 0)) return null;
+      var n = level.howMany, more = level.left;
       return [more + ' more match' + (more === 1 ? '' : 'es') + ' ' + perLeft,
               'About ' + n + ' followed match' + (n === 1 ? '' : 'es') + ' ' + per + ' at these settings'];
     };
+    var oddsLevel = levelOf('odds-api', oddsTotal, 60, 25), goalLevel = levelOf('goal-api', perMatch, 10, 5);
     var part = function (i) { return lines.matches ? lines.matches[i] : '–'; };
     var oddsPart = function (i) { return lines.odds ? lines.odds[i] : '–'; };
     box.replaceChildren(Footers.usage(inKeyOrder([   // the Usage footer template, in the API keys' order (required first)
       // each row: the cost first, then what it's for ("12 credits per match result refresh"); the last one has the
       // per match total in brackets (the box's Low / Medium / High Usage badge goes by it)
-      api('The Odds API Usage', levelOf('odds-api', oddsTotal, 60, 25), !oddsKey()
+      api('The Odds API Usage', oddsLevel, !oddsKey()
         ? [['No key saved: odds are off.', true]] : !oddsOn()
         ? [['No odds fetched (Bookmaker: Off)', true]] : [
         // Refresh Odds: the match result (per competition, shared by all its matches) and the extra markets for
@@ -407,8 +410,8 @@
         [oddsPart(0) + ' per match result refresh', false, { action: 'odds', title: 'Match Result Refresh' }],
         [oddsPart(1) + ' per extra markets refresh', false, { action: 'extra-markets', title: 'Extra Markets Refresh' }],
         [oddsPart(2) + ' per bet window' + (oddsTotal ? ' (' + oddsTotal + ' per match)' : ''), true, { action: 'bet-window', title: 'Bet Window' }]],
-        actual.odds, many(oddsTotal, (limits || {}).odds, 'a month', actual.odds, 'this month'), 'odds-api'),
-      api('GOAL API Usage', levelOf('goal-api', perMatch, 10, 5), [
+        actual.odds, many(oddsLevel, 'a month', 'this month'), 'odds-api'),
+      api('GOAL API Usage', goalLevel, [
         // Refresh Matches (the Football page): its four parts, as in its pop-up
         // "326 calls per squads refresh (max)"
         // each names its action: the template makes it a link to that part's calls (UI.breakdown, call-breakdown)
@@ -417,9 +420,11 @@
         [part(2) + ' per fixtures refresh', false, { action: 'fixtures', title: 'Fixtures Refresh' }],
         [part(3) + ' per results refresh', false, { action: 'results', title: 'Results Refresh' }],
         // a followed match: Steward's learnt cost of a whole one at these settings
-        [m ? (perMatch ? '~' + pl(perMatch, 'call') + ' per followed match' : '– per followed match') : 'No live data (Data Refresh off)', true]],
+        // a followed match, like the odds' bet window: one data refresh, then the whole match in brackets (Steward's)
+        [m ? (perMatch ? (matchRefresh ? '~' + pl(matchRefresh, 'call') : '–') + ' per data refresh (~' + perMatch + ' per match)'
+          : '– per data refresh') : 'No live data (Data Refresh off)', true]],
         // under each usage bar: how many more followed matches what's left covers (and how many the whole allowance)
-        actual.goal, many(perMatch, (limits || {}).goal, 'a day', actual.goal, 'today'), 'goal-api')])));
+        actual.goal, many(goalLevel, 'a day', 'today'), 'goal-api')])));
   }
 
   /**
@@ -437,7 +442,6 @@
     }
     return levels[key];
   }
-  var limits = { goal: null, odds: null };   // each API's allowance (filled in by usage())
   /**
    * Live Data (declared settings, drawn by the template): what follows from them. Data refresh off: no live commentary,
    * live odds or bet windows (shown Off / none and locked; what was picked comes back when it's on again); the bookmaker

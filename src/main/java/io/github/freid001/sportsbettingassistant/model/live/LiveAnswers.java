@@ -72,7 +72,8 @@ public final class LiveAnswers {
             + "fit today. Goals, cards and subs make a real match cost more or less.")
     public record MatchCost(@Schema(description = "Estimated calls a match", example = "72") long each,
                             @Schema(description = "Calls left today above the spare calls (exact: the API's count)", example = "262") long left,
-                            @Schema(description = "Estimated number of whole matches that fit", example = "3") long more) {
+                            @Schema(description = "Estimated number of whole matches that fit", example = "3") long more,
+                            @Schema(description = "Estimated calls a data refresh of one game (Steward's likely cost)", example = "3") long refresh) {
     }
 
     /** A game followed from its match page: our game, its odds event, competition, kick-off and teams. */
