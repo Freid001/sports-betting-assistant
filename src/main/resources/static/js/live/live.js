@@ -342,7 +342,7 @@ window.Live = (function () {
     // followed and not over: ■ to stop following, before kick-off or during the game (no more calls for it)
     if (m.tracked && !finished(f)) bar.appendChild(followButton(box, footLeft, ev, false));
     else if (stoppedDuring) bar.appendChild(followButton(box, footLeft, ev, true));
-    // stopped following before full time, now finished: FT (greyed) loads its full-time stats (asks first, 1 call)
+    // stopped following before full time, now finished: FT (greyed) loads its full-time stats (asks first, with Steward's price)
     else if (stopped && finished(f) && !snaps.some(function (x) { return x.period === 'FT'; }) && tournamentOf(ev)) {
       var ft = postMatchButton(box, footLeft, ev, periodLabel('FT'));
       ft.classList.add('opacity-50');

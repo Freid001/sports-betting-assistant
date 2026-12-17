@@ -203,21 +203,22 @@
   }).catch(function () {});
 
   /**
-   * Refresh Odds (costs-from-steward): what Settings says to fetch (allMarketsOption counts the credits: 2 a
-   * competition for the match result, 1 a market a favourite's match for extra markets) priced by Steward as one plan
-   * (/api/allowances/confirmation) and shown with the kit's UI.offer: each box with Steward's line, All / What Fits / Not Now.
-   * Nothing to fetch: it says so, and nothing opens.
+   * Refresh Odds (costs-from-steward, js-tidy): what Settings says to fetch, priced by Steward from its own calls lists
+   * (the match result's competitions, the favourites' matches for extra markets: no counts from the page) as one plan
+   * (/api/allowances/confirmation) and shown with the kit's UI.offer: each box with Steward's line, All / What Fits /
+   * Not Now. Nothing to fetch: it says so, and nothing opens.
    */
   function openRefreshOdds() {
     var o = { parts: [{ title: 'Match Result', text: 'Checking…' }, { title: 'Extra Markets', text: 'Checking…' }] };
     var all = allMarketsOption(o);
     return Promise.all([all.ready, all.cost]).then(function (r) {
-      var units = all.units();
       if (!r[0]) { notify('Nothing to fetch: Match Result and Extra Markets are off in Settings.', 'info'); return null; }
-      var plan = [{ action: 'odds', units: units.odds }, { action: 'extra-markets', units: units.extra }];
+      var on = all.picked(), plan = oddsPlan(on);
+      var line = function (action, used) {
+        return used ? offerCalls(action).then(costLine, function () { return ''; }) : Promise.resolve('');
+      };
       return Promise.all([F.sendJson('/api/allowances/confirmation', plan),
-        offerFor('odds', units.odds).then(costLine, function () { return ''; }),
-        offerFor('extra-markets', units.extra).then(costLine, function () { return ''; })])
+        line('odds', on.matchResult), line('extra-markets', on.markets.length)])
         .then(function (q) {
           var boxes = UI.boxes(o.parts.map(function (p, i) { return UI.box(p.title, [p.text], null, q[i + 1]); }));
           return UI.offer({ title: 'Refresh Odds', offer: q[0], ok: 'Refresh', always: true, size: 'lg', extra: boxes,
@@ -239,14 +240,14 @@
 
   /**
    * The Refresh Odds pop-up: what Settings says to fetch (bookmaker, match result, which extra markets for which
-   * matches) and the most it can cost, with a link to change it in Settings. Extra markets cost up to 1 credit per
-   * market per match (nothing where the bookmaker doesn't offer it); markets the bookmaker doesn't offer are skipped.
+   * matches) and whether there's anything to fetch, with a link to change it in Settings; markets the bookmaker
+   * doesn't offer are skipped. What it costs is Steward's (its calls lists).
    */
   function allMarketsOption(o) {
     var parts = o.parts;
     // Steward's calls lists of what the server will fetch (/api/allowances/actions/{action}/calls: no API call): the
-    // match result's competitions (2 credits each) and the favourite teams' matches for extra markets
-    var resultCredits = 0, n = 0, book = F.bookmaker(), state = null, units = { odds: 0, extra: 0 };
+    // match result's competitions and the favourite teams' matches for extra markets
+    var resultCredits = 0, n = 0, book = F.bookmaker(), state = null;
     var costDone, cost = new Promise(function (res) { costDone = res; });   // the most it can cost, for the usage bar
     var readyDone, ready = new Promise(function (res) { readyDone = res; });   // Refresh: once there's something to fetch
 
@@ -260,11 +261,10 @@
       n = markets.length ? ((r[3] && r[3].due) || 0) : 0;
       var extraCredits = markets.length ? ((r[3] && r[3].amount) || 0) : 0;
       var sum = (opts.matchResult ? resultCredits : 0) + extraCredits;
-      // Match Result: 1 request per competition with games, 2 credits (home/draw/away + the main goals line)
+      // Match Result: a request per competition with games (home/draw/away and the main goals line)
       parts[0].text = opts.matchResult
         ? 'Home / Draw / Away and the main goals line from ' + name + ', for every match.' : 'Off in Settings.';
-      units = { odds: opts.matchResult ? resultCredits : 0, extra: extraCredits };
-      // Extra Markets: 1 credit per market per match, for the matches Settings picks (nothing where not offered)
+      // Extra Markets: the ticked markets for the matches Settings picks (nothing where not offered)
       var which = '★ favourites\' matches';
       parts[1].text = opts.scope === 'off' ? 'Off in Settings.'
         : !markets.length ? 'None ticked in Settings.'
@@ -282,7 +282,15 @@
       if (o.redraw) o.redraw();
     });
 
-    return { cost: cost, ready: ready, picked: function () { return state; }, units: function () { return units; } };
+    return { cost: cost, ready: ready, picked: function () { return state; } };
+  }
+
+  /** Refresh Odds as Steward's plan: the parts that are on, with no units (Steward prices their calls lists). */
+  function oddsPlan(on) {
+    var plan = [];
+    if (on.matchResult) plan.push({ action: 'odds' });
+    if (on.markets.length) plan.push({ action: 'extra-markets' });
+    return plan;
   }
 
   /**
@@ -358,7 +366,7 @@
   }
   // Refresh Matches: everything it fetches is needed for the predictions, and each part limits itself (results only
   // when a game has finished, squads every 3 days for teams playing soon), so there's nothing to untick
-  var costLine = F.costLine, offerFor = F.offerFor;   // Steward's lines (football-data.js)
+  var costLine = F.costLine, offerFor = F.offerFor, offerCalls = F.offerCalls;   // Steward's lines (football-data.js)
 
   /**
    * Refresh Matches (costs-from-steward): the app counts what's due (/stats/estimate: its parts and their calls) and
@@ -459,8 +467,7 @@
     var odds = allMarketsOption({ parts: [{}, {}] });
     odds.ready.then(function (any) {
       if (!any) return null;
-      var u = odds.units();
-      return F.sendJson('/api/allowances/confirmation', [{ action: 'odds', units: u.odds }, { action: 'extra-markets', units: u.extra }]);
+      return F.sendJson('/api/allowances/confirmation', oddsPlan(odds.picked()));
     }).then(function (o) { if (o) refreshOddsBtn.setAttribute('data-cost-text', costLine(o)); }).catch(function () { /* no badge */ });
   }
 })();

@@ -263,10 +263,10 @@ test('Settings: the Home / Draw / Away tile is called Match Result (and the bet 
 test('Settings: the Data Refresh and Commentary notes keep a short call count, like the Markets tiles ("· 0 calls")', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'pages', 'settings-page.js'), 'utf8');
   assert.doesNotMatch(js, /GOAL API calls? per refresh/);
-  assert.match(js, /'No running commentary · 0 calls'/);
+  assert.match(js, /'No running commentary · ' \+ nothing\('goal-api', 'calls'\)/, 'nothing, in Steward\'s unit');
   assert.match(js, /' per refresh with it'/);
   assert.match(js, /' per refresh';/);
-  assert.match(js, /'No live scores, stats, commentary or bet windows · 0 calls'/);
+  assert.match(js, /'No live scores, stats, commentary or bet windows · ' \+ nothing\('goal-api', 'calls'\)/);
 });
 
 test('Settings: no "Pick any." in the notes', () => {
@@ -286,7 +286,7 @@ test('Settings: GOAL API has Refresh Matches\' four parts as rows (teams, squads
 });
 
 test('Cost lines read number first: Steward\'s "up to 326 calls" shows as "326 calls (max)" (never "up to ...")', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'shared', 'football-data.js'), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'shared', 'steward-costs.js'), 'utf8');
   const src = js.slice(js.indexOf('function costLine'), js.indexOf('function offerFor'));
   const costLine = new Function(src + '; return costLine;')();
   const all = text => ({ choices: [{ kind: 'ALL', text }] });

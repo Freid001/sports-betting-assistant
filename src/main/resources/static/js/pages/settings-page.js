@@ -147,7 +147,7 @@
       /** Cost row: credits per match for the ticked extra markets, and the most one Refresh Odds can cost now. */
       /**
        * Cost: the credits Live Odds spends on a followed game: each bet window fetches Home / Draw / Away if
-       * ticked plus every ticked extra market the bookmaker has (1 credit each), at each bet window picked in General.
+       * ticked plus every ticked extra market the bookmaker has (each at Steward's price), at each bet window picked in General.
        */
       function cost() {
         liveOddsNote();
@@ -295,6 +295,8 @@
     note.textContent = each ? '· ' + each + ' per competition' : '· – per competition';
   }
 
+  /** Nothing spent, in the API's unit from Steward's allowance ("0 credits"; its fallback until Steward has answered). */
+  function nothing(resource, fallback) { return '0 ' + ((allowances[resource] || {}).unit || fallback); }
   /** A number of Steward's units in words: 1 credit, 3 credits (the unit is Steward's, from its answer). */
   function units(n, unit) {
     return n + ' ' + (n === 1 ? String(unit || '').replace(/s$/, '') : unit);
@@ -304,9 +306,9 @@
   function liveOddsNote() {
     var note = $('liveOddsNote');
     if (!note) return;
-    note.textContent = !oddsOn() ? 'No in-play odds while ' + oddsOffWhy() + ' · 0 credits'   // what it does · its cost
-      : !liveRefreshNow ? 'No in-play odds while data refresh is off · 0 credits'
-      : window.LIVE_ODDS === false ? 'No in-play odds · 0 credits'
+    note.textContent = !oddsOn() ? 'No in-play odds while ' + oddsOffWhy() + ' · ' + nothing('odds-api', 'credits')   // what it does · its cost
+      : !liveRefreshNow ? 'No in-play odds while data refresh is off · ' + nothing('odds-api', 'credits')
+      : window.LIVE_ODDS === false ? 'No in-play odds · ' + nothing('odds-api', 'credits')
       : 'Refreshes the bookmaker\'s in-play odds at each bet window · ' + ((lines.oddsCost || {}).windowText || '–') + ' per bet window';
   }
 
@@ -396,8 +398,8 @@
       api('The Odds API Usage', levelOf('odds-api', oddsTotal, 60, 25), !oddsKey()
         ? [['No key saved: odds are off.', true]] : !oddsOn()
         ? [['No odds fetched (Bookmaker: Off)', true]] : [
-        // Refresh Odds: the match result (2 credits per competition, shared by all its matches) and the extra markets
-        // for favourite teams' upcoming matches (1 per ticked market per match: 0 until any are saved)
+        // Refresh Odds: the match result (per competition, shared by all its matches) and the extra markets for
+        // favourite teams' upcoming matches (per ticked market per match: none until any are saved); Steward's prices
         // each names its action: a link to its calls (UI.breakdown, call-breakdown)
         [oddsPart(0) + ' per match result refresh', false, { action: 'odds', title: 'Match Result Refresh' }],
         [oddsPart(1) + ' per extra markets refresh', false, { action: 'extra-markets', title: 'Extra Markets Refresh' }],
@@ -453,14 +455,14 @@
     S.lockSetting('bet-windows', !windowsOn, []);
     // what it does · its GOAL API calls: Steward's price of a live refresh without and with the commentary
     if ($('liveRefreshNote')) {
-      if (!m) $('liveRefreshNote').textContent = 'No live scores, stats, commentary or bet windows · 0 calls';
+      if (!m) $('liveRefreshNote').textContent = 'No live scores, stats, commentary or bet windows · ' + nothing('goal-api', 'calls');
       else priced('live-refresh', 'commentary=false', function (t) {
         $('liveRefreshNote').textContent = 'Refreshes the live score and stats every ' + (m === 1 ? 'minute' : m + ' minutes') + ' · ' + t + ' per refresh';
       });
     }
     if ($('liveCommentaryNote')) {
-      if (!commentaryOn) $('liveCommentaryNote').textContent = 'No running commentary · 0 calls';
-      else if (!m) $('liveCommentaryNote').textContent = 'No running commentary while data refresh is off · 0 calls';
+      if (!commentaryOn) $('liveCommentaryNote').textContent = 'No running commentary · ' + nothing('goal-api', 'calls');
+      else if (!m) $('liveCommentaryNote').textContent = 'No running commentary while data refresh is off · ' + nothing('goal-api', 'calls');
       else priced('live-refresh', 'commentary=true', function (t) {
         $('liveCommentaryNote').textContent = 'Reads the running commentary at each data refresh · ' + t + ' per refresh with it';
       });
