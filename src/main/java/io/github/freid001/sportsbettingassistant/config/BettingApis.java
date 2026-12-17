@@ -17,8 +17,8 @@ import io.github.freid001.sportsbettingassistant.model.odds.OddsRefused;
 import io.github.freid001.sportsbettingassistant.model.odds.Quota;
 
 /**
- * The two APIs the app needs keys for, as the template's ApiKey beans: The Odds API (bookmaker odds) and GOAL API
- * (stats, badges, live scores). Each gets the template's API Keys step in Setup, its row on Settings (in the APIs
+ * The two APIs the app has keys for, as the template's ApiKey beans: The Odds API (bookmaker odds; optional: the app
+ * works without it, odds off) and GOAL API (stats, badges, live scores; required). Each gets the template's API Keys step in Setup, its row on Settings (in the APIs
  * card) and its ⓘ pop-up; Save tries the key first.
  */
 public final class BettingApis {
@@ -28,7 +28,7 @@ public final class BettingApis {
 
     /** One API: what the pages say about it, and how its key is tried. */
     record Described(String name, String label, String getKeyUrl, List<String> uses, List<String> plans, String plansUrl,
-            String checkCost, Supplier<Check> checker) implements ApiKey {
+            String checkCost, boolean required, Supplier<Check> checker) implements ApiKey {
         @Override
         public Check check() {
             return checker == null ? Check.fails("Not checked here.") : checker.get();
@@ -39,7 +39,7 @@ public final class BettingApis {
         return new Described("odds-api", "The Odds API", "https://dash.the-odds-api.com/api-subscriptions",
                 List.of("Bookmaker odds for every match", "Recommended Bets", "In-play odds during followed games"),
                 List.of("Free: 500 credits a month", "Paid: from $30 a month (20,000 credits) up to $249 (15 million)"),
-                "https://the-odds-api.com/#get-access", "free: no credits used", checker);
+                "https://the-odds-api.com/#get-access", "free: no credits used", false, checker);
     }
 
     static Described goal(Supplier<ApiKey.Check> checker) {
@@ -47,7 +47,7 @@ public final class BettingApis {
                 List.of("Results, form and league tables", "Top scorers and head to head", "Team badges",
                         "Live scores and match stats"),
                 List.of("Free: 1,000 calls a day", "Paid plans available"), "https://goal-api.com/pricing", "1 GOAL API call",
-                checker);
+                true, checker);
     }
 
     /** An API as described, with no check (tests). */
@@ -73,6 +73,7 @@ public final class BettingApis {
         public List<String> plans() { return d.plans(); }
         public String plansUrl() { return d.plansUrl(); }
         public String checkCost() { return d.checkCost(); }
+        public boolean required() { return d.required(); }
 
         @Override
         public Check check() {
@@ -103,6 +104,7 @@ public final class BettingApis {
         public List<String> plans() { return d.plans(); }
         public String plansUrl() { return d.plansUrl(); }
         public String checkCost() { return d.checkCost(); }
+        public boolean required() { return d.required(); }
 
         @Override
         public Check check() {

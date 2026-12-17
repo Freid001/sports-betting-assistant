@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import io.github.freid001.sportsbettingassistant.config.BettingApis;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -55,12 +56,18 @@ class SettingsServiceTest {
     }
 
     @Test
-    void readyOnlyWithBothKeys() {
-        assertThat(settings.ready()).isFalse();
-        settings.setApiKey("goal-api", "goal-key-5678");
+    void readyWithTheGoalKeyAloneTheOddsKeyIsOptional() {
         assertThat(settings.ready()).isFalse();
         settings.setApiKey("odds-api", "odds-key-1234");
-        assertThat(settings.ready()).isTrue();
+        assertThat(settings.ready()).as("odds only: GOAL is required").isFalse();
+        settings.setApiKey("odds-api", "");
+        settings.setApiKey("goal-api", "goal-key-5678");
+        assertThat(settings.ready()).as("GOAL only").isTrue();
+        assertThat(settings.oddsKey()).isFalse();
+        settings.setApiKey("odds-api", "odds-key-1234");
+        assertThat(settings.oddsKey()).isTrue();
+        assertThat(BettingApis.described("odds-api").required()).isFalse();
+        assertThat(BettingApis.described("goal-api").required()).isTrue();
     }
 
     @Test

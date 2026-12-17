@@ -68,6 +68,7 @@ public class SettingsController {
         public void addTo(Map<String, Object> out) {
             out.put("refresh", settings.refreshOptions());
             out.put("odds", settings.oddsOn());
+            out.put("oddsKey", settings.oddsKey());   // no Odds API key: odds off, the pages say how to turn them on
         }
     }
 

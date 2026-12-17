@@ -90,6 +90,11 @@ paths:
         required: false
         schema:
           type: string
+      - in: query
+        name: calls
+        required: false
+        schema:
+          type: string
       responses:
         "200":
           content:
@@ -133,7 +138,7 @@ paths:
             schema:
               type: array
               items:
-                $ref: "#/components/schemas/Part"
+                $ref: "#/components/schemas/Ask"
         required: true
       responses:
         "200":
@@ -2373,6 +2378,16 @@ components:
           description: "On | Off: true / false; one of a few: its value; any of a\
             \ few: the values picked"
           example: 2
+    Ask:
+      type: object
+      properties:
+        action:
+          type: string
+        calls:
+          type: string
+        units:
+          type: integer
+          format: int64
     Balance:
       type: object
       properties:
@@ -3085,7 +3100,11 @@ components:
           example: 7f3a…46f6
         ready:
           type: boolean
-          description: "Set up: storage chosen and every key in"
+          description: "Set up: storage chosen and every required key in"
+        required:
+          type: boolean
+          description: "The app needs it (false: it works without it)"
+          example: true
         set:
           type: boolean
           description: A key is saved

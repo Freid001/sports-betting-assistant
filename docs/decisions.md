@@ -265,3 +265,11 @@ Same night: Post-Match's parts are action classes (`PostMatchStats`, `PostMatchE
 `PostMatch(lookup, events, commentary)` costs them added up, so its pop-up and badge are Steward's prices; Show API
 Costs badges ask `/price` with the button's fields (the template's change).
 
+### B32. The Odds API key is optional (17 Dec 2026)
+
+Stats, predictions, live and post-match need only GOAL API; odds, markets and the value check are extras. So The
+Odds API's `ApiKey` is optional (the template's D26): Setup finishes with the GOAL key alone, Settings shows GOAL API
+"Required" and The Odds API "Optional", and without the key odds behave as with the Bookmaker's Off, saying "Add a
+key for The Odds API in Settings to get odds". No Odds API call is made without a key (the client answers 503 itself),
+and saved odds are kept.
+

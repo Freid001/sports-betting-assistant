@@ -342,6 +342,14 @@ test('the Bookmaker set to Off in Settings disables Refresh Odds', async () => {
   assert.match($(w, 'refresh').title, /Bookmaker: Off/);
 });
 
+// odds-key-optional: no Odds API key, no odds; the button says how to turn them on
+test('no Odds API key disables Refresh Odds with how to add one', async () => {
+  const w = page([], { '/api/settings': { odds: true, oddsKey: false } });
+  await settle();
+  assert.equal($(w, 'refresh').disabled, true);
+  assert.equal($(w, 'refresh').title, 'Add a key for The Odds API in Settings to get odds');
+});
+
 test('no Watch Live button: following a game and Post-Match are on its match page', async () => {
   const w = page([game(1, 20, 'Everton', 'Liverpool')]);
   await settle();

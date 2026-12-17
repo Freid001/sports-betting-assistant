@@ -54,8 +54,9 @@ Requires **Java 25+** and **Maven 3.8+**. Node.js 22+ is only needed to run the 
    git clone https://github.com/clockworkcastle/quartermaster java-local-app-template
    cd java-local-app-template && mvn install
    ```
-1. **Get free API keys** (see [Data sources](#data-sources-and-limits)):
-   [The Odds API](https://the-odds-api.com) and [GOAL API](https://goal-api.com).
+1. **Get free API keys** (see [Data sources](#data-sources-and-limits)): [GOAL API](https://goal-api.com) (required)
+   and, for odds and markets, [The Odds API](https://the-odds-api.com) (optional: without it the app works with odds
+   off, and you can add the key in Settings later).
 2. **Paste them in Setup** once the app is running (step 3): it asks where to keep your data (a `.db` file, e.g. in
    Documents), then for the two keys. They're saved in that local database, never in a file that could go to GitHub.
 3. **Run it**:
@@ -250,7 +251,7 @@ Wording conventions:
 ```
 src/main/java/io/github/freid001/sportsbettingassistant/   (laid out by role)
   SportsBettingAssistantApplication.java   starts the app (LocalApp.run: the template's)
-  config/       application.yaml's settings as records, its two API keys (BettingApis), its pieces of the
+  config/       application.yaml's settings as records, its two API keys (BettingApis: GOAL required, The Odds API optional), its pieces of the
                 template's pages (BettingUi)
   controller/   the pages and /api endpoints (Football, match stats, Live, Odds, Favourites, Predictions, Settings)
   service/      the work: Refresh Matches, Live Stats, Refresh Odds, live odds at each bet window, settings

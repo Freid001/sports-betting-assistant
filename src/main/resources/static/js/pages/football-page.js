@@ -193,11 +193,13 @@
       href: '/football/match/' + encodeURIComponent(m.id) };
   }
 
-  // the Bookmaker set to Off in Settings: no odds are fetched, so Refresh Odds can't be pressed
+  // no Odds API key (it's optional), or the Bookmaker set to Off in Settings: no odds are fetched, so Refresh Odds
+  // can't be pressed
   F.getJson('/api/settings').then(function (s) {
-    if (s.odds !== false) return;
+    if (s.oddsKey !== false && s.odds !== false) return;
     refreshOddsBtn.disabled = true;
-    refreshOddsBtn.title = 'Odds are off in Settings (Bookmaker: Off): no odds are fetched';
+    refreshOddsBtn.title = s.oddsKey === false ? 'Add a key for The Odds API in Settings to get odds'
+      : 'Odds are off in Settings (Bookmaker: Off): no odds are fetched';
   }).catch(function () {});
 
   /**

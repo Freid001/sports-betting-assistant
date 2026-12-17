@@ -251,3 +251,18 @@ test('every cost on the page is Steward\'s: rows from its calls lists, tile and 
   assert.match($(w, 'liveCommentaryNote').textContent, /3 calls per refresh with it/);
 });
 
+
+// odds-key-optional: with no Odds API key the odds settings are off and say how to turn them on
+test('no Odds API key: the bookmaker can\'t be picked, notes say why, the usage box says no key', async () => {
+  const w = page({ '/api/settings': { odds: true, oddsKey: false, appSettings: APP(LIVE),
+    refresh: { saved: true, matchResult: true, scope: 'favs', markets: [] } } });
+  await settle();
+  w.settingsLoaded({ odds: true, oddsKey: false, appSettings: APP(LIVE) });
+  for (let i = 0; i < 4; i++) await settle();
+  const tile = $(w, 'refreshBox');
+  assert.match(tile.textContent, /Add a key for The Odds API in Settings to get odds/);
+  const books = tile.querySelectorAll('input[name="bookmaker"]');
+  assert.ok(books.length > 0 && books.every(i => i.disabled), 'no bookmaker to pick');
+  assert.match($(w, 'liveUsage').querySelectorAll('.ui-usage')[0].textContent, /No key saved: odds are off\./);
+  assert.match($(w, 'liveOddsNote').textContent, /No in-play odds while there's no Odds API key · 0 credits/);
+});

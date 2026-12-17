@@ -99,6 +99,9 @@
     var v = {};
     (s.appSettings || []).forEach(function (a) { v[a.key] = a.value; });
     window.ODDS_ON = s.odds !== false;   // the Bookmaker's Off
+    var hadKey = window.ODDS_KEY;
+    window.ODDS_KEY = s.oddsKey !== false;   // no Odds API key: odds off (odds-key-optional)
+    if (hadKey !== undefined && hadKey !== window.ODDS_KEY) loadRefresh();   // a key just saved or removed
     if ('live-refresh' in v) liveData(v);
     if (typeof liveUsage === 'function') liveUsage();   // each usage box's ⓘ (the keys are known now)
     usage(true);   // (both, also The Odds API straight after a key is saved)
@@ -129,6 +132,7 @@
       var book = r[0], offered = r[1] || {}, opts = r[2], matches = r[3], favs = r[4], compList = Array.isArray(r[6]) ? r[6] : [];   // (an older server: no list)
       matchesRefresh();   // Refresh Matches' calls follow the competitions on
       window.ODDS_ON = (r[5] || {}).odds !== false;   // the Bookmaker's Off
+      window.ODDS_KEY = (r[5] || {}).oddsKey !== false;
       var soon = matches.filter(function (m) {
         var t = new Date(m.kickoffAt).getTime();
         return t > Date.now() && t < Date.now() + 30 * 86400000;
@@ -161,8 +165,10 @@
       // each tick's cost: a press of Refresh Odds, and (Live Odds on) each bet window of a followed game
       function update() {
         cost();
-        bookNote.textContent = oddsOn() ? 'Which bookmaker\'s odds the app uses, including live odds.'
+        bookNote.textContent = !oddsKey() ? NO_KEY + '. Odds already saved still show.'
+          : oddsOn() ? 'Which bookmaker\'s odds the app uses, including live odds.'
           : 'No odds are fetched and no Odds API credits spent. Odds already saved still show.';
+        bookToggle.querySelectorAll('input').forEach(function (i) { i.disabled = !oddsKey(); });
         // the bookmaker off: nothing below can be picked
         document.querySelectorAll('input[name="extraScope"]').forEach(function (i) { i.disabled = !oddsOn(); });
         result.box.disabled = true;   // always on
@@ -262,8 +268,13 @@
   loadRefresh();
 
   var liveRefreshNow = 5;   // the Data Refresh picked (Live Commentary follows it)
-  /** Odds on: the Bookmaker isn't set to Off (window.ODDS_ON, from Settings). */
-  function oddsOn() { return window.ODDS_ON !== false; }
+  /** Odds on: an Odds API key is saved and the Bookmaker isn't set to Off (window.ODDS_KEY, window.ODDS_ON, from Settings). */
+  function oddsOn() { return window.ODDS_ON !== false && oddsKey(); }
+  /** An Odds API key is saved (optional: without one odds are off). */
+  function oddsKey() { return window.ODDS_KEY !== false; }
+  var NO_KEY = 'Add a key for The Odds API in Settings to get odds';
+  /** Why odds are off, for "No … while …": no key, or the bookmaker. */
+  function oddsOffWhy() { return !oddsKey() ? 'there\'s no Odds API key' : 'the bookmaker is off'; }
 
   /**
    * Steward's price of an action for these values (/api/allowances/actions/{action}/price: no API calls), such as
@@ -293,7 +304,7 @@
   function liveOddsNote() {
     var note = $('liveOddsNote');
     if (!note) return;
-    note.textContent = !oddsOn() ? 'No in-play odds while the bookmaker is off · 0 credits'   // what it does · its cost
+    note.textContent = !oddsOn() ? 'No in-play odds while ' + oddsOffWhy() + ' · 0 credits'   // what it does · its cost
       : !liveRefreshNow ? 'No in-play odds while data refresh is off · 0 credits'
       : window.LIVE_ODDS === false ? 'No in-play odds · 0 credits'
       : 'Refreshes the bookmaker\'s in-play odds at each bet window · ' + ((lines.oddsCost || {}).windowText || '–') + ' per bet window';
@@ -382,7 +393,8 @@
     box.replaceChildren(Footers.usage([   // the Usage footer template
       // each row: the cost first, then what it's for ("12 credits per match result refresh"); the last one has the
       // per match total in brackets (the box's Low / Medium / High Usage badge goes by it)
-      api('The Odds API Usage', levelOf('odds-api', oddsTotal, 60, 25), !oddsOn()
+      api('The Odds API Usage', levelOf('odds-api', oddsTotal, 60, 25), !oddsKey()
+        ? [['No key saved: odds are off.', true]] : !oddsOn()
         ? [['No odds fetched (Bookmaker: Off)', true]] : [
         // Refresh Odds: the match result (2 credits per competition, shared by all its matches) and the extra markets
         // for favourite teams' upcoming matches (1 per ticked market per match: 0 until any are saved)
@@ -454,7 +466,7 @@
       });
     }
     if ($('betWindowsNote')) $('betWindowsNote').textContent = windowsOn ? 'The points in a followed game where the in-play odds are fetched.'
-      : 'No bet windows while ' + (!m ? 'data refresh is' : !oddsOn() ? 'the bookmaker is' : 'live odds are') + ' off.';
+      : 'No bet windows while ' + (!m ? 'data refresh is off' : !oddsOn() ? oddsOffWhy() : 'live odds are off') + '.';
     if (window.redrawLiveOddsCost) window.redrawLiveOddsCost();
     liveUsage();
   }

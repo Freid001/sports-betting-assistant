@@ -168,11 +168,12 @@
    * window would) right now, and shows them on the LIVE view: Markets and Recommended Bets use them (not saved on the
    * server, so the bet windows are untouched; gone on reload).
    */
-  // the Bookmaker set to Off in Settings: no odds are fetched
+  // no Odds API key (it's optional), or the Bookmaker set to Off in Settings: no odds are fetched
   F.getJson('/api/settings').then(function (st) {
-    if (st.odds !== false) return;
+    if (st.oddsKey !== false && st.odds !== false) return;
     $('testLiveOdds').disabled = true;
-    $('testLiveOdds').title = 'Odds are off in Settings (Bookmaker: Off)';
+    $('testLiveOdds').title = st.oddsKey === false ? 'Add a key for The Odds API in Settings to get odds'
+      : 'Odds are off in Settings (Bookmaker: Off)';
   }).catch(function () {});
   $('testLiveOdds').addEventListener('click', function () {
     var btn = this;

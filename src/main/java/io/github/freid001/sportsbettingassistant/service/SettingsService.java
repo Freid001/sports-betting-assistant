@@ -98,7 +98,7 @@ public class SettingsService {
 
     /**
      * For tests: the settings in this database, with the app's defaults ({@code env}: application.yaml's
-     * settings.defaults, or null), its two API keys (not checked) and no storage step (set up = both keys saved).
+     * settings.defaults, or null), its two API keys (not checked) and no storage step (set up = the GOAL key saved).
      */
     public SettingsService(Store store, Environment env) {
         this.settings = new Settings(store, List.of(new BettingDefaults(), new AppSettings.Defaults(DECLARED)), env);
@@ -129,9 +129,14 @@ public class SettingsService {
         return keys.key(name);
     }
 
-    /** Set up: a storage location chosen and both keys saved (the template's SetupState). */
+    /** Set up: a storage location chosen and the GOAL API key saved (the template's SetupState; The Odds API's is optional). */
     public boolean ready() {
-        return setup != null ? setup.ready() : keys.allSet();
+        return setup != null ? setup.ready() : keys.requiredSet();
+    }
+
+    /** The Odds API key saved: without it odds are off, as with the Bookmaker's Off. */
+    public boolean oddsKey() {
+        return !keys.key("odds-api").isEmpty();
     }
 
     /** Both API keys saved. */
