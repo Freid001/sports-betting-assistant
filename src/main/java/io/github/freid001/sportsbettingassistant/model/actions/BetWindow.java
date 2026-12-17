@@ -3,6 +3,7 @@ package io.github.freid001.sportsbettingassistant.model.actions;
 import io.github.clockworkcastle.steward.Priority;
 import io.github.clockworkcastle.steward.StewardAction;
 import io.github.clockworkcastle.steward.endpoint.Cost;
+import io.github.clockworkcastle.steward.endpoint.CostEach;
 import io.github.clockworkcastle.steward.endpoint.Importance;
 import io.github.clockworkcastle.steward.endpoint.StewardApi;
 
@@ -10,5 +11,5 @@ import io.github.clockworkcastle.steward.endpoint.StewardApi;
 @StewardApi("odds-api")
 @Cost(1)
 @Importance(Priority.ESSENTIAL)
-public record BetWindow() implements StewardAction {
+public record BetWindow(@CostEach String markets) implements StewardAction {
 }

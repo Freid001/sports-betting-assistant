@@ -30,11 +30,11 @@ public class RefreshOddsController {
             + "then the ticked extra markets for each favourite team's match, soonest first. Costs Odds API credits, as "
             + "Settings' Odds API rows list them.",
             parameters = {@Parameter(name = "matchResult", description = "false: What Fits left the match result out", example = "true"),
-                          @Parameter(name = "upTo", description = "What Fits: the most extra-markets calls (matches); none: all", example = "2")})
+                          @Parameter(name = "credits", description = "What Fits: the most credits the extra markets may take; none: all", example = "4")})
     @PostMapping("/api/football/refresh-odds")
     public ApiAnswer<OddsAnswers.OddsRefreshed> refreshOdds(@RequestParam(defaultValue = "true") boolean matchResult,
-                                                            @RequestParam(required = false) Integer upTo) {
-        OddsAnswers.OddsRefreshed done = plan.refresh(matchResult, upTo);
+                                                            @RequestParam(required = false) Integer credits) {
+        OddsAnswers.OddsRefreshed done = plan.refresh(matchResult, credits);
         int spent = done.results().stream().mapToInt(OddsAnswers.Refreshed::credits).sum()
                 + done.extras().stream().mapToInt(OddsAnswers.Extras::credits).sum();
         Meta meta = OddsMeta.spent(cache, spent);

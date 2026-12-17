@@ -226,10 +226,9 @@
       var state = Object.assign({}, all.picked()), picked = {};
       (choice.parts || []).forEach(function (p) { picked[p.action] = p.units; });
       state.matchResult = state.matchResult && (picked.odds || 0) > 0;
-      // What Fits cut the extra markets down: as many matches as the credits cover (each takes one per market)
-      var extra = picked['extra-markets'] || 0;
-      state.maxMatches = state.markets.length ? Math.floor(extra / state.markets.length) : 0;
-      if (!state.maxMatches) state.markets = [];
+      // What Fits: the credits the extra markets may take (the server fits the soonest matches in them)
+      state.credits = picked['extra-markets'] || 0;
+      if (!state.credits) state.markets = [];
       refreshOdds(state);
     }, function (e) { notify('Couldn\'t work out what Refresh Odds costs: ' + e.message, 'danger'); });
   }
@@ -255,9 +254,9 @@
       if (!offered[book]) book = Object.keys(offered)[0] || book;
       var name = F.bookmakerName(book), has = offered[book] || [];
       var markets = opts.scope === 'off' ? [] : F.sortMarkets((opts.markets || []).filter(function (m) { return has.indexOf(m) >= 0; }));
-      resultCredits = 2 * ((r[2] && r[2].due) || 0);
+      resultCredits = (r[2] && r[2].amount) || 0;                    // Steward's totals: each call at its own cost
       n = markets.length ? ((r[3] && r[3].due) || 0) : 0;
-      var extraCredits = markets.length * n;
+      var extraCredits = markets.length ? ((r[3] && r[3].amount) || 0) : 0;
       var sum = (opts.matchResult ? resultCredits : 0) + extraCredits;
       // Match Result: 1 request per competition with games, 2 credits (home/draw/away + the main goals line)
       parts[0].text = opts.matchResult
@@ -291,7 +290,7 @@
   function refreshOdds(extra) {
     var book = extra.bookmaker, name = F.bookmakerName(book);
     F.setBookmaker(book);   // the pages now show this bookmaker's odds
-    var q = '?matchResult=' + !!extra.matchResult + '&upTo=' + (extra.markets.length ? extra.maxMatches : 0);
+    var q = '?matchResult=' + !!extra.matchResult + '&credits=' + (extra.markets.length ? extra.credits : 0);
     progress('odds', 'Refreshing ' + name + ' odds from The Odds API. Extra markets are one request per match: this can take a minute…');
     return UI.busy(refreshOddsBtn, F.sendJson('/api/football/refresh-odds' + q).then(function (res) {
       var credits = (res.results || []).reduce(function (t, x) { return t + (x.credits || 0); }, 0);

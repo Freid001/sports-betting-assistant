@@ -105,6 +105,12 @@ class OddsPlanTest {
     }
 
     @Test
+    void withExtraMarketsOffABetWindowIsTheMatchResultOnly() {
+        settings.setRefreshOptions(true, "off", List.of("btts", "alternate_totals"));
+        assertThat(plan.betWindowCalls().calls()).extracting(Calls.Call::label).containsExactly("Home / Draw / Away");
+    }
+
+    @Test
     void withTheBookmakerOffNothingIsListed() {
         settings.setOddsOn(false);
         assertThat(plan.matchResultCalls().calls()).isEmpty();
@@ -124,7 +130,7 @@ class OddsPlanTest {
         api.answer("/sports/soccer_epl/events/e1/odds", 200, "{\"id\":\"e1\",\"bookmakers\":[]}", Map.of("x-requests-last", "2"));
         api.answer("/sports/soccer_epl/events/e2/odds", 200, "{\"id\":\"e2\",\"bookmakers\":[]}", Map.of("x-requests-last", "2"));
 
-        plan.refresh(false, 1);
+        plan.refresh(false, 3);                                       // 2 credits a match: only the soonest fits
 
         assertThat(api.count("/sports/soccer_epl/events/e1/odds")).as("the soonest").isEqualTo(1);
         assertThat(api.count("/sports/soccer_epl/events/e2/odds")).as("What Fits: left out").isZero();

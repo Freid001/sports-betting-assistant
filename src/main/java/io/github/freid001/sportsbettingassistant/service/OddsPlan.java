@@ -199,15 +199,25 @@ public class OddsPlan {
 
     /**
      * Refresh Odds as decided here: the match result (unless What Fits left it out), then the extra markets for the
-     * first {@code upTo} matches (null: all), each tournament's matches in one go. Failed or empty answers keep what's
-     * saved (OddsCacheService).
+     * soonest matches that fit in {@code credits} (What Fits, Steward's units; null: all), each tournament's matches in
+     * one go. Failed or empty answers keep what's saved (OddsCacheService).
      */
-    public OddsAnswers.OddsRefreshed refresh(boolean matchResult, Integer upTo) {
+    public OddsAnswers.OddsRefreshed refresh(boolean matchResult, Integer credits) {
         List<OddsAnswers.Refreshed> results = matchResult && settings.oddsOn()
                 ? odds.refreshAll(MATCH_RESULT, bookmaker(), DAYS) : List.of();
         List<Match> matches = extraMatches();                    // after the match results: their events are matched to games
-        if (upTo != null) {
-            matches = matches.subList(0, Math.max(0, Math.min(upTo, matches.size())));
+        if (credits != null) {
+            List<Match> fit = new ArrayList<>();
+            long left = credits;
+            for (Match m : matches) {
+                long cost = new ExtraMarkets(m.markets()).cost();   // its price, as Steward has it
+                if (cost > left) {
+                    break;
+                }
+                fit.add(m);
+                left -= cost;
+            }
+            matches = fit;
         }
         Map<String, List<String>> bySport = new LinkedHashMap<>();
         matches.forEach(m -> bySport.computeIfAbsent(m.sport(), k -> new ArrayList<>()).add(m.event()));

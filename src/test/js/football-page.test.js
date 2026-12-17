@@ -281,10 +281,11 @@ const oddsOffer = url => {
   return { ask: false, why: null, usage: ODDS_USAGE,
     choices: [{ kind: 'ALL', units: n, cost: n, fits: true, text: (upTo ? 'up to ' : '') + n + (n === 1 ? ' credit' : ' credits') + ' · 330 remaining', parts: [] }] };
 };
-// calls: Steward's calls lists of what the server fetches (its due counts): competitions, favourites' matches
+// calls: Steward's calls lists of what the server fetches (due, and their total: 2 a competition, a credit per market)
 const oddsRoutes = (settings, extra, plan, calls = { odds: 1, extra: 1 }) => ({
-  '/api/allowances/actions/odds/calls': { action: 'odds', due: calls.odds, total: calls.odds, calls: [] },
-  '/api/allowances/actions/extra-markets/calls': { action: 'extra-markets', due: calls.extra, total: calls.extra, calls: [] },
+  '/api/allowances/actions/odds/calls': { action: 'odds', due: calls.odds, total: calls.odds, amount: 2 * calls.odds, calls: [] },
+  '/api/allowances/actions/extra-markets/calls': { action: 'extra-markets', due: calls.extra, total: calls.extra,
+    amount: calls.extra * ((settings.refresh && settings.refresh.markets) || []).length, calls: [] },
   '/api/odds/cache/extra-markets': extra, '/api/settings': settings,
   '/api/football/favourites': { teams: [{ name: 'Everton', shortName: 'Everton' }] },
   'POST /api/allowances/confirmation': (url, opts) => plan || { ask: false, why: null, usage: ODDS_USAGE,
@@ -452,7 +453,7 @@ test('Refresh Odds: the server decides what to fetch; the page sends only the ch
   for (let i = 0; i < 4; i++) await settle();
   const run = w.calls.find(c => c.method === 'POST' && /^\/api\/football\/refresh-odds/.test(c.url));
   assert.ok(run, 'Refresh Odds asked the server');
-  assert.match(run.url, /\?matchResult=true&upTo=\d+$/);
+  assert.match(run.url, /\?matchResult=true&credits=3$/);
   assert.ok(!w.calls.some(c => /refresh-markets|ids=|markets=/.test(c.url)), 'no ids or markets from the page');
 });
 

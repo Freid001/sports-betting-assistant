@@ -99,6 +99,31 @@ paths:
           description: OK
       tags:
       - Allowances
+  /api/allowances/actions/{action}/price:
+    get:
+      operationId: price
+      parameters:
+      - in: path
+        name: action
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: units
+        required: false
+        schema:
+          type: integer
+          format: int64
+          default: 1
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Price"
+          description: OK
+      tags:
+      - Allowances
   /api/allowances/confirmation:
     post:
       operationId: confirmation
@@ -814,10 +839,11 @@ paths:
         schema:
           type: boolean
           default: true
-      - description: "What Fits: the most extra-markets calls (matches); none: all"
-        example: 2
+      - description: "What Fits: the most credits the extra markets may take; none:\
+          \ all"
+        example: 4
         in: query
-        name: upTo
+        name: credits
         required: false
         schema:
           type: integer
@@ -1778,6 +1804,9 @@ components:
       properties:
         action:
           type: string
+        amount:
+          type: integer
+          format: int64
         api:
           type: string
         calls:
@@ -2871,6 +2900,9 @@ components:
     Item:
       type: object
       properties:
+        cost:
+          type: integer
+          format: int64
         due:
           type: boolean
         group:

@@ -252,3 +252,12 @@ The Odds API's values too). Post-Match and Look for Highlights now run as Stewar
 Same day, tidied: `FetchLogCarryOver` went (it had run, once, on the real database); the old `/api/football/refresh`
 and `/refresh-markets` went (the page uses `/refresh-odds`); Fetch Line-Ups runs as its own action (`Lineups`).
 
+### B31. Every cost in Settings from Steward (17 Dec 2026)
+
+Settings worked its costs out itself (2 × competitions on, a credit a ticked market, "2 calls per refresh") and only
+asked Steward to word the totals, so the page knew both APIs' prices and its rows could disagree with the lists they
+open. Now the rows are Steward's calls lists' totals and every note is Steward's price of that action from the values
+the toggle stands for (Steward 0.12: prices from fields, each call's own cost). `Odds`, `ExtraMarkets` and `BetWindow`
+take their `markets` (`@CostEach`) so Steward can price them. The Refresh Odds pop-up uses the same totals; What Fits is
+sent as credits. A regression test keeps prices out of `settings-page.js`.
+

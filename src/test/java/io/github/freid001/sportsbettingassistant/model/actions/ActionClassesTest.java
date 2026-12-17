@@ -21,7 +21,7 @@ import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiAllowa
 class ActionClassesTest {
 
     static final List<StewardAction> COSTED = List.of(new Teams(), new Fixtures(), new Results(), new Squads(), new History(),
-            new PostMatch(), new Highlights(), new Odds(), new ExtraMarkets(), new BetWindow(), new LiveOddsTest());
+            new PostMatch(), new Highlights(), new Odds("h2h"), new ExtraMarkets("btts"), new BetWindow("h2h"), new LiveOddsTest());
 
     private static Map<String, Action> byName() {
         Map<String, Action> out = new LinkedHashMap<>();
@@ -63,5 +63,12 @@ class ActionClassesTest {
                 LiveOddsTest.class, LiveRefresh.class, GameFinished.class, NewSeason.class));   // two with one name would fail here
         assertThat(actions.all()).hasSize(12);
         assertThat(actions.confirmation("squads", 40, null).choices().get(0).text()).startsWith("up to 40 calls");
+    }
+
+    @Test
+    void theOddsActionsCostACreditPerMarket() {
+        assertThat(new Odds("h2h,totals").cost()).isEqualTo(2);
+        assertThat(new ExtraMarkets("btts,alternate_totals,corners").cost()).isEqualTo(3);
+        assertThat(new BetWindow("h2h,btts,alternate_totals,totals").cost()).isEqualTo(4);
     }
 }

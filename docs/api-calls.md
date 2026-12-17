@@ -135,3 +135,8 @@ competition with games, then the ticked extra markets the bookmaker offers for e
 first. The page sends only the choice picked in its pop-up (`matchResult`, What Fits' `upTo`), so Settings' rows, the
 pop-up's price and what's fetched are one list.
 
+Every cost the Settings page shows is Steward's (settings-costs-from-steward): the Odds API rows are the totals of its
+calls lists (`/api/allowances/actions/{odds,extra-markets,bet-window}/calls`), and each note next to a toggle is its price
+of that action (`/api/allowances/actions/{action}/price`: `extra-markets?markets=btts` "1 credit", `live-refresh?commentary=true`
+"3 calls"). The page holds no prices.
+

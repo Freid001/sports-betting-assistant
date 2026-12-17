@@ -20,6 +20,8 @@ competition switched on; Steward's list and Refresh Odds count only those with g
 - **The action classes whose cost depends on values say so**: `Odds`, `ExtraMarkets` and `BetWindow` take their
   `markets` (`@CostEach`); `LiveRefresh` already works its cost out.
 - The page keeps no prices: no credit or call constants in `settings-page.js` (a regression test checks).
+- **The Football page's Refresh Odds pop-up** takes Steward's totals of the same lists, and What Fits is sent as
+  credits (`/api/football/refresh-odds?credits=`): the server fits the soonest matches in them.
 
 ## Capabilities
 

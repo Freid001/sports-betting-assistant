@@ -212,11 +212,6 @@ test('Settings: Extra Markets is On / Off (On: favourite teams\' matches and gam
   assert.doesNotMatch(js, /All Matches/);
 });
 
-test('Settings: the bet windows\' cost counts the extra markets only with Extra Markets On (Off: the match result only)', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'pages', 'settings-page.js'), 'utf8');
-  assert.match(js, /var ticked = opts\.scope === 'off' \? \[\] : rows\.filter/);
-});
-
 test('Settings: Home / Draw / Away is always ticked and greyed (no "0 credits" for it in Before kick-off)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'pages', 'settings-page.js'), 'utf8');
   assert.doesNotMatch(js, /Match result off: no odds for the game/);
@@ -260,30 +255,17 @@ test('Settings: Competitions copes with no list from the server (not "comps.forE
   assert.doesNotMatch(js, /comps\.forEach/);
 });
 
-test('Settings: each extra market tile just says "· 1 credit"', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'pages', 'settings-page.js'), 'utf8');
-  assert.match(js, /x\.note\.textContent = ok \? '· 1 credit' : '· not at ' \+ name;/);
-});
-
 test('Settings: the Home / Draw / Away tile is called Match Result (and the bet windows say "1 match result")', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'pages', 'settings-page.js'), 'utf8');
   assert.match(js, /\[\['matchResult', 'Match Result', null,/);
-});
-
-test('Settings: the Match Result tile says the total for the competitions on ("· 10 credits" for 5)', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'pages', 'settings-page.js'), 'utf8');
-  const src = js.slice(js.indexOf('function matchMarketsNote'), js.indexOf('function liveUsage'));
-  const note = function (competitions) { return new Function('competitions', src + '; return matchMarketsNote();')(competitions); };
-  assert.strictEqual(note(5), '· 10 credits');
-  assert.strictEqual(note(null), '· 2 credits per competition');
 });
 
 test('Settings: the Data Refresh and Commentary notes keep a short call count, like the Markets tiles ("· 0 calls")', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'pages', 'settings-page.js'), 'utf8');
   assert.doesNotMatch(js, /GOAL API calls? per refresh/);
   assert.match(js, /'No running commentary · 0 calls'/);
-  assert.match(js, /'Reads the running commentary at each data refresh · 1 call per refresh'/);
-  assert.match(js, /' · 2 calls per refresh'/);
+  assert.match(js, /' per refresh with it'/);
+  assert.match(js, /' per refresh';/);
   assert.match(js, /'No live scores, stats, commentary or bet windows · 0 calls'/);
 });
 
@@ -352,7 +334,7 @@ test('Settings: the API usage rows read cost first ("12 credits per match result
 test('Settings: the Live Odds note is short like the others ("· 5 credits per bet window"; off: "· 0 credits")', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'pages', 'settings-page.js'), 'utf8');
   assert.doesNotMatch(js, /Odds API credits? per refresh/);
-  assert.match(js, /' credit' \+\s*\(perWindow === 1 \? '' : 's'\) \+ ' per bet window'/);
+  assert.match(js, /' per bet window';/);
 });
 
 test('Settings: the cards go General, then Storage, then APIs (the template\'s, with the app\'s APIs card for its keys)', () => {
@@ -436,3 +418,11 @@ test('No page script is over 600 lines (split it into parts, as live.js and valu
     .filter(([, n]) => n > 600).map(([f, n]) => f + ': ' + n + ' lines');
   assert.deepStrictEqual(big, []);
 });
+
+test('Settings: the page holds no prices: every cost is Steward\'s (settings-costs-from-steward)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'pages', 'settings-page.js'), 'utf8');
+  assert.doesNotMatch(js, /'· 1 credit'|2 \* competitions|perWindow|'2 credits per competition'|' · 2 calls per refresh'|1 call per refresh/);
+  assert.doesNotMatch(js, /actions\/' \+ a \+ '\/confirmation|line\('(odds|extra-markets|bet-window)'/, 'no counts priced for the Odds API rows');
+  assert.match(js, /\/price/);
+});
+

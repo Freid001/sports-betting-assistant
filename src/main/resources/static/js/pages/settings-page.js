@@ -128,7 +128,6 @@
                  F.getJson('/api/odds/cache/tournaments/all').then(function (t) { return t.items; }).catch(function () { return []; })]).then(function (r) {
       var book = r[0], offered = r[1] || {}, opts = r[2], matches = r[3], favs = r[4], compList = Array.isArray(r[6]) ? r[6] : [];   // (an older server: no list)
       matchesRefresh();   // Refresh Matches' calls follow the competitions on
-      if (compList.length) competitions = compList.filter(function (c) { return c.on; }).length;   // Before kick-off: 2 credits each
       window.ODDS_ON = (r[5] || {}).odds !== false;   // the Bookmaker's Off
       var soon = matches.filter(function (m) {
         var t = new Date(m.kickoffAt).getTime();
@@ -147,47 +146,7 @@
        * ticked plus every ticked extra market the bookmaker has (1 credit each), at each bet window picked in General.
        */
       function cost() {
-        if (!costCell) return;
-        var has = offered[book] || [];
-        // Extra Markets Off: the bet windows fetch the match result only (as the server does)
-        var ticked = opts.scope === 'off' ? [] : rows.filter(function (x) { return x.box.checked && has.indexOf(x.key) >= 0; });
-        // in-play, Alternate Goals also asks for the main goal line (bookmakers often drop the other lines): 1 more
-        var mainLine = ticked.some(function (x) { return x.key === 'alternate_totals'; }) ? 1 : 0;
-        var perWindow = (result.box.checked ? 1 : 0) + ticked.length + mainLine;
-        var pl = function (x) { return UI.plural(x, 'credit'); };
-        var windows = (window.BET_WINDOWS || ['HT', '60', '80']).length;   // (the app's default)
-        // the in-play cost (per bet window, per match) is in the Live Data card's footer; here only Refresh Odds
-        costCell.replaceChildren();
-        // always, at the top: what Refresh Odds (Football page) costs per match before kick-off: 1 per ticked extra
-        // market (Home / Draw / Away is 2 per competition, for all its matches in one go)
-        var extras = opts.scope === 'off' ? 0 : rows.filter(function (x) { return x.box.checked && has.indexOf(x.key) >= 0; }).length;
-        var pre = el('table', 'table table-sm table-borderless mb-1 w-auto'), pb = el('tbody');
-        function preRow(label, sum, credits) {
-          var tr = el('tr'), left = el('td', 'ps-0', label);
-          if (sum) left.appendChild(el('div', 'text-muted small', sum));
-          tr.append(left, el('td', 'text-end fw-semibold text-nowrap ps-4 align-top', pl(credits)));
-          pb.appendChild(tr);
-        }
-        preRow('Refresh Odds, per match', 'Extra markets' + (result.box.checked ? ' (Match Result is 2 per competition)' : '') +
-          (opts.scope === 'favs' ? ' · Favourite Teams only' : ''), extras);
-        pre.appendChild(pb);
-        costCell.prepend(pre);
-        preMatchCredits = extras;   // Refresh Odds before kick-off: in the Live Data footer
-        preMatchScope = opts.scope;
-        preMatchFavGames = favMatches.length;   // favourite teams' upcoming matches: each gets the extra markets
-        preMatchBasic = result.box.checked;   // the match result (and main goals line): 2 credits per competition
-        // the same total next to Live Odds (Live Data card), while it's on
-        oddsPerWindow = perWindow;
-        oddsSplit = [result.box.checked ? 1 : 0, ticked.length, mainLine];
-        liveUsage();
-        $('liveOddsNote').textContent = !oddsOn()
-          ? 'No in-play odds while the bookmaker is off · 0 credits'   // like the other notes: what it does · its cost
-          : !liveRefreshNow
-          ? 'No in-play odds while data refresh is off · 0 credits'
-          : window.LIVE_ODDS === false
-          ? 'No in-play odds · 0 credits'
-          : 'Refreshes the bookmaker\'s in-play odds at each bet window · ' + perWindow + ' credit' +
-            (perWindow === 1 ? '' : 's') + ' per bet window';
+        liveOddsNote();
       }
       var costCell = null;
 
@@ -196,7 +155,8 @@
         opts.markets = rows.filter(function (x) { return x.box.checked; }).map(function (x) { return x.key; });
         opts.matchResult = result.box.checked;
         cost();
-        F.saveRefreshOptions(opts).catch(function (e) { notify('Couldn\'t save: ' + e.message, 'danger'); });
+        F.saveRefreshOptions(opts).then(liveUsage)   // saved: Steward's lists and prices follow it
+          .catch(function (e) { notify('Couldn\'t save: ' + e.message, 'danger'); });
       }
       // each tick's cost: a press of Refresh Odds, and (Live Odds on) each bet window of a followed game
       function update() {
@@ -208,14 +168,15 @@
         result.box.disabled = true;   // always on
         result.label.classList.toggle('opacity-50', !oddsOn());
         var live = window.LIVE_ODDS !== false;
-        result.note.textContent = matchMarketsNote();   // 2 per competition: "· 10 credits" for 5
+        matchResultNote(result.note);
         var has = offered[book] || [], name = F.bookmakerName(book);
         rows.forEach(function (x) {
           var ok = has.indexOf(x.key) >= 0;
           x.box.disabled = !oddsOn() || opts.scope === 'off' || !ok;
           x.label.classList.toggle('opacity-50', !oddsOn() || opts.scope === 'off' || !ok);
-          // just the rate: 1 credit a match (the Live Data card has the totals)
-          x.note.textContent = ok ? '· 1 credit' : '· not at ' + name;
+          // just the rate, Steward's price of this market for a match (the Live Data card has the totals)
+          if (!ok) x.note.textContent = '· not at ' + name;
+          else priced('extra-markets', 'markets=' + encodeURIComponent(x.key), function (t) { x.note.textContent = '· ' + t; });
         });
       }
 
@@ -279,7 +240,7 @@
         ['matchResult'].concat(opts.markets || []), function () { save(); }, { columns: 2, disabled: ['matchResult'] });
       var result = markets.item('matchResult');
       result.label.style.cursor = 'default';
-      result.note.textContent = matchMarketsNote();
+      matchResultNote(result.note);
       var rows = keys.map(function (key) { var x = markets.item(key); x.key = key; return x; });
 
       var table = UI.rows([
@@ -301,18 +262,35 @@
   loadRefresh();
 
   var liveRefreshNow = 5;   // the Data Refresh picked (Live Commentary follows it)
-  var oddsPerWindow = null; // Odds API credits per bet window, from the Odds card's ticked markets
   /** Odds on: the Bookmaker isn't set to Off (window.ODDS_ON, from Settings). */
   function oddsOn() { return window.ODDS_ON !== false; }
-  var oddsSplit = [0, 0, 0]; // of them: [match result (Home / Draw / Away), extra markets, the main goal line]
-  var preMatchScope = 'all'; // Refresh Odds' extra markets for: all matches, favourite teams only ('favs') or none ('off')
-  var preMatchCredits = 0;  // Refresh Odds before kick-off, per match: 1 per ticked extra market (match result: per competition)
-  var preMatchBasic = true;  // Match Result ticked: Refresh Odds' 2 credits per competition (shared by all its matches)
-  var preMatchFavGames = 0;  // favourite teams' upcoming matches (Refresh Odds fetches their extra markets)
-  var competitions = null;   // how many competitions Refresh Odds covers (null until known)
-  F.getJson('/api/odds/cache/tournaments').then(function (t) {
-    competitions = ((t && t.items) || []).length; if (typeof liveUsage === 'function') liveUsage();
-  }).catch(function () {});
+
+  /**
+   * Steward's price of an action for these values (/api/allowances/actions/{action}/price: no API calls), such as
+   * "1 credit" for extra-markets with markets=btts: the page knows no prices. Asked once per query.
+   */
+  var prices = {};
+  function priced(action, query, fill) {
+    var url = '/api/allowances/actions/' + encodeURIComponent(action) + '/price' + (query ? '?' + query : '');
+    if (!(url in prices)) prices[url] = F.getJson(url).catch(function () { return null; });
+    prices[url].then(function (p) { fill(p ? p.text : '–'); });
+  }
+
+  /** The Match Result tile: Steward's price of the match result (home / draw / away and the main line) a competition. */
+  function matchResultNote(note) {
+    priced('odds', 'markets=h2h,totals', function (t) { note.textContent = '· ' + t + ' per competition'; });
+  }
+
+  /** The Live Odds note: what it does, and Steward's price of a bet window as the saved choices make it. */
+  function liveOddsNote() {
+    var note = $('liveOddsNote');
+    if (!note) return;
+    note.textContent = !oddsOn() ? 'No in-play odds while the bookmaker is off · 0 credits'   // what it does · its cost
+      : !liveRefreshNow ? 'No in-play odds while data refresh is off · 0 credits'
+      : window.LIVE_ODDS === false ? 'No in-play odds · 0 credits'
+      : 'Refreshes the bookmaker\'s in-play odds at each bet window · ' + ((lines.oddsCost || {}).windowText || '–') + ' per bet window';
+  }
+
   /**
    * The Live Data card's footer: what one followed live game costs with these settings.
    * Odds API: credits per bet window × bet windows. GOAL API: calls per data refresh (score and stats, plus the
@@ -344,20 +322,17 @@
         var each = st.matchCost && st.matchCost.each > 0 ? st.matchCost.each : null;
         if (each !== matchEach) { matchEach = each; draw(); }
       }).catch(function () { /* as it was */ });
-      var extra = preMatchScope === 'off' ? 0 : (preMatchCredits || 0) * preMatchFavGames;
-      Promise.all([line('odds', competitions ? 2 * competitions : 0), line('extra-markets', extra),
-                   line('bet-window', oddsPerWindow || 0), line('extra-markets', preMatchCredits || 0)])
-        .then(function (r) {
-          lines.odds = [r[0].text, r[1].text, r[2].text];
-          lines.oddsCost = { window: r[2].cost, extraPerMatch: r[3].cost };
-          draw();
-        }).catch(function () { /* '–' */ });
+      // The Odds API's rows: Steward's calls lists of what Refresh Odds and a bet window fetch, each call at its cost
+      Promise.all(['odds', 'extra-markets', 'bet-window'].map(function (a) {
+        return F.getJson('/api/allowances/actions/' + a + '/calls');
+      })).then(function (r) {
+        var match = (r[1].calls || []).filter(function (c) { return c.due; })[0];   // one favourite's match
+        lines.odds = r.map(function (a) { return a.cost; });
+        lines.oddsCost = { window: r[2].amount || 0, windowText: r[2].cost, extraPerMatch: match ? match.cost : 0 };
+        draw();
+        liveOddsNote();
+      }).catch(function () { /* '–' */ });
     }, 0);
-  }
-
-  /** The Match Result tile: 2 credits per competition switched on, e.g. "· 10 credits" for 5. */
-  function matchMarketsNote() {
-    return competitions ? '· ' + 2 * competitions + ' credits' : '· 2 credits per competition';
   }
 
   function liveUsage() { draw(); askSteward(); }
@@ -366,7 +341,7 @@
     if (!box) return;
     var m = liveRefreshNow, windows = m ? (window.BET_WINDOWS || []).length : 0;
     var c = lines.oddsCost || { window: 0, extraPerMatch: 0 };
-    var odds = m && window.LIVE_ODDS !== false && oddsOn() && oddsPerWindow != null ? c.window : 0;
+    var odds = m && window.LIVE_ODDS !== false && oddsOn() ? c.window : 0;
     var pre = oddsOn() ? c.extraPerMatch : 0, oddsTotal = pre + odds * windows;
     var perMatch = m && matchEach ? matchEach : 0;   // Steward's learnt whole match (its fallback until it has learnt)
     // one API: the kit's usage box (UI.usage): its name (its ⓘ: what it's for, plans, getting a key) and Low / Medium /
@@ -452,12 +427,20 @@
     S.lockSetting('live-commentary', !m, false);
     S.lockSetting('live-odds', !m || !oddsOn(), false);
     S.lockSetting('bet-windows', !windowsOn, []);
-    if ($('liveRefreshNote')) $('liveRefreshNote').textContent = !m
-      ? 'No live scores, stats, commentary or bet windows · 0 calls'   // what it does · its GOAL API calls
-      : 'Refreshes the live score and stats every ' + (m === 1 ? 'minute' : m + ' minutes') + ' · 2 calls per refresh';
-    if ($('liveCommentaryNote')) $('liveCommentaryNote').textContent = !commentaryOn ? 'No running commentary · 0 calls'
-      : !m ? 'No running commentary while data refresh is off · 0 calls'
-      : 'Reads the running commentary at each data refresh · 1 call per refresh';
+    // what it does · its GOAL API calls: Steward's price of a live refresh without and with the commentary
+    if ($('liveRefreshNote')) {
+      if (!m) $('liveRefreshNote').textContent = 'No live scores, stats, commentary or bet windows · 0 calls';
+      else priced('live-refresh', 'commentary=false', function (t) {
+        $('liveRefreshNote').textContent = 'Refreshes the live score and stats every ' + (m === 1 ? 'minute' : m + ' minutes') + ' · ' + t + ' per refresh';
+      });
+    }
+    if ($('liveCommentaryNote')) {
+      if (!commentaryOn) $('liveCommentaryNote').textContent = 'No running commentary · 0 calls';
+      else if (!m) $('liveCommentaryNote').textContent = 'No running commentary while data refresh is off · 0 calls';
+      else priced('live-refresh', 'commentary=true', function (t) {
+        $('liveCommentaryNote').textContent = 'Reads the running commentary at each data refresh · ' + t + ' per refresh with it';
+      });
+    }
     if ($('betWindowsNote')) $('betWindowsNote').textContent = windowsOn ? 'The points in a followed game where the in-play odds are fetched.'
       : 'No bet windows while ' + (!m ? 'data refresh is' : !oddsOn() ? 'the bookmaker is' : 'live odds are') + ' off.';
     if (window.redrawLiveOddsCost) window.redrawLiveOddsCost();

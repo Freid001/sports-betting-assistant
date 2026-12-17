@@ -18,6 +18,21 @@ const OFFER = url => {
   return { ask: false, why: null, usage: {}, choices: [{ kind: 'ALL', units: n, cost: n, fits: true, text, parts: [] }] };
 };
 
+// Steward's prices (/api/allowances/actions/{action}/price): a credit per market; a live refresh 2 calls, 3 with commentary
+const PRICE = url => {
+  const q = new URLSearchParams(url.split('?')[1] || ''), a = url.split('?')[0].split('/')[4], credits = a !== 'live-refresh';
+  const n = credits ? (q.get('markets') || '').split(',').filter(Boolean).length : q.get('commentary') === 'true' ? 3 : 2;
+  return { cost: n, unit: credits ? 'credits' : 'calls', text: n + (credits ? (n === 1 ? ' credit' : ' credits') : (n === 1 ? ' call' : ' calls')) };
+};
+// Steward's calls lists (/api/allowances/actions/{action}/calls): 1 competition (2 credits), no favourite's match, a
+// bet window of 3 credits
+const CALLS = {
+  odds: { action: 'odds', due: 1, cost: '2 credits', amount: 2, calls: [{ order: 1, due: true, cost: 2, label: 'Premier League · match odds' }] },
+  'extra-markets': { action: 'extra-markets', due: 0, cost: '0 credits', amount: 0, calls: [] },
+  'bet-window': { action: 'bet-window', due: 1, cost: '3 credits', amount: 3, calls: [{ order: 1, due: true, cost: 3, label: 'Home / Draw / Away' }] }
+};
+const STEWARD = url => /\/price(\?|$)/.test(url) ? PRICE(url) : /\/calls$/.test(url) ? CALLS[url.split('/')[4]] : OFFER(url);
+
 // Steward's usage level (/api/allowances/{resource}/level): followed matches a period's allowance covers (odds 500, stats 1,000)
 const LEVEL = url => {
   const q = new URLSearchParams(url.split('?')[1]), each = +q.get('each'), low = +q.get('low'), medium = +q.get('medium');
@@ -48,7 +63,7 @@ function page(routes) {
       '/api/football/favourites': { teams: [] },
       '/api/football/stats/estimate': { parts: [{ action: 'teams', units: 0 }, { action: 'fixtures', units: 1 },
         { action: 'results', units: 3 }, { action: 'squads', units: 0 }] },
-      '/api/allowances/actions/*': OFFER,
+      '/api/allowances/actions/*': STEWARD,
       '/api/allowances/*': LEVEL
     }, routes || {}) });
   w.shownInfo = shown;
@@ -71,7 +86,8 @@ test('the APIs card is the kit\'s: API Keys, Odds Data and Live Data tabs; the k
     ['Data Refresh', 'Bet Windows', 'Live Odds', 'Live Commentary']);
   ['live-refresh', 'bet-windows', 'live-odds', 'live-commentary'].forEach(k => assert.ok($(w, 'setting-' + k), k));
   w.settingsLoaded({ odds: true, appSettings: APP(LIVE) });
-  assert.match($(w, 'liveRefreshNote').textContent, /every 5 minutes · 2 calls per refresh/);
+  await settle();
+  assert.match($(w, 'liveRefreshNote').textContent, /every 5 minutes · 2 calls per refresh/, 'Steward\'s price of a refresh');
 });
 
 test('the usage boxes (UI.usage): name, ⓘ, Low / Medium / High Usage, what each thing costs (none bold), the bar', async () => {
@@ -214,5 +230,23 @@ test('the usage boxes draw Steward\'s answers: its bar line and warnings, and it
   assert.equal(level.textContent, 'Medium Usage', '1,000 a day covers 5 matches at 170');
   assert.equal(level.title, 'about 5 a day at 170 each', 'Steward\'s line as the tooltip');
   assert.ok(w.calls.some(c => c.url === '/api/allowances/goal-api/level?each=170&low=10&medium=5'));
+});
+
+test('every cost on the page is Steward\'s: rows from its calls lists, tile and note prices from /price', async () => {
+  const w = page({ '/api/odds/cache/extra-markets': { skybet: ['btts', 'alternate_totals'] },
+    '/api/settings': { odds: true, appSettings: APP(LIVE), refresh: { saved: true, matchResult: true, scope: 'favs', markets: ['btts'] } } });
+  await settle();
+  w.settingsLoaded({ odds: true, appSettings: APP(LIVE) });
+  for (let i = 0; i < 4; i++) await settle();
+  const odds = $(w, 'liveUsage').querySelectorAll('.ui-usage')[0].textContent;
+  assert.match(odds, /2 credits per match result refresh.*0 credits per extra markets refresh.*3 credits per bet window/, 'the lists\' totals');
+  assert.match(odds, /\(6 per match\)/, '3 credits a window, 2 windows picked');
+  const tile = $(w, 'refreshBox').textContent;
+  assert.match(tile, /· 2 credits per competition/, 'Match Result: Steward\'s price of h2h and totals');
+  assert.match(tile, /· 1 credit/, 'a market: Steward\'s price');
+  assert.ok(w.calls.some(c => c.url === '/api/allowances/actions/extra-markets/price?markets=btts'));
+  assert.ok(w.calls.some(c => c.url === '/api/allowances/actions/odds/price?markets=h2h,totals'));
+  assert.ok(!w.calls.some(c => /\/actions\/(odds|extra-markets|bet-window)\/confirmation/.test(c.url)), 'no counts made by the page');
+  assert.match($(w, 'liveCommentaryNote').textContent, /3 calls per refresh with it/);
 });
 
