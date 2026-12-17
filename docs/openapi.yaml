@@ -3125,6 +3125,7 @@ components:
         kind:
           type: string
           enum:
+          - NONE
           - LOW
           - MEDIUM
           - HIGH

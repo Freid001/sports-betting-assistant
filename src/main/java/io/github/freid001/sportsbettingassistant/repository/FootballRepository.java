@@ -247,6 +247,22 @@ public class FootballRepository {
                         rs.getString(4), rs.getLong(5), rs.getString(6), rs.getString(7)))).list();
     }
 
+    /**
+     * Saved games kicking off in the next {@code days} not matched to The Odds API yet (no event: a match result
+     * refresh matches them), soonest first.
+     */
+    public List<OddsGame> upcomingGamesWithoutOdds(int days) {
+        Instant now = Instant.now();
+        return db.sql("SELECT g.competition, g.kickoff_at, g.home_team_id, COALESCE(h.name, ''), g.away_team_id, COALESCE(a.name, '') "
+                        + "FROM games g LEFT JOIN game_sources s ON s.game_id = g.id AND s.source = 'odds' "
+                        + "LEFT JOIN teams h ON h.id = g.home_team_id LEFT JOIN teams a ON a.id = g.away_team_id "
+                        + "WHERE s.game_id IS NULL AND g.status IN ('SCHEDULED', 'TIMED') AND g.kickoff_at >= ? AND g.kickoff_at <= ? "
+                        + "AND g.home_team_id IS NOT NULL AND g.away_team_id IS NOT NULL ORDER BY g.kickoff_at, g.id")
+                .params(Sql.values(now.toString(), now.plus(Duration.ofDays(days)).toString()))
+                .query(Sql.map(rs -> new OddsGame(rs.getString(1), Instant.parse(rs.getString(2)), rs.getLong(3),
+                        rs.getString(4), rs.getLong(5), rs.getString(6), null))).list();
+    }
+
     /** A team playing soon: its id, name and next kick-off. */
     public record TeamNext(long id, String name, Instant kickoff) {
     }

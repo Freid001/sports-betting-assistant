@@ -282,3 +282,8 @@ most every club in my competitions (`TeamsPlayingSoon.atMost`); and a season alr
 of results (`@Pages(expect = GoalStats.ResultsPages)`). A test checks the lists against the estimate before, during
 and after a refresh.
 
+B33 again (17 Dec): the extra-markets list counted only games already matched to an Odds API event, which happens
+when Refresh Odds fetches the match result. On a fresh install, or with no recent refresh, it read 0, and the first
+Refresh Odds gave extra markets no credits, so it skipped them. Favourites' unmatched games are now listed too ("up
+to", at their markets' price).
+

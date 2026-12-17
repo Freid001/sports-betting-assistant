@@ -3,11 +3,13 @@ package io.github.freid001.sportsbettingassistant.service;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import org.springframework.stereotype.Service;
@@ -170,12 +172,41 @@ public class OddsPlan {
 
     /** Refresh Odds' extra markets: one call per favourite team's match, a credit per market asked. */
     public Calls extraMarketsCalls() {
-        return live(() -> {
+        Calls matched = live(() -> {
             String book = bookmaker();
             List<Listed> listed = extraMatches().stream().map(m -> new Listed(m.event(), m.markets())).toList();
             return endpoints.calls(OddsEndpoints.class, o -> o.eventOdds(null, null, null, book)).forEach(listed)
                     .as(ExtraMarkets.class);
         });
+        // and favourites' games not matched to The Odds API yet: the match result, fetched first in the same refresh,
+        // matches them (ExtraMarkets is "up to": The Odds API may not list every game)
+        return new Calls() {
+            @Override public Action action() { return matched.action(); }
+            @Override public List<Calls.Call> calls() {
+                List<Calls.Call> all = new ArrayList<>(matched.calls());
+                all.addAll(notMatchedYet());
+                return all;
+            }
+        };
+    }
+
+    /** Favourites' games coming up in a competition with odds, not matched to an Odds API event yet: a call each, at its price. */
+    List<Calls.Call> notMatchedYet() {
+        List<String> markets = markets();
+        if (markets.isEmpty()) {
+            return List.of();
+        }
+        Set<String> withOdds = new HashSet<>();
+        odds.tournaments().forEach(sport -> Optional.ofNullable(code(sport)).ifPresent(withOdds::add));
+        long each = new ExtraMarkets(String.join(",", markets)).cost();
+        List<Calls.Call> out = new ArrayList<>();
+        for (FootballRepository.OddsGame g : tables.upcomingGamesWithoutOdds(DAYS)) {
+            if (withOdds.contains(g.competition()) && (favourites.isFavourite(g.homeId()) || favourites.isFavourite(g.awayId()))) {
+                out.add(new Calls.Call(g.home() + " v " + g.away() + " · " + DAY.format(g.kickoff()),
+                        "found at The Odds API by the match result first", Competitions.NAMES.getOrDefault(g.competition(), g.competition()), true, null, each));
+            }
+        }
+        return out;
     }
 
     /**

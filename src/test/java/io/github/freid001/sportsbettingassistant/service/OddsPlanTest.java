@@ -95,6 +95,28 @@ class OddsPlanTest {
     }
 
     @Test
+    void favouritesGamesNotMatchedYetAreListedUpToTheirPriceSoTheFirstRefreshFetchesThem() {
+        // Arsenal v Spurs in 10 days, not matched to The Odds API yet (its match result hasn't been fetched); Fulham v
+        // Chelsea (no favourite) and Arsenal's Championship game (no odds there) aren't listed
+        Db.update(store, "INSERT INTO teams (id, name) VALUES (5, 'Ipswich')");
+        Db.update(store, "INSERT INTO games (id, competition, kickoff_at, home_team_id, away_team_id, status) VALUES "
+                + "(3, 'PL', ?, 1, 3, 'SCHEDULED'), (4, 'PL', ?, 4, 2, 'SCHEDULED'), (5, 'ELC', ?, 5, 1, 'SCHEDULED')",
+                at(10).toString(), at(11).toString(), at(12).toString());
+        Calls.Answer a = plan.extraMarketsCalls().answer(wired.steward());
+        assertThat(a.calls()).extracting(Calls.Item::label).hasSize(2)
+                .anyMatch(l -> l.startsWith("Arsenal v Spurs · "));
+        assertThat(a.calls()).filteredOn(i -> i.label().startsWith("Arsenal v Spurs")).singleElement()
+                .satisfies(i -> {
+                    assertThat(i.cost()).as("its 2 markets").isEqualTo(2);
+                    assertThat(i.group()).isEqualTo("Premier League");
+                    assertThat(i.due()).isTrue();
+                });
+        assertThat(a.amount()).isEqualTo(4);
+        assertThat(a.cost()).as("up to: The Odds API may not list it").isEqualTo("up to 4 credits");
+        assertThat(api.total()).as("no calls").isZero();
+    }
+
+    @Test
     void aBetWindowIsOneEssentialCallWithTheMatchResultTheTickedMarketsAndTheMainLine() {
         Calls.Answer a = plan.betWindowCalls().answer(wired.steward());
         assertThat(a.action()).isEqualTo("bet-window");

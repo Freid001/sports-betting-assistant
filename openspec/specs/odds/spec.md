@@ -195,3 +195,15 @@ Checked by: `football-page.test.js`
 #### Scenario: Match result
 - **WHEN** 6 competitions have games and the match result is 2 credits a competition
 - **THEN** the Match Result box reads "12 credits", and the page sent no units
+
+### Requirement: Extra markets for games not matched yet
+Steward's extra-markets list SHALL also count favourites' upcoming games in a competition with odds that aren't matched
+to an Odds API event yet, each at its markets' price and as "up to", so a Refresh Odds that fetches the match result
+first also fetches their extra markets.
+
+Checked by: `OddsPlanTest`
+
+#### Scenario: Nothing matched yet
+- **WHEN** Arsenal (a favourite) v Spurs is in 10 days with no Odds API event, and BTTS and Alternate Totals are ticked
+- **THEN** the list has "Arsenal v Spurs · …" at 2 credits, and Settings reads "up to" for the extra markets
+
