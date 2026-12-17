@@ -167,13 +167,3 @@ Checked by: `GameEndsTest`
 #### Scenario: Arsenal v Chelsea
 - **WHEN** Arsenal v Chelsea (PL) kicked off at 15:00 and the refresh starts at 17:30
 - **THEN** PL's results, table and scorers and Arsenal's and Chelsea's squads are due, and ELC's are not
-
-### Requirement: The first refresh on Steward is a normal one
-On its first start on Steward's endpoints, the app SHALL carry its own last-refreshed times into Steward's fetch log,
-once, and GameEnds SHALL look from the oldest of them.
-
-Checked by: `StatsRefreshServiceTest`
-
-#### Scenario: Refreshed an hour ago
-- **WHEN** PL's teams, fixtures, results and top scorers were last refreshed an hour ago, before the move
-- **THEN** the estimate is 0 for teams, fixtures and results, and no call is made

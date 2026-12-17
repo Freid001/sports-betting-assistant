@@ -112,43 +112,4 @@ public class FootballController {
                 .map(key -> new Tournament(OddsCacheService.footballName(key), key, cache.hasGames(key))).toList()));
     }
 
-    /**
-     * "Also fetch all markets": for every saved match kicking off within {@code days}, one request for the extra
-     * markets ticked in the pop-up (BTTS, goals lines, corners, cards, player shots...), comma-separated; all of
-     * odds-api.extra-markets if none given. {@code ids} limits it to those matches (the pop-up's "Favourites'
-     * matches"); all matches if not given. 1 credit per market the bookmaker returns per match.
-     */
-    @Operation(summary = "Refresh the extra markets", description = "For each saved match kicking off within days: one request for the extra markets (BTTS, goal lines, corners, cards, player shots...). Costs 1 Odds API credit per market the bookmaker returns, per match.", parameters = {@Parameter(name = "markets", description = "Comma-separated (blank: all configured)", example = "btts,alternate_totals"), @Parameter(name = "days", description = "Matches kicking off within this many days", example = "3"), @Parameter(name = "ids", description = "Only these matches (blank: all)")})
-    @PostMapping("/api/football/refresh-markets")
-    @ResponseBody
-    public ApiAnswer<Items<OddsAnswers.Extras>> refreshMarkets(@RequestParam(defaultValue = "30") int days,
-                                                           @RequestParam(defaultValue = "skybet") String bookmaker,
-                                                           @RequestParam(required = false) String markets,
-                                                           @RequestParam(required = false) String ids) {
-        List<String> picked = markets == null || markets.isBlank() ? cache.extraMarkets(bookmaker)
-                : List.of(markets.replaceAll("\\s", "").split(","));
-        Set<String> only = ids == null ? null : ids.isBlank() ? Set.of() : new HashSet<>(List.of(ids.replaceAll("\\s", "").split(",")));
-        List<OddsAnswers.Extras> out = new ArrayList<>();
-        for (String sport : cache.cachedSports()) {
-            if (cache.tournaments().contains(sport) && cache.hasFixtures(sport)) {
-                out.add(cache.refreshExtras(sport, days, bookmaker, picked, only));
-            }
-        }
-        Meta meta = OddsMeta.spent(cache, out.stream().mapToInt(OddsAnswers.Extras::credits).sum());
-        for (OddsAnswers.Extras x : out) {
-            meta = meta.warn(x.stopped());   // e.g. "Stopped: no credits left"
-        }
-        return ApiAnswer.of(Items.of(out), meta);
-    }
-
-    /** Refresh all my tournaments (inactive ones are skipped for free). */
-    @Operation(summary = "Refresh Odds for all my tournaments", description = "Tournaments with no games coming up are skipped for free. Costs Odds API credits.")
-    @PostMapping("/api/football/refresh")
-    @ResponseBody
-    public ApiAnswer<Items<OddsAnswers.Refreshed>> refresh(@RequestParam(defaultValue = "h2h,totals") String markets,
-                                                           @RequestParam(defaultValue = "skybet") String bookmakers,
-                                                           @RequestParam(defaultValue = "30") int days) {
-        var done = cache.refreshAll(markets, bookmakers, days);
-        return ApiAnswer.of(Items.of(done), OddsMeta.spent(cache, done.stream().mapToInt(OddsAnswers.Refreshed::credits).sum()));
-    }
 }

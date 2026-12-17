@@ -249,3 +249,6 @@ per favourite's match with its markets ("2 credits"), as The Odds API bills it, 
 competitions aren't listed (they cost nothing). `OddsBreakdowns` went; `GoalCallNames` became `ApiCallNames` (it names
 The Odds API's values too). Post-Match and Look for Highlights now run as Steward actions (held, refused, learnt).
 
+Same day, tidied: `FetchLogCarryOver` went (it had run, once, on the real database); the old `/api/football/refresh`
+and `/refresh-markets` went (the page uses `/refresh-odds`); Fetch Line-Ups runs as its own action (`Lineups`).
+

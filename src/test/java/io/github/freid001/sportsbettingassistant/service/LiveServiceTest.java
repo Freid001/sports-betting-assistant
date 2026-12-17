@@ -1611,6 +1611,18 @@ public class LiveServiceTest {
     }
 
     @Test
+    void fetchLineUpsIsAStewardRun() {
+        FakeApi api = new FakeApi();
+        LiveService live = service(api, 5);
+        long soon = new GameRepository(store).link(GameRepository.GOAL, "fxSoon", "PL",
+                Instant.now().plus(Duration.ofMinutes(30)).toString(), 3L, 4L).orElseThrow();
+        MemoryAllowanceStore saved = new MemoryAllowanceStore();
+        steward(api, live, 900, saved);
+        live.fetchLineups(soon);
+        assertThat(saved.recentRuns(GoalApiAllowance.NAME, "lineups", "", 10)).as("its 1 call").containsExactly(1L);
+    }
+
+    @Test
     void postMatchThatDoesntFitIsRefused() {
         FakeApi api = new FakeApi();
         Instant ko = Instant.now().minus(Duration.ofDays(2));

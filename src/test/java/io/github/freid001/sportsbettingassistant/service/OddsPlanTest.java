@@ -130,4 +130,12 @@ class OddsPlanTest {
         assertThat(api.count("/sports/soccer_epl/events/e2/odds")).as("What Fits: left out").isZero();
         assertThat(api.last().query()).contains("markets=btts,alternate_totals").contains("bookmakers=skybet");
     }
+
+    @Test
+    void refreshOddsAnswersWhatItSpent() {
+        api.answer("/sports", 200, "[]", Map.of("x-requests-remaining", "480"));
+        String body = io.github.freid001.sportsbettingassistant.json.JsonMaps.write(
+                new io.github.freid001.sportsbettingassistant.controller.RefreshOddsController(plan, wired.odds()).refreshOdds(true, null));
+        assertThat(body).contains("\"results\":[").contains("\"usage\":{\"spent\":0");
+    }
 }

@@ -130,28 +130,4 @@ class FootballControllerTest {
                 "{\"data\":{\"teams\":[{\"id\":57,\"name\":\"Arsenal FC\",\"shortName\":null,\"tla\":null,\"crest\":\"c.png\","
                 + "\"area\":{\"name\":\"England\"}}]}}");
     }
-
-    @Test
-    void refreshRefreshesEveryTournament() {
-        api.answer("/sports", 200, "[]");
-        assertThat(controller.refresh("h2h", "skybet", 30).data().items()).extracting(OddsAnswers.Refreshed::status).contains("inactive");
-    }
-
-    @Test
-    void allMarketsRunsForEachTournamentWithFixtures() {
-        odds.save("soccer_epl", "2026-11-19T12:00:00Z", 30, "h2h", "skybet", 2, TheOddsApiOdds.matches("[{\"id\":\"e1\",\"commence_time\":\""
-                + Instant.now().plusSeconds(86400).truncatedTo(ChronoUnit.SECONDS) + "\"}]", "soccer_epl"));
-        odds.save("soccer_fifa_world_cup", "2026-11-19T12:00:00Z", 30, "h2h", "skybet", 0, List.of());   // no fixtures: skipped
-        api.answer("/sports", 200, "[]", Map.of("x-requests-remaining", "400"));
-        api.answer("/sports/soccer_epl/events/e1/odds", 200, "{}", Map.of("x-requests-last", "0"));
-        String body = json(controller.refreshMarkets(30, "skybet", null, null));
-        assertThat(body).startsWith("{\"data\":{\"items\":[{\"sport\":\"soccer_epl\",\"bookmaker\":\"skybet\",\"matches\":1,\"credits\":0")
-                .doesNotContain("world_cup")
-                .contains("\"meta\":{\"source\":\"The Odds API\",\"usage\":{\"spent\":0");   // what it spent
-        assertThat(api.last().query()).contains("markets=" + String.join(",", odds.extraMarkets("skybet")));
-        controller.refreshMarkets(30, "skybet", "btts, alternate_totals", null);   // just the ticked ones
-        assertThat(api.last().query()).contains("markets=btts,alternate_totals&");
-        assertThat(controller.refreshMarkets(30, "skybet", "btts", "e9").data().items().get(0).matches()).isZero();   // favourites only
-        assertThat(controller.refreshMarkets(30, "skybet", "btts", "").data().items().get(0).matches()).isZero();
-    }
 }

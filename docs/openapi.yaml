@@ -799,86 +799,6 @@ paths:
       summary: Tick games to follow
       tags:
       - Live
-  /api/football/refresh:
-    post:
-      description: Tournaments with no games coming up are skipped for free. Costs
-        Odds API credits.
-      operationId: refresh_2
-      parameters:
-      - in: query
-        name: markets
-        required: false
-        schema:
-          type: string
-          default: "h2h,totals"
-      - in: query
-        name: bookmakers
-        required: false
-        schema:
-          type: string
-          default: skybet
-      - in: query
-        name: days
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 30
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiAnswerItemsRefreshed"
-          description: OK
-      summary: Refresh Odds for all my tournaments
-      tags:
-      - Football
-  /api/football/refresh-markets:
-    post:
-      description: "For each saved match kicking off within days: one request for\
-        \ the extra markets (BTTS, goal lines, corners, cards, player shots...). Costs\
-        \ 1 Odds API credit per market the bookmaker returns, per match."
-      operationId: refreshMarkets
-      parameters:
-      - description: "Comma-separated (blank: all configured)"
-        example: "btts,alternate_totals"
-        in: query
-        name: markets
-        required: false
-        schema:
-          type: string
-      - description: Matches kicking off within this many days
-        example: 3
-        in: query
-        name: days
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 30
-      - description: "Only these matches (blank: all)"
-        in: query
-        name: ids
-        required: false
-        schema:
-          type: string
-      - in: query
-        name: bookmaker
-        required: false
-        schema:
-          type: string
-          default: skybet
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiAnswerItemsExtras"
-          description: OK
-      summary: Refresh the extra markets
-      tags:
-      - Football
   /api/football/refresh-odds:
     post:
       description: "What Settings says: the match result for each competition with\
@@ -2012,17 +1932,6 @@ components:
           $ref: "#/components/schemas/Meta"
           description: "When the data was fetched, where from, calls spent, warnings:\
             \ only what applies"
-    ApiAnswerItemsExtras:
-      type: object
-      description: "An answer: the data, and what's known about it (meta, if anything)"
-      properties:
-        data:
-          $ref: "#/components/schemas/ItemsExtras"
-          description: "The answer: always an object (a list is in data.items)"
-        meta:
-          $ref: "#/components/schemas/Meta"
-          description: "When the data was fetched, where from, calls spent, warnings:\
-            \ only what applies"
     ApiAnswerItemsListed:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
@@ -2983,14 +2892,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Capability"
-    ItemsExtras:
-      type: object
-      description: A list
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/Extras"
     ItemsListed:
       type: object
       description: A list

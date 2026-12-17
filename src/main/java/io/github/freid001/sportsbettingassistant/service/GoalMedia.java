@@ -92,7 +92,8 @@ class GoalMedia {
         if (id == null) {
             throw new IllegalArgumentException("Couldn't find this game in GOAL API.");
         }
-        Map<String, Object> body = api.getJson("/fixtures/" + id + "/lineups", Map.of());
+        Map<String, Object> body = asked(new io.github.freid001.sportsbettingassistant.model.actions.Lineups(),
+                () -> api.getJson("/fixtures/" + id + "/lineups", Map.of()));
         List<Map<String, Object>> players = MatchTimeline.lineupsOf(body);
         saveLineups(game, players);
         LiveAnswers.Lineups out = lineups(game);
@@ -175,14 +176,18 @@ class GoalMedia {
         return url != null ? new LiveAnswers.Highlights(url, title, null) : out;
     }
 
-    /** Steward (set by LiveService): Look for Highlights runs as its action, so its cost is held, checked and learnt. */
+    /** Steward (set by LiveService): Look for Highlights and Fetch Line-Ups run as their actions (held, checked, learnt). */
     volatile io.github.clockworkcastle.steward.Steward steward;
 
-    /** GOAL API's videos for a fixture (1 call), as the Highlights action when Steward is there. */
+    /** GOAL API's videos for a fixture (1 call), as the Highlights action. */
     private Map<String, Object> videos(String id) {
+        return asked(new io.github.freid001.sportsbettingassistant.model.actions.Highlights(),
+                () -> api.getJson("/videos/match/" + id, Map.of()));
+    }
+
+    /** One call the person asked for, run as its Steward action when Steward is there (held, checked, learnt). */
+    private Map<String, Object> asked(io.github.clockworkcastle.steward.StewardAction action, java.util.function.Supplier<Map<String, Object>> call) {
         io.github.clockworkcastle.steward.Steward s = steward;
-        return s == null ? api.getJson("/videos/match/" + id, Map.of())
-                : s.run(new io.github.freid001.sportsbettingassistant.model.actions.Highlights().times(1),
-                        () -> api.getJson("/videos/match/" + id, Map.of())).result();
+        return s == null ? call.get() : s.run(action.times(1), call).result();
     }
 }
