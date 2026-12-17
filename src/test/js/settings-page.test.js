@@ -96,7 +96,7 @@ test('the APIs card is the kit\'s: API Keys, Odds Data and Live Data tabs; the k
   ['live-refresh', 'bet-windows', 'live-odds', 'live-commentary'].forEach(k => assert.ok($(w, 'setting-' + k), k));
   w.settingsLoaded({ odds: true, appSettings: APP(LIVE) });
   await settle();
-  assert.match($(w, 'liveRefreshNote').textContent, /every 5 minutes · 2 calls per refresh/, 'Steward\'s price of a refresh');
+  assert.match($(w, 'liveRefreshNote').textContent, /every 5 minutes · 3 calls per refresh/, 'Steward\'s price of a refresh (with Live Commentary on)');
 });
 
 test('the usage boxes (UI.usage): name, ⓘ, Low / Medium / High Usage, what each thing costs (none bold), the bar', async () => {
@@ -312,4 +312,16 @@ test('the extra markets row reads number first when Steward says up to', async (
   const odds = $(w, 'liveUsage').querySelectorAll('.ui-usage')[0].textContent;
   assert.match(odds, /45 credits \(max\) per extra markets refresh/);
   assert.doesNotMatch(odds, /up to/);
+});
+
+// the Data Refresh note follows Live Commentary: what a refresh reads, at Steward's price with or without it
+test('the Data Refresh note says commentary and 3 calls with Live Commentary on, 2 without', async () => {
+  const w = page();
+  await settle();
+  w.settingsLoaded({ odds: true, appSettings: APP(LIVE) });
+  for (let i = 0; i < 4; i++) await settle();
+  assert.equal($(w, 'liveRefreshNote').textContent, 'Refreshes the live score, stats and commentary every 5 minutes · 3 calls per refresh');
+  w.settingsLoaded({ odds: true, appSettings: APP(Object.assign({}, LIVE, { 'live-commentary': false })) });
+  for (let i = 0; i < 4; i++) await settle();
+  assert.equal($(w, 'liveRefreshNote').textContent, 'Refreshes the live score and stats every 5 minutes · 2 calls per refresh');
 });

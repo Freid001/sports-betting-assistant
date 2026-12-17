@@ -464,8 +464,10 @@
     // what it does · its GOAL API calls: Steward's price of a live refresh without and with the commentary
     if ($('liveRefreshNote')) {
       if (!m) $('liveRefreshNote').textContent = 'No live scores, stats, commentary or bet windows · ' + nothing('goal-api', 'calls');
-      else priced('live-refresh', 'commentary=false', function (t) {
-        $('liveRefreshNote').textContent = 'Refreshes the live score and stats every ' + (m === 1 ? 'minute' : m + ' minutes') + ' · ' + t + ' per refresh';
+      // with Live Commentary on, a refresh reads it too: the note says so, at Steward's price with it (as the usage row)
+      else priced('live-refresh', 'commentary=' + !!commentaryOn, function (t) {
+        $('liveRefreshNote').textContent = 'Refreshes the live score' + (commentaryOn ? ', stats and commentary' : ' and stats')
+          + ' every ' + (m === 1 ? 'minute' : m + ' minutes') + ' · ' + t + ' per refresh';
       });
     }
     if ($('liveCommentaryNote')) {
