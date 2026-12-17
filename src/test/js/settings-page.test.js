@@ -42,7 +42,7 @@ const STEWARD = stewardWith(LISTS);
 const LEVEL = url => {
   const q = new URLSearchParams(url.split('?')[1]), each = +q.get('each'), low = +q.get('low'), medium = +q.get('medium');
   const limit = url.split('?')[0].split('/')[4] === 'odds-api' ? 500 : 1000, times = each > 0 ? Math.floor(limit / each) : 1e9;
-  return { kind: times >= low ? 'LOW' : times >= medium ? 'MEDIUM' : 'HIGH', times, each,
+  return { kind: !(each > 0) ? 'NONE' : times >= low ? 'LOW' : times >= medium ? 'MEDIUM' : 'HIGH', times, each,
     text: each > 0 ? 'about ' + times + (limit === 500 ? ' a month' : ' a day') + ' at ' + each + ' each' : 'costs nothing' };
 };
 
@@ -276,4 +276,16 @@ test('the usage boxes are in the API keys\' order', async () => {
   const boxes = $(w, 'liveUsage').querySelectorAll('.ui-usage');
   assert.match(boxes[0].textContent, /^GOAL API Usage/);
   assert.match(boxes[1].textContent, /^The Odds API Usage/);
+});
+
+// nothing followed live costs nothing: Data Refresh off is No Usage on GOAL API, odds off on The Odds API (not Low)
+test('Data Refresh off and the bookmaker off: both usage boxes say No Usage', async () => {
+  const off = Object.assign({}, LIVE, { 'live-refresh': '0' });
+  const w = page({ '/api/settings': { odds: false, appSettings: APP(off), refresh: { saved: true, matchResult: true, scope: 'favs', markets: [] } } });
+  await settle();
+  w.settingsLoaded({ odds: false, appSettings: APP(off) });
+  for (let i = 0; i < 4; i++) await settle();
+  const levels = $(w, 'liveUsage').querySelectorAll('.ui-usage')
+    .map(b => b.querySelectorAll('.badge').filter(x => /Usage$/.test(x.textContent)).map(x => x.textContent)[0]);
+  assert.deepEqual(levels, ['No Usage', 'No Usage']);
 });
