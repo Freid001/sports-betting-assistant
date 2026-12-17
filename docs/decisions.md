@@ -261,3 +261,7 @@ the toggle stands for (Steward 0.12: prices from fields, each call's own cost). 
 take their `markets` (`@CostEach`) so Steward can price them. The Refresh Odds pop-up uses the same totals; What Fits is
 sent as credits. A regression test keeps prices out of `settings-page.js`.
 
+Same night: Post-Match's parts are action classes (`PostMatchStats`, `PostMatchEvents`, `PostMatchCommentary`) and
+`PostMatch(lookup, events, commentary)` costs them added up, so its pop-up and badge are Steward's prices; Show API
+Costs badges ask `/price` with the button's fields (the template's change).
+

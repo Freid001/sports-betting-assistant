@@ -58,6 +58,11 @@ Line-ups SHALL be read once for a followed game, at its first refresh in play (w
 
 Checked by: `LiveServiceTest`, `match-page.test.js`, `BbcScraperTest`
 
+#### Scenario: Priced by Steward
+- **WHEN** the Post-Match pop-up opens for a game whose result isn't saved, everything ticked
+- **THEN** each part's cost is Steward's price (stats "2 calls" with the look-up, goals, cards and subs "3 calls",
+  commentary "1 call") and the total is Steward's offer for `post-match?lookup=true&events=true&commentary=true` (6)
+
 #### Scenario: Line-ups on ▶
 - **WHEN** ▶ is pressed at 9' of a game with no goal, card or sub yet
 - **THEN** its first refresh reads the line-ups (1 call) and the Players card shows them; later refreshes make no line-ups call
@@ -121,6 +126,11 @@ Checked by: `LiveServiceTest`
 #### Scenario: Learnt
 - **WHEN** a finished game Refresh Matches saved is read again for its stats only, then its highlights are looked for twice
 - **THEN** a post-match run of 1 call is recorded under "stats", and one highlights run of 1 call
+
+#### Scenario: Priced by Steward
+- **WHEN** the Post-Match pop-up opens for a game whose result isn't saved, everything ticked
+- **THEN** each part's cost is Steward's price (stats "2 calls" with the look-up, goals, cards and subs "3 calls",
+  commentary "1 call") and the total is Steward's offer for `post-match?lookup=true&events=true&commentary=true` (6)
 
 #### Scenario: Line-ups
 - **WHEN** a game kicking off in 30 minutes has its line-ups fetched

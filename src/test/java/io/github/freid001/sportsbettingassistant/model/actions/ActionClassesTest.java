@@ -21,7 +21,7 @@ import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiAllowa
 class ActionClassesTest {
 
     static final List<StewardAction> COSTED = List.of(new Teams(), new Fixtures(), new Results(), new Squads(), new History(),
-            new PostMatch(), new Highlights(), new Odds("h2h"), new ExtraMarkets("btts"), new BetWindow("h2h"), new LiveOddsTest());
+            new PostMatch(false, false, false), new Highlights(), new Odds("h2h"), new ExtraMarkets("btts"), new BetWindow("h2h"), new LiveOddsTest());
 
     private static Map<String, Action> byName() {
         Map<String, Action> out = new LinkedHashMap<>();
@@ -59,9 +59,10 @@ class ActionClassesTest {
     void stewardKnowsThemByNameWithUnits() {
         Steward steward = new Steward(List.of(new GoalApiAllowance(50)), new MemoryAllowanceStore());
         Actions actions = Actions.of(steward, List.of(), List.of(), List.of(Teams.class, Fixtures.class, Results.class,
-                Squads.class, History.class, PostMatch.class, Highlights.class, Odds.class, ExtraMarkets.class, BetWindow.class,
+                Squads.class, History.class, PostMatch.class, PostMatchStats.class, PostMatchEvents.class, PostMatchCommentary.class,
+                Highlights.class, Odds.class, ExtraMarkets.class, BetWindow.class,
                 LiveOddsTest.class, LiveRefresh.class, GameFinished.class, NewSeason.class));   // two with one name would fail here
-        assertThat(actions.all()).hasSize(12);
+        assertThat(actions.all()).hasSize(15);
         assertThat(actions.confirmation("squads", 40, null).choices().get(0).text()).startsWith("up to 40 calls");
     }
 
@@ -70,5 +71,12 @@ class ActionClassesTest {
         assertThat(new Odds("h2h,totals").cost()).isEqualTo(2);
         assertThat(new ExtraMarkets("btts,alternate_totals,corners").cost()).isEqualTo(3);
         assertThat(new BetWindow("h2h,btts,alternate_totals,totals").cost()).isEqualTo(4);
+    }
+
+    @Test
+    void postMatchCostsItsParts() {
+        assertThat(new PostMatch(false, true, true).cost()).as("stats 1, events 3, commentary 1").isEqualTo(5);
+        assertThat(new PostMatch(true, false, false).cost()).as("stats with the look-up").isEqualTo(2);
+        assertThat(new PostMatchEvents().cost()).isEqualTo(3);
     }
 }

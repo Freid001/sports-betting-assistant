@@ -265,9 +265,14 @@ test('timeline during a live game: only the points reached, then LIVE', async ()
   assert.deepEqual(buttons.map(b => b.disabled), [false, false, false]);
 });
 
-// Steward's offer for GOAL API work (/api/allowances/actions/{action}/confirmation): 973 of 1,000 remaining; All, "6 calls · 917 remaining"
+// Steward for GOAL API work: a part's price (/price: stats 1, 2 with the look-up; events 3; commentary 1), and its offer
+// (/confirmation, units or post-match's fields): 973 of 1,000 remaining; All, "6 calls · 917 remaining"
+const PART = { 'post-match-stats': q => q.get('lookup') === 'true' ? 2 : 1, 'post-match-events': () => 3, 'post-match-commentary': () => 1 };
+const PM = q => PART['post-match-stats'](q) + (q.get('events') === 'true' ? 3 : 0) + (q.get('commentary') === 'true' ? 1 : 0);
 const GOAL_OFFER = url => {
-  const n = +new URLSearchParams(url.split('?')[1]).get('units');
+  const q = new URLSearchParams(url.split('?')[1] || ''), path = url.split('?')[0], a = path.split('/')[4];
+  if (/\/price$/.test(path)) { const p = (PART[a] || (() => 1))(q); return { cost: p, unit: 'calls', text: p + (p === 1 ? ' call' : ' calls') }; }
+  const n = q.has('units') ? +q.get('units') : a === 'post-match' ? PM(q) : 1;
   return { ask: false, why: null, usage: { resource: 'goal-api', label: 'GOAL API', unit: 'calls', limit: 1000, spent: 27, remaining: 973, reserve: 50 },
     choices: [{ kind: 'ALL', units: n, cost: n, fits: true, text: n + (n === 1 ? ' call' : ' calls') + ' · 917 remaining', parts: [] }] };
 };
@@ -299,6 +304,9 @@ test('match card: with the timeline in the page header, the Load button goes the
     ['Stats2 calls', 'Goals, cards and subs3 calls', 'Commentary1 call']);
   assert.ok(pop.querySelector('[data-pm-stats]').checked && pop.querySelector('[data-pm-stats]').disabled, 'Stats: always');
   assert.equal(pop.querySelectorAll('[data-pm-parts] label').length, 3, 'each tile is its tick box\'s label');
+  assert.ok(w.calls.some(c => c.url === '/api/allowances/actions/post-match/confirmation?lookup=true&events=true&commentary=true'),
+    'the whole: post-match with what\'s ticked, priced by Steward');
+  assert.ok(w.calls.some(c => c.url === '/api/allowances/actions/post-match-events/price'), 'each part: Steward\'s price');
   // untick goals, cards and subs: stats and commentary, 3 calls
   pop.querySelector('[data-pm-events]').click();
   await settle();
@@ -719,9 +727,9 @@ test('Post-Match Analysis follows Settings: Live Commentary off greys out Commen
 test('Look for Highlights (and any one GOAL API call asked for): its usage and cost are Steward\'s offer for that action', async () => {
   const w = load(['football-data.js', 'live-reading.js', 'live-post-match.js', 'live-events.js', 'live.js'],
     { routes: { '/api/allowances/actions/*': GOAL_OFFER, '/api/football/live': state() } });
-  w.Live.confirmCalls({ title: 'Look for Highlights', action: 'highlights', calls: 1, ok: 'Look for Highlights',
+  w.Live.confirmCalls({ title: 'Look for Highlights', action: 'highlights', ok: 'Look for Highlights',
     points: ['The game\'s highlights video (GOAL API, from YouTube)'] });
   await settle(); await settle();
-  assert.ok(w.calls.some(c => c.url === '/api/allowances/actions/highlights/confirmation?units=1'), 'Steward asked for that action');
+  assert.ok(w.calls.some(c => c.url === '/api/allowances/actions/highlights/confirmation'), 'Steward asked for that action, no count from the page');
   assert.match(w.popUp().textContent, /27 of 1,000 calls used today.*Estimated cost: 1 call/);
 });

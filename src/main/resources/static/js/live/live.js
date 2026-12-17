@@ -267,8 +267,7 @@ window.Live = (function () {
     var btn = el('button', 'btn btn-sm btn-outline-theme' + (extraClass || ''), label);
     btn.type = 'button';
     btn.setAttribute('data-post-match', '');
-    btn.setAttribute('data-action', 'post-match');   // Show API Costs: Steward's cost for what's ticked by default
-    btn.setAttribute('data-units', PM.postMatchUnits(ev));
+    PM.postMatchBadge(btn, ev);   // Show API Costs: Steward's price of what's ticked by default
     var load = function (choice) {
       btn.disabled = true;
       replay(ev, choice).then(function (m) {
@@ -286,7 +285,7 @@ window.Live = (function () {
   }
 
   // the Post-Match Analysis pop-up, its cost, and loading the game: live-post-match.js
-  var PM = window.LivePostMatch, POST_MATCH_CALLS = PM.POST_MATCH_CALLS, confirmPostMatch = PM.confirmPostMatch,
+  var PM = window.LivePostMatch, confirmPostMatch = PM.confirmPostMatch,
       confirmCalls = PM.confirmCalls, replay = PM.replay;
 
   /**
@@ -568,5 +567,5 @@ window.Live = (function () {
   return { namesOf: namesOf, minute: minute, onReplayed: onReplayed, getState: getState, findFor: findFor, isTracked: isTracked, monitoring: monitoring, isLive: isLive,
            finished: finished, stuck: stuck, offWord: offWord, followingFor: followingFor, badge: badge, status: status, setTimelineHost: setTimelineHost, setHosts: setHosts, setTeamNames: setTeamNames, score: score, cardCounts: cardCounts, renderCard: renderCard,
            checklist: checklist, eventsUpTo: eventsUpTo, timelineBox: timelineBox, windowFor: windowFor, pointFor: pointFor, setup: setup, momentum: momentum, since: since,
-           momentumLabel: momentumLabel, updatedText: updatedText, agoText: agoText, POST_MATCH_CALLS: POST_MATCH_CALLS, confirmCalls: confirmCalls };
+           momentumLabel: momentumLabel, updatedText: updatedText, agoText: agoText, confirmCalls: confirmCalls };
 })();

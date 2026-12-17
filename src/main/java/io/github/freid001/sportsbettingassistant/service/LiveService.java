@@ -383,9 +383,8 @@ public class LiveService {
      */
     public synchronized LiveAnswers.LiveMatch replay(String eventId, boolean events, boolean withCommentary) {
         boolean commentaryOn = withCommentary && (settings == null || settings.liveCommentary());
-        long units = 1 + (events ? 3 : 0) + (commentaryOn ? 1 : 0);
         String asked = "stats" + (events ? ", events" : "") + (commentaryOn ? ", commentary" : "");
-        return costs.run(new PostMatch(), units, asked, () -> replayNow(eventId, events, withCommentary));
+        return costs.run(new PostMatch(false, events, commentaryOn), 1, asked, () -> replayNow(eventId, events, withCommentary));
     }
 
     private LiveAnswers.LiveMatch replayNow(String eventId, boolean events, boolean withCommentary) {
@@ -432,7 +431,7 @@ public class LiveService {
      * Returns {loaded, skipped, missing:[names], calls}.
      */
     public synchronized LiveAnswers.PostMatchDone postMatch(List<Map<String, Object>> list) {
-        return costs.run(new PostMatch(), list.size(), list.size() + (list.size() == 1 ? " game" : " games"),
+        return costs.run(new PostMatch(false, false, false), list.size(), list.size() + (list.size() == 1 ? " game" : " games"),
                 () -> postMatches.load(list));
     }
 
