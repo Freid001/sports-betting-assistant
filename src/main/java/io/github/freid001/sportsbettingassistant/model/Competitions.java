@@ -48,12 +48,15 @@ public final class Competitions {
 
     /**
      * About how many games a season has, for the History estimate (spec 001): a league's clubs play each other home
-     * and away; a 36-team European cup about 189 with its knockouts; anything else 400 (better too high than low).
+     * and away; a 36-team European cup about 189 with its knockouts; the Euro, World Cup and Nations League their own
+     * size; anything else 400 (better too high than low).
      */
     public static int seasonGames(String code) {
         int clubs = CLUBS.getOrDefault(code, 0);
         if (CUPS.contains(code)) {
-            return clubs == 36 ? 189 : 400;
+            // a tournament's own size: the Euro 51 games, the 48-team World Cup 104, the Nations League about 184
+            // (league phase, quarter-finals, play-offs and finals); a 36-club European cup 189 (league phase and knockouts)
+            return CUP_GAMES.getOrDefault(code, clubs == 36 ? 189 : 400);
         }
         return clubs > 0 ? clubs * (clubs - 1) : 400;
     }
@@ -69,6 +72,9 @@ public final class Competitions {
 
     /** Cup competitions (the rest are leagues): the match page shows a team's domestic league position for these. */
     public static final Set<String> CUPS = Set.of("CL", "EL", "ECL", "UNL", "EC", "WC");
+
+    /** How many games a tournament's edition plays (History's pages: 100 games a page). */
+    static final Map<String, Integer> CUP_GAMES = Map.of("EC", 51, "WC", 104, "UNL", 184);
 
     /** A team's country -> its domestic league, so Champions League clubs get their league form and table too. */
     public static final Map<String, String> COUNTRY_LEAGUES = Map.of(

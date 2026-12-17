@@ -85,6 +85,10 @@ Checked by: `GoalStatsTest`, `StatsRefreshServiceTest`, `football-page.test.js`
 - **WHEN** nothing of the Premier League's last season is saved
 - **THEN** History shows "Premier League (4 calls)", and nothing is fetched unless it's ticked
 
+#### Scenario: A tournament at its own size
+- **WHEN** History hasn't fetched the Euro (51 games), the World Cup (104) or the Nations League (about 184)
+- **THEN** it counts 1, 2 and 2 calls for them, not 5 each (Checked by: `CompetitionsTest`)
+
 ### Requirement: History stops safely
 History SHALL be greyed out, and SHALL stop before a league, when the calls left less the live reserve don't cover it. A run cut short SHALL keep what it saved and stay unmarked, so it can be run again.
 
