@@ -427,3 +427,14 @@ test('Settings: the page holds no prices: every cost is Steward\'s (settings-cos
   assert.doesNotMatch(js, /markets=h2h|odds \* windows|BET_WINDOWS \|\| \[\]\)\.length/, 'nor which markets a refresh asks, nor how many windows');
 });
 
+
+// js-tidy: Steward counts and prices the parts that have calls lists; the pages never hand it a count of their own
+test('No page passes Steward a count for a part with a calls list (Refresh Matches, Refresh Odds)', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'pages', f), 'utf8');
+  for (const f of ['football-page.js', 'settings-page.js']) {
+    const js = read(f);
+    assert.doesNotMatch(js, /est\.parts|freshParts/, f + ': the estimate\'s per-part counts');
+    assert.doesNotMatch(js, /offerFor\('(teams|fixtures|results|squads|odds|extra-markets)'|offerFor\(b\[0\]/, f + ': units for a listed part');
+    assert.doesNotMatch(js, /action: '(teams|fixtures|results|squads|odds|extra-markets)', units:/, f + ': a plan part with units');
+  }
+});

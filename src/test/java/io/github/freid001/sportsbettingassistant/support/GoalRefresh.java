@@ -30,6 +30,7 @@ public final class GoalRefresh {
     public static Endpoints endpoints(Steward steward, GoalApiClient client, GoalStats goal, RefreshLists lists, FootballRepository tables) {
         Endpoints endpoints = new Endpoints(steward, lists.forEach());
         endpoints.use(new GoalStats.ResultsDone(goal));
+        endpoints.use(new GoalStats.ResultsPages(goal));
         endpoints.use(new GoalStaleness(tables));
         endpoints.useNames(new io.github.freid001.sportsbettingassistant.config.ApiCallNames(tables));
         endpoints.register(GoalEndpoints.class, new GoalCalls(client, tables, goal));

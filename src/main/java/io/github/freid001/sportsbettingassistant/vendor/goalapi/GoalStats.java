@@ -18,6 +18,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalLong;
 import java.util.Optional;
 import java.util.TreeMap;
 
@@ -25,6 +26,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import io.github.clockworkcastle.steward.endpoint.ExpectedPages;
 import io.github.clockworkcastle.steward.endpoint.LastPage;
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.clockworkcastle.quartermaster.repository.Store;
@@ -159,6 +161,22 @@ public class GoalStats {
         }
 
         public boolean last(Map<String, Object> page, League call) { return stats.lastResultsPage(call.league()); }
+    }
+
+    /** This season's results saved in full once (after that a refresh reads only the newest page). */
+    public boolean seasonSaved(String code) {
+        Instant start = seasonStart(LocalDate.now(UK));
+        return store.refreshedAt("results-full/" + code + "/" + LocalDate.ofInstant(start, UK)).isPresent();
+    }
+
+    /**
+     * GoalEndpoints.results' @Pages expect: a season saved in full needs only the newest page (1 call); before that,
+     * not known (Steward counts up to MAX_PAGES).
+     */
+    public record ResultsPages(GoalStats stats) implements ExpectedPages<ResultsDone.League> {
+        public OptionalLong pages(ResultsDone.League call) {
+            return stats.seasonSaved(call.league()) ? OptionalLong.of(1) : OptionalLong.empty();
+        }
     }
 
     /** GOAL API calls left today, as its last answer said (-1: not known yet). */

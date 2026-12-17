@@ -121,9 +121,27 @@ public class RefreshLists {
         public Collection<?> values() { return lists.scorersLeagues(); }
     }
 
-    /** Squads. */
+    /**
+     * Squads. Before any fixtures are saved, which teams play soon isn't known: at most every club in my competitions
+     * (Steward lists "up to" that many; nothing is fetched until the fixtures say which).
+     */
     public record TeamsPlayingSoon(RefreshLists lists) implements Values {
         public Collection<?> values() { return lists.teamsPlayingSoon(); }
+
+        @Override
+        public java.util.OptionalLong atMost() {
+            return lists.fixturesKnown() ? java.util.OptionalLong.empty() : java.util.OptionalLong.of(lists.clubs());
+        }
+    }
+
+    /** Any fixtures saved in the next 30 days (before then, which teams play soon isn't known). */
+    boolean fixturesKnown() {
+        return !tables.competitionsPlayingWithin(30).isEmpty();
+    }
+
+    /** Every club in my competitions (the most squads there can be). */
+    long clubs() {
+        return competitions().stream().mapToInt(c -> Competitions.CLUBS.getOrDefault(c, 0)).sum();
     }
 
     /** All four, for Endpoints outside Spring (tests). */

@@ -4,7 +4,7 @@
 The Refresh Odds pop-up SHALL get Match Result's and Extra Markets' costs from Steward pricing their calls lists, not
 from totals the page adds up.
 
-Checked by: no test yet
+Checked by: `football-page.test.js`
 
 #### Scenario: Match result
 - **WHEN** 6 competitions have games and the match result is 2 credits a competition

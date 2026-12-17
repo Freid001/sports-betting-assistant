@@ -36,7 +36,7 @@ public interface GoalEndpoints {
     Map<String, Object> fixtures(String league);
 
     @ForEach(value = RefreshLists.ResultsLeagues.class, after = "fixtures")
-    @Pages(param = "page", atMost = GoalStats.MAX_PAGES, until = GoalStats.ResultsDone.class)
+    @Pages(param = "page", atMost = GoalStats.MAX_PAGES, until = GoalStats.ResultsDone.class, expect = GoalStats.ResultsPages.class)
     @StaleOn(GameFinished.class)                                  // a game in that league has finished
     @Describe(what = "results", why = "scores for form and the model", group = "league", notDue = NOT_FINISHED)
     Map<String, Object> results(String league, int page);

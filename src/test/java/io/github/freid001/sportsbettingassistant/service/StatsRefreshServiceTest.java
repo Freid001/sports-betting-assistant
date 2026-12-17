@@ -371,6 +371,36 @@ class StatsRefreshServiceTest {
         assertThat(breakdown("results").get(0).notDueBecause()).isEqualTo("no game finished since the last refresh");
     }
 
+    /** js-tidy: Steward's calls lists (what the pages price now) count what the app's estimate counts, due and from fresh. */
+    private void stewardsListsMatchTheEstimate() {
+        var est = stats.estimate();
+        for (var p : est.parts()) {
+            assertThat(breakdown(p.action()).stream().filter(c -> c.due()).count()).as(p.action() + " due").isEqualTo(p.units());
+        }
+        for (var p : est.freshParts()) {
+            assertThat((long) breakdown(p.action()).size()).as(p.action() + " from fresh").isEqualTo(p.units());
+        }
+    }
+
+    @Test
+    void stewardsListsCountWhatTheEstimateCounts() throws Exception {
+        // nothing saved: squads up to every club in my competitions (the fixtures not known yet)
+        stewardsListsMatchTheEstimate();
+        assertThat(breakdown("squads")).isNotEmpty().allSatisfy(c -> assertThat(c.label()).contains("up to"));
+        // a season not saved yet: results up to 5 pages
+        premierLeagueHasFixtures();
+        stewardsListsMatchTheEstimate();
+        // after a refresh, and 7 hours on (fixtures due, the rest saved)
+        premierLeagueAnswers(goalTeams("England", "England"));
+        api.answer("/teams/g1/players", 200, EMPTY);
+        api.answer("/teams/g2/players", 200, EMPTY);
+        stats.start();
+        waitUntilDone(stats);
+        stewardsListsMatchTheEstimate();
+        clock.now = clock.now.plus(Duration.ofHours(7));
+        stewardsListsMatchTheEstimate();
+    }
+
     @Test
     void aSeasonNotSavedYetIsUpToFivePagesOfResults() {
         // fixtures saved (games in the next 30 days), no results yet: results up to 5 pages, table and top scorers

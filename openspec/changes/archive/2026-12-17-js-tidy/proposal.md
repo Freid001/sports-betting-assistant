@@ -17,8 +17,10 @@ carry prices:
   `price-calls-lists`: no units). The app's `@ForEach` values classes say which teams and competitions; the
   estimate keeps only what isn't a cost (History leagues, whether fixtures are known). `allMarketsOption`'s unit
   sums go.
-- Before any fixtures are saved, the squads values class lists every club in my competitions (as the estimate does
-  now), so Steward's "up to" stays honest.
+- Before any fixtures are saved, the squads values class says "at most every club in my competitions" (as the
+  estimate does now), so Steward's "up to" stays honest; nothing is fetched until the fixtures say which teams.
+- Found while building: Steward counted a saved season's results as up to 5 pages until it had learnt otherwise.
+  Steward gets `@Pages(expect = ...)` (the app says how many pages it expects: 1 once the season is saved).
 - Comments say what's priced, not the price. Off lines take the unit from Steward's answer.
 - `football-data.js` splits its Steward helpers (`costLine`, `offerFor`, usage) into `shared/steward-costs.js`;
   `match-prediction.js` moves its chart drawing out.

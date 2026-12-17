@@ -273,3 +273,12 @@ Odds API's `ApiKey` is optional (the template's D26): Setup finishes with the GO
 key for The Odds API in Settings to get odds". No Odds API call is made without a key (the client answers 503 itself),
 and saved odds are kept.
 
+### B33. Refresh costs from Steward's own lists (17 Dec 2026)
+
+Refresh Matches, Refresh Odds and Settings no longer hand Steward counts: each part is priced from its own calls list
+(Steward's `price-calls-lists`), the app saying only which competitions and teams (its `@ForEach` values). Two things
+the app knew had to reach Steward for the lists to match its estimate: before any fixtures are saved, squads are at
+most every club in my competitions (`TeamsPlayingSoon.atMost`); and a season already saved needs only the newest page
+of results (`@Pages(expect = GoalStats.ResultsPages)`). A test checks the lists against the estimate before, during
+and after a refresh.
+
