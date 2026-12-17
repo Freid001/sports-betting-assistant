@@ -135,3 +135,13 @@ Checked by: `settings-page.test.js`, `regressions.test.js`, `OddsPlanTest`
 - **WHEN** HT and 60 are the bet windows picked and each window's call is 3 credits in Steward's bet window list
 - **THEN** the row reads "3 credits per bet window (6 per match)", the 6 being the list's total, and the Match Result
   tile reads the cost of one call in Steward's match result list ("· 2 credits per competition")
+
+### Requirement: Usage boxes in the API keys' order
+The usage boxes under the APIs card SHALL be in the same order as the API keys (required first: GOAL API, then The
+Odds API).
+
+Checked by: `settings-page.test.js`
+
+#### Scenario: Required first
+- **WHEN** Settings lists GOAL API (required) before The Odds API (optional)
+- **THEN** the GOAL API Usage box comes first

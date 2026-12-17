@@ -265,3 +265,15 @@ test('no Odds API key: the bookmaker can\'t be picked, notes say why, the usage 
   assert.match($(w, 'liveUsage').querySelectorAll('.ui-usage')[0].textContent, /No key saved: odds are off\./);
   assert.match($(w, 'liveOddsNote').textContent, /No in-play odds while there's no Odds API key · 0 credits/);
 });
+
+// the usage boxes follow the API keys' order (the template lists required keys first: GOAL API, then The Odds API)
+test('the usage boxes are in the API keys\' order', async () => {
+  const w = page();
+  w.Settings.keys = { 'goal-api': { name: 'goal-api', label: 'GOAL API' }, 'odds-api': { name: 'odds-api', label: 'The Odds API' } };
+  await settle();
+  w.settingsLoaded({ odds: true, appSettings: APP(LIVE) });
+  for (let i = 0; i < 4; i++) await settle();
+  const boxes = $(w, 'liveUsage').querySelectorAll('.ui-usage');
+  assert.match(boxes[0].textContent, /^GOAL API Usage/);
+  assert.match(boxes[1].textContent, /^The Odds API Usage/);
+});

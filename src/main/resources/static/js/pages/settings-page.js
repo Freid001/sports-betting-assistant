@@ -374,10 +374,16 @@
       // the bar, its line and Steward's warnings: the template's box draws them from Steward's allowance (now); the
       // page's own numbers only until Steward has answered
       var steward = allowances[barId] && allowances[barId].limit > 0 ? allowances[barId] : null;
-      return { api: name, info: key ? function () { S.showInfo(key); } : null, level: level,
+      return { resource: barId, api: name, info: key ? function () { S.showInfo(key); } : null, level: level,
         costs: rows.filter(Boolean).map(function (r) { return r[2] ? [r[0], false, r[2]] : [r[0]]; }),
         now: steward || null, used: now ? now.used : null, limit: now ? now.limit : 0, text: now ? now.text : null,
         right: more || null, notes: steward ? null : warnings[barId] || null };
+    }
+    // the boxes in the same order as the API keys (the template lists required keys first)
+    function inKeyOrder(boxes) {
+      var order = Object.keys(S.keys || {});
+      var at = function (b) { var i = order.indexOf(b.resource); return i < 0 ? order.length : i; };
+      return boxes.slice().sort(function (a, b) { return at(a) - at(b); });
     }
     var pl = UI.plural;
     // ["11 more matches today", "About 20 followed matches a day at these settings"]
@@ -389,7 +395,7 @@
     };
     var part = function (i) { return lines.matches ? lines.matches[i] : '–'; };
     var oddsPart = function (i) { return lines.odds ? lines.odds[i] : '–'; };
-    box.replaceChildren(Footers.usage([   // the Usage footer template
+    box.replaceChildren(Footers.usage(inKeyOrder([   // the Usage footer template, in the API keys' order (required first)
       // each row: the cost first, then what it's for ("12 credits per match result refresh"); the last one has the
       // per match total in brackets (the box's Low / Medium / High Usage badge goes by it)
       api('The Odds API Usage', levelOf('odds-api', oddsTotal, 60, 25), !oddsKey()
@@ -413,7 +419,7 @@
         // a followed match: Steward's learnt cost of a whole one at these settings
         [m ? (perMatch ? '~' + pl(perMatch, 'call') + ' per followed match' : '– per followed match') : 'No live data (Data Refresh off)', true]],
         // under each usage bar: how many more followed matches what's left covers (and how many the whole allowance)
-        actual.goal, many(perMatch, (limits || {}).goal, 'a day', actual.goal, 'today'), 'goal-api')]));
+        actual.goal, many(perMatch, (limits || {}).goal, 'a day', actual.goal, 'today'), 'goal-api')])));
   }
 
   /**
