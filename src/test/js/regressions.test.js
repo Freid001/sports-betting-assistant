@@ -287,7 +287,7 @@ test('Settings: GOAL API has Refresh Matches\' four parts as rows (teams, squads
 
 test('Cost lines read number first: Steward\'s "up to 326 calls" shows as "326 calls (max)" (never "up to ...")', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'shared', 'steward-costs.js'), 'utf8');
-  const src = js.slice(js.indexOf('function costLine'), js.indexOf('function offerFor'));
+  const src = js.slice(js.indexOf('function numberFirst'), js.indexOf('function offerFor'));
   const costLine = new Function(src + '; return costLine;')();
   const all = text => ({ choices: [{ kind: 'ALL', text }] });
   assert.strictEqual(costLine(all('6 calls · 533 remaining')), '6 calls');

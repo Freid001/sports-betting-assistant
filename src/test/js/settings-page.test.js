@@ -289,3 +289,17 @@ test('Data Refresh off and the bookmaker off: both usage boxes say No Usage', as
     .map(b => b.querySelectorAll('.badge').filter(x => /Usage$/.test(x.textContent)).map(x => x.textContent)[0]);
   assert.deepEqual(levels, ['No Usage', 'No Usage']);
 });
+
+// an "up to" from Steward's calls list reads number first, like squads: "45 credits (max) per extra markets refresh"
+test('the extra markets row reads number first when Steward says up to', async () => {
+  const lists = Object.assign({}, CALLS, { 'extra-markets': { action: 'extra-markets', due: 15, cost: 'up to 45 credits', amount: 45,
+    calls: [{ order: 1, due: true, cost: 3, label: 'Liverpool v Tottenham Hotspur · Sat 19 Dec' }] } });
+  const steward = url => /\/calls$/.test(url) ? lists[url.split('/')[4]] : STEWARD(url);
+  const w = page({ '/api/allowances/actions/*': steward });
+  await settle();
+  w.settingsLoaded({ odds: true, appSettings: APP(LIVE) });
+  for (let i = 0; i < 4; i++) await settle();
+  const odds = $(w, 'liveUsage').querySelectorAll('.ui-usage')[0].textContent;
+  assert.match(odds, /45 credits \(max\) per extra markets refresh/);
+  assert.doesNotMatch(odds, /up to/);
+});

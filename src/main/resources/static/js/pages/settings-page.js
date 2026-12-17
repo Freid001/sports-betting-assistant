@@ -347,7 +347,7 @@
         var first = function (a) { return (a.calls || []).filter(function (c) { return c.due; })[0]; };
         var match = first(r[1]), win = first(r[2]), competition = first(r[0]);   // one of each, at its cost
         var windowText = units(win ? win.cost : 0, r[2].unit);
-        lines.odds = [r[0].cost, r[1].cost, windowText];
+        lines.odds = [F.numberFirst(r[0].cost), F.numberFirst(r[1].cost), windowText];   // "45 credits (max)", number first
         lines.oddsCost = { windowText: windowText, match: r[2].amount || 0, extraPerMatch: match ? match.cost : 0,
           competition: competition ? units(competition.cost, r[0].unit) : null };
         draw();

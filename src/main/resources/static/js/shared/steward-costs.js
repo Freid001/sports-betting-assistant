@@ -4,11 +4,16 @@
 (function () {
   var F = window.Football, getJson = F.getJson;
 
+  /** Steward's words for a cost, number first: "up to 45 credits" reads "45 credits (max)". */
+  function numberFirst(t) {
+    t = String(t || '');
+    return /^up to /.test(t) ? t.slice(6) + ' (max)' : t;
+  }
   /** Steward's cost line, number first: All's "6 calls · 533 remaining": "6 calls" (else its why's); "up to 75 calls": "75 calls (max)". */
   function costLine(o) {
     var all = ((o && o.choices) || []).filter(function (c) { return c.kind === 'ALL'; })[0];
     var t = String((all ? all.text : ((o && o.why) || '').split(' needed')[0]) || '').split(' · ')[0].replace(/^about /, '~');
-    return /^up to /.test(t) ? t.slice(6) + ' (max)' : t;
+    return numberFirst(t);
   }
   /** Steward's offer for one declared action and this many units (no API call). */
   function offerFor(action, units) { return getJson('/api/allowances/actions/' + encodeURIComponent(action) + '/confirmation?units=' + (units || 0)); }
@@ -36,5 +41,5 @@
     });
   }
 
-  Object.assign(F, { costLine: costLine, offerFor: offerFor, offerCalls: offerCalls, usage: usage });
+  Object.assign(F, { numberFirst: numberFirst, costLine: costLine, offerFor: offerFor, offerCalls: offerCalls, usage: usage });
 })();
