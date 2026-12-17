@@ -185,7 +185,7 @@ test('the usage boxes\' lines are Steward\'s (costs-from-steward): each refresh 
   assert.match(goal, /6 calls per teams refresh/);
   assert.match(goal, /75 calls \(max\) per squads refresh/, 'number first, as agreed');
   assert.match(goal, /6 calls per fixtures refresh.*6 calls per results refresh/);
-  assert.match(goal, /~3 calls per data refresh \(~170 per match\)/, 'Steward\'s learnt refresh and match, like the odds\' bet window');
+  assert.match(goal, /(^|[^~])3 calls per data refresh \(~170 per match\)/, 'Steward\'s refresh and match, like the odds\' bet window');
   assert.match(goal, /Medium Usage/, '1,000 a day covers about 5 matches at 170');
   const odds = $(w, 'liveUsage').querySelectorAll('.ui-usage')[0].textContent;
   assert.match(odds, /2 credits per match result refresh/, '1 competition: 2 credits');
@@ -199,9 +199,14 @@ test('the four Refresh Matches rows name their part: the template makes each a l
   w.settingsLoaded({ odds: true, appSettings: APP(LIVE) });
   for (let i = 0; i < 4; i++) await settle();
   const goal = $(w, 'liveUsage').querySelectorAll('.ui-usage')[1];
-  assert.deepEqual(goal.querySelectorAll('a').map(a => a.textContent),
+  assert.deepEqual(goal.querySelectorAll('a').map(a => a.textContent).slice(0, 4),
     ['6 calls per teams refresh', '3 calls (max) per squads refresh', '6 calls per fixtures refresh', '18 calls per results refresh']);
-  assert.doesNotMatch(goal.querySelectorAll('a').map(a => a.textContent).join(), /followed match/, 'a match is Steward\'s average, not a list');
+  // and a data refresh opens the calls one refresh of a game makes (live-refresh's list)
+  const links = goal.querySelectorAll('a');
+  assert.match(links[4].textContent, /per data refresh/);
+  links[4].dispatchEvent(new w.Event('click'));
+  await settle();
+  assert.ok(w.calls.some(c => c.url === '/api/allowances/actions/live-refresh/calls'), 'its breakdown: Steward\'s list');
 });
 
 test('the Odds API rows name their action too: match result, extra markets and a bet window open their calls', async () => {

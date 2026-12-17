@@ -11,10 +11,12 @@ import io.github.clockworkcastle.steward.StewardAction;
 import io.github.clockworkcastle.steward.Calls;
 import io.github.clockworkcastle.steward.Endpoints;
 import io.github.freid001.sportsbettingassistant.model.actions.Fixtures;
+import io.github.freid001.sportsbettingassistant.model.actions.LiveRefresh;
 import io.github.freid001.sportsbettingassistant.model.actions.Results;
 import io.github.freid001.sportsbettingassistant.model.actions.Squads;
 import io.github.freid001.sportsbettingassistant.model.actions.Teams;
 import io.github.freid001.sportsbettingassistant.service.OddsPlan;
+import io.github.freid001.sportsbettingassistant.service.SettingsService;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints;
 
 /**
@@ -60,6 +62,25 @@ public class RefreshBreakdowns {
     @Bean Calls fixturesBreakdown(Endpoints e) { return of("fixtures", e); }
     @Bean Calls resultsBreakdown(Endpoints e) { return of("results", e); }
     @Bean Calls squadsBreakdown(Endpoints e) { return of("squads", e); }
+
+    /**
+     * One data refresh of a followed game (Settings' "per data refresh" row): the day's scores in its league, its match
+     * stats and, with Live Commentary on, its running commentary; a call each. (The scores call is shared by the games of
+     * one league on one day.)
+     */
+    public static Calls liveRefresh(java.util.function.BooleanSupplier commentary) {
+        return Calls.of(LiveRefresh.class, () -> {
+            List<Calls.Call> out = new ArrayList<>(List.of(
+                    new Calls.Call("Scores", "the day's games in its league: score, minute, status", null, true, null, 1L),
+                    new Calls.Call("Match stats", "shots, possession, cards and the rest, for the stats and the model", null, true, null, 1L)));
+            if (commentary.getAsBoolean()) {
+                out.add(new Calls.Call("Running commentary", "what's happening, for the live text and goal alerts", null, true, null, 1L));
+            }
+            return out;
+        });
+    }
+
+    @Bean Calls liveRefreshBreakdown(SettingsService settings) { return liveRefresh(settings::liveCommentary); }
 
     // The Odds API's rows: Refresh Odds' match result and extra markets, and a bet window (essential)
     @Bean Calls oddsBreakdown(OddsPlan o) { return o.matchResultCalls(); }

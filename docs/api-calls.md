@@ -78,7 +78,7 @@ That figure is used in three places:
 - Following a game checks a whole match fits today first. If not, it says "A full match needs about 72 GOAL API calls,
   40 left today" and follows nothing.
 - The ▶ button's tooltip: "A full match: about 72 GOAL API calls · 11 more today".
-- Settings' GOAL API box: "~3 calls per data refresh (~72 per match)" and "11 more matches today" (Steward's usage
+- Settings' GOAL API box: "3 calls per data refresh (~72 per match)" (click it for the calls one refresh makes) and "11 more matches today" (Steward's usage
   level for a match: how many more fit in what's left now, and how many a day covers).
 
 **Learning only changes these estimates.** It never changes a setting, a limit, the spare calls or how often anything
