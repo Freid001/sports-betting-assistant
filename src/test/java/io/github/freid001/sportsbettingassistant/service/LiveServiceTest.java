@@ -3,6 +3,7 @@ package io.github.freid001.sportsbettingassistant.service;
 import static io.github.freid001.sportsbettingassistant.support.JsonOf.jsonMap;
 import static io.github.freid001.sportsbettingassistant.support.Records.asMap;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
 import java.nio.file.Path;
@@ -1585,6 +1586,39 @@ public class LiveServiceTest {
         waitFor(() -> !saved.recentRuns(GoalApiAllowance.NAME, "live-refresh", settings, 10).isEmpty());
         assertThat(saved.recentRuns(GoalApiAllowance.NAME, "live-refresh", settings, 10))
                 .containsExactly((long) (api.calls.size() - before));   // every call the refresh made, counted
+    }
+
+    @Test
+    void postMatchAndHighlightsAreStewardRunsSoTheirRealCostIsLearnt() {
+        FakeApi api = new FakeApi();
+        Instant ko = Instant.now().minus(Duration.ofDays(2));
+        odds("e1", ko, "Tottenham Hotspur", "Ipswich Town");
+        long game = Db.first(store, "SELECT game_id FROM game_sources WHERE source = 'odds'", rs -> rs.getLong(1)).orElseThrow();
+        Db.update(store, "UPDATE games SET status = 'FINISHED', home_goals = 2, away_goals = 0, ht_home = 1, ht_away = 0 WHERE id = ?", game);
+        new GameRepository(store).alsoKnownAs(game, GameRepository.GOAL, "g1");
+        api.answers.put("/fixtures/g1/statistics", statsWithHalves());
+        api.answers.put("/videos/match/g1", JsonMaps.parse("{\"data\":[{\"url\":\"https://www.youtube.com/embed/abc\",\"title\":\"Highlights\"}]}"));
+        LiveService live = service(api, 20);
+        MemoryAllowanceStore saved = new MemoryAllowanceStore();
+        steward(api, live, 900, saved);
+
+        live.replay("e1", false, false);
+        assertThat(saved.recentRuns(GoalApiAllowance.NAME, "post-match", "stats", 10)).as("its stats: 1 call").containsExactly(1L);
+        live.highlights("g1", true);
+        assertThat(saved.recentRuns(GoalApiAllowance.NAME, "highlights", "", 10)).as("1 call").containsExactly(1L);
+        live.highlights("g1", true);
+        assertThat(saved.recentRuns(GoalApiAllowance.NAME, "highlights", "", 10)).as("kept: no call, no run").hasSize(1);
+    }
+
+    @Test
+    void postMatchThatDoesntFitIsRefused() {
+        FakeApi api = new FakeApi();
+        Instant ko = Instant.now().minus(Duration.ofDays(2));
+        odds("e1", ko, "Tottenham Hotspur", "Ipswich Town");
+        LiveService live = service(api, 20);
+        steward(api, live, 52, new MemoryAllowanceStore());          // 2 above the 50 kept spare: 5 calls won't fit
+        assertThatThrownBy(() -> live.replay("e1", true, true)).isInstanceOf(Steward.Refused.class);
+        assertThat(api.calls).as("nothing sent").isEmpty();
     }
 
     @Test

@@ -109,3 +109,19 @@ Checked by: `LiveServiceTest`
 #### Scenario: A refresh
 - **WHEN** a followed game's refresh makes 4 calls
 - **THEN** Steward records a run of 4 calls under "every 5 min, commentary, 1 game"
+
+### Requirement: Post-Match and highlights are Steward runs
+Post-Match Analysis and Look for Highlights SHALL each run as their Steward action (post-match, highlights): held and
+refused when they don't fit, and recorded with every call they made, post-match under what was asked ("stats, events,
+commentary") so its pop-up's price isn't mixed with it. Highlights already kept SHALL make no call and no run.
+
+Checked by: `LiveServiceTest`
+
+#### Scenario: Learnt
+- **WHEN** a finished game Refresh Matches saved is read again for its stats only, then its highlights are looked for twice
+- **THEN** a post-match run of 1 call is recorded under "stats", and one highlights run of 1 call
+
+#### Scenario: Doesn't fit
+- **WHEN** 52 calls are left, 50 kept spare, and Post-Match asks for stats, events and commentary (5 calls)
+- **THEN** it's refused and no call is sent
+

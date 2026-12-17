@@ -157,7 +157,7 @@ class GoalMedia {
         }
         String url = null, title = null;
         try {
-            for (Map<String, Object> v : JsonMaps.maps(api.getJson("/videos/match/" + id, Map.of()).get("data"))) {
+            for (Map<String, Object> v : JsonMaps.maps(videos(id).get("data"))) {
                 String u = JsonMaps.text(v.get("url"));
                 if (u != null && u.startsWith("https://")) {
                     url = u;
@@ -173,5 +173,16 @@ class GoalMedia {
             media.saveVideo(game, url, title, Instant.now().toString());
         }
         return url != null ? new LiveAnswers.Highlights(url, title, null) : out;
+    }
+
+    /** Steward (set by LiveService): Look for Highlights runs as its action, so its cost is held, checked and learnt. */
+    volatile io.github.clockworkcastle.steward.Steward steward;
+
+    /** GOAL API's videos for a fixture (1 call), as the Highlights action when Steward is there. */
+    private Map<String, Object> videos(String id) {
+        io.github.clockworkcastle.steward.Steward s = steward;
+        return s == null ? api.getJson("/videos/match/" + id, Map.of())
+                : s.run(new io.github.freid001.sportsbettingassistant.model.actions.Highlights().times(1),
+                        () -> api.getJson("/videos/match/" + id, Map.of())).result();
     }
 }

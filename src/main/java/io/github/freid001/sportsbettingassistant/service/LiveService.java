@@ -33,6 +33,7 @@ import org.springframework.stereotype.Service;
 
 import io.github.clockworkcastle.steward.Steward;
 import io.github.clockworkcastle.quartermaster.debug.ApiCalls;
+import io.github.freid001.sportsbettingassistant.model.actions.PostMatch;
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.config.GoalApiProperties;
@@ -97,6 +98,7 @@ public class LiveService {
     final LiveTimeline timelinePart;   // (package: the tests read its line-ups)
     /** The scheduled refresh: what's due, the stats, the snapshots and the bet windows announced (LiveRefresher). */
     private final LiveRefresher refresher;
+    private final LivePostMatch postMatches;   // Post-Match for many games at once
 
     /** How long after a bet window's minute it's still saved (a refresh can come a few minutes late). */
     static final int WINDOW_GRACE = 5;
@@ -139,6 +141,7 @@ public class LiveService {
     @Autowired(required = false)
     public void setSteward(Steward steward) {
         costs.steward = steward;
+        media.steward = steward;
     }
 
     public LiveAnswers.MatchCost matchCost() {   // a whole match's cost and how many fit today (LiveCosts)
@@ -169,6 +172,7 @@ public class LiveService {
         this.media = new GoalMedia(api, store, mediaRepository, games, this::goalFixture, this::finishedFixture);
         this.timelinePart = new LiveTimeline(api, kept, media, comments, () -> clock.get());
         this.refresher = new LiveRefresher(this, api, kept, fixturesPart, follows, comments, timelinePart, reserve, () -> events);
+        this.postMatches = new LivePostMatch(fixturesPart, leagues, games, kept, refresher, this::save);
         lastRefresh = kept.load();
     }
 
@@ -378,6 +382,13 @@ public class LiveService {
      * look-up (its GOAL API id and scores are saved); otherwise its day's games are read first (1 call).
      */
     public synchronized LiveAnswers.LiveMatch replay(String eventId, boolean events, boolean withCommentary) {
+        boolean commentaryOn = withCommentary && (settings == null || settings.liveCommentary());
+        long units = 1 + (events ? 3 : 0) + (commentaryOn ? 1 : 0);
+        String asked = "stats" + (events ? ", events" : "") + (commentaryOn ? ", commentary" : "");
+        return costs.run(new PostMatch(), units, asked, () -> replayNow(eventId, events, withCommentary));
+    }
+
+    private LiveAnswers.LiveMatch replayNow(String eventId, boolean events, boolean withCommentary) {
         long game = fixturesPart.gameOf(eventId);
         String tournament = fixturesPart.tournamentOf(game);
         Map<String, Object> g = games.get(game).orElseThrow();
@@ -421,49 +432,10 @@ public class LiveService {
      * Returns {loaded, skipped, missing:[names], calls}.
      */
     public synchronized LiveAnswers.PostMatchDone postMatch(List<Map<String, Object>> list) {
-        int loaded = 0, skipped = 0, calls = 0;
-        List<String> missing = new ArrayList<>();
-        Set<String> days = new LinkedHashSet<>();
-        for (Map<String, Object> g : list) {
-            String name = JsonMaps.text(g.get("home")) + " v " + JsonMaps.text(g.get("away"));
-            Optional<Long> game = fixturesPart.gameByAny(JsonMaps.text(g.get("gameId") != null ? g.get("gameId") : g.get("eventId")));
-            String tournament = game.map(fixturesPart::tournamentOf).orElse(null);
-            String league = tournament == null ? null : leagues.get(tournament);
-            Instant ko = game.flatMap(games::get).map(x -> GoalData.instant(x.get("kickoffAt"))).orElse(null);
-            if (league == null || ko == null) {
-                missing.add(name);
-                continue;
-            }
-            String date = LocalDate.ofInstant(ko, UK).toString();
-            if (fixturesPart.fixtureOf(game.get()) == null && days.add(league + "|" + date)) {
-                try {
-                    calls++;
-                    fixturesPart.loadDay(tournament, league, date);
-                } catch (RuntimeException e) {
-                    log.warn("GOAL API games for {} on {} failed: {}", tournament, date, e.getMessage());
-                }
-            }
-            String id = fixturesPart.fixtureOf(game.get());
-            if (id == null || !GoalData.isFinished(kept.fixtures.get(id))) {
-                missing.add(name);
-                continue;
-            }
-            if (kept.snapshots.getOrDefault(id, Map.of()).containsKey("FT")) {
-                skipped++;
-                continue;
-            }
-            try {
-                calls++;
-                refresher.loadStats(id, kept.fixtures.get(id));
-                loaded++;
-            } catch (RuntimeException e) {
-                log.warn("GOAL API stats for {} failed: {}", name, e.getMessage());
-                missing.add(name);
-            }
-        }
-        save();
-        return new LiveAnswers.PostMatchDone(loaded, skipped, missing, calls);
+        return costs.run(new PostMatch(), list.size(), list.size() + (list.size() == 1 ? " game" : " games"),
+                () -> postMatches.load(list));
     }
+
 
     // ---------------------------------------------------------------- the refresh
 
