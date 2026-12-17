@@ -422,7 +422,7 @@
         // a followed match: Steward's learnt cost of a whole one at these settings
         // a followed match, like the odds' bet window: one data refresh, then the whole match in brackets (Steward's)
         // (it names live-refresh: a link to the calls one refresh makes, call-breakdown)
-        [m ? (perMatch ? (matchRefresh ? pl(matchRefresh, 'call') : '–') + ' per data refresh (~' + perMatch + ' per match)'
+        [m ? (perMatch ? (matchRefresh ? pl(matchRefresh, 'call') : '–') + ' per data refresh (' + perMatch + ' per match)'
           : '– per data refresh') : 'No live data (Data Refresh off)', true, m ? { action: 'live-refresh', title: 'Data Refresh' } : null]],
         // under each usage bar: how many more followed matches what's left covers (and how many the whole allowance)
         actual.goal, many(goalLevel, 'a day', 'today'), 'goal-api')])));

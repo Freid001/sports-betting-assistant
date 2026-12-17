@@ -35,7 +35,7 @@ Checked by: `settings-page.test.js`, `OddsCacheServiceTest`
 
 #### Scenario: A followed match, like a bet window
 - **WHEN** Steward's likely data refresh of one game is 3 calls and a whole match 180 (60 refreshes every 2 minutes)
-- **THEN** the GOAL API box reads "3 calls per data refresh (~180 per match)", and clicking it lists the calls one refresh makes: Scores, Match stats, Running commentary (Checked by: `LiveRefreshCallsTest`)
+- **THEN** the GOAL API box reads "3 calls per data refresh (180 per match)", and clicking it lists the calls one refresh makes: Scores, Match stats, Running commentary (Checked by: `LiveRefreshCallsTest`)
 
 ### Requirement: Clear keeps favourites
 Clear Data SHALL keep favourites, and the Clear / Reset / Delete pop-ups SHALL say what the app's data is.

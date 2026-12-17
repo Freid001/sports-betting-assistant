@@ -185,7 +185,7 @@ test('the usage boxes\' lines are Steward\'s (costs-from-steward): each refresh 
   assert.match(goal, /6 calls per teams refresh/);
   assert.match(goal, /75 calls \(max\) per squads refresh/, 'number first, as agreed');
   assert.match(goal, /6 calls per fixtures refresh.*6 calls per results refresh/);
-  assert.match(goal, /(^|[^~])3 calls per data refresh \(~170 per match\)/, 'Steward\'s refresh and match, like the odds\' bet window');
+  assert.match(goal, /(^|[^~])3 calls per data refresh \(170 per match\)/, 'Steward\'s refresh and match, like the odds\' bet window');
   assert.match(goal, /Medium Usage/, '1,000 a day covers about 5 matches at 170');
   const odds = $(w, 'liveUsage').querySelectorAll('.ui-usage')[0].textContent;
   assert.match(odds, /2 credits per match result refresh/, '1 competition: 2 credits');
