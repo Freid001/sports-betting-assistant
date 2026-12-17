@@ -31,7 +31,7 @@ public final class GoalRefresh {
         Endpoints endpoints = new Endpoints(steward, lists.forEach());
         endpoints.use(new GoalStats.ResultsDone(goal));
         endpoints.use(new GoalStaleness(tables));
-        endpoints.useNames(new io.github.freid001.sportsbettingassistant.config.GoalCallNames(tables));
+        endpoints.useNames(new io.github.freid001.sportsbettingassistant.config.ApiCallNames(tables));
         endpoints.register(GoalEndpoints.class, new GoalCalls(client, tables, goal));
         return endpoints;
     }

@@ -230,6 +230,23 @@ public class FootballRepository {
                         rs.getString(4), rs.getLong(5), rs.getString(6)))).list();
     }
 
+    /** A saved game coming up that The Odds API lists: its competition, kick-off, teams and Odds API event id. */
+    public record OddsGame(String competition, Instant kickoff, long homeId, String home, long awayId, String away, String event) {
+    }
+
+    /** Saved games kicking off in the next {@code days} that The Odds API lists, soonest first (Refresh Odds' extra markets). */
+    public List<OddsGame> upcomingOddsGames(int days) {
+        Instant now = Instant.now();
+        return db.sql("SELECT g.competition, g.kickoff_at, g.home_team_id, COALESCE(h.name, ''), g.away_team_id, COALESCE(a.name, ''), s.source_id "
+                        + "FROM games g JOIN game_sources s ON s.game_id = g.id AND s.source = 'odds' "
+                        + "LEFT JOIN teams h ON h.id = g.home_team_id LEFT JOIN teams a ON a.id = g.away_team_id "
+                        + "WHERE g.status IN ('SCHEDULED', 'TIMED') AND g.kickoff_at >= ? AND g.kickoff_at <= ? "
+                        + "AND g.home_team_id IS NOT NULL AND g.away_team_id IS NOT NULL ORDER BY g.kickoff_at, g.id")
+                .params(Sql.values(now.toString(), now.plus(Duration.ofDays(days)).toString()))
+                .query(Sql.map(rs -> new OddsGame(rs.getString(1), Instant.parse(rs.getString(2)), rs.getLong(3),
+                        rs.getString(4), rs.getLong(5), rs.getString(6), rs.getString(7)))).list();
+    }
+
     /** A team playing soon: its id, name and next kick-off. */
     public record TeamNext(long id, String name, Instant kickoff) {
     }

@@ -10,19 +10,16 @@ import org.springframework.context.annotation.Configuration;
 import io.github.clockworkcastle.steward.StewardAction;
 import io.github.clockworkcastle.steward.Calls;
 import io.github.clockworkcastle.steward.Endpoints;
-import io.github.freid001.sportsbettingassistant.model.actions.BetWindow;
-import io.github.freid001.sportsbettingassistant.model.actions.ExtraMarkets;
 import io.github.freid001.sportsbettingassistant.model.actions.Fixtures;
-import io.github.freid001.sportsbettingassistant.model.actions.Odds;
 import io.github.freid001.sportsbettingassistant.model.actions.Results;
 import io.github.freid001.sportsbettingassistant.model.actions.Squads;
 import io.github.freid001.sportsbettingassistant.model.actions.Teams;
-import io.github.freid001.sportsbettingassistant.service.OddsBreakdowns;
+import io.github.freid001.sportsbettingassistant.service.OddsPlan;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints;
 
 /**
  * What Settings' rows open (/api/allowances/actions/squads/calls): Refresh Matches' four parts as Steward's calls lists
- * of GoalEndpoints, in the app's words (@Describe, GoalCallNames), each due or not and why; and the Odds API's.
+ * of GoalEndpoints, in the app's words (@Describe, ApiCallNames), each due or not and why; and the Odds API's.
  * No calls.
  */
 @Configuration(proxyBeanMethods = false)
@@ -65,7 +62,7 @@ public class RefreshBreakdowns {
     @Bean Calls squadsBreakdown(Endpoints e) { return of("squads", e); }
 
     // The Odds API's rows: Refresh Odds' match result and extra markets, and a bet window (essential)
-    @Bean Calls oddsBreakdown(OddsBreakdowns o) { return Calls.of(Odds.class, o::matchResult); }
-    @Bean Calls extraMarketsBreakdown(OddsBreakdowns o) { return Calls.of(ExtraMarkets.class, o::extraMarkets); }
-    @Bean Calls betWindowBreakdown(OddsBreakdowns o) { return Calls.of(BetWindow.class, o::betWindow); }
+    @Bean Calls oddsBreakdown(OddsPlan o) { return o.matchResultCalls(); }
+    @Bean Calls extraMarketsBreakdown(OddsPlan o) { return o.extraMarketsCalls(); }
+    @Bean Calls betWindowBreakdown(OddsPlan o) { return o.betWindowCalls(); }
 }

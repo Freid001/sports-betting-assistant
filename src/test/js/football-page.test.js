@@ -281,7 +281,10 @@ const oddsOffer = url => {
   return { ask: false, why: null, usage: ODDS_USAGE,
     choices: [{ kind: 'ALL', units: n, cost: n, fits: true, text: (upTo ? 'up to ' : '') + n + (n === 1 ? ' credit' : ' credits') + ' · 330 remaining', parts: [] }] };
 };
-const oddsRoutes = (settings, extra, plan) => ({
+// calls: Steward's calls lists of what the server fetches (its due counts): competitions, favourites' matches
+const oddsRoutes = (settings, extra, plan, calls = { odds: 1, extra: 1 }) => ({
+  '/api/allowances/actions/odds/calls': { action: 'odds', due: calls.odds, total: calls.odds, calls: [] },
+  '/api/allowances/actions/extra-markets/calls': { action: 'extra-markets', due: calls.extra, total: calls.extra, calls: [] },
   '/api/odds/cache/extra-markets': extra, '/api/settings': settings,
   '/api/football/favourites': { teams: [{ name: 'Everton', shortName: 'Everton' }] },
   'POST /api/allowances/confirmation': (url, opts) => plan || { ask: false, why: null, usage: ODDS_USAGE,
@@ -309,7 +312,8 @@ test('Refresh Odds pop-up: Steward\'s usage box and choices, Match Result and Ex
 });
 
 test('Refresh Odds: Extra Markets only for favourite teams\' matches, also with the old "every match" setting; basic odds for all', async () => {
-  const routes = oddsRoutes({ odds: true, refresh: { saved: true, matchResult: true, scope: 'all', markets: ['btts'] } }, { skybet: ['btts'] });
+  const routes = oddsRoutes({ odds: true, refresh: { saved: true, matchResult: true, scope: 'all', markets: ['btts'] } }, { skybet: ['btts'] },
+    null, { odds: 1, extra: 0 });   // the server lists no favourite's match
   routes['/api/football/favourites'] = { teams: [] };
   const w = page([game(1, 20, 'Everton', 'Liverpool'), game(2, 30, 'Arsenal', 'Chelsea')], routes);
   await settle();
@@ -432,3 +436,23 @@ test('Show API Costs: Refresh Matches and Refresh Odds carry Steward\'s price fo
   assert.equal($(off, 'refreshStats').getAttribute('data-cost-text'), null);
   assert.ok(!off.calls.some(c => /allowances\/offer/.test(c.url)), 'off: Steward isn\'t asked');
 });
+
+test('Refresh Odds: the server decides what to fetch; the page sends only the choice, no match ids or markets', async () => {
+  const routes = oddsRoutes({ odds: true, refresh: { saved: true, matchResult: true, scope: 'favs', markets: ['btts'] } }, { skybet: ['btts'] },
+    null, { odds: 1, extra: 3 });
+  routes['/api/football/refresh-odds*'] = { results: [{ sport: 'soccer_epl', status: 'refreshed', events: 10, credits: 2 }],
+    extras: [{ sport: 'soccer_epl', bookmaker: 'skybet', matches: 3, credits: 3, markets: { btts: 3 }, errors: 0 }] };
+  const w = page([game(1, 20, 'Everton', 'Liverpool')], routes);
+  await settle();
+  $(w, 'refresh').click();
+  await settle(); await settle();
+  const plan = JSON.parse(w.calls.find(c => c.method === 'POST' && c.url === '/api/allowances/confirmation').body);
+  assert.deepEqual(plan, [{ action: 'odds', units: 2 }, { action: 'extra-markets', units: 3 }], 'priced from Steward\'s lists');
+  okBtn(w).click();
+  for (let i = 0; i < 4; i++) await settle();
+  const run = w.calls.find(c => c.method === 'POST' && /^\/api\/football\/refresh-odds/.test(c.url));
+  assert.ok(run, 'Refresh Odds asked the server');
+  assert.match(run.url, /\?matchResult=true&upTo=\d+$/);
+  assert.ok(!w.calls.some(c => /refresh-markets|ids=|markets=/.test(c.url)), 'no ids or markets from the page');
+});
+

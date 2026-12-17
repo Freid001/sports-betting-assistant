@@ -22,10 +22,12 @@ lists, not the app's preview.
   offered). Refresh Odds runs from it; the calls lists are built from it. Alternative: `@ForEach` rules on
   `OddsEndpoints`: rejected for now, because `eventOdds` serves both extra markets and bet windows with different
   values, and written calls (`endpoints.calls(OddsEndpoints.class, api -> api.eventOdds(...))`) give each list its own.
-- **The page sends the choice, not the list.** `POST /api/football/refresh-odds?upTo=N` (N: What Fits' count of extra-
-  markets calls; absent: All). The old `/refresh` and `/refresh-markets` stay for one release as thin wrappers, then go.
-- **Names.** `OddsCallNames` (a `CallNames`) names competitions and matches; `@Describe` on `odds` and `eventOdds`
-  gives what and why.
+- **The page sends the choice, not the list.** `POST /api/football/refresh-odds?matchResult=&upTo=N` (N: What Fits'
+  count of extra-markets calls; absent: All). The old `/refresh` and `/refresh-markets` stay as they are for now.
+- **Names.** `ApiCallNames` (was `GoalCallNames`: Steward takes one `CallNames`) names competitions, matches and
+  markets too; `@Describe` on `odds` and `eventOdds` gives what and why.
+- **Steward additions.** Written calls keep the values written, `forEach(records)` fills by name, and `as(Odds.class)`
+  lists an endpoint's calls under an action's name and priority, each at its own cost.
 - **Order and What Fits.** Calls are listed soonest kick-off first; Steward numbers the due ones and What Fits cuts
   from the end, so `upTo` keeps the soonest.
 

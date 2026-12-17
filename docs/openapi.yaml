@@ -879,6 +879,39 @@ paths:
       summary: Refresh the extra markets
       tags:
       - Football
+  /api/football/refresh-odds:
+    post:
+      description: "What Settings says: the match result for each competition with\
+        \ games, then the ticked extra markets for each favourite team's match, soonest\
+        \ first. Costs Odds API credits, as Settings' Odds API rows list them."
+      operationId: refreshOdds
+      parameters:
+      - description: "false: What Fits left the match result out"
+        example: true
+        in: query
+        name: matchResult
+        required: false
+        schema:
+          type: boolean
+          default: true
+      - description: "What Fits: the most extra-markets calls (matches); none: all"
+        example: 2
+        in: query
+        name: upTo
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiAnswerOddsRefreshed"
+          description: OK
+      summary: Refresh Odds
+      tags:
+      - Football
   /api/football/stats/estimate:
     get:
       description: "Competitions, those with games coming up, and squads due. No calls."
@@ -2210,6 +2243,17 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/OddsOn"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
+    ApiAnswerOddsRefreshed:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/OddsRefreshed"
           description: "The answer: always an object (a list is in data.items)"
         meta:
           $ref: "#/components/schemas/Meta"
@@ -3697,6 +3741,20 @@ components:
           type: boolean
           description: "Off: no odds fetched"
           example: true
+    OddsRefreshed:
+      type: object
+      description: A whole Refresh Odds
+      properties:
+        extras:
+          type: array
+          description: "The extra markets, per tournament with matches in scope"
+          items:
+            $ref: "#/components/schemas/Extras"
+        results:
+          type: array
+          description: "The match result, per tournament"
+          items:
+            $ref: "#/components/schemas/Refreshed"
     PageMapStringObject:
       type: object
       description: One page of a list

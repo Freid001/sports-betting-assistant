@@ -97,7 +97,7 @@ due, squads due, ticked markets, ticked feeds) and **Steward prices it**: every 
 | Show API Costs badges | Steward's line for that button's work (the template's cost badges) |
 | Settings › APIs' rows | the same Steward lines, but each refresh priced from fresh (as if nothing were saved: what it costs, not what's due now); a followed match is Steward's learnt cost |
 | ▶ follow's "about 72 calls · 11 more today", and its refusal | Steward's likely cost of a refresh (learnt) × the refreshes in a match, against what Steward says is left |
-| Clicking a cost in Settings' usage boxes | Steward's breakdown (0.4) of the app's list: Refresh Matches' own plan (`RefreshBreakdowns`) and the Odds API's (`OddsBreakdowns`), with the action's priority, What Fits' order and why a call isn't due |
+| Clicking a cost in Settings' usage boxes | Steward's calls lists: Refresh Matches' of `GoalEndpoints` (`RefreshBreakdowns`) and The Odds API's of `OddsEndpoints` (`OddsPlan`: a call per competition for the match result, a call per favourite's match for the extra markets, one for a bet window), with the action's priority, What Fits' order and why a call isn't due |
 | Usage bars (used, left, reset) and the warnings under them | Steward's allowance (`/api/allowances`), drawn by the template's usage box: its count, corrected by the APIs' own headers, and its warnings ("runs out around …", "ran out on 4 of the last 7 days …") |
 | The Low / Medium / High badge | Steward's usage level for a followed match (`/api/allowances/{resource}/level`), against the app's bands: 60 and 25 a month (odds), 10 and 5 a day (stats) |
 
@@ -129,3 +129,9 @@ never code written as text (`StewardRulesTest`).
 - **Show API Costs**: a small badge on each button that spends calls ("1 call", "~72 calls").
 - **`GET /api/allowances`**: each allowance now (limit, spent, left, spare, reset, warnings). No calls.
 - **`GET /api/football/live`**: the live state, with `matchCost` (`each`, `left`, `more`). No calls.
+
+Refresh Odds is decided on the server (`OddsPlan`, `POST /api/football/refresh-odds`): the match result for each
+competition with games, then the ticked extra markets the bookmaker offers for each favourite team's match, soonest
+first. The page sends only the choice picked in its pop-up (`matchResult`, What Fits' `upTo`), so Settings' rows, the
+pop-up's price and what's fetched are one list.
+

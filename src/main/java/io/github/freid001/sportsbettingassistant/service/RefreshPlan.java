@@ -3,7 +3,7 @@ package io.github.freid001.sportsbettingassistant.service;
 /**
  * Refresh Matches' calls, one at a time, in the order a refresh makes them: what StatsRefreshService.plan lists, the
  * estimate counts and a refresh makes. Which are due is Steward's (GoalEndpoints); how they read in the Settings
- * pop-ups is too (@Describe, GoalCallNames). Plain words only: GOAL API's paths stay in vendor/goalapi.
+ * pop-ups is too (@Describe, ApiCallNames). Plain words only: GOAL API's paths stay in vendor/goalapi.
  */
 final class RefreshPlan {
 

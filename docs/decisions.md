@@ -238,3 +238,14 @@ and "up to" as annotations; `LiveRefresh` works its cost out (2 a game, 3 with c
 `BettingActions` and `BettingActionBeans` went; `StewardRulesTest` keeps expressions and `Action.of` out. Four names
 changed to their class's kebab case ("extra markets" → "extra-markets", "bet window", "live refresh", "live odds test"):
 Steward re-learns live refresh's real cost within a few refreshes rather than the app copying rows in Steward's tables.
+
+### B30. Refresh Odds decided on the server; its rows are Steward's calls lists (17 Dec 2026)
+
+B28 left Settings' Odds API rows as the app's own preview because the Football page chose what Refresh Odds fetched.
+The choices were already saved settings, so the server now decides (`OddsPlan`): the page sends only the choice picked
+(match result, What Fits' number of matches), and `POST /api/football/refresh-odds` runs the same lists the rows show.
+The rows are Steward's calls lists of `OddsEndpoints` (written calls, listed `as` the actions), so they read one call
+per favourite's match with its markets ("2 credits"), as The Odds API bills it, not a line per market. Out-of-season
+competitions aren't listed (they cost nothing). `OddsBreakdowns` went; `GoalCallNames` became `ApiCallNames` (it names
+The Odds API's values too). Post-Match and Look for Highlights now run as Steward actions (held, refused, learnt).
+

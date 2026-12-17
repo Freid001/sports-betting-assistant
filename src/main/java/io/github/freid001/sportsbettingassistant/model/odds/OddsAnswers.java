@@ -26,6 +26,12 @@ public final class OddsAnswers {
                         @Schema(example = "10") Integer events) {
     }
 
+    /** A whole Refresh Odds as the server decides it: the match result per tournament, then the extra markets. */
+    @Schema(description = "A whole Refresh Odds")
+    public record OddsRefreshed(@Schema(description = "The match result, per tournament") List<Refreshed> results,
+                                @Schema(description = "The extra markets, per tournament with matches in scope") List<Extras> extras) {
+    }
+
     /** The extra markets fetched for a tournament's matches, what they cost, and why it stopped, if it did. */
     @Schema(description = "Extra markets fetched for a tournament")
     public record Extras(@Schema(example = "soccer_epl") String sport,

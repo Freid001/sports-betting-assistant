@@ -4,6 +4,7 @@ import org.springframework.http.ResponseEntity;
 
 import io.github.clockworkcastle.steward.endpoint.Cost;
 import io.github.clockworkcastle.steward.endpoint.CostEach;
+import io.github.clockworkcastle.steward.endpoint.Describe;
 import io.github.clockworkcastle.steward.endpoint.StewardApi;
 
 /**
@@ -23,9 +24,11 @@ public interface OddsEndpoints {
     ResponseEntity<String> events(String sport, String from, String to);
 
     /** A credit per market, for every match in the days ahead. */
+    @Describe(what = "match odds", why = "every match's price, for the value check")
     ResponseEntity<String> odds(String sport, @CostEach String markets, String bookmakers, int days);
 
     /** A credit per market, for one game. */
+    @Describe(why = "a credit per market asked")
     ResponseEntity<String> eventOdds(String sport, String event, @CostEach String markets, String bookmaker);
 
     /** Which markets each bookmaker has for one game. */
