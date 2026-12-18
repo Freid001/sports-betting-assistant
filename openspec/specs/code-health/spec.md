@@ -51,7 +51,7 @@ Checked by: `SqlPlacementTest`
 
 ### Requirement: Steward rules hold no code as text
 The app's Steward annotations SHALL hold no expressions (no `"@bean..."`, no `#argument`), and every action SHALL be a
-class implementing `StewardAction`; `Action.of(...)` SHALL NOT appear in `src/main`.
+class implementing `Action`; `Action.of(...)` SHALL NOT appear in `src/main`.
 
 Checked by: `StewardRulesTest`
 

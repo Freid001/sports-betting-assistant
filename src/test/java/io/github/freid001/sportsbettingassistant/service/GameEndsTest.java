@@ -18,7 +18,7 @@ import org.junit.jupiter.api.io.TempDir;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.clockworkcastle.steward.MemoryAllowanceStore;
 import io.github.clockworkcastle.steward.Steward;
-import io.github.clockworkcastle.steward.StewardAction;
+import io.github.clockworkcastle.steward.Action;
 import io.github.freid001.sportsbettingassistant.model.actions.GameFinished;
 import io.github.freid001.sportsbettingassistant.model.actions.NewSeason;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
@@ -32,7 +32,7 @@ class GameEndsTest {
     Path tmp;
     Store store;
     Moving clock = new Moving(Instant.parse("2026-12-13T17:30:00Z"));
-    List<StewardAction> published = new ArrayList<>();
+    List<Action> published = new ArrayList<>();
     GameEnds ends;
 
     static final class Moving extends Clock {
@@ -48,7 +48,7 @@ class GameEndsTest {
         store = TempStore.in(tmp);
         Steward steward = new Steward(List.of(), new MemoryAllowanceStore()) {
             @Override
-            public void publish(StewardAction action) {
+            public void publish(Action action) {
                 published.add(action);
             }
         };

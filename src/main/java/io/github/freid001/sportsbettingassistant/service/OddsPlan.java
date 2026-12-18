@@ -14,7 +14,7 @@ import java.util.function.Supplier;
 
 import org.springframework.stereotype.Service;
 
-import io.github.clockworkcastle.steward.Action;
+import io.github.clockworkcastle.steward.ActionInfo;
 import io.github.clockworkcastle.steward.Calls;
 import io.github.clockworkcastle.steward.EndpointCalls;
 import io.github.clockworkcastle.steward.Endpoints;
@@ -181,7 +181,7 @@ public class OddsPlan {
         // and favourites' games not matched to The Odds API yet: the match result, fetched first in the same refresh,
         // matches them (ExtraMarkets is "up to": The Odds API may not list every game)
         return new Calls() {
-            @Override public Action action() { return matched.action(); }
+            @Override public ActionInfo action() { return matched.action(); }
             @Override public List<Calls.Call> calls() {
                 List<Calls.Call> all = new ArrayList<>(matched.calls());
                 all.addAll(notMatchedYet());
@@ -226,7 +226,7 @@ public class OddsPlan {
     /** A calls list made afresh from the saved choices each time it's read. */
     private static Calls live(Supplier<EndpointCalls> make) {
         return new Calls() {
-            @Override public Action action() { return make.get().action(); }
+            @Override public ActionInfo action() { return make.get().action(); }
             @Override public List<Call> calls() { return make.get().calls(); }
         };
     }

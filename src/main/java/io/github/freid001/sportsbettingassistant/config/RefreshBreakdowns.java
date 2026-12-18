@@ -7,7 +7,7 @@ import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import io.github.clockworkcastle.steward.StewardAction;
+import io.github.clockworkcastle.steward.Action;
 import io.github.clockworkcastle.steward.Calls;
 import io.github.clockworkcastle.steward.Endpoints;
 import io.github.freid001.sportsbettingassistant.model.actions.Fixtures;
@@ -29,7 +29,7 @@ public class RefreshBreakdowns {
 
     /** One Refresh Matches part's calls: teams, fixtures, results (with tables and top scorers) or squads. */
     public static Calls of(String part, Endpoints endpoints) {
-        Class<? extends StewardAction> action = switch (part) {
+        Class<? extends Action> action = switch (part) {
             case "teams" -> Teams.class;
             case "fixtures" -> Fixtures.class;
             case "results" -> Results.class;

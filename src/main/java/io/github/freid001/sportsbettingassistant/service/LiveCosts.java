@@ -35,7 +35,7 @@ final class LiveCosts {
         if (s == null) {
             return null;
         }
-        long refresh = s.likely(new LiveRefresh(live.commentaryOn()).times(1).action(), 1, settings(1));
+        long refresh = s.likely(new LiveRefresh(live.commentaryOn()).times(1, settings(1)));
         long each = refresh * LiveRefresh.perMatch(live.refreshMinutes());
         long left = s.available(GoalApiAllowance.NAME, Priority.NORMAL);
         return new LiveAnswers.MatchCost(each, left, each <= 0 ? Long.MAX_VALUE : left / each, refresh);
@@ -55,7 +55,7 @@ final class LiveCosts {
      * fit, and learns what it really cost under these settings (what was asked, so the pop-ups' price isn't mixed up
      * with it). Without Steward (tests), it just runs.
      */
-    <T> T run(io.github.clockworkcastle.steward.StewardAction action, long units, String settings, java.util.function.Supplier<T> work) {
+    <T> T run(io.github.clockworkcastle.steward.Action action, long units, String settings, java.util.function.Supplier<T> work) {
         Steward s = steward;
         return s == null ? work.get() : s.run(action.times(units, settings), work).result();
     }

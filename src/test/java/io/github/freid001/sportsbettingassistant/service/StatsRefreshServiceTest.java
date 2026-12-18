@@ -648,7 +648,7 @@ class StatsRefreshServiceTest {
                 List.of(new io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance(50)),
                 new io.github.clockworkcastle.steward.MemoryAllowanceStore());
         steward.said(io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance.NAME, 110L, 1000L, null);
-        var offer = io.github.clockworkcastle.steward.Actions.of(steward, List.of(), List.of(), List.of(
+        var offer = io.github.clockworkcastle.steward.Actions.of(steward, List.of(), List.of(
                 io.github.freid001.sportsbettingassistant.model.actions.Teams.class,
                 io.github.freid001.sportsbettingassistant.model.actions.Fixtures.class,
                 io.github.freid001.sportsbettingassistant.model.actions.Results.class,

@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.vendor.goalapi;
 
+import io.github.clockworkcastle.steward.Spends;
 import java.util.Map;
 
 import io.github.clockworkcastle.steward.endpoint.Cost;
@@ -8,7 +9,6 @@ import io.github.clockworkcastle.steward.endpoint.ForEach;
 import io.github.clockworkcastle.steward.endpoint.Pages;
 import io.github.clockworkcastle.steward.endpoint.StaleAfter;
 import io.github.clockworkcastle.steward.endpoint.StaleOn;
-import io.github.clockworkcastle.steward.endpoint.StewardApi;
 import io.github.freid001.sportsbettingassistant.model.actions.GameFinished;
 import io.github.freid001.sportsbettingassistant.model.actions.NewSeason;
 import io.github.freid001.sportsbettingassistant.service.RefreshLists;
@@ -18,7 +18,7 @@ import io.github.freid001.sportsbettingassistant.service.RefreshLists;
  * it's due, how it reads in the Settings pop-ups. GoalCalls makes them; Steward plans,
  * counts and logs them. {@code league} is our competition code ("PL").
  */
-@StewardApi("goal-api")
+@Spends("goal-api")
 @Cost(1)                                                          // every call: 1 of the day's calls
 public interface GoalEndpoints {
 

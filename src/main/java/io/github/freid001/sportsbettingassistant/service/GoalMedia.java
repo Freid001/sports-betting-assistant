@@ -186,7 +186,7 @@ class GoalMedia {
     }
 
     /** One call the person asked for, run as its Steward action when Steward is there (held, checked, learnt). */
-    private Map<String, Object> asked(io.github.clockworkcastle.steward.StewardAction action, java.util.function.Supplier<Map<String, Object>> call) {
+    private Map<String, Object> asked(io.github.clockworkcastle.steward.Action action, java.util.function.Supplier<Map<String, Object>> call) {
         io.github.clockworkcastle.steward.Steward s = steward;
         return s == null ? call.get() : s.run(action.times(1), call).result();
     }

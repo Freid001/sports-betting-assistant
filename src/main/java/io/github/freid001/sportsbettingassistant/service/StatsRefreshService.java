@@ -19,7 +19,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import io.github.clockworkcastle.steward.Confirmation;
 import io.github.clockworkcastle.steward.Calls;
 import io.github.clockworkcastle.steward.Priority;
-import io.github.clockworkcastle.steward.StewardAction;
+import io.github.clockworkcastle.steward.Action;
 import io.github.freid001.sportsbettingassistant.model.actions.History;
 import io.github.clockworkcastle.steward.Endpoints;
 import io.github.clockworkcastle.steward.Steward;
@@ -453,7 +453,7 @@ public class StatsRefreshService {
                     call(s, step, () -> make(c));
                 }
             };
-            StewardAction action = steward == null || !"history".equals(part) ? null   // the rest are endpoints: Steward runs each call
+            Action action = steward == null || !"history".equals(part) ? null   // the rest are endpoints: Steward runs each call
                     : new History();
             if (action == null) {
                 work.run();

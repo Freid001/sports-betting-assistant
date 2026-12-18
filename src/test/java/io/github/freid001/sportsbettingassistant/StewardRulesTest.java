@@ -27,7 +27,7 @@ class StewardRulesTest {
             out.add("an expression in a Steward annotation");
         }
         if (source.contains("Action.of(")) {
-            out.add("Action.of(...): make it a class implementing StewardAction");
+            out.add("Action.of(...): make it a class implementing Action");
         }
         return out;
     }

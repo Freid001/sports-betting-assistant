@@ -1,11 +1,11 @@
 package io.github.freid001.sportsbettingassistant.vendor.theoddsapi;
 
+import io.github.clockworkcastle.steward.Spends;
 import org.springframework.http.ResponseEntity;
 
 import io.github.clockworkcastle.steward.endpoint.Cost;
 import io.github.clockworkcastle.steward.endpoint.CostEach;
 import io.github.clockworkcastle.steward.endpoint.Describe;
-import io.github.clockworkcastle.steward.endpoint.StewardApi;
 
 /**
  * The Odds API's calls, as Steward endpoints (odds-endpoints): each checked, counted and planned by Steward, priced by
@@ -13,7 +13,7 @@ import io.github.clockworkcastle.steward.endpoint.StewardApi;
  * fetched fresh, so none goes stale by age. OddsCalls makes them; TheOddsApiOdds turns the answers into our records.
  * Lists are comma-separated, so a call reads plainly in Steward's fetch log and lists.
  */
-@StewardApi("odds-api")
+@Spends("odds-api")
 @Cost(1)                                                           // a credit, unless a call says otherwise
 public interface OddsEndpoints {
 
