@@ -2,7 +2,7 @@ package io.github.freid001.sportsbettingassistant.vendor.goalapi;
 
 import static io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalShapes.data;
 import static io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalShapes.playerStats;
-import static io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalShapes.whole;
+import static io.github.freid001.sportsbettingassistant.json.JsonMaps.whole;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

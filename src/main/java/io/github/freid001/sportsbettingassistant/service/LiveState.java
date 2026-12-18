@@ -159,7 +159,7 @@ final class LiveState {
                 snapshots.forEach((id, byPeriod) -> byPeriod.forEach((period, snap) -> {
                     Long game = ids.get(id);
                     if (game != null) {
-                        saved.savePoint(game, period, null, LiveService.whole(snap.get("homeScore")), LiveService.whole(snap.get("awayScore")), snap.get("xg"),
+                        saved.savePoint(game, period, null, JsonMaps.whole(snap.get("homeScore")), JsonMaps.whole(snap.get("awayScore")), snap.get("xg"),
                                 null, GoalData.text(snap, "savedAt"), snap.get("rows"));
                     }
                 }));

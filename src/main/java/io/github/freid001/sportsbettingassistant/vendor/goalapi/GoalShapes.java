@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.vendor.goalapi;
 
+import static io.github.freid001.sportsbettingassistant.json.JsonMaps.whole;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -121,22 +122,6 @@ final class GoalShapes {
     static Long first(Map<String, Object> m, String key, String fallback) {
         Long v = whole(m.get(key));
         return v != null ? v : whole(m.get(fallback));
-    }
-
-    /** A whole number from GOAL API's text ("4"), or null. */
-    static Long whole(Object o) {
-        if (o instanceof Number n) {
-            return n.longValue();
-        }
-        String s = JsonMaps.text(o);
-        if (s == null) {
-            return null;
-        }
-        try {
-            return Long.valueOf(s.trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
     }
 
     static String league(String code) {

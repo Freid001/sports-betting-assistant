@@ -416,14 +416,6 @@ public class LiveService {
         return match(id);
     }
 
-    public static Long whole(Object o) {
-        try {
-            return o == null ? null : Long.valueOf(String.valueOf(o).trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
-
     /**
      * Post-Match for many games at once (Live Stats pop-up): for each competition and day, its games (1 call), then
      * each finished game's stats (1 call) saved as HT and FT points. Games that already have FT are skipped. No odds
@@ -547,24 +539,4 @@ public class LiveService {
         lastRefresh = null;
         save();
     }
-
-    public static Double statNumber(String v) {
-        try {
-            return v == null || v.isBlank() ? null : Double.valueOf(v.replace("%", "").trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
-
-    /** A stat as the pages show it: xG to 2 places, counts whole, the unit after ("56%"). */
-    public static String statText(String label, Double v, String unit) {
-        if (v == null) {
-            return null;
-        }
-        String n = label != null && label.startsWith("xG") ? String.format(Locale.ROOT, "%.2f", v)
-                : v == Math.rint(v) ? String.valueOf(v.longValue()) : String.valueOf(v);
-        return unit == null ? n : n + unit;
-    }
-
-
 }

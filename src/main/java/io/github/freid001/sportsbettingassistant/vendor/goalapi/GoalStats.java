@@ -8,7 +8,7 @@ import static io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalShape
 import static io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalShapes.team;
 import static io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalShapes.teamId;
 import static io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalShapes.utc;
-import static io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalShapes.whole;
+import static io.github.freid001.sportsbettingassistant.json.JsonMaps.whole;
 
 import java.time.Instant;
 import java.time.LocalDate;

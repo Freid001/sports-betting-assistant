@@ -1,5 +1,7 @@
 package io.github.freid001.sportsbettingassistant.repository;
 
+import static io.github.freid001.sportsbettingassistant.json.JsonMaps.whole;
+import io.github.freid001.sportsbettingassistant.model.live.StatValues;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -16,7 +18,6 @@ import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.clockworkcastle.quartermaster.repository.Sql;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
-import io.github.freid001.sportsbettingassistant.service.LiveService;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
 
 /**
@@ -74,7 +75,7 @@ public class LiveRepository {
         int position = 0;
         for (Map<String, Object> r : JsonMaps.maps(rows)) {
             String home = GoalData.text(r, "home"), away = GoalData.text(r, "away");
-            db.sql("INSERT INTO live_point_stats (game_id, point, position, stat, home, away, unit) VALUES (?, ?, ?, ?, ?, ?, ?)").params(Sql.values(game, point, position++, GoalData.text(r, "label"), LiveService.statNumber(home), LiveService.statNumber(away),
+            db.sql("INSERT INTO live_point_stats (game_id, point, position, stat, home, away, unit) VALUES (?, ?, ?, ?, ?, ?, ?)").params(Sql.values(game, point, position++, GoalData.text(r, "label"), StatValues.number(home), StatValues.number(away),
                     home != null && home.contains("%") ? "%" : null)).update();
         }
     }
@@ -191,8 +192,8 @@ public class LiveRepository {
     public List<Map<String, Object>> pointStats(long game, String point) {
         return db.sql("SELECT stat, home, away, unit FROM live_point_stats "
                 + "WHERE game_id = ? AND point = ? ORDER BY position").params(Sql.values(game, point)).query(Sql.map(rs -> GoalData.row(rs.getString(1),
-                        LiveService.statText(rs.getString(1), Store.doubleOrNull(rs, "home"), rs.getString(4)),
-                        LiveService.statText(rs.getString(1), Store.doubleOrNull(rs, "away"), rs.getString(4))))).list();
+                        StatValues.text(rs.getString(1), Store.doubleOrNull(rs, "home"), rs.getString(4)),
+                        StatValues.text(rs.getString(1), Store.doubleOrNull(rs, "away"), rs.getString(4))))).list();
     }
 
     /** A side's players with shots: {name, shots, onTarget, goals}. */
@@ -265,9 +266,5 @@ public class LiveRepository {
 
     private static String text(Long n) {
         return n == null ? null : String.valueOf(n);
-    }
-
-    private static Long whole(Object o) {
-        return LiveService.whole(o);
     }
 }

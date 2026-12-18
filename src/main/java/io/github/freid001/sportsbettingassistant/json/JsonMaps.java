@@ -86,6 +86,22 @@ public final class JsonMaps {
         }
     }
 
+    /** A whole number (4, or GOAL API's text "4"), or null if it isn't one. */
+    public static Long whole(Object o) {
+        if (o instanceof Number n) {
+            return n.longValue();
+        }
+        String s = text(o);
+        if (s == null) {
+            return null;
+        }
+        try {
+            return Long.valueOf(s.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
     /** True for true (or the text "true"). */
     public static boolean yes(Object o) {
         return o != null && "true".equals(String.valueOf(o));

@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.vendor.goalapi;
 
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
@@ -327,8 +328,8 @@ public class GoalStatsTest {
         assertThat(GoalShapes.teamId(null, "https://b/logo.png")).isNull();
         assertThat(GoalShapes.fullName("https://b/3099_sheffield-wednesday.jpg", "Sheffield Wed")).isEqualTo("Sheffield Wednesday");
         assertThat(GoalShapes.fullName("https://b/3099.jpg", "Sheffield Wed")).isEqualTo("Sheffield Wed");
-        assertThat(GoalShapes.whole("4")).isEqualTo(4L);
-        assertThat(GoalShapes.whole("")).isNull();
+        assertThat(JsonMaps.whole("4")).isEqualTo(4L);
+        assertThat(JsonMaps.whole("")).isNull();
     }
 
     @Test

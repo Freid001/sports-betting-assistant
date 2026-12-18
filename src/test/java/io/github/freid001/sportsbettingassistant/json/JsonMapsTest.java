@@ -45,4 +45,13 @@ class JsonMapsTest {
     void writingGivesJson() {
         assertThat(JsonMaps.write(Map.of("squad", List.of(Map.of("name", "Saka"))))).isEqualTo("{\"squad\":[{\"name\":\"Saka\"}]}");
     }
+
+    @Test
+    void oneWholeNumberReaderForTheApp() {
+        assertThat(JsonMaps.whole(4)).isEqualTo(4L);
+        assertThat(JsonMaps.whole(" 12 ")).as("GOAL API's text").isEqualTo(12L);
+        assertThat(JsonMaps.whole("")).isNull();
+        assertThat(JsonMaps.whole("null")).isNull();
+        assertThat(JsonMaps.whole("2.5")).isNull();
+    }
 }

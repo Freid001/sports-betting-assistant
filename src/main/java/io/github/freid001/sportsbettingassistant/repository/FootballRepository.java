@@ -38,6 +38,7 @@ public class FootballRepository {
     private final SquadTables squads;          // squads, and scorers found elsewhere
     private final HeadToHeadTables headToHead;  // previous meetings
     private final StandingsTables standings;    // league tables
+    private final ScheduleTables schedule;      // games coming up, kicked off or finished
 
     public FootballRepository(Store store) {
         this.store = store;
@@ -47,6 +48,7 @@ public class FootballRepository {
         this.squads = new SquadTables(store, db, players);
         this.headToHead = new HeadToHeadTables(store, db, this::matchTeams);
         this.standings = new StandingsTables(store, db, this);
+        this.schedule = new ScheduleTables(db);
     }
 
     // ---------------------------------------------------------------- league tables (StandingsTables)
@@ -206,45 +208,35 @@ public class FootballRepository {
         return n < 0 ? null : n;
     }
 
-    /** Teams with a saved fixture (SCHEDULED or TIMED) kicking off between now and {@code days} from now, soonest first. */
-    public List<Long> teamsPlayingWithin(int days) {
-        Instant now = Instant.now();
-        return db.sql("SELECT t FROM (SELECT home_team_id AS t, kickoff_at, status FROM games UNION ALL "
-                        + "SELECT away_team_id, kickoff_at, status FROM games) WHERE t IS NOT NULL AND status IN ('SCHEDULED', 'TIMED') "
-                        + "AND kickoff_at >= ? AND kickoff_at <= ? GROUP BY t ORDER BY MIN(kickoff_at), t").params(Sql.values(now.toString(), now.plus(Duration.ofDays(days)).toString())).query(Sql.map(rs -> rs.getLong(1))).list();
-    }
-
     /** A game coming up: its competition, kick-off and teams (ids and names). */
     public record UpcomingGame(String competition, Instant kickoff, long homeId, String home, long awayId, String away) {
-    }
-
-    /** Saved games kicking off in the next {@code days}, soonest first (call-breakdown: extra markets). */
-    public List<UpcomingGame> upcomingGames(int days) {
-        Instant now = Instant.now();
-        return db.sql("SELECT g.competition, g.kickoff_at, g.home_team_id, COALESCE(h.name, ''), g.away_team_id, COALESCE(a.name, '') "
-                        + "FROM games g LEFT JOIN teams h ON h.id = g.home_team_id LEFT JOIN teams a ON a.id = g.away_team_id "
-                        + "WHERE g.status IN ('SCHEDULED', 'TIMED') AND g.kickoff_at >= ? AND g.kickoff_at <= ? "
-                        + "AND g.home_team_id IS NOT NULL AND g.away_team_id IS NOT NULL ORDER BY g.kickoff_at, g.id")
-                .params(Sql.values(now.toString(), now.plus(Duration.ofDays(days)).toString()))
-                .query(Sql.map(rs -> new UpcomingGame(rs.getString(1), Instant.parse(rs.getString(2)), rs.getLong(3),
-                        rs.getString(4), rs.getLong(5), rs.getString(6)))).list();
     }
 
     /** A saved game coming up that The Odds API lists: its competition, kick-off, teams and Odds API event id. */
     public record OddsGame(String competition, Instant kickoff, long homeId, String home, long awayId, String away, String event) {
     }
 
+    /** A team playing soon: its id, name and next kick-off. */
+    public record TeamNext(long id, String name, Instant kickoff) {
+    }
+
+    /** A game that has kicked off: its competition, our id, and its teams' ids (null: not known). */
+    public record KickedOff(String competition, long id, Long homeId, Long awayId) {
+    }
+
+    /** Teams with a saved fixture (SCHEDULED or TIMED) kicking off between now and {@code days} from now, soonest first. */
+    public List<Long> teamsPlayingWithin(int days) {
+        return schedule.teamsPlayingWithin(days);
+    }
+
+    /** Saved games kicking off in the next {@code days}, soonest first (call-breakdown: extra markets). */
+    public List<UpcomingGame> upcomingGames(int days) {
+        return schedule.upcomingGames(days);
+    }
+
     /** Saved games kicking off in the next {@code days} that The Odds API lists, soonest first (Refresh Odds' extra markets). */
     public List<OddsGame> upcomingOddsGames(int days) {
-        Instant now = Instant.now();
-        return db.sql("SELECT g.competition, g.kickoff_at, g.home_team_id, COALESCE(h.name, ''), g.away_team_id, COALESCE(a.name, ''), s.source_id "
-                        + "FROM games g JOIN game_sources s ON s.game_id = g.id AND s.source = 'odds' "
-                        + "LEFT JOIN teams h ON h.id = g.home_team_id LEFT JOIN teams a ON a.id = g.away_team_id "
-                        + "WHERE g.status IN ('SCHEDULED', 'TIMED') AND g.kickoff_at >= ? AND g.kickoff_at <= ? "
-                        + "AND g.home_team_id IS NOT NULL AND g.away_team_id IS NOT NULL ORDER BY g.kickoff_at, g.id")
-                .params(Sql.values(now.toString(), now.plus(Duration.ofDays(days)).toString()))
-                .query(Sql.map(rs -> new OddsGame(rs.getString(1), Instant.parse(rs.getString(2)), rs.getLong(3),
-                        rs.getString(4), rs.getLong(5), rs.getString(6), rs.getString(7)))).list();
+        return schedule.upcomingOddsGames(days);
     }
 
     /**
@@ -252,62 +244,32 @@ public class FootballRepository {
      * refresh matches them), soonest first.
      */
     public List<OddsGame> upcomingGamesWithoutOdds(int days) {
-        Instant now = Instant.now();
-        return db.sql("SELECT g.competition, g.kickoff_at, g.home_team_id, COALESCE(h.name, ''), g.away_team_id, COALESCE(a.name, '') "
-                        + "FROM games g LEFT JOIN game_sources s ON s.game_id = g.id AND s.source = 'odds' "
-                        + "LEFT JOIN teams h ON h.id = g.home_team_id LEFT JOIN teams a ON a.id = g.away_team_id "
-                        + "WHERE s.game_id IS NULL AND g.status IN ('SCHEDULED', 'TIMED') AND g.kickoff_at >= ? AND g.kickoff_at <= ? "
-                        + "AND g.home_team_id IS NOT NULL AND g.away_team_id IS NOT NULL ORDER BY g.kickoff_at, g.id")
-                .params(Sql.values(now.toString(), now.plus(Duration.ofDays(days)).toString()))
-                .query(Sql.map(rs -> new OddsGame(rs.getString(1), Instant.parse(rs.getString(2)), rs.getLong(3),
-                        rs.getString(4), rs.getLong(5), rs.getString(6), null))).list();
-    }
-
-    /** A team playing soon: its id, name and next kick-off. */
-    public record TeamNext(long id, String name, Instant kickoff) {
+        return schedule.upcomingGamesWithoutOdds(days);
     }
 
     /** The teams teamsPlayingWithin lists, in its order, with their names and next kick-off (call-breakdown). */
     public List<TeamNext> nextGames(int days) {
-        Instant now = Instant.now();
-        return db.sql("SELECT g.t, COALESCE(tm.name, ''), MIN(g.kickoff_at) FROM (SELECT home_team_id AS t, kickoff_at, status FROM games UNION ALL "
-                        + "SELECT away_team_id, kickoff_at, status FROM games) g LEFT JOIN teams tm ON tm.id = g.t "
-                        + "WHERE g.t IS NOT NULL AND g.status IN ('SCHEDULED', 'TIMED') AND g.kickoff_at >= ? AND g.kickoff_at <= ? "
-                        + "GROUP BY g.t ORDER BY MIN(g.kickoff_at), g.t").params(Sql.values(now.toString(), now.plus(Duration.ofDays(days)).toString()))
-                .query(Sql.map(rs -> new TeamNext(rs.getLong(1), rs.getString(2), Instant.parse(rs.getString(3))))).list();
+        return schedule.nextGames(days);
     }
 
     /** Whether GOAL API's game apiId is already saved as finished (its score won't change). */
     public boolean savedFinished(long apiId) {
-        return Sql.first(db.sql("SELECT 1 FROM game_sources s JOIN games g ON g.id = s.game_id WHERE s.source = 'goal-number' "
-                + "AND s.source_id = ? AND g.status = 'FINISHED'").params(Sql.values(String.valueOf(apiId))).query(Sql.map(rs -> rs.getInt(1))).list()).isPresent();
+        return schedule.savedFinished(apiId);
     }
 
     /** How many top scorers (any competition's list) these teams have. */
     public int scorersOf(List<Long> teamIds) {
-        int n = 0;
-        for (long teamId : teamIds) {
-            n += Sql.first(db.sql("SELECT COUNT(DISTINCT player_id) FROM scorers WHERE team_id = ?").params(Sql.values(teamId)).query(Sql.map(rs -> rs.getInt(1))).list()).orElse(0);
-        }
-        return n;
-    }
-
-    /** A game that has kicked off: its competition, our id, and its teams' ids (null: not known). */
-    public record KickedOff(String competition, long id, Long homeId, Long awayId) {
+        return schedule.scorersOf(teamIds);
     }
 
     /** Saved games that kicked off after {@code from} and by {@code to}; only those still without a result if {@code waiting}. */
     public List<KickedOff> kickedOff(Instant from, Instant to, boolean waiting) {
-        return db.sql("SELECT competition, id, home_team_id, away_team_id FROM games WHERE kickoff_at > ? AND kickoff_at <= ?"
-                        + (waiting ? " AND status IN ('SCHEDULED', 'TIMED', 'IN_PLAY', 'PAUSED', 'LIVE')" : "") + " ORDER BY kickoff_at, id")
-                .params(Sql.values(from.toString(), to.toString()))
-                .query(Sql.map(rs -> new KickedOff(rs.getString(1), rs.getLong(2), rs.getObject(3) == null ? null : rs.getLong(3),
-                        rs.getObject(4) == null ? null : rs.getLong(4)))).list();
+        return schedule.kickedOff(from, to, waiting);
     }
 
     /** Whether a competition has a saved game kicking off between these times (finished or not). */
     public boolean playedBetween(String code, Instant from, Instant to) {
-        return Sql.first(db.sql("SELECT 1 FROM games WHERE competition = ? AND kickoff_at > ? AND kickoff_at <= ? LIMIT 1").params(Sql.values(code, from.toString(), to.toString())).query(Sql.map(rs -> rs.getInt(1))).list()).isPresent();
+        return schedule.playedBetween(code, from, to);
     }
 
     /**
@@ -315,21 +277,17 @@ public class FootballRepository {
      * (not finished, postponed or cancelled): its result is still to come from GOAL API.
      */
     public boolean awaitingResult(String code, Instant from, Instant to) {
-        return Sql.first(db.sql("SELECT 1 FROM games WHERE competition = ? AND kickoff_at > ? AND kickoff_at <= ? "
-                        + "AND status IN ('SCHEDULED', 'TIMED', 'IN_PLAY', 'PAUSED', 'LIVE') LIMIT 1").params(Sql.values(code, from.toString(), to.toString())).query(Sql.map(rs -> rs.getInt(1))).list()).isPresent();
+        return schedule.awaitingResult(code, from, to);
     }
 
     /** How many finished games are saved for a competition (its results so far this season). */
     public int finishedGames(String code) {
-        List<Integer> n = db.sql("SELECT COUNT(*) FROM games WHERE competition = ? AND status = 'FINISHED'").params(Sql.values(code)).query(Sql.map(rs -> rs.getInt(1))).list();
-        return n.isEmpty() ? 0 : n.get(0);
+        return schedule.finishedGames(code);
     }
 
     /** Competitions with a saved fixture (SCHEDULED or TIMED) kicking off between now and {@code days} from now. */
     public List<String> competitionsPlayingWithin(int days) {
-        Instant now = Instant.now();
-        return db.sql("SELECT DISTINCT competition FROM games WHERE status IN ('SCHEDULED', 'TIMED') "
-                        + "AND kickoff_at >= ? AND kickoff_at <= ? ORDER BY competition").params(Sql.values(now.toString(), now.plus(Duration.ofDays(days)).toString())).query(Sql.map(rs -> rs.getString(1))).list();
+        return schedule.competitionsPlayingWithin(days);
     }
 
     /** A player's role: "position" (e.g. "Attacker"), or "section" (e.g. "Centre-Forward") when position is empty. */

@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -111,11 +112,11 @@ final class LiveFixtures {
      * prediction log all read it), as soon as GOAL API's list says it's finished: before Refresh Matches brings it.
      */
     void saveResult(String id, Map<String, Object> f) {
-        Long h = LiveService.whole(f.get("homeScore")), a = LiveService.whole(f.get("awayScore"));
+        Long h = JsonMaps.whole(f.get("homeScore")), a = JsonMaps.whole(f.get("awayScore"));
         if (h == null || a == null) {
             return;
         }
-        games.game(GameRepository.GOAL, id).ifPresent(game -> saved.finished(game, h, a, LiveService.whole(f.get("htHome")), LiveService.whole(f.get("htAway"))));
+        games.game(GameRepository.GOAL, id).ifPresent(game -> saved.finished(game, h, a, JsonMaps.whole(f.get("htHome")), JsonMaps.whole(f.get("htAway"))));
     }
 
     static String text(Long n) {
