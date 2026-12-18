@@ -1,5 +1,7 @@
 package io.github.freid001.sportsbettingassistant.controller;
 
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints;
+import io.github.clockworkcastle.steward.StewardEndpoints;
 import io.github.freid001.sportsbettingassistant.service.RefreshLists;
 import java.util.List;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
@@ -30,6 +32,7 @@ import io.github.freid001.sportsbettingassistant.repository.PlayerRepository;
 import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
 import io.github.freid001.sportsbettingassistant.service.StatsRefreshService;
 import io.github.freid001.sportsbettingassistant.support.FakeServer;
+import io.github.freid001.sportsbettingassistant.support.MovingClock;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
@@ -39,6 +42,8 @@ import io.github.freid001.sportsbettingassistant.support.Db;
 
 /** The match page's data: read from the tables, "Not saved yet" when missing, head to head on demand. */
 class FootballStatsControllerTest {
+
+    StewardEndpoints endpoints;
 
     @TempDir
     Path tmp;
@@ -66,6 +71,8 @@ class FootballStatsControllerTest {
         return new GameRepository(store).game(GameRepository.GOAL_NUMBER, String.valueOf(id)).orElseThrow();
     }
 
+    MovingClock clock = new MovingClock(Instant.now());   // Steward's time: moved a week on
+
     @BeforeEach
     void setUp() {
         api = new FakeServer();
@@ -75,11 +82,12 @@ class FootballStatsControllerTest {
         GoalApiClient client = new GoalApiClient("k", api.url());
         GoalStats goal = new GoalStats(client, tables, store);
         OddsCacheService odds = OddsCache.of(api, store, env);
-        Steward steward = new Steward(List.of(new GoalApiAllowance()), new MemoryAllowanceStore());
+        Steward steward = new Steward(List.of(new GoalApiAllowance()), new MemoryAllowanceStore(), clock);
         RefreshLists lists = GoalRefresh.lists(odds, tables, env, true);
-        StatsRefreshService refresh = new StatsRefreshService(goal, odds, tables, store,
-                GoalRefresh.endpoints(steward, client, goal, lists, tables), lists);
-        controller = new FootballStatsController(goal, refresh, tables);
+        StewardEndpoints endpoints = GoalRefresh.endpoints(steward, client, goal, lists, tables, store);
+        StatsRefreshService refresh = new StatsRefreshService(goal, odds, tables, store, endpoints, lists);
+        this.endpoints = endpoints;
+        controller = new FootballStatsController(goal, refresh, tables, endpoints);
     }
 
     @AfterEach
@@ -142,7 +150,7 @@ class FootballStatsControllerTest {
         assertThat(json(controller.headToHead(game))).isEqualTo(first);
         assertThat(api.count(H2H_PATH)).isEqualTo(1);
 
-        Db.update(store, "UPDATE head_to_head SET fetched_at = ?", Instant.now().minus(Duration.ofDays(8)));
+        clock.forward(Duration.ofDays(8));
         controller.headToHead(game);                                  // a week later: fetched again
         assertThat(api.count(H2H_PATH)).isEqualTo(2);
     }
@@ -153,8 +161,9 @@ class FootballStatsControllerTest {
         api.answer(H2H_PATH, 200, H2H);
         api.answer(H2H_PATH, 429, "{\"message\":\"slow down\"}");
         controller.headToHead(game);
-        Db.update(store, "UPDATE head_to_head SET fetched_at = ?", Instant.now().minus(Duration.ofDays(8)));
+        clock.forward(Duration.ofDays(8));
         assertThat(json(controller.headToHead(game))).contains("\"numberOfMatches\":2");   // the old copy
+        assertThat(api.count(H2H_PATH)).as("asked again, refused").isEqualTo(2);
 
         // nothing saved and the API refuses: an error; a fixture we don't know: no meetings, no call
         Db.update(store, "DELETE FROM head_to_head");

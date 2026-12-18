@@ -197,62 +197,65 @@ public class GoalStats {
         return "history/" + code + "/" + LocalDate.ofInstant(lastSeasonStart(today), UK);
     }
 
-    /** Whether a league's history (last season and this one) has been fetched in full. */
-    public boolean historySaved(String code, LocalDate today) {
-        return store.refreshedAt(historyName(code, today)).isPresent();
+    /** How many pages each league's history fetch read in its last run (for Refresh Matches' progress). */
+    private final Map<String, Integer> historyPagesRead = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Whether the history page just saved was the last one wanted, per league (GoalEndpoints.history's @Pages until). */
+    private final Map<String, Boolean> historyDone = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * One page of a league's history (GoalEndpoints.history's save): last season's results and any of this season's,
+     * newest first, 100 games a page; every finished game since last season's start saved (adding, never deleting). The
+     * last page wanted reaches an older game, or is GOAL API's last.
+     */
+    public void saveHistoryPage(String code, int page, Map<String, Object> body) {
+        Instant from = lastSeasonStart(LocalDate.now(UK));
+        List<Map<String, Object>> rows = new ArrayList<>();
+        List<Map<String, Object>> list = data(body);
+        boolean older = false;
+        for (Map<String, Object> m : list) {
+            String when = utc(m);
+            if (when == null) {
+                continue;
+            }
+            if (Instant.parse(when).isBefore(from)) {
+                older = true;   // before last season: not kept
+            } else if (finished(JsonMaps.text(m.get("matchStatus")))) {
+                rows.add(m);
+            }
+        }
+        boolean last = list.size() < PAGE || "false".equals(String.valueOf(JsonMaps.map(body.get("pagination")).get("hasMore")));
+        log.info("History {} page {}: {} games, {} kept{}", code, page, list.size(), rows.size(),
+                older ? ": reached the season before last" : last ? ": last page" : "");
+        historyPagesRead.put(code, page);
+        historyDone.put(code, older || last);
+        if (!rows.isEmpty()) {
+            tables.saveMatches(code, "FINISHED", matchesJson(code, rows, "FINISHED"));
+        }
     }
 
-    public int saveHistory(String code) {
-        return saveHistory(code, LocalDate.now(UK));
+    /** How many pages the league's last history run read (0: none). */
+    public int historyPagesRead(String code) {
+        return historyPagesRead.getOrDefault(code, 0);
+    }
+
+    /** GoalEndpoints.history's @Pages until: the page just saved was the last one wanted. */
+    public record HistoryDone(GoalStats stats) implements LastPage<Map<String, Object>, HistoryDone.League> {
+        public record League(String league) {
+        }
+
+        public boolean last(Map<String, Object> page, League call) { return stats.historyDone.getOrDefault(call.league(), true); }
     }
 
     /**
-     * Last season's results and any of this season's that are missing (spec 001): the results, newest first, read back
-     * page by page (100 games a call) to the start of last season, every finished game saved (adding, never deleting).
-     * Marked complete only on reaching an older game or the last page; a run cut short keeps what it saved and can be
-     * run again. Returns the calls made.
+     * GoalEndpoints.history's @Pages expect: this season's games so far plus last season's, 100 a page, plus the page
+     * that reaches the season before (at most HISTORY_PAGES).
      */
-    public int saveHistory(String code, LocalDate today) {
-        String league = league(code);
-        Instant from = lastSeasonStart(today);
-        List<Map<String, Object>> rows = new ArrayList<>();
-        int calls = 0;
-        boolean complete = false;
-        try {
-            for (int page = 0; page < HISTORY_PAGES; page++) {
-                Map<String, Object> body = get("/leagues/" + league + "/results",
-                        Map.of("limit", String.valueOf(PAGE), "offset", String.valueOf(page * PAGE)));
-                calls++;
-                List<Map<String, Object>> list = data(body);
-                boolean older = false;
-                for (Map<String, Object> m : list) {
-                    String when = utc(m);
-                    if (when == null) {
-                        continue;
-                    }
-                    if (Instant.parse(when).isBefore(from)) {
-                        older = true;   // before last season: not kept
-                    } else if (finished(JsonMaps.text(m.get("matchStatus")))) {
-                        rows.add(m);
-                    }
-                }
-                boolean last = list.size() < PAGE || "false".equals(String.valueOf(JsonMaps.map(body.get("pagination")).get("hasMore")));
-                log.info("History {} page {}: {} games, {} kept so far{}", code, page + 1, list.size(), rows.size(),
-                        older ? ": reached the season before last" : last ? ": last page" : "");
-                if (older || last) {
-                    complete = true;
-                    break;
-                }
-            }
-        } finally {
-            if (!rows.isEmpty()) {
-                tables.saveMatches(code, "FINISHED", matchesJson(code, rows, "FINISHED"));
-            }
+    public record HistoryPages(FootballRepository tables) implements ExpectedPages<HistoryDone.League> {
+        public OptionalLong pages(HistoryDone.League call) {
+            long games = tables.finishedSince(call.league(), seasonStart(LocalDate.now(UK)).toString())
+                    + io.github.freid001.sportsbettingassistant.model.Competitions.seasonGames(call.league());
+            return OptionalLong.of(Math.min(HISTORY_PAGES, games / PAGE + 1));
         }
-        if (complete) {
-            store.markRefreshed(historyName(code, today), Instant.now());
-        }
-        return calls;
     }
 
     /** The next 30 days' fixtures (1 call). Returns how many there are. */
@@ -388,19 +391,20 @@ public class GoalStats {
     }
 
     /**
-     * Previous meetings of a saved fixture's two teams (1 call), with the last few results.
-     * False if the fixture or a team's GOAL API id isn't known.
+     * GOAL API's path for a saved fixture's two teams' previous meetings (GoalEndpoints.headToHead), or empty if the
+     * fixture or a team's GOAL API id isn't known.
      */
-    public boolean saveHeadToHead(long fixtureId) {
+    public Optional<String> headToHeadPath(long fixtureId) {
         Optional<long[]> teams = tables.matchTeams(fixtureId);
         if (teams.isEmpty()) {
-            return false;
+            return Optional.empty();
         }
         Optional<String> a = tables.goalId(teams.get()[0]), b = tables.goalId(teams.get()[1]);
-        if (a.isEmpty() || b.isEmpty()) {
-            return false;
-        }
-        Map<String, Object> body = get("/h2h/" + a.get() + "/" + b.get() + "/direct", Map.of());
+        return a.isEmpty() || b.isEmpty() ? Optional.empty() : Optional.of("/h2h/" + a.get() + "/" + b.get() + "/direct");
+    }
+
+    /** Saves the two teams' previous meetings from GOAL API's answer (GoalEndpoints.headToHead's save). */
+    public void saveHeadToHead(long fixtureId, Map<String, Object> body) {
         List<Map<String, Object>> past = new ArrayList<>();
         long goals = 0;
         for (Map<String, Object> m : JsonMaps.maps(JsonMaps.map(body.get("data")).get("matches"))) {
@@ -426,7 +430,6 @@ public class GoalStats {
         agg.put("totalGoals", goals);
         tables.saveHeadToHead(fixtureId, JsonMaps.write(Map.of("aggregates", agg,
                 "matches", past.subList(0, Math.min(H2H_SHOWN, past.size())))));
-        return true;
     }
 
     // ---------------------------------------------------------------- converting GOAL API's answers

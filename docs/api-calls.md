@@ -14,7 +14,7 @@ below spend calls.
 | **Refresh Matches**: teams, fixtures, results | GOAL | about 6 calls per competition with fixtures, about 3 per domestic league its clubs play in | when you press it | normal |
 | **Refresh Matches**: squads | GOAL | 1 call per squad (teams playing within 2 weeks; a squad is kept for a month) | when you press it | normal |
 | **Refresh Matches**: History (ticked) | GOAL | up to 15 calls a league, **once**: a league already saved costs 0 | when you press it with History ticked | optional |
-| Head to head | GOAL | 1 call, the first time a match page is opened | opening a match page | normal |
+| Head to head | GOAL | 1 call, the first time a match page is opened, then again once it's a week old | opening a match page | normal |
 | **Refresh Odds**: match result | Odds | about 2 credits per competition with fixtures | when you press it | normal |
 | **Refresh Odds**: extra markets (ticked) | Odds | up to 1 credit per ticked market per match | when you press it | normal |
 | **Live refresh** of followed games | GOAL | each refresh: 1 call per competition (scores) + per followed game 1 (stats) + 1 (commentary, if Live Commentary is on); + 1 per goal, card or sub | every Data Refresh (Settings: 1, 2, 5 or 10 minutes) while a followed game is on | normal |
@@ -108,6 +108,11 @@ extra-markets (as many as fit), bet-window (essential), live-odds-test; and two 
 new-season. Squads are fetched again only once the team has played since its squad was saved. The calls themselves are
 `GoalEndpoints` and `OddsEndpoints`: `@Cost(1)` on each interface, rules that name classes (`@ForEach(RefreshLists.Mine.class)`),
 never code written as text (`StewardRulesTest`).
+
+Every GOAL API call outside a live game is a `GoalEndpoints` method, so Steward decides when each is due and logs it:
+History (`history(league, page)`, due again each new season), head to head (`headToHead(game)`, a week), line-ups and
+highlights (`lineups(fixture)`, `highlights(fixture)`: due until something is found, then never again). Live refreshes
+stay the app's own calls.
 
 ## What's configured where
 

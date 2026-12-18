@@ -100,22 +100,37 @@ public class StatsRefreshService {
 
     /** The leagues History covers: my competitions, and the leagues their clubs play in (if those are fetched). */
     private List<String> historyLeagues() {
-        List<String> all = new ArrayList<>(mine());
-        all.addAll(lists.otherLeagues(mine()));
-        return all;
+        return lists.historyLeagues();
     }
 
     /**
-     * A league's History cost, from what's saved (no calls): this season's games so far plus last season's, 100 a call,
-     * plus the call that reaches the season before. 0 once it's been fetched.
+     * A league's History cost, from Steward's calls list for it (no calls): its due pages (this season's games so far
+     * plus last season's, 100 a page, plus the page that reaches the season before), 0 once it's complete this season.
      */
     long historyCalls(String code) {
+        carryOverHistory();
+        return endpoints.calls(GoalEndpoints::history).forEach("league", List.of(code)).calls().stream()
+                .filter(io.github.clockworkcastle.steward.Calls.Call::due).mapToLong(c -> c.cost() == null ? 1 : c.cost()).sum();
+    }
+
+    /**
+     * History completed before it was a Steward endpoint (its refresh mark for this season): noted in Steward's fetch log
+     * once, so it isn't fetched again.
+     */
+    private void carryOverHistory() {
         LocalDate today = LocalDate.now(UK);
-        if (goal.historySaved(code, today)) {
-            return 0;
+        Set<Object> due = due(GoalEndpoints::history);
+        for (String code : historyLeagues()) {
+            if (due.contains(code)) {
+                store.refreshedAt(GoalStats.historyName(code, today)).ifPresent(at -> endpoints.fetched(GoalEndpoints::history, code, 1, at));
+            }
         }
-        long games = tables.finishedSince(code, GoalStats.seasonStart(today).toString()) + Competitions.seasonGames(code);
-        return Math.min(GoalStats.HISTORY_PAGES, games / 100 + 1);
+    }
+
+    /** Fetches a league's history through Steward (its pages, saved and logged); the pages it read. */
+    private int fetchHistory(String code) {
+        endpoints.calls(GoalEndpoints::history).fetch(new Object[] {code, 1});
+        return goal.historyPagesRead(code);
     }
 
     // Refresh Matches runs on Spring's task executor; tests, a virtual thread
@@ -420,7 +435,7 @@ public class StatsRefreshService {
                     }
                     s.total++;   // (call() adds its other pages as they're made)
                     call(s, "History for " + Competitions.NAMES.getOrDefault(code, code),
-                            () -> Steward.at(Priority.OPTIONAL, () -> goal.saveHistory(code)));
+                            () -> Steward.at(Priority.OPTIONAL, () -> fetchHistory(code)));
                 }
             }
 

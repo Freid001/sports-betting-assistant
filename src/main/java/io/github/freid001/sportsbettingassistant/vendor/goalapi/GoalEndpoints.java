@@ -1,5 +1,8 @@
 package io.github.freid001.sportsbettingassistant.vendor.goalapi;
 
+import io.github.clockworkcastle.steward.endpoint.SaveWith;
+import io.github.clockworkcastle.steward.endpoint.Priority;
+import static io.github.clockworkcastle.steward.Priority.OPTIONAL;
 import io.github.clockworkcastle.steward.Spends;
 import java.util.Map;
 
@@ -14,8 +17,9 @@ import io.github.freid001.sportsbettingassistant.model.actions.NewSeason;
 import io.github.freid001.sportsbettingassistant.service.RefreshLists;
 
 /**
- * Refresh Matches' GOAL API calls, as Steward endpoints (steward-endpoints): what each fetches, for which values, when
- * it's due, how it reads in the Settings pop-ups. GoalCalls makes them; Steward plans,
+ * GOAL API's calls other than live ones, as Steward endpoints: Refresh Matches' (steward-endpoints) and History, and
+ * the match page's head to head, line-ups and highlights (goal-endpoints-rest): what each fetches, for which values,
+ * when it's due, how it reads in the Settings pop-ups. GoalCalls makes them; Steward plans,
  * counts and logs them. {@code league} is our competition code ("PL").
  */
 @Spends("goal-api")
@@ -55,4 +59,26 @@ public interface GoalEndpoints {
     @StaleOn(GameFinished.class)                                  // the team has played: its players' season stats moved
     @Describe(what = "squad", why = "players and their season stats for the match page", group = "team", notDue = "saved after their last game")
     Map<String, Object> squad(long team);
+
+    @ForEach(RefreshLists.HistoryLeagues.class)
+    @Pages(param = "page", atMost = GoalStats.HISTORY_PAGES, until = GoalStats.HistoryDone.class, expect = GoalStats.HistoryPages.class)
+    @StaleOn(NewSeason.class)                                     // complete: not again until the next season
+    @Priority(OPTIONAL)                                           // only while plenty is left
+    @Describe(what = "history", why = "last season's results, for form and the model", group = "league", notDue = "saved this season")
+    Map<String, Object> history(String league, int page);
+
+    @StaleAfter("7d")
+    @SaveWith(GoalSavers.HeadToHead.class)
+    @Describe(what = "head to head", why = "the two teams' previous meetings", group = "game", notDue = "saved this week")
+    Map<String, Object> headToHead(long game);
+
+    @StaleAfter("forever")                                        // once announced; until then GoalSavers.Lineups says not saved
+    @SaveWith(GoalSavers.Lineups.class)
+    @Describe(what = "line-ups", why = "starters, subs and missing players", group = "fixture", notDue = "saved once announced")
+    Map<String, Object> lineups(String fixture);
+
+    @StaleAfter("forever")                                        // once a video is found
+    @SaveWith(GoalSavers.Highlights.class)
+    @Describe(what = "highlights", why = "the match's video", group = "fixture", notDue = "a video is saved")
+    Map<String, Object> highlights(String fixture);
 }

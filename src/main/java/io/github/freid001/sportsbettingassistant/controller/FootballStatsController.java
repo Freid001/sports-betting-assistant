@@ -1,9 +1,9 @@
 package io.github.freid001.sportsbettingassistant.controller;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 import org.springframework.http.HttpStatus;
@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.github.clockworkcastle.steward.StewardEndpoints;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints;
 import io.github.clockworkcastle.quartermaster.api.ApiAnswer;
 import io.github.clockworkcastle.quartermaster.api.Items;
 import io.github.freid001.sportsbettingassistant.model.stats.StatsAnswers;
@@ -36,19 +38,21 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 @RequestMapping("/api/football")
 public class FootballStatsController {
 
-    /** Head to head is fetched when a match page first needs it, then reused for a week. */
-    private static final Duration H2H_KEEP = Duration.ofDays(7);
     private static final Pattern CODE = Pattern.compile("[A-Z0-9]{2,5}");
     private static final Set<String> STATUSES = Set.of("FINISHED", "SCHEDULED");
 
     private final GoalStats goal;
     private final StatsRefreshService refresh;
     private final FootballRepository tables;
+    private final StewardEndpoints endpoints;   // head to head: Steward's endpoint (GoalEndpoints.headToHead)
+    /** Head to head saved before it was an endpoint, noted in Steward's fetch log (once a run each). */
+    private final Set<Long> carried = ConcurrentHashMap.newKeySet();
 
-    public FootballStatsController(GoalStats goal, StatsRefreshService refresh, FootballRepository tables) {
+    public FootballStatsController(GoalStats goal, StatsRefreshService refresh, FootballRepository tables, StewardEndpoints endpoints) {
         this.goal = goal;
         this.refresh = refresh;
         this.tables = tables;
+        this.endpoints = endpoints;
     }
 
     // ---- Refresh Matches (background) ----
@@ -128,20 +132,23 @@ public class FootballStatsController {
     @Operation(summary = "Head to head", description = "Previous meetings of the two teams: 1 GOAL API call the first time, then the saved copy for a week.", parameters = {@Parameter(name = "id", description = "The fixture's id", example = "119")})
     @GetMapping("/data/matches/{id}/head2head")
     public ApiAnswer<StatsAnswers.HeadToHead> headToHead(@PathVariable long id) {
-        Optional<Instant> saved = tables.headToHeadSavedAt(id);
-        if (saved.isPresent() && saved.get().isAfter(Instant.now().minus(H2H_KEEP))) {
-            return ApiAnswer.of(tables.headToHead(id).orElseThrow());
+        Optional<Instant> savedAt = tables.headToHeadSavedAt(id);
+        boolean saved = savedAt.isPresent();
+        if (saved && carried.add(id)) {   // its saved time is when it was fetched (the saver writes both together)
+            endpoints.fetched(GoalEndpoints::headToHead, id, savedAt.get());
         }
-        try {
-            if (goal.configured() && goal.saveHeadToHead(id)) {
-                return ApiAnswer.of(tables.headToHead(id).orElseThrow());
-            }
+        if (!goal.configured() || goal.headToHeadPath(id).isEmpty()) {     // GOAL API doesn't know the teams: no call
+            return ApiAnswer.of(saved ? tables.headToHead(id).orElseThrow() : StatsAnswers.HeadToHead.none());
+        }
+        try {   // Steward fetches it when due (never, or over a week ago), saved by GoalSavers.HeadToHead
+            return ApiAnswer.of(endpoints.read(GoalEndpoints::headToHead, id,
+                    () -> tables.headToHead(id).orElseGet(StatsAnswers.HeadToHead::none)));
         } catch (RuntimeException e) {
-            if (saved.isEmpty()) {
+            if (!saved) {
                 throw new IllegalStateException(e.getMessage(), e);   // 503: GOAL API didn't answer and nothing's saved
             }
+            return ApiAnswer.of(tables.headToHead(id).orElseThrow());  // the old copy
         }
-        return ApiAnswer.of(saved.isPresent() ? tables.headToHead(id).orElseThrow() : StatsAnswers.HeadToHead.none());
     }
 
     /** 404 telling the page to click Refresh Matches. */

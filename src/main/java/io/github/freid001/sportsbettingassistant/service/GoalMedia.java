@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import io.github.clockworkcastle.quartermaster.repository.Store;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints;
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.freid001.sportsbettingassistant.model.live.LiveAnswers;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
@@ -92,10 +93,14 @@ class GoalMedia {
         if (id == null) {
             throw new IllegalArgumentException("Couldn't find this game in GOAL API.");
         }
-        Map<String, Object> body = asked(new io.github.freid001.sportsbettingassistant.model.actions.Lineups(),
-                () -> api.getJson("/fixtures/" + id + "/lineups", Map.of()));
+        GoalEndpoints g = goal;
+        Map<String, Object> body = g != null ? g.lineups(id)          // through Steward: checked, counted, saved (GoalSavers), logged
+                : asked(new io.github.freid001.sportsbettingassistant.model.actions.Lineups(),
+                        () -> api.getJson("/fixtures/" + id + "/lineups", Map.of()));
         List<Map<String, Object>> players = MatchTimeline.lineupsOf(body);
-        saveLineups(game, players);
+        if (g == null) {
+            saveLineups(game, players);
+        }
         LiveAnswers.Lineups out = lineups(game);
         if (players.isEmpty()) {
             // none read from GOAL API's answer: what it said, the start of it (Settings › Debugging and the logs: to see
@@ -170,7 +175,7 @@ class GoalMedia {
             log.warn("GOAL API video for {} failed: {}", id, e.getMessage());
             return out;
         }
-        if (game != null) {
+        if (game != null && goal == null) {   // through Steward, GoalSavers.Highlights saved it
             media.saveVideo(game, url, title, Instant.now().toString());
         }
         return url != null ? new LiveAnswers.Highlights(url, title, null) : out;
@@ -179,9 +184,13 @@ class GoalMedia {
     /** Steward (set by LiveService): Look for Highlights and Fetch Line-Ups run as their actions (held, checked, learnt). */
     volatile io.github.clockworkcastle.steward.Steward steward;
 
-    /** GOAL API's videos for a fixture (1 call), as the Highlights action. */
+    /** Steward's GoalEndpoints (LiveService sets it in Spring Boot): line-ups and highlights go through it. Null: direct. */
+    volatile GoalEndpoints goal;
+
+    /** GOAL API's videos for a fixture (1 call): through Steward's endpoint, else as the Highlights action. */
     private Map<String, Object> videos(String id) {
-        return asked(new io.github.freid001.sportsbettingassistant.model.actions.Highlights(),
+        GoalEndpoints g = goal;
+        return g != null ? g.highlights(id) : asked(new io.github.freid001.sportsbettingassistant.model.actions.Highlights(),
                 () -> api.getJson("/videos/match/" + id, Map.of()));
     }
 

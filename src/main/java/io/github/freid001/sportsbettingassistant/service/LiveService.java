@@ -144,6 +144,12 @@ public class LiveService {
         media.steward = steward;
     }
 
+    /** Steward's GoalEndpoints (goal-endpoints-rest): line-ups and highlights are fetched through it, saved and logged. */
+    @Autowired(required = false)
+    public void setGoalEndpoints(io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints goal) {
+        media.goal = goal;
+    }
+
     public LiveAnswers.MatchCost matchCost() {   // a whole match's cost and how many fit today (LiveCosts)
         return costs.matchCost();
     }

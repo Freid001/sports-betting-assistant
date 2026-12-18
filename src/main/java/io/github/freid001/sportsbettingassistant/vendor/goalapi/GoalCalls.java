@@ -65,6 +65,33 @@ public class GoalCalls implements GoalEndpoints {
                 body -> stats.saveSquad(team, body));
     }
 
+    /** A page of a league's history: its results, newest first, back to last season's start (100 a page). */
+    @Override
+    public Map<String, Object> history(String league, int page) {
+        return saved(api.getJson("/leagues/" + GoalShapes.league(league) + "/results",
+                Map.of("limit", String.valueOf(GoalStats.PAGE), "offset", String.valueOf((page - 1) * GoalStats.PAGE))),
+                body -> stats.saveHistoryPage(league, page, body));
+    }
+
+    /** Previous meetings of a saved fixture's two teams (saved by GoalSavers.HeadToHead); only when GOAL API knows both. */
+    @Override
+    public Map<String, Object> headToHead(long game) {
+        String path = stats.headToHeadPath(game).orElseThrow(() -> new IllegalStateException("GOAL API doesn't know game " + game + "'s teams"));
+        return api.getJson(path, Map.of());
+    }
+
+    /** A game's line-ups by GOAL API's fixture id (saved by GoalSavers.Lineups). */
+    @Override
+    public Map<String, Object> lineups(String fixture) {
+        return api.getJson("/fixtures/" + fixture + "/lineups", Map.of());
+    }
+
+    /** A game's videos by GOAL API's fixture id (saved by GoalSavers.Highlights). */
+    @Override
+    public Map<String, Object> highlights(String fixture) {
+        return api.getJson("/videos/match/" + fixture, Map.of());
+    }
+
     /** The answer, saved with the fetch: Steward saves it and notes the call together once it returns (a failed save notes nothing). */
     private static Map<String, Object> saved(Map<String, Object> body, Consumer<Map<String, Object>> save) {
         StewardEndpoints.save(() -> save.accept(body));

@@ -47,9 +47,10 @@ public class GoalStatsTest {
         goal = new GoalStats(client, tables, store);
         var steward = new io.github.clockworkcastle.steward.Steward(java.util.List.of(new GoalApiAllowance()),
                 new io.github.clockworkcastle.steward.MemoryAllowanceStore());
+        steward.said(GoalApiAllowance.NAME, 1000L, 1000L, null);   // the API's count is known: optional History may run
         var lists = new io.github.freid001.sportsbettingassistant.service.RefreshLists(null, tables,
                 new io.github.freid001.sportsbettingassistant.config.StatsProperties(true, false, null));
-        endpoints = io.github.freid001.sportsbettingassistant.support.GoalRefresh.endpoints(steward, client, goal, lists, tables);
+        endpoints = io.github.freid001.sportsbettingassistant.support.GoalRefresh.endpoints(steward, client, goal, lists, tables, store);
     }
 
     /** A competition's results through its endpoint, as a refresh fetches them: how many pages (calls) it took. */
@@ -313,11 +314,12 @@ public class GoalStatsTest {
                 + "\"match_hometeam_name\":\"Brentford\",\"match_awayteam_name\":\"Everton\",\"match_hometeam_score\":\"3\",\"match_awayteam_score\":\"0\"},"
                 + "{\"match_date\":\"2026-11-29\",\"match_status\":\"\",\"match_hometeam_score\":\"\",\"match_awayteam_score\":\"\"}]}}");
 
-        assertThat(goal.saveHeadToHead(gameId(77))).isTrue();
+        endpoints.read(GoalEndpoints::headToHead, gameId(77), () -> null);   // through Steward: fetched and saved
         String json = StatsJson.headToHeadJson(tables, gameId(77)).orElseThrow();
         assertThat(json).contains("\"numberOfMatches\":2").contains("\"totalGoals\":5");
         assertThat(json.indexOf("2026-04-18T13:30:00Z")).isLessThan(json.indexOf("2025-09-20T15:00:00Z"));
-        assertThat(goal.saveHeadToHead(12345)).isFalse();   // not a saved fixture: no call
+        endpoints.read(GoalEndpoints::headToHead, gameId(77), () -> null);   // saved this week: not asked again
+        assertThat(goal.headToHeadPath(12345)).isEmpty();   // not a saved fixture: no call
         assertThat(api.count("/h2h/g3086/g3073/direct")).isEqualTo(1);
     }
 
@@ -408,11 +410,11 @@ public class GoalStatsTest {
                 + game(2003, "2025/2026", "FINISHED", "Club 4", 4, "Club 2", 2, "2025-08-16T14:00:00Z", "0-1", "0-0") + ","
                 + game(2004, "2024/2025", "FINISHED", "Club 2", 2, "Club 3", 3, "2025-05-25T15:00:00Z", "3-0", "1-0") + "],"
                 + "\"pagination\":{\"hasMore\":true}}");
-        assertThat(goal.historySaved("PL", TODAY)).isFalse();
-        assertThat(goal.saveHistory("PL", TODAY)).as("2 pages: the second reaches the season before last").isEqualTo(2);
+        assertThat(historyDue()).isTrue();
+        assertThat(fetchHistory()).as("2 pages: the second reaches the season before last").isEqualTo(2);
         assertThat(api.last().query()).contains("offset=100");
         assertThat(savedGames()).as("100 this season + 2 finished last season; not the postponed one or 2024/25's").isEqualTo(102);
-        assertThat(goal.historySaved("PL", TODAY)).isTrue();
+        assertThat(historyDue()).as("complete: not due until the next season").isFalse();
         assertThat(GoalStats.historyName("PL", TODAY)).isEqualTo("history/PL/2025-07-01");
     }
 
@@ -420,9 +422,9 @@ public class GoalStatsTest {
     void historyCutShortKeepsWhatItSavedButIsntMarkedComplete() {
         api.answer(PL + "/results", 200, fullPage(1000, Instant.parse("2026-11-30T15:00:00Z")));
         api.answer(PL + "/results", 500, "{\"message\":\"down\"}");
-        Assertions.assertThatThrownBy(() -> goal.saveHistory("PL", TODAY)).isInstanceOf(IllegalStateException.class);
+        Assertions.assertThatThrownBy(this::fetchHistory).isInstanceOf(IllegalStateException.class);
         assertThat(savedGames()).as("the first page is kept").isEqualTo(100);
-        assertThat(goal.historySaved("PL", TODAY)).as("so it can be run again").isFalse();
+        assertThat(historyDue()).as("not logged, so it can be run again").isTrue();
     }
 
     @Test
@@ -430,7 +432,17 @@ public class GoalStatsTest {
         api.answer(PL + "/results", 200, "{\"data\":["
                 + game(3001, "2025/2026", "FINISHED", "Club 1", 1, "Club 2", 2, "2025-09-13T14:00:00Z", "1-1", "0-0") + "],"
                 + "\"pagination\":{\"hasMore\":false}}");
-        assertThat(goal.saveHistory("PL", TODAY)).isEqualTo(1);
-        assertThat(goal.historySaved("PL", TODAY)).isTrue();
+        assertThat(fetchHistory()).isEqualTo(1);
+        assertThat(historyDue()).isFalse();
+    }
+
+    /** A league's history fetched as Refresh Matches does: through Steward, page by page, saved and logged. */
+    private int fetchHistory() {
+        endpoints.calls(GoalEndpoints::history).fetch(new Object[] {"PL", 1});
+        return goal.historyPagesRead("PL");
+    }
+
+    private boolean historyDue() {
+        return !endpoints.calls(GoalEndpoints::history).forEach("league", java.util.List.of("PL")).due().isEmpty();
     }
 }

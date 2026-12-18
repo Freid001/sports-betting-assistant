@@ -292,3 +292,11 @@ With Steward 0.13 the pages ask Steward's estimate (`/api/allowances/estimate`, 
 choices say `affordable` (was `fits`); `LiveCosts` reads a refresh's likely cost from `steward.estimate(...).likely()`.
 Action classes use `@Priority(OPTIONAL)` and `@AtMost`. The app's own refresh estimate is `RefreshEstimate`, so the API
 description doesn't mix it up with Steward's `Estimate` (`SchemaNamesTest`).
+
+### B35. The rest of GOAL API as Steward endpoints (18 Dec 2026)
+History, head to head, line-ups and highlights are `GoalEndpoints` methods like the refresh calls, so Steward's fetch
+log, not the app's own marks, says when each is due: History on `@StaleOn(NewSeason)`, head to head `@StaleAfter("7d")`,
+line-ups and highlights `@StaleAfter("forever")` with savers (`GoalSavers`) that say "not saved" until something is
+found. What was saved before is carried into the fetch log the first time it's looked at (`endpoints.fetched`, which
+writes only when nothing is logged), so nothing is fetched twice. History's run still goes league by league, priced from
+Steward's calls list, so it can stop before the live reserve. Live refreshes stay the app's own calls (out of scope).

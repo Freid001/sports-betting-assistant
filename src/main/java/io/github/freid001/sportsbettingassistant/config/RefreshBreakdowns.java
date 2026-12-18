@@ -13,6 +13,7 @@ import io.github.clockworkcastle.steward.StewardEndpoints;
 import io.github.freid001.sportsbettingassistant.model.actions.Fixtures;
 import io.github.freid001.sportsbettingassistant.model.actions.LiveRefresh;
 import io.github.freid001.sportsbettingassistant.model.actions.Results;
+import io.github.freid001.sportsbettingassistant.model.actions.History;
 import io.github.freid001.sportsbettingassistant.model.actions.Squads;
 import io.github.freid001.sportsbettingassistant.model.actions.Teams;
 import io.github.freid001.sportsbettingassistant.service.OddsPlan;
@@ -27,19 +28,21 @@ import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints;
 @Configuration(proxyBeanMethods = false)
 public class RefreshBreakdowns {
 
-    /** One Refresh Matches part's calls: teams, fixtures, results (with tables and top scorers) or squads. */
+    /** One Refresh Matches part's calls: teams, fixtures, results (with tables and top scorers), squads or history. */
     public static Calls of(String part, StewardEndpoints endpoints) {
         Class<? extends StewardAction> action = switch (part) {
             case "teams" -> Teams.class;
             case "fixtures" -> Fixtures.class;
             case "results" -> Results.class;
             case "squads" -> Squads.class;
+            case "history" -> History.class;
             default -> throw new IllegalArgumentException("No Refresh Matches part named " + part);
         };
         return Calls.of(action, () -> switch (part) {
             case "teams" -> endpoints.calls(GoalEndpoints::teams).calls();
             case "fixtures" -> endpoints.calls(GoalEndpoints::fixtures).calls();
             case "squads" -> endpoints.calls(GoalEndpoints::squad).calls();
+            case "history" -> endpoints.calls(GoalEndpoints::history).calls();
             default -> byCompetition(endpoints.calls(GoalEndpoints::results).calls(), endpoints.calls(GoalEndpoints::table).calls(),
                     endpoints.calls(GoalEndpoints::scorers).calls());
         });
@@ -62,6 +65,7 @@ public class RefreshBreakdowns {
     @Bean Calls fixturesBreakdown(StewardEndpoints e) { return of("fixtures", e); }
     @Bean Calls resultsBreakdown(StewardEndpoints e) { return of("results", e); }
     @Bean Calls squadsBreakdown(StewardEndpoints e) { return of("squads", e); }
+    @Bean Calls historyBreakdown(StewardEndpoints e) { return of("history", e); }
 
     /**
      * One data refresh of a followed game (Settings' "per data refresh" row): the day's scores in its league, its match

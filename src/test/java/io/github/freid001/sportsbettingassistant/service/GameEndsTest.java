@@ -23,6 +23,7 @@ import io.github.freid001.sportsbettingassistant.model.actions.GameFinished;
 import io.github.freid001.sportsbettingassistant.model.actions.NewSeason;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.support.Db;
+import io.github.freid001.sportsbettingassistant.support.MovingClock;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 
 /** stats spec, "A game's end makes its data due": GameEnds publishes GameFinished and NewSeason from the saved fixtures. */
@@ -31,17 +32,9 @@ class GameEndsTest {
     @TempDir
     Path tmp;
     Store store;
-    Moving clock = new Moving(Instant.parse("2026-12-13T17:30:00Z"));
+    MovingClock clock = new MovingClock(Instant.parse("2026-12-13T17:30:00Z"));
     List<StewardAction> published = new ArrayList<>();
     GameEnds ends;
-
-    static final class Moving extends Clock {
-        Instant now;
-        Moving(Instant now) { this.now = now; }
-        public ZoneId getZone() { return ZoneOffset.UTC; }
-        public Clock withZone(ZoneId zone) { return this; }
-        public Instant instant() { return now; }
-    }
 
     @BeforeEach
     void open() {

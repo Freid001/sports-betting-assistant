@@ -33,6 +33,7 @@ import io.github.clockworkcastle.steward.MemoryAllowanceStore;
 import io.github.clockworkcastle.steward.Steward;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStatsTest;
 import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
@@ -61,7 +62,7 @@ class StatsRefreshServiceTest {
     MemoryAllowanceStore runs;   // Steward's store: what each run spent
     io.github.clockworkcastle.steward.StewardEndpoints endpoints;   // Refresh Matches' GoalEndpoints, as Steward has them
     io.github.freid001.sportsbettingassistant.service.RefreshLists lists;
-    final GameEndsTest.Moving clock = new GameEndsTest.Moving(Instant.now());   // Steward's: how old its fetches are
+    final io.github.freid001.sportsbettingassistant.support.MovingClock clock = new io.github.freid001.sportsbettingassistant.support.MovingClock(Instant.now());   // Steward's: how old its fetches are
 
     @BeforeEach
     void setUp() {
@@ -79,7 +80,7 @@ class StatsRefreshServiceTest {
         client = new GoalApiClient("k", api.url(), steward);
         GoalStats goal = new GoalStats(client, tables, store);
         lists = GoalRefresh.lists(odds, tables, env, leagueScorers);
-        endpoints = GoalRefresh.endpoints(steward, client, goal, lists, tables);
+        endpoints = GoalRefresh.endpoints(steward, client, goal, lists, tables, store);
         StatsRefreshService service = new StatsRefreshService(goal, odds, tables, store, endpoints, lists);
         service.setGameEnds(new GameEnds(steward, tables, store, lists, clock));   // as Spring wires it
         return service;
@@ -529,7 +530,7 @@ class StatsRefreshServiceTest {
         Steward plainSteward = new Steward(List.of(new GoalApiAllowance()), new MemoryAllowanceStore());
         RefreshLists plainLists = GoalRefresh.lists(odds, tables, env, true);
         StatsRefreshService plain = new StatsRefreshService(plainGoal, odds, tables, store,
-                GoalRefresh.endpoints(plainSteward, plainClient, plainGoal, plainLists, tables), plainLists);
+                GoalRefresh.endpoints(plainSteward, plainClient, plainGoal, plainLists, tables, store), plainLists);
         premierLeagueHasFixtures();
         premierLeagueAnswers(goalTeams("England", "Germany", "Narnia"));
         plain.start();
@@ -693,7 +694,7 @@ class StatsRefreshServiceTest {
         stats.start(new StatsRefreshService.Parts(false, false, false, true));
         waitUntilDone(stats);
         assertThat(stats.status().errors).anyMatch(m -> m.startsWith("History stopped before PL: 4 GOAL API calls needed, 0 remaining for optional work"));
-        assertThat(store.refreshedAt(GoalStats.historyName("PL", LocalDate.now(UK_ZONE)))).isEmpty();
+        assertThat(asMap(stats.estimate())).as("still due").containsEntry("historyCalls", 4L);
     }
 
     @Test
@@ -704,8 +705,8 @@ class StatsRefreshServiceTest {
                 + "],\"pagination\":{\"hasMore\":false}}");
         stats.start(new StatsRefreshService.Parts(false, false, false, true));
         waitUntilDone(stats);
-        assertThat(store.refreshedAt(GoalStats.historyName("PL", LocalDate.now(UK_ZONE)))).isPresent();
-        assertThat(asMap(stats.estimate())).containsEntry("historyCalls", 0L);
+        assertThat(asMap(stats.estimate())).as("complete: Steward has it logged").containsEntry("historyCalls", 0L);
+        assertThat(endpoints.calls(GoalEndpoints::history).forEach("league", List.of("PL")).due()).isEmpty();
     }
 
 }

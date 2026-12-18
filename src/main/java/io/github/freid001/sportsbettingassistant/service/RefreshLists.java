@@ -99,6 +99,13 @@ public class RefreshLists {
         return leagueScorers;
     }
 
+    /** History's leagues: my competitions, then the leagues their clubs play in (if those are fetched). */
+    public List<String> historyLeagues() {
+        List<String> all = new ArrayList<>(competitions());
+        otherLeagues(competitions()).stream().filter(c -> !all.contains(c)).forEach(all::add);
+        return all;
+    }
+
     /** The leagues the settings allow (History, other leagues). */
     public List<String> leagues() {
         return leagues;
@@ -119,6 +126,11 @@ public class RefreshLists {
     /** Top scorers. */
     public record ScorersLeagues(RefreshLists lists) implements Values {
         public Collection<?> values() { return lists.scorersLeagues(); }
+    }
+
+    /** History: my competitions and the leagues their clubs play in (if those are fetched). */
+    public record HistoryLeagues(RefreshLists lists) implements Values {
+        public Collection<?> values() { return lists.historyLeagues(); }
     }
 
     /**
@@ -144,8 +156,8 @@ public class RefreshLists {
         return competitions().stream().mapToInt(c -> Competitions.CLUBS.getOrDefault(c, 0)).sum();
     }
 
-    /** All four, for StewardEndpoints outside Spring (tests). */
+    /** All five, for StewardEndpoints outside Spring (tests). */
     public Object[] forEach() {
-        return new Object[] {new Mine(this), new ResultsLeagues(this), new ScorersLeagues(this), new TeamsPlayingSoon(this)};
+        return new Object[] {new Mine(this), new ResultsLeagues(this), new ScorersLeagues(this), new HistoryLeagues(this), new TeamsPlayingSoon(this)};
     }
 }
