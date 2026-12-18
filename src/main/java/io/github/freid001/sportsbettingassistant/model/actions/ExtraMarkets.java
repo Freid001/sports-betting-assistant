@@ -1,7 +1,7 @@
 package io.github.freid001.sportsbettingassistant.model.actions;
 
 import io.github.clockworkcastle.steward.Spends;
-import io.github.clockworkcastle.steward.Action;
+import io.github.clockworkcastle.steward.StewardAction;
 import io.github.clockworkcastle.steward.endpoint.Cost;
 import io.github.clockworkcastle.steward.endpoint.CostEach;
 import io.github.clockworkcastle.steward.endpoint.UpTo;
@@ -10,5 +10,5 @@ import io.github.clockworkcastle.steward.endpoint.UpTo;
 @Spends("odds-api")
 @Cost(1)
 @UpTo
-public record ExtraMarkets(@CostEach String markets) implements Action {
+public record ExtraMarkets(@CostEach String markets) implements StewardAction {
 }

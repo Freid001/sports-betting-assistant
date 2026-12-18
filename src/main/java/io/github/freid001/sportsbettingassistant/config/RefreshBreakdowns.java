@@ -7,9 +7,9 @@ import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import io.github.clockworkcastle.steward.Action;
+import io.github.clockworkcastle.steward.StewardAction;
 import io.github.clockworkcastle.steward.Calls;
-import io.github.clockworkcastle.steward.Endpoints;
+import io.github.clockworkcastle.steward.StewardEndpoints;
 import io.github.freid001.sportsbettingassistant.model.actions.Fixtures;
 import io.github.freid001.sportsbettingassistant.model.actions.LiveRefresh;
 import io.github.freid001.sportsbettingassistant.model.actions.Results;
@@ -28,8 +28,8 @@ import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints;
 public class RefreshBreakdowns {
 
     /** One Refresh Matches part's calls: teams, fixtures, results (with tables and top scorers) or squads. */
-    public static Calls of(String part, Endpoints endpoints) {
-        Class<? extends Action> action = switch (part) {
+    public static Calls of(String part, StewardEndpoints endpoints) {
+        Class<? extends StewardAction> action = switch (part) {
             case "teams" -> Teams.class;
             case "fixtures" -> Fixtures.class;
             case "results" -> Results.class;
@@ -58,10 +58,10 @@ public class RefreshBreakdowns {
         return all;
     }
 
-    @Bean Calls teamsBreakdown(Endpoints e) { return of("teams", e); }
-    @Bean Calls fixturesBreakdown(Endpoints e) { return of("fixtures", e); }
-    @Bean Calls resultsBreakdown(Endpoints e) { return of("results", e); }
-    @Bean Calls squadsBreakdown(Endpoints e) { return of("squads", e); }
+    @Bean Calls teamsBreakdown(StewardEndpoints e) { return of("teams", e); }
+    @Bean Calls fixturesBreakdown(StewardEndpoints e) { return of("fixtures", e); }
+    @Bean Calls resultsBreakdown(StewardEndpoints e) { return of("results", e); }
+    @Bean Calls squadsBreakdown(StewardEndpoints e) { return of("squads", e); }
 
     /**
      * One data refresh of a followed game (Settings' "per data refresh" row): the day's scores in its league, its match

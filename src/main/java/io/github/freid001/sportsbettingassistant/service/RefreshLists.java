@@ -144,7 +144,7 @@ public class RefreshLists {
         return competitions().stream().mapToInt(c -> Competitions.CLUBS.getOrDefault(c, 0)).sum();
     }
 
-    /** All four, for Endpoints outside Spring (tests). */
+    /** All four, for StewardEndpoints outside Spring (tests). */
     public Object[] forEach() {
         return new Object[] {new Mine(this), new ResultsLeagues(this), new ScorersLeagues(this), new TeamsPlayingSoon(this)};
     }

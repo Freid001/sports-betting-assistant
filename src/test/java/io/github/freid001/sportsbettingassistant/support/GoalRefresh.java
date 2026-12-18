@@ -4,7 +4,7 @@ import java.util.Map;
 
 import org.springframework.core.env.Environment;
 
-import io.github.clockworkcastle.steward.Endpoints;
+import io.github.clockworkcastle.steward.StewardEndpoints;
 import io.github.clockworkcastle.steward.Steward;
 import io.github.freid001.sportsbettingassistant.config.StatsProperties;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
@@ -27,8 +27,8 @@ public final class GoalRefresh {
         return new RefreshLists(odds, tables, StatsProperties.from(env).withLeagueScorers(leagueScorers));
     }
 
-    public static Endpoints endpoints(Steward steward, GoalApiClient client, GoalStats goal, RefreshLists lists, FootballRepository tables) {
-        Endpoints endpoints = new Endpoints(steward, lists.forEach());
+    public static StewardEndpoints endpoints(Steward steward, GoalApiClient client, GoalStats goal, RefreshLists lists, FootballRepository tables) {
+        StewardEndpoints endpoints = new StewardEndpoints(steward, lists.forEach());
         endpoints.use(new GoalStats.ResultsDone(goal));
         endpoints.use(new GoalStats.ResultsPages(goal));
         endpoints.use(new GoalStaleness(tables));

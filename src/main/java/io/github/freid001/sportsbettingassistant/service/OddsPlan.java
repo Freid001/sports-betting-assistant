@@ -17,7 +17,7 @@ import org.springframework.stereotype.Service;
 import io.github.clockworkcastle.steward.ActionInfo;
 import io.github.clockworkcastle.steward.Calls;
 import io.github.clockworkcastle.steward.EndpointCalls;
-import io.github.clockworkcastle.steward.Endpoints;
+import io.github.clockworkcastle.steward.StewardEndpoints;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.model.actions.BetWindow;
 import io.github.freid001.sportsbettingassistant.model.actions.ExtraMarkets;
@@ -66,10 +66,10 @@ public class OddsPlan {
     private final SettingsService settings;
     private final FootballRepository tables;
     private final FavouritesRepository favourites;
-    private final Endpoints endpoints;
+    private final StewardEndpoints endpoints;
 
     public OddsPlan(OddsCacheService odds, SettingsService settings, FootballRepository tables, FavouritesRepository favourites,
-                    Endpoints endpoints) {
+                    StewardEndpoints endpoints) {
         this.odds = odds;
         this.settings = settings;
         this.tables = tables;

@@ -59,7 +59,7 @@ class StatsRefreshServiceTest {
     GoalApiClient client;   // the service's GOAL API client, guarded by Steward (its calls-left count)
     Steward steward;
     MemoryAllowanceStore runs;   // Steward's store: what each run spent
-    io.github.clockworkcastle.steward.Endpoints endpoints;   // Refresh Matches' GoalEndpoints, as Steward has them
+    io.github.clockworkcastle.steward.StewardEndpoints endpoints;   // Refresh Matches' GoalEndpoints, as Steward has them
     io.github.freid001.sportsbettingassistant.service.RefreshLists lists;
     final GameEndsTest.Moving clock = new GameEndsTest.Moving(Instant.now());   // Steward's: how old its fetches are
 
@@ -648,7 +648,7 @@ class StatsRefreshServiceTest {
                 List.of(new io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance(50)),
                 new io.github.clockworkcastle.steward.MemoryAllowanceStore());
         steward.said(io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance.NAME, 110L, 1000L, null);
-        var offer = io.github.clockworkcastle.steward.Actions.of(steward, List.of(), List.of(
+        var offer = io.github.clockworkcastle.steward.StewardActions.of(steward, List.of(), List.of(
                 io.github.freid001.sportsbettingassistant.model.actions.Teams.class,
                 io.github.freid001.sportsbettingassistant.model.actions.Fixtures.class,
                 io.github.freid001.sportsbettingassistant.model.actions.Results.class,

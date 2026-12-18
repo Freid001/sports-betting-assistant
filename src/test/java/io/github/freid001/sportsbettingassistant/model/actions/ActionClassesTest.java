@@ -8,8 +8,8 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-import io.github.clockworkcastle.steward.Action;
-import io.github.clockworkcastle.steward.Actions;
+import io.github.clockworkcastle.steward.StewardAction;
+import io.github.clockworkcastle.steward.StewardActions;
 import io.github.clockworkcastle.steward.MemoryAllowanceStore;
 import io.github.clockworkcastle.steward.Priority;
 import io.github.clockworkcastle.steward.Steward;
@@ -20,7 +20,7 @@ import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiAllowa
 /** actions-as-classes: each piece of work is a class, with the name, API, cost, priority and "up to" it had as a value. */
 class ActionClassesTest {
 
-    static final List<Action> COSTED = List.of(new Teams(), new Fixtures(), new Results(), new Squads(), new History(),
+    static final List<StewardAction> COSTED = List.of(new Teams(), new Fixtures(), new Results(), new Squads(), new History(),
             new PostMatch(false, false, false), new Highlights(), new Odds("h2h"), new ExtraMarkets("btts"), new BetWindow("h2h"), new LiveOddsTest());
 
     private static Map<String, ActionInfo> byName() {
@@ -58,7 +58,7 @@ class ActionClassesTest {
     @Test
     void stewardKnowsThemByNameWithUnits() {
         Steward steward = new Steward(List.of(new GoalApiAllowance(50)), new MemoryAllowanceStore());
-        Actions actions = Actions.of(steward, List.of(), List.of(Teams.class, Fixtures.class, Results.class,
+        StewardActions actions = StewardActions.of(steward, List.of(), List.of(Teams.class, Fixtures.class, Results.class,
                 Squads.class, History.class, PostMatch.class, PostMatchStats.class, PostMatchEvents.class, PostMatchCommentary.class,
                 Highlights.class, Odds.class, ExtraMarkets.class, BetWindow.class,
                 LiveOddsTest.class, LiveRefresh.class, GameFinished.class, NewSeason.class));   // two with one name would fail here

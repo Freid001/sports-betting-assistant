@@ -7,7 +7,7 @@ import java.util.function.Consumer;
 
 import org.springframework.stereotype.Component;
 
-import io.github.clockworkcastle.steward.Endpoints;
+import io.github.clockworkcastle.steward.StewardEndpoints;
 
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 
@@ -67,7 +67,7 @@ public class GoalCalls implements GoalEndpoints {
 
     /** The answer, saved with the fetch: Steward saves it and notes the call together once it returns (a failed save notes nothing). */
     private static Map<String, Object> saved(Map<String, Object> body, Consumer<Map<String, Object>> save) {
-        Endpoints.save(() -> save.accept(body));
+        StewardEndpoints.save(() -> save.accept(body));
         return body;
     }
 

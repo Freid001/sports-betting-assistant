@@ -1,7 +1,7 @@
 package io.github.freid001.sportsbettingassistant.model.actions;
 
 import io.github.clockworkcastle.steward.Spends;
-import io.github.clockworkcastle.steward.Action;
+import io.github.clockworkcastle.steward.StewardAction;
 import io.github.clockworkcastle.steward.endpoint.StepByStep;
 
 /**
@@ -10,7 +10,7 @@ import io.github.clockworkcastle.steward.endpoint.StepByStep;
  */
 @Spends("goal-api")
 @StepByStep
-public record LiveRefresh(boolean commentary) implements Action {
+public record LiveRefresh(boolean commentary) implements StewardAction {
 
     /** A game is watched from just before kick-off to the final whistle: about 2 hours. */
     static final int MATCH_MINUTES = 120;

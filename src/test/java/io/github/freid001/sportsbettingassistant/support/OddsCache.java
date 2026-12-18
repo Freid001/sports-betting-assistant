@@ -35,13 +35,13 @@ public final class OddsCache {
         return wired(api, store, env, steward).odds();
     }
 
-    /** The odds service, its Steward and the Endpoints its calls go through (for Steward's calls lists of them). */
-    public record Wired(OddsCacheService odds, Steward steward, io.github.clockworkcastle.steward.Endpoints endpoints) {
+    /** The odds service, its Steward and the StewardEndpoints its calls go through (for Steward's calls lists of them). */
+    public record Wired(OddsCacheService odds, Steward steward, io.github.clockworkcastle.steward.StewardEndpoints endpoints) {
     }
 
     public static Wired wired(FakeServer api, Store store, Environment env, Steward steward) {
         OddsApiClient client = new OddsApiClient("k", api.url(), steward);
-        io.github.clockworkcastle.steward.Endpoints endpoints = new io.github.clockworkcastle.steward.Endpoints(steward);
+        io.github.clockworkcastle.steward.StewardEndpoints endpoints = new io.github.clockworkcastle.steward.StewardEndpoints(steward);
         OddsEndpoints calls = endpoints.register(OddsEndpoints.class, new OddsCalls(client));   // as the app has it: through Steward
         return new Wired(new OddsCacheService(new TheOddsApiOdds(client, calls), store, env, steward), steward, endpoints);
     }

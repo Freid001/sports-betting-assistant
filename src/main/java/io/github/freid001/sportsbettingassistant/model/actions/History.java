@@ -2,7 +2,7 @@ package io.github.freid001.sportsbettingassistant.model.actions;
 
 import io.github.clockworkcastle.steward.Spends;
 import io.github.clockworkcastle.steward.Priority;
-import io.github.clockworkcastle.steward.Action;
+import io.github.clockworkcastle.steward.StewardAction;
 import io.github.clockworkcastle.steward.endpoint.Cost;
 import io.github.clockworkcastle.steward.endpoint.Importance;
 import io.github.clockworkcastle.steward.endpoint.UpTo;
@@ -12,5 +12,5 @@ import io.github.clockworkcastle.steward.endpoint.UpTo;
 @Cost(1)
 @UpTo
 @Importance(Priority.OPTIONAL)
-public record History() implements Action {
+public record History() implements StewardAction {
 }

@@ -6,7 +6,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
-import io.github.clockworkcastle.steward.Allowance;
+import io.github.clockworkcastle.steward.StewardAllowance;
 import io.github.clockworkcastle.steward.Headers;
 
 /**
@@ -14,7 +14,7 @@ import io.github.clockworkcastle.steward.Headers;
  * from what its answers say is left and what each call cost. Caught up at start-up through the free /sports call.
  */
 @Component
-public class OddsApiAllowance implements Allowance {
+public class OddsApiAllowance implements StewardAllowance {
 
     /** Its name: the same as its API key's. */
     public static final String NAME = "odds-api";

@@ -35,7 +35,7 @@ public class GoalStatsTest {
     Store store;
     FootballRepository tables;
     GoalStats goal;
-    io.github.clockworkcastle.steward.Endpoints endpoints;   // the calls as the app makes them: GoalEndpoints
+    io.github.clockworkcastle.steward.StewardEndpoints endpoints;   // the calls as the app makes them: GoalEndpoints
 
     @BeforeEach
     void setUp() {

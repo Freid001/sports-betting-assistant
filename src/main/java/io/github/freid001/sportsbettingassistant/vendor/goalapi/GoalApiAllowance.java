@@ -3,7 +3,7 @@ package io.github.freid001.sportsbettingassistant.vendor.goalapi;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import io.github.clockworkcastle.steward.Allowance;
+import io.github.clockworkcastle.steward.StewardAllowance;
 import io.github.clockworkcastle.steward.Headers;
 import io.github.freid001.sportsbettingassistant.config.GoalApiProperties;
 
@@ -13,7 +13,7 @@ import io.github.freid001.sportsbettingassistant.config.GoalApiProperties;
  * Optional work (Refresh Matches' history) stops at 20% left.
  */
 @Component
-public class GoalApiAllowance implements Allowance {
+public class GoalApiAllowance implements StewardAllowance {
 
     /** Its name: the same as its API key's. */
     public static final String NAME = "goal-api";

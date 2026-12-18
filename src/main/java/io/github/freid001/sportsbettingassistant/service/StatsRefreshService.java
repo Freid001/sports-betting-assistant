@@ -19,9 +19,9 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import io.github.clockworkcastle.steward.Confirmation;
 import io.github.clockworkcastle.steward.Calls;
 import io.github.clockworkcastle.steward.Priority;
-import io.github.clockworkcastle.steward.Action;
+import io.github.clockworkcastle.steward.StewardAction;
 import io.github.freid001.sportsbettingassistant.model.actions.History;
-import io.github.clockworkcastle.steward.Endpoints;
+import io.github.clockworkcastle.steward.StewardEndpoints;
 import io.github.clockworkcastle.steward.Steward;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
 import org.springframework.core.env.Environment;
@@ -56,12 +56,12 @@ public class StatsRefreshService {
     private final Store store;
 
     private volatile Status status = new Status();
-    private final Endpoints endpoints;      // Steward's: GoalEndpoints' calls, which are due, fetching them
+    private final StewardEndpoints endpoints;      // Steward's: GoalEndpoints' calls, which are due, fetching them
     private final RefreshLists lists;
 
     @Autowired
     public StatsRefreshService(GoalStats goal, OddsCacheService odds, FootballRepository tables, Store store,
-                               Endpoints endpoints, RefreshLists lists) {
+                               StewardEndpoints endpoints, RefreshLists lists) {
         this.endpoints = endpoints;
         this.lists = lists;
         this.goal = goal;
@@ -210,11 +210,11 @@ public class StatsRefreshService {
     }
 
     /** The values Steward says an endpoint's calls are due for now (its fetch log and @StaleAfter / @StaleOn). */
-    private <P> Set<Object> due(Endpoints.M2<GoalEndpoints, P, ?> m) {
+    private <P> Set<Object> due(StewardEndpoints.M2<GoalEndpoints, P, ?> m) {
         return endpoints.calls(m).dueArgs().stream().map(a -> a[0]).collect(java.util.stream.Collectors.toSet());
     }
 
-    private Set<Object> due(Endpoints.M3<GoalEndpoints, String, Integer, ?> m) {
+    private Set<Object> due(StewardEndpoints.M3<GoalEndpoints, String, Integer, ?> m) {
         return endpoints.calls(m).dueArgs().stream().map(a -> a[0]).collect(java.util.stream.Collectors.toSet());
     }
 
@@ -453,7 +453,7 @@ public class StatsRefreshService {
                     call(s, step, () -> make(c));
                 }
             };
-            Action action = steward == null || !"history".equals(part) ? null   // the rest are endpoints: Steward runs each call
+            StewardAction action = steward == null || !"history".equals(part) ? null   // the rest are endpoints: Steward runs each call
                     : new History();
             if (action == null) {
                 work.run();

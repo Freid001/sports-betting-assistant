@@ -10,7 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
-import io.github.clockworkcastle.steward.Endpoints;
+import io.github.clockworkcastle.steward.StewardEndpoints;
 import io.github.clockworkcastle.steward.MemoryAllowanceStore;
 import io.github.clockworkcastle.steward.Steward;
 import io.github.freid001.sportsbettingassistant.support.FakeServer;
@@ -20,7 +20,7 @@ class OddsEndpointsTest {
 
     FakeServer api;
     Steward steward;
-    Endpoints endpoints;
+    StewardEndpoints endpoints;
     OddsEndpoints calls;
 
     @BeforeEach
@@ -28,7 +28,7 @@ class OddsEndpointsTest {
         api = new FakeServer();
         steward = new Steward(List.of(new OddsApiAllowance(new StaticListableBeanFactory().getBeanProvider(OddsApiClient.class))),
                 new MemoryAllowanceStore());
-        endpoints = new Endpoints(steward);
+        endpoints = new StewardEndpoints(steward);
         calls = endpoints.register(OddsEndpoints.class, new OddsCalls(new OddsApiClient("k", api.url(), steward)));
     }
 
