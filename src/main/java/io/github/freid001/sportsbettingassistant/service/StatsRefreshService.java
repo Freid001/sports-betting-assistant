@@ -122,7 +122,7 @@ public class StatsRefreshService {
         Set<Object> due = due(GoalEndpoints::history);
         for (String code : historyLeagues()) {
             if (due.contains(code)) {
-                store.refreshedAt(GoalStats.historyName(code, today)).ifPresent(at -> endpoints.fetched(GoalEndpoints::history, code, 1, at));
+                store.refreshedAt(GoalStats.historyName(code, today)).ifPresent(at -> endpoints.call(GoalEndpoints::history, code, 1).fetchedBefore(at));
             }
         }
     }

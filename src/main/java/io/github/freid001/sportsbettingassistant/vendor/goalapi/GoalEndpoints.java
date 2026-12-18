@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.vendor.goalapi;
 
+import io.github.clockworkcastle.steward.endpoint.Stale;
 import io.github.clockworkcastle.steward.endpoint.SaveWith;
 import io.github.clockworkcastle.steward.endpoint.Priority;
 import static io.github.clockworkcastle.steward.Priority.OPTIONAL;
@@ -10,8 +11,6 @@ import io.github.clockworkcastle.steward.endpoint.Cost;
 import io.github.clockworkcastle.steward.endpoint.Describe;
 import io.github.clockworkcastle.steward.endpoint.ForEach;
 import io.github.clockworkcastle.steward.endpoint.Pages;
-import io.github.clockworkcastle.steward.endpoint.StaleAfter;
-import io.github.clockworkcastle.steward.endpoint.StaleOn;
 import io.github.freid001.sportsbettingassistant.model.actions.GameFinished;
 import io.github.freid001.sportsbettingassistant.model.actions.NewSeason;
 import io.github.freid001.sportsbettingassistant.service.RefreshLists;
@@ -30,54 +29,54 @@ public interface GoalEndpoints {
     String NOT_FINISHED = "no game finished since the last refresh";
 
     @ForEach(RefreshLists.Mine.class)
-    @StaleOn(NewSeason.class)                                     // once a season
+    @Stale(on = NewSeason.class)                                     // once a season
     @Describe(what = "teams list", why = "its clubs and their GOAL API ids (once a season)", group = "league", notDue = "saved this season")
     Map<String, Object> teams(String league);
 
     @ForEach(RefreshLists.Mine.class)
-    @StaleAfter("6h")                                             // new games come into the 30 days, kick-offs move
+    @Stale(after = "6h")                                             // new games come into the 30 days, kick-offs move
     @Describe(what = "fixtures", why = "kick-off times for the next 30 days", group = "league", notDue = "saved under 6 hours ago")
     Map<String, Object> fixtures(String league);
 
     @ForEach(value = RefreshLists.ResultsLeagues.class, after = "fixtures")
     @Pages(param = "page", atMost = GoalStats.MAX_PAGES, until = GoalStats.ResultsDone.class, expect = GoalStats.ResultsPages.class)
-    @StaleOn(GameFinished.class)                                  // a game in that league has finished
+    @Stale(on = GameFinished.class)                                  // a game in that league has finished
     @Describe(what = "results", why = "scores for form and the model", group = "league", notDue = NOT_FINISHED)
     Map<String, Object> results(String league, int page);
 
     @ForEach(value = RefreshLists.ResultsLeagues.class, after = "fixtures")
-    @StaleOn(GameFinished.class)
+    @Stale(on = GameFinished.class)
     @Describe(what = "table", why = "league positions", group = "league", notDue = NOT_FINISHED)
     Map<String, Object> table(String league);
 
     @ForEach(value = RefreshLists.ScorersLeagues.class, after = "fixtures")
-    @StaleOn(GameFinished.class)                                  // and read again once its table updates: GoalStaleness
+    @Stale(on = GameFinished.class)                                  // and read again once its table updates: GoalStaleness
     @Describe(what = "top scorers", why = "goalscorers for the player odds and pop-ups", group = "league", notDue = NOT_FINISHED)
     Map<String, Object> scorers(String league);
 
     @ForEach(value = RefreshLists.TeamsPlayingSoon.class, after = "fixtures")
-    @StaleOn(GameFinished.class)                                  // the team has played: its players' season stats moved
+    @Stale(on = GameFinished.class)                                  // the team has played: its players' season stats moved
     @Describe(what = "squad", why = "players and their season stats for the match page", group = "team", notDue = "saved after their last game")
     Map<String, Object> squad(long team);
 
     @ForEach(RefreshLists.HistoryLeagues.class)
     @Pages(param = "page", atMost = GoalStats.HISTORY_PAGES, until = GoalStats.HistoryDone.class, expect = GoalStats.HistoryPages.class)
-    @StaleOn(NewSeason.class)                                     // complete: not again until the next season
+    @Stale(on = NewSeason.class)                                     // complete: not again until the next season
     @Priority(OPTIONAL)                                           // only while plenty is left
     @Describe(what = "history", why = "last season's results, for form and the model", group = "league", notDue = "saved this season")
     Map<String, Object> history(String league, int page);
 
-    @StaleAfter("7d")
+    @Stale(after = "7d")
     @SaveWith(GoalSavers.HeadToHead.class)
     @Describe(what = "head to head", why = "the two teams' previous meetings", group = "game", notDue = "saved this week")
     Map<String, Object> headToHead(long game);
 
-    @StaleAfter("forever")                                        // once announced; until then GoalSavers.Lineups says not saved
+    @Stale(after = "forever")                                        // once announced; until then GoalSavers.Lineups says not saved
     @SaveWith(GoalSavers.Lineups.class)
     @Describe(what = "line-ups", why = "starters, subs and missing players", group = "fixture", notDue = "saved once announced")
     Map<String, Object> lineups(String fixture);
 
-    @StaleAfter("forever")                                        // once a video is found
+    @Stale(after = "forever")                                        // once a video is found
     @SaveWith(GoalSavers.Highlights.class)
     @Describe(what = "highlights", why = "the match's video", group = "fixture", notDue = "a video is saved")
     Map<String, Object> highlights(String fixture);

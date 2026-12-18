@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.clockworkcastle.quartermaster.repository.Store;
-import io.github.clockworkcastle.steward.MemoryAllowanceStore;
 import io.github.clockworkcastle.steward.Steward;
 import io.github.clockworkcastle.steward.StewardEndpoints;
 import io.github.freid001.sportsbettingassistant.config.StatsProperties;
@@ -50,8 +49,7 @@ class GoalEndpointsRestTest {
         FootballRepository tables = new FootballRepository(store);
         GoalApiClient client = new GoalApiClient("k", api.url());
         GoalStats goal = new GoalStats(client, tables, store);
-        steward = new Steward(List.of(new GoalApiAllowance()), new MemoryAllowanceStore(), clock);
-        steward.said(GoalApiAllowance.NAME, 1000L, 1000L, null);   // the API's count is known: optional History may run
+        steward = Steward.forTests(clock, new GoalApiAllowance());   // optional History may run
         RefreshLists lists = new RefreshLists(null, tables, new StatsProperties(true, false, null));
         endpoints = GoalRefresh.endpoints(steward, client, goal, lists, tables, store);
         tables.saveMatches("PL", "SCHEDULED", "{\"matches\":[{\"id\":501,\"goalId\":\"" + FIXTURE + "\",\"status\":\"SCHEDULED\","
@@ -69,23 +67,23 @@ class GoalEndpointsRestTest {
     @Test
     void lineUpsStayDueUntilTheyreOutThenAreNeverFetchedAgain() {
         api.answer("/fixtures/" + FIXTURE + "/lineups", 200, NO_PLAYERS);
-        endpoints.read(GoalEndpoints::lineups, FIXTURE, () -> null);
-        endpoints.read(GoalEndpoints::lineups, FIXTURE, () -> null);
+        endpoints.call(GoalEndpoints::lineups, FIXTURE).fetchIfDue();
+        endpoints.call(GoalEndpoints::lineups, FIXTURE).fetchIfDue();
         assertThat(api.count("/fixtures/" + FIXTURE + "/lineups")).as("not out yet: asked each time").isEqualTo(2);
 
         api.answer("/fixtures/" + FIXTURE + "/lineups", 200, PLAYERS);
-        endpoints.read(GoalEndpoints::lineups, FIXTURE, () -> null);
-        endpoints.read(GoalEndpoints::lineups, FIXTURE, () -> null);
+        endpoints.call(GoalEndpoints::lineups, FIXTURE).fetchIfDue();
+        endpoints.call(GoalEndpoints::lineups, FIXTURE).fetchIfDue();
         assertThat(api.count("/fixtures/" + FIXTURE + "/lineups")).as("out: saved, then read from there").isEqualTo(3);
     }
 
     @Test
     void highlightsStayDueUntilAVideoIsFound() {
         api.answer("/videos/match/" + FIXTURE, 200, "{\"data\":[]}");
-        endpoints.read(GoalEndpoints::highlights, FIXTURE, () -> null);
+        endpoints.call(GoalEndpoints::highlights, FIXTURE).fetchIfDue();
         api.answer("/videos/match/" + FIXTURE, 200, "{\"data\":[{\"url\":\"https://example.com/v\",\"title\":\"Goals\"}]}");
-        endpoints.read(GoalEndpoints::highlights, FIXTURE, () -> null);
-        endpoints.read(GoalEndpoints::highlights, FIXTURE, () -> null);
+        endpoints.call(GoalEndpoints::highlights, FIXTURE).fetchIfDue();
+        endpoints.call(GoalEndpoints::highlights, FIXTURE).fetchIfDue();
         assertThat(api.count("/videos/match/" + FIXTURE)).isEqualTo(2);
     }
 

@@ -26,6 +26,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import io.github.clockworkcastle.steward.StewardEndpoints.Call;
 import io.github.clockworkcastle.steward.endpoint.ExpectedPages;
 import io.github.clockworkcastle.steward.endpoint.LastPage;
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
@@ -156,11 +157,8 @@ public class GoalStats {
     }
 
     /** GoalEndpoints.results' @Pages until: the page just saved was the last one wanted. */
-    public record ResultsDone(GoalStats stats) implements LastPage<Map<String, Object>, ResultsDone.League> {
-        public record League(String league) {
-        }
-
-        public boolean last(Map<String, Object> page, League call) { return stats.lastResultsPage(call.league()); }
+    public record ResultsDone(GoalStats stats) implements LastPage<Map<String, Object>, Call> {
+        public boolean last(Map<String, Object> page, Call call) { return stats.lastResultsPage(call.text("league")); }
     }
 
     /** This season's results saved in full once (after that a refresh reads only the newest page). */
@@ -173,9 +171,9 @@ public class GoalStats {
      * GoalEndpoints.results' @Pages expect: a season saved in full needs only the newest page (1 call); before that,
      * not known (Steward counts up to MAX_PAGES).
      */
-    public record ResultsPages(GoalStats stats) implements ExpectedPages<ResultsDone.League> {
-        public OptionalLong pages(ResultsDone.League call) {
-            return stats.seasonSaved(call.league()) ? OptionalLong.of(1) : OptionalLong.empty();
+    public record ResultsPages(GoalStats stats) implements ExpectedPages<Call> {
+        public OptionalLong pages(Call call) {
+            return stats.seasonSaved(call.text("league")) ? OptionalLong.of(1) : OptionalLong.empty();
         }
     }
 
@@ -239,21 +237,18 @@ public class GoalStats {
     }
 
     /** GoalEndpoints.history's @Pages until: the page just saved was the last one wanted. */
-    public record HistoryDone(GoalStats stats) implements LastPage<Map<String, Object>, HistoryDone.League> {
-        public record League(String league) {
-        }
-
-        public boolean last(Map<String, Object> page, League call) { return stats.historyDone.getOrDefault(call.league(), true); }
+    public record HistoryDone(GoalStats stats) implements LastPage<Map<String, Object>, Call> {
+        public boolean last(Map<String, Object> page, Call call) { return stats.historyDone.getOrDefault(call.text("league"), true); }
     }
 
     /**
      * GoalEndpoints.history's @Pages expect: this season's games so far plus last season's, 100 a page, plus the page
      * that reaches the season before (at most HISTORY_PAGES).
      */
-    public record HistoryPages(FootballRepository tables) implements ExpectedPages<HistoryDone.League> {
-        public OptionalLong pages(HistoryDone.League call) {
-            long games = tables.finishedSince(call.league(), seasonStart(LocalDate.now(UK)).toString())
-                    + io.github.freid001.sportsbettingassistant.model.Competitions.seasonGames(call.league());
+    public record HistoryPages(FootballRepository tables) implements ExpectedPages<Call> {
+        public OptionalLong pages(Call call) {
+            long games = tables.finishedSince(call.text("league"), seasonStart(LocalDate.now(UK)).toString())
+                    + io.github.freid001.sportsbettingassistant.model.Competitions.seasonGames(call.text("league"));
             return OptionalLong.of(Math.min(HISTORY_PAGES, games / PAGE + 1));
         }
     }

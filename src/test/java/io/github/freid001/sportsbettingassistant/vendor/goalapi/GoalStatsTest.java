@@ -45,9 +45,7 @@ public class GoalStatsTest {
         tables = new FootballRepository(store);
         GoalApiClient client = new GoalApiClient("k", api.url());
         goal = new GoalStats(client, tables, store);
-        var steward = new io.github.clockworkcastle.steward.Steward(java.util.List.of(new GoalApiAllowance()),
-                new io.github.clockworkcastle.steward.MemoryAllowanceStore());
-        steward.said(GoalApiAllowance.NAME, 1000L, 1000L, null);   // the API's count is known: optional History may run
+        var steward = io.github.clockworkcastle.steward.Steward.forTests(new GoalApiAllowance());   // optional History may run
         var lists = new io.github.freid001.sportsbettingassistant.service.RefreshLists(null, tables,
                 new io.github.freid001.sportsbettingassistant.config.StatsProperties(true, false, null));
         endpoints = io.github.freid001.sportsbettingassistant.support.GoalRefresh.endpoints(steward, client, goal, lists, tables, store);
@@ -314,11 +312,11 @@ public class GoalStatsTest {
                 + "\"match_hometeam_name\":\"Brentford\",\"match_awayteam_name\":\"Everton\",\"match_hometeam_score\":\"3\",\"match_awayteam_score\":\"0\"},"
                 + "{\"match_date\":\"2026-11-29\",\"match_status\":\"\",\"match_hometeam_score\":\"\",\"match_awayteam_score\":\"\"}]}}");
 
-        endpoints.read(GoalEndpoints::headToHead, gameId(77), () -> null);   // through Steward: fetched and saved
+        endpoints.call(GoalEndpoints::headToHead, gameId(77)).fetchIfDue();   // through Steward: fetched and saved
         String json = StatsJson.headToHeadJson(tables, gameId(77)).orElseThrow();
         assertThat(json).contains("\"numberOfMatches\":2").contains("\"totalGoals\":5");
         assertThat(json.indexOf("2026-04-18T13:30:00Z")).isLessThan(json.indexOf("2025-09-20T15:00:00Z"));
-        endpoints.read(GoalEndpoints::headToHead, gameId(77), () -> null);   // saved this week: not asked again
+        endpoints.call(GoalEndpoints::headToHead, gameId(77)).fetchIfDue();   // saved this week: not asked again
         assertThat(goal.headToHeadPath(12345)).isEmpty();   // not a saved fixture: no call
         assertThat(api.count("/h2h/g3086/g3073/direct")).isEqualTo(1);
     }

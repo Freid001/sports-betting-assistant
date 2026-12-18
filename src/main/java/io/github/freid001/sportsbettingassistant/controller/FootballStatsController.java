@@ -135,14 +135,13 @@ public class FootballStatsController {
         Optional<Instant> savedAt = tables.headToHeadSavedAt(id);
         boolean saved = savedAt.isPresent();
         if (saved && carried.add(id)) {   // its saved time is when it was fetched (the saver writes both together)
-            endpoints.fetched(GoalEndpoints::headToHead, id, savedAt.get());
+            endpoints.call(GoalEndpoints::headToHead, id).fetchedBefore(savedAt.get());
         }
         if (!goal.configured() || goal.headToHeadPath(id).isEmpty()) {     // GOAL API doesn't know the teams: no call
             return ApiAnswer.of(saved ? tables.headToHead(id).orElseThrow() : StatsAnswers.HeadToHead.none());
         }
         try {   // Steward fetches it when due (never, or over a week ago), saved by GoalSavers.HeadToHead
-            return ApiAnswer.of(endpoints.read(GoalEndpoints::headToHead, id,
-                    () -> tables.headToHead(id).orElseGet(StatsAnswers.HeadToHead::none)));
+            return ApiAnswer.of(endpoints.call(GoalEndpoints::headToHead, id).read(() -> tables.headToHead(id).orElseGet(StatsAnswers.HeadToHead::none)));
         } catch (RuntimeException e) {
             if (!saved) {
                 throw new IllegalStateException(e.getMessage(), e);   // 503: GOAL API didn't answer and nothing's saved

@@ -55,7 +55,7 @@ Checked by: `StatsRefreshServiceTest`, `football-page.test.js`
 - **THEN** one run happens
 
 ### Requirement: Head to head and crests
-Head to head SHALL be a Steward endpoint: 1 call the first time a match is opened, then kept a week (`@StaleAfter("7d")`, from Steward's fetch log), and crests and flags SHALL be found and kept.
+Head to head SHALL be a Steward endpoint: 1 call the first time a match is opened, then kept a week (`@Stale(after = "7d")`, from Steward's fetch log), and crests and flags SHALL be found and kept.
 
 Checked by: `FootballStatsControllerTest`, `TeamLogoServiceTest`, `GoalEndpointsRestTest`
 

@@ -300,3 +300,9 @@ line-ups and highlights `@StaleAfter("forever")` with savers (`GoalSavers`) that
 found. What was saved before is carried into the fetch log the first time it's looked at (`endpoints.fetched`, which
 writes only when nothing is logged), so nothing is fetched twice. History's run still goes league by league, priced from
 Steward's calls list, so it can stop before the live reserve. Live refreshes stay the app's own calls (out of scope).
+
+### B36. Steward 0.14's clearer names (18 Dec 2026)
+The app reads and carries over through one handle per call (`endpoints.call(GoalEndpoints::headToHead, id).read(...)`,
+`.fetchedBefore(at)`), marks staleness with `@Stale(after = ..., on = ...)`, and its page rules and savers take the call
+(`call.text("league")`) instead of records that copied each method's parameters. Tests that need optional work use
+`Steward.forTests(...)`. Nothing the app does changed.
