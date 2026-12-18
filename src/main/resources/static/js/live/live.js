@@ -142,7 +142,7 @@ window.Live = (function () {
     return hours === 1 ? '1 hour ago' : hours + ' hours ago';
   }
 
-  // ---- checklist, bet windows, the in-play setup and momentum: live-reading.js ----
+  // ---- checklist, bet windows, the in-play setup and momentum, and their boxes and the stats table: live-reading.js ----
   var R = window.LiveReading, CHECKS = R.CHECKS, checklist = R.checklist, windowFor = R.windowFor, pointFor = R.pointFor, setup = R.setup, periodLabel = R.periodLabel, num = R.num, momentum = R.momentum, since = R.since, momentumLabel = R.momentumLabel;
 
   // ---- Live Match Stats card (match page) ----
@@ -442,15 +442,15 @@ window.Live = (function () {
       return;
     }
     cards(true);
-    var mo = momentumBox(snap, prev, ev);
+    var mo = R.momentumBox(snap, prev, namesOf(ev));
     if (mo) view.appendChild(mo);
     var check = checklist(snap.rows);
     if (checklistHost) {
-      checklistHost.replaceChildren(check.of ? checklistBox(check, ev, false) : el('div', 'text-muted', 'No Checklist'));
+      checklistHost.replaceChildren(check.of ? R.checklistBox(check, namesOf(ev), false) : el('div', 'text-muted', 'No Checklist'));
     } else if (check.of) {
-      view.appendChild(checklistBox(check, ev, true));
+      view.appendChild(R.checklistBox(check, namesOf(ev), true));
     }
-    view.appendChild(statsTable(snap.rows, ev));
+    view.appendChild(R.statsTable(snap.rows, namesOf(ev)));
     // Timeline: the events up to this point (only built while a game is followed live, refresh by refresh)
     var upTo = eventsUpTo(gameEvents, snap);
     if (playersHost) {
@@ -464,95 +464,6 @@ window.Live = (function () {
       if (shots.childNodes.length) view.appendChild(shots);
     }
     if (window.onLiveView) window.onLiveView(snap);   // the match page's Best Bets switch to this point in the match
-  }
-
-  /** Momentum bars: the match so far, and since the previous point in the timeline (who's on top right now). */
-  function momentumBox(snap, prev, ev) {
-    var names = namesOf(ev);
-    var all = momentum(snap.rows);
-    if (!all) return null;
-    var box = el('div', 'live-momentum mb-3');
-    // One bar: who's on top right now, i.e. since the previous point (the whole match when there's none before)
-    var recent = prev ? momentum(since(snap.rows, prev.rows)) : null;
-    box.appendChild(recent ? momentumBar('Since ' + periodLabel(prev.period), recent, names) : momentumBar('Match so far', all, names));
-    var tipText = 'Pressure from attacking actions: dangerous attacks x1, shots x3, shots on target x5, corners x2.';
-    box.setAttribute('data-bs-toggle', 'tooltip');
-    box.setAttribute('data-bs-title', tipText);
-    return box;
-  }
-  function momentumBar(title, m, names) {
-    var hp = Math.round(m.homeShare * 100);
-    var row = el('div', 'mb-1');
-    var top = el('div', 'd-flex justify-content-between small');
-    top.appendChild(el('span', 'fw-semibold', hp + '%'));
-    // just who's on top, easy to read; what it covers (since HT, the match so far) on hover
-    var what = el('span', 'text-muted', momentumLabel(m, names));
-    what.title = title;
-    top.appendChild(what);
-    top.appendChild(el('span', 'fw-semibold', (100 - hp) + '%'));
-    row.appendChild(top);
-    var bar = el('div', 'progress momentum-bar');
-    var h = el('div', 'progress-bar momentum-home'), a = el('div', 'progress-bar momentum-away');
-    h.style.width = hp + '%';
-    a.style.width = (100 - hp) + '%';
-    bar.appendChild(h); bar.appendChild(a);
-    row.appendChild(bar);
-    return row;
-  }
-
-  function checklistBox(check, ev, titled) {
-    // In the stats card: a section title like Momentum; in its own card the card header is the title
-    var box = el('div', 'live-checklist' + (titled ? ' mb-3' : ''));
-    if (titled) box.appendChild(el('div', 'section-label', 'Checklist'));
-    var head = el('div', 'd-flex justify-content-between fw-semibold border-bottom pb-1 mb-1');
-    head.appendChild(el('span', 'text-nowrap', namesOf(ev)[0] + ' ' + check.home + '/' + check.of));
-    head.appendChild(el('span', 'text-nowrap', check.away + '/' + check.of + ' ' + namesOf(ev)[1]));
-    box.appendChild(head);
-    check.items.forEach(function (it) {
-      var row = el('div', 'd-flex justify-content-between py-1');
-      // the side that leads an item: green tick and number
-      row.appendChild(el('span', it.lead === 'home' ? 'fw-semibold text-good' : 'text-muted', (it.lead === 'home' ? '✓ ' : '') + it.home));
-      row.appendChild(el('span', 'text-muted', it.label));
-      row.appendChild(el('span', it.lead === 'away' ? 'fw-semibold text-good' : 'text-muted', it.away + (it.lead === 'away' ? ' ✓' : '')));
-      box.appendChild(row);
-    });
-    return box;
-  }
-
-  function statsTable(rows, ev) {
-    var table = el('table', 'table table-sm align-middle mb-2 stats-table');
-    // the two number columns the same width, so the stat names sit in the middle (with room for "Shots inside box"
-    // on one line); the team names in one header cell across the table, so a long name doesn't squeeze anything
-    table.style.tableLayout = 'fixed';
-    var cols = el('colgroup');
-    ['22%', '56%', '22%'].forEach(function (wd) { var c = el('col'); c.style.width = wd; cols.appendChild(c); });
-    table.appendChild(cols);
-    var thead = el('thead'), hr = el('tr', 'text-muted');
-    var th = el('th');
-    th.colSpan = 3;
-    var names = el('div', 'd-flex justify-content-between gap-2');
-    names.appendChild(el('span', 'text-truncate', namesOf(ev)[0]));
-    names.appendChild(el('span', 'text-truncate text-end', namesOf(ev)[1]));
-    th.appendChild(names);
-    hr.appendChild(th);
-    thead.appendChild(hr); table.appendChild(thead);
-    var tb = el('tbody');
-    (rows || []).forEach(function (r) {
-      var h = parseFloat(r.home), a = parseFloat(r.away);
-      var tr = el('tr');
-      tr.appendChild(el('td', 'text-start' + (h > a ? ' fw-semibold' : ''), r.home));
-      var lab = el('td', 'text-center text-muted', r.label);
-      if (r.label === 'xG (est.)') {
-        lab.setAttribute('data-bs-toggle', 'tooltip');
-        lab.setAttribute('data-bs-title', 'Estimated from shots: 0.12 per shot inside the box, 0.035 per shot outside, 0.76 per penalty. GOAL API has no real xG.');
-        lab.style.cursor = 'help';
-      }
-      tr.appendChild(lab);
-      tr.appendChild(el('td', 'text-end' + (a > h ? ' fw-semibold' : ''), r.away));
-      tb.appendChild(tr);
-    });
-    table.appendChild(tb);
-    return table;
   }
 
   var gameEvents = [];   // the followed game's timeline from the server (goals, cards, shots on target...)
