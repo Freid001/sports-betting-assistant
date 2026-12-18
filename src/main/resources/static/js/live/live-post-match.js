@@ -29,14 +29,14 @@ window.LivePostMatch = (function () {
   }
 
   /**
-   * GOAL API's usage box for work about to run, from Steward's offer (/api/allowances/actions/{action}/confirmation?{fields};
+   * GOAL API's usage box for work about to run, from Steward's offer (/api/allowances/actions/{action}/estimate?{fields};
    * no API call): what's used and remaining, when it starts again, and Steward's cost line ("Estimated cost: 6 calls"),
    * with why it would ask when it doesn't fit or crosses a line. Drawn into top. query: the action's fields, if any.
    */
   var asking = 0;
   function stewardUsage(top, action, query) {
     var mine = ++asking;
-    return F.getJson('/api/allowances/actions/' + encodeURIComponent(action) + '/confirmation' + (query ? '?' + query : '')).then(function (o) {
+    return F.getJson('/api/allowances/actions/' + encodeURIComponent(action) + '/estimate' + (query ? '?' + query : '')).then(function (o) {
       if (mine !== asking) return;   // a newer tick asked since
       var u = o.usage || {}, all = (o.choices || []).filter(function (c) { return c.kind === 'ALL'; })[0];
       var line = String(all ? all.text : (o.why || '').split(' needed')[0]).split(' · ')[0].replace(/^about /, '~');

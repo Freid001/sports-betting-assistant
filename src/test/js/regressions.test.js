@@ -286,9 +286,8 @@ test('Settings: GOAL API has Refresh Matches\' four parts as rows (teams, squads
 });
 
 test('Cost lines read number first: Steward\'s "up to 326 calls" shows as "326 calls (max)" (never "up to ...")', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'shared', 'steward-costs.js'), 'utf8');
-  const src = js.slice(js.indexOf('function numberFirst'), js.indexOf('function offerFor'));
-  const costLine = new Function(src + '; return costLine;')();
+  // the page's own costLine, with the kit's UI.numberFirst underneath (as on the page)
+  const costLine = require('./load-scripts').load(['football-data.js']).Football.costLine;
   const all = text => ({ choices: [{ kind: 'ALL', text }] });
   assert.strictEqual(costLine(all('6 calls · 533 remaining')), '6 calls');
   assert.strictEqual(costLine(all('up to 326 calls · 533 remaining')), '326 calls (max)', 'the most it can be: number first, (max) after');
@@ -422,7 +421,7 @@ test('No page script is over 600 lines (split it into parts, as live.js and valu
 test('Settings: the page holds no prices: every cost is Steward\'s (settings-costs-from-steward)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'js', 'pages', 'settings-page.js'), 'utf8');
   assert.doesNotMatch(js, /'· 1 credit'|2 \* competitions|perWindow|'2 credits per competition'|' · 2 calls per refresh'|1 call per refresh/);
-  assert.doesNotMatch(js, /actions\/' \+ a \+ '\/confirmation|line\('(odds|extra-markets|bet-window)'/, 'no counts priced for the Odds API rows');
+  assert.doesNotMatch(js, /actions\/' \+ a \+ '\/estimate|line\('(odds|extra-markets|bet-window)'/, 'no counts priced for the Odds API rows');
   assert.match(js, /\/price/);
   assert.doesNotMatch(js, /markets=h2h|odds \* windows|BET_WINDOWS \|\| \[\]\)\.length/, 'nor which markets a refresh asks, nor how many windows');
 });

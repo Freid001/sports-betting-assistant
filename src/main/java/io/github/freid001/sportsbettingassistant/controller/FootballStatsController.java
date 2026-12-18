@@ -73,7 +73,7 @@ public class FootballStatsController {
     /** What Refresh Matches would cost now (no calls): competitions, those with games, squads due. */
     @Operation(summary = "What Refresh Matches would cost", description = "Competitions, those with games coming up, and squads due. No calls.")
     @GetMapping("/stats/estimate")
-    public ApiAnswer<StatsRefreshService.Estimate> refreshEstimate() {
+    public ApiAnswer<StatsRefreshService.RefreshEstimate> refreshEstimate() {
         return ApiAnswer.of(refresh.estimate());
     }
 

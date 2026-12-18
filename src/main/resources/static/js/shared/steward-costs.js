@@ -13,9 +13,9 @@
     return numberFirst(t);
   }
   /** Steward's offer for one declared action and this many units (no API call). */
-  function offerFor(action, units) { return getJson('/api/allowances/actions/' + encodeURIComponent(action) + '/confirmation?units=' + (units || 0)); }
+  function offerFor(action, units) { return getJson('/api/allowances/actions/' + encodeURIComponent(action) + '/estimate?units=' + (units || 0)); }
   /** Steward's offer for an action's own calls list ('due', or 'all' as from fresh): it counts and prices them (no API call). */
-  function offerCalls(action, which) { return getJson('/api/allowances/actions/' + encodeURIComponent(action) + '/confirmation?calls=' + (which || 'due')); }
+  function offerCalls(action, which) { return getJson('/api/allowances/actions/' + encodeURIComponent(action) + '/estimate?calls=' + (which || 'due')); }
 
   /**
    * An API's allowance as the kit's usage box (UI.usage, as Settings shows it): its name, its plan, a bar of what's

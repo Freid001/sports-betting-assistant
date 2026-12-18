@@ -287,3 +287,8 @@ when Refresh Odds fetches the match result. On a fresh install, or with no recen
 Refresh Odds gave extra markets no credits, so it skipped them. Favourites' unmatched games are now listed too ("up
 to", at their markets' price).
 
+### B34. Steward's one estimate (18 Dec 2026)
+With Steward 0.13 the pages ask Steward's estimate (`/api/allowances/estimate`, `.../actions/{action}/estimate`), whose
+choices say `affordable` (was `fits`); `LiveCosts` reads a refresh's likely cost from `steward.estimate(...).likely()`.
+Action classes use `@Priority(OPTIONAL)` and `@AtMost`. The app's own refresh estimate is `RefreshEstimate`, so the API
+description doesn't mix it up with Steward's `Estimate` (`SchemaNamesTest`).

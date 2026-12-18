@@ -128,26 +128,26 @@ test('a finished game without a saved score yet shows FT from the clock, a dash 
   assert.equal(ft && ft.title, 'Score not saved yet: run Refresh Matches.');
 });
 
-// Steward's answers as the template gives them (/api/allowances/actions/{action}/confirmation, POST /api/allowances/confirmation): GOAL API 583 remaining of 1,000
+// Steward's answers as the template gives them (/api/allowances/actions/{action}/estimate, POST /api/allowances/estimate): GOAL API 583 remaining of 1,000
 const USAGE = { resource: 'goal-api', label: 'GOAL API', unit: 'calls', limit: 1000, spent: 417, remaining: 583, reserve: 50 };
 const calls = n => n + (n === 1 ? ' call' : ' calls');
 /** One part's offer: All, "6 calls · 533 remaining" ("up to" for squads and history, which can be cut down). */
-const actionOf = url => decodeURIComponent(url.split('?')[0].split('/')[4]);   // /api/allowances/actions/{action}/confirmation
+const actionOf = url => decodeURIComponent(url.split('?')[0].split('/')[4]);   // /api/allowances/actions/{action}/estimate
 // counts: Steward's calls lists, part by part (what calls=due prices); the page sends no counts of its own
 const oneOffer = (url, counts) => {
   const q = new URLSearchParams(url.split('?')[1]), upTo = /squads|history/.test(actionOf(url));
   const n = q.has('calls') ? (counts || {})[actionOf(url)] || 0 : +q.get('units');
   return { ask: false, why: null, usage: USAGE,
-    choices: [{ kind: 'ALL', units: n, cost: n, fits: true, text: (upTo ? 'up to ' : '') + calls(n) + ' · 533 remaining', parts: [] }] };
+    choices: [{ kind: 'ALL', units: n, cost: n, affordable: true, text: (upTo ? 'up to ' : '') + calls(n) + ' · 533 remaining', parts: [] }] };
 };
 const PARTS = (teams, squads, fixtures, results) => [{ action: 'teams', units: teams }, { action: 'fixtures', units: fixtures },
   { action: 'results', units: results }, { action: 'squads', units: squads }];
 /** A plan's offer: All of these parts, or (doesn't fit) What Fits with these parts and Not Now. */
 const planOffer = (parts, fits) => fits === undefined
-  ? { ask: false, why: null, usage: USAGE, choices: [{ kind: 'ALL', units: 0, cost: 25, fits: true, text: '25 calls · fits', parts }] }
+  ? { ask: false, why: null, usage: USAGE, choices: [{ kind: 'ALL', units: 0, cost: 25, affordable: true, text: '25 calls · fits', parts }] }
   : { ask: true, why: '87 calls needed, 60 remaining', usage: USAGE,
-      choices: [{ kind: 'WHAT_FITS', units: 0, cost: 60, fits: true, text: '60 calls · squads 48 of the 75', parts: fits },
-                { kind: 'NOT_NOW', units: 0, cost: 0, fits: true, text: 'Not now: starts again at 00:00 UTC', parts: [] }] };
+      choices: [{ kind: 'WHAT_FITS', units: 0, cost: 60, affordable: true, text: '60 calls · squads 48 of the 75', parts: fits },
+                { kind: 'NOT_NOW', units: 0, cost: 0, affordable: true, text: 'Not now: starts again at 00:00 UTC', parts: [] }] };
 // est.parts: here, what Steward's calls lists hold (the page reads only est's History)
 const stewardRoutes = (est, plan, history) => {
   const counts = {};
@@ -155,7 +155,7 @@ const stewardRoutes = (est, plan, history) => {
   return {
     '/api/football/stats/refresh': { running: false, done: 0, total: 0 },
     '/api/football/stats/estimate': est,
-    'POST /api/allowances/confirmation': plan || planOffer(est.parts),
+    'POST /api/allowances/estimate': plan || planOffer(est.parts),
     '/api/allowances/actions/*': url => /\/calls$/.test(url.split('?')[0]) ? { action: actionOf(url), amount: counts[actionOf(url)] || 0 }
       : /\/actions\/history\//.test(url) && history ? history : oneOffer(url, counts)
   };
@@ -174,10 +174,10 @@ test('Refresh Matches pop-up: Steward\'s usage box and choices, and each box wit
     "Squads2 calls (max)Fetches each upcoming team's player stats.",
     'Fixtures6 callsFetches the fixtures in each competition for the next 30 days.',
     'Results11 callsFetches match results, league tables and top scorers.']);
-  const plan = w.calls.find(c => c.method === 'POST' && c.url === '/api/allowances/confirmation');
+  const plan = w.calls.find(c => c.method === 'POST' && c.url === '/api/allowances/estimate');
   assert.deepEqual(JSON.parse(plan.body), [{ action: 'teams' }, { action: 'fixtures' }, { action: 'results' }, { action: 'squads' }],
     'the plan priced by Steward from its own lists: no counts from the page');
-  assert.ok(w.calls.some(c => c.url === '/api/allowances/actions/squads/confirmation?calls=due'), 'each box: Steward\'s list');
+  assert.ok(w.calls.some(c => c.url === '/api/allowances/actions/squads/estimate?calls=due'), 'each box: Steward\'s list');
   const choices = w.popUp().querySelectorAll('input[type=radio]').map(r => r.closest('label').textContent);
   assert.deepEqual(choices, ['All25 calls · fits'], 'it fits: All, shown every time');
   assert.equal(w.popUp().querySelectorAll('input[type=checkbox]').length, 0, 'no History to offer: no tick boxes');
@@ -246,7 +246,7 @@ test('spec 001: History is greyed out when Steward says it doesn\'t fit (optiona
   const est = { parts: PARTS(0, 0, 1, 3), historyCalls: 4, reserveCalls: 50,
     historyLeagues: [{ code: 'PL', name: 'Premier League', calls: 4, done: false }] };
   const no = { ask: true, why: 'up to 4 calls needed, 0 remaining for optional work', usage: USAGE,
-    choices: [{ kind: 'NOT_NOW', units: 0, cost: 0, fits: true, text: 'Not now: starts again at 00:00 UTC', parts: [] }] };
+    choices: [{ kind: 'NOT_NOW', units: 0, cost: 0, affordable: true, text: 'Not now: starts again at 00:00 UTC', parts: [] }] };
   const w = page([game(1, 20, 'Everton', 'Liverpool')], stewardRoutes(est, null, no));
   await settle();
   $(w, 'refreshStats').click();
@@ -292,7 +292,7 @@ const oddsOffer = (url, amounts) => {
   const q = new URLSearchParams(url.split('?')[1]), upTo = actionOf(url) === 'extra-markets';
   const n = q.has('calls') ? (amounts || {})[actionOf(url)] || 0 : +q.get('units');
   return { ask: false, why: null, usage: ODDS_USAGE,
-    choices: [{ kind: 'ALL', units: n, cost: n, fits: true, text: (upTo ? 'up to ' : '') + n + (n === 1 ? ' credit' : ' credits') + ' · 330 remaining', parts: [] }] };
+    choices: [{ kind: 'ALL', units: n, cost: n, affordable: true, text: (upTo ? 'up to ' : '') + n + (n === 1 ? ' credit' : ' credits') + ' · 330 remaining', parts: [] }] };
 };
 // calls: Steward's calls lists of what the server fetches (due, and their total: 2 a competition, a credit per market)
 const oddsRoutes = (settings, extra, plan, calls = { odds: 1, extra: 1 }) => {
@@ -303,9 +303,9 @@ const oddsRoutes = (settings, extra, plan, calls = { odds: 1, extra: 1 }) => {
     amount: amounts['extra-markets'], calls: [] },
   '/api/odds/cache/extra-markets': extra, '/api/settings': settings,
   '/api/football/favourites': { teams: [{ name: 'Everton', shortName: 'Everton' }] },
-  'POST /api/allowances/confirmation': (url, opts) => plan || { ask: false, why: null, usage: ODDS_USAGE,
+  'POST /api/allowances/estimate': (url, opts) => plan || { ask: false, why: null, usage: ODDS_USAGE,
     // as Steward answers: each part with its units (a part priced from its list: the list's credits)
-    choices: [{ kind: 'ALL', units: 0, cost: 4, fits: true, text: '4 credits · fits', parts: JSON.parse(opts.body)
+    choices: [{ kind: 'ALL', units: 0, cost: 4, affordable: true, text: '4 credits · fits', parts: JSON.parse(opts.body)
       .map(p => ({ action: p.action, units: p.units != null ? p.units : amounts[p.action] })) }] },
   '/api/allowances/actions/*': url => oddsOffer(url, amounts)
   };
@@ -320,10 +320,10 @@ test('Refresh Odds pop-up: Steward\'s usage box and choices, Match Result and Ex
   await settle(); await settle();
   assert.match(usageText(w), /^The Odds API/);
   assert.match(usageText(w), /150 of 500 credits used · 350 remaining/);
-  const plan = JSON.parse(w.calls.find(c => c.method === 'POST' && c.url === '/api/allowances/confirmation').body);
+  const plan = JSON.parse(w.calls.find(c => c.method === 'POST' && c.url === '/api/allowances/estimate').body);
   // no units: Steward prices its own lists (2 credits: 1 competition with games; 2 markets x Everton's match)
   assert.deepEqual(plan, [{ action: 'odds' }, { action: 'extra-markets' }]);
-  assert.ok(w.calls.some(c => c.url === '/api/allowances/actions/odds/confirmation?calls=due'), 'each box: Steward\'s list');
+  assert.ok(w.calls.some(c => c.url === '/api/allowances/actions/odds/estimate?calls=due'), 'each box: Steward\'s list');
   const boxes = boxTexts(w);
   assert.match(boxes[0], /^Match Result2 credits.*from Sky Bet, for every match\./);
   assert.match(boxes[1], /^Extra Markets2 credits \(max\)/);
@@ -340,7 +340,7 @@ test('Refresh Odds: Extra Markets only for favourite teams\' matches, also with 
   $(w, 'refresh').click();
   await settle(); await settle();
   assert.match(boxTexts(w)[0], /for every match\./, 'the match result: every match');
-  const plan = JSON.parse(w.calls.find(c => c.method === 'POST' && c.url === '/api/allowances/confirmation').body);
+  const plan = JSON.parse(w.calls.find(c => c.method === 'POST' && c.url === '/api/allowances/estimate').body);
   assert.deepEqual(plan, [{ action: 'odds' }], 'no favourites: no match gets the extra markets');
 });
 
@@ -447,11 +447,11 @@ test('Show API Costs: Refresh Matches and Refresh Odds carry Steward\'s price fo
   const routes = Object.assign({}, stewardRoutes({ parts: PARTS(0, 2, 6, 11), historyLeagues: [] }),
     oddsRoutes({ odds: true, refresh: { saved: true, matchResult: true, scope: 'favs', markets: ['btts'] } }, { skybet: ['btts'] }));
   const plans = [];
-  routes['POST /api/allowances/confirmation'] = (url, opts) => {
+  routes['POST /api/allowances/estimate'] = (url, opts) => {
     const parts = JSON.parse(opts.body); plans.push(parts.map(p => p.action).join(','));
     const odds = parts[0].action === 'odds';
     return { ask: false, why: null, usage: odds ? ODDS_USAGE : USAGE,
-      choices: [{ kind: 'ALL', units: 0, cost: odds ? 3 : 19, fits: true, text: odds ? '3 credits · fits' : '19 calls · fits', parts }] };
+      choices: [{ kind: 'ALL', units: 0, cost: odds ? 3 : 19, affordable: true, text: odds ? '3 credits · fits' : '19 calls · fits', parts }] };
   };
   const w = page([game(1, 20, 'Everton', 'Liverpool')], routes, null, true);
   for (let i = 0; i < 4; i++) await settle();
@@ -474,7 +474,7 @@ test('Refresh Odds: the server decides what to fetch; the page sends only the ch
   await settle();
   $(w, 'refresh').click();
   await settle(); await settle();
-  const plan = JSON.parse(w.calls.find(c => c.method === 'POST' && c.url === '/api/allowances/confirmation').body);
+  const plan = JSON.parse(w.calls.find(c => c.method === 'POST' && c.url === '/api/allowances/estimate').body);
   assert.deepEqual(plan, [{ action: 'odds' }, { action: 'extra-markets' }], 'priced by Steward from its lists: no counts');
   okBtn(w).click();
   for (let i = 0; i < 4; i++) await settle();

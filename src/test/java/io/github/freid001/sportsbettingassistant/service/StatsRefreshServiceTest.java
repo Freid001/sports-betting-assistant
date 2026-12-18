@@ -639,11 +639,11 @@ class StatsRefreshServiceTest {
     @Test
     void refreshMatchesIsAPlanStewardPricesWithWhatFitsWhenItDoesntAllFit() {
         // the estimate hands Steward the parts and their calls; Steward answers the choices (110 left, 50 spare)
-        var est = new StatsRefreshService.Estimate(6, 0, 6, 3, 75, 0, true, 6, false, true, 0, 0, List.of(), 0, 50,
-                List.of(new io.github.clockworkcastle.steward.Confirmation.Part("teams", 0),
-                        new io.github.clockworkcastle.steward.Confirmation.Part("fixtures", 6),
-                        new io.github.clockworkcastle.steward.Confirmation.Part("results", 6),
-                        new io.github.clockworkcastle.steward.Confirmation.Part("squads", 75)), null);
+        var est = new StatsRefreshService.RefreshEstimate(6, 0, 6, 3, 75, 0, true, 6, false, true, 0, 0, List.of(), 0, 50,
+                List.of(new io.github.clockworkcastle.steward.Estimate.Part("teams", 0),
+                        new io.github.clockworkcastle.steward.Estimate.Part("fixtures", 6),
+                        new io.github.clockworkcastle.steward.Estimate.Part("results", 6),
+                        new io.github.clockworkcastle.steward.Estimate.Part("squads", 75)), null);
         io.github.clockworkcastle.steward.Steward steward = new io.github.clockworkcastle.steward.Steward(
                 List.of(new io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance(50)),
                 new io.github.clockworkcastle.steward.MemoryAllowanceStore());
@@ -652,9 +652,9 @@ class StatsRefreshServiceTest {
                 io.github.freid001.sportsbettingassistant.model.actions.Teams.class,
                 io.github.freid001.sportsbettingassistant.model.actions.Fixtures.class,
                 io.github.freid001.sportsbettingassistant.model.actions.Results.class,
-                io.github.freid001.sportsbettingassistant.model.actions.Squads.class)).confirmation(est.parts());
+                io.github.freid001.sportsbettingassistant.model.actions.Squads.class)).estimate(est.parts());
         assertThat(offer.ask()).isTrue();
-        assertThat(offer.choices()).extracting(c -> c.kind()).containsExactly("WHAT_FITS", "NOT_NOW");
+        assertThat(offer.choices()).extracting(c -> c.kind().name()).containsExactly("WHAT_FITS", "NOT_NOW");
         var fits = offer.choices().get(0);
         assertThat(fits.text()).isEqualTo("60 calls · squads 48 of the 75");
         assertThat(fits.parts()).extracting(p -> p.action() + " " + p.units()).containsExactly("teams 0", "fixtures 6", "results 6", "squads 48");

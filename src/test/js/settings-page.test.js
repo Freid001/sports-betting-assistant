@@ -10,7 +10,7 @@ const HTML = '<span id="navStake"></span><div id="apisCard"></div><div id="alert
 const APP = v => Object.keys(v).map(key => ({ key, value: v[key] }));
 const LIVE = { 'live-refresh': '5', 'live-commentary': true, 'live-odds': true, 'bet-windows': ['HT', '60'] };
 
-// Steward's offers (/api/allowances/actions/{action}/confirmation): All, "N calls" or "N credits" ("up to" for squads and extra markets)
+// Steward's offers (/api/allowances/actions/{action}/estimate): All, "N calls" or "N credits" ("up to" for squads and extra markets)
 // lists: Steward's Refresh Matches calls lists, part by part (what calls=all prices: every call, as from fresh)
 const LISTS = { teams: 6, fixtures: 6, results: 18, squads: 40 };
 const OFFER = (url, lists) => {
@@ -18,7 +18,7 @@ const OFFER = (url, lists) => {
   const n = q.has('calls') ? (lists || LISTS)[a] || 0 : +q.get('units');
   const credits = /odds|markets|bet.window/.test(a), upTo = /squads|markets/.test(a);
   const text = (upTo ? 'up to ' : '') + n + (credits ? (n === 1 ? ' credit' : ' credits') : (n === 1 ? ' call' : ' calls')) + ' · 800 remaining';
-  return { ask: false, why: null, usage: {}, choices: [{ kind: 'ALL', units: n, cost: n, fits: true, text, parts: [] }] };
+  return { ask: false, why: null, usage: {}, choices: [{ kind: 'ALL', units: n, cost: n, affordable: true, text, parts: [] }] };
 };
 
 // Steward's prices (/api/allowances/actions/{action}/price): a credit per market; a live refresh 2 calls, 3 with commentary
@@ -170,8 +170,8 @@ test('the usage box prices each refresh from fresh: a teams list already saved s
   const goal = $(w, 'liveUsage').querySelectorAll('.ui-usage')[1].textContent;
   assert.match(goal, /6 calls per teams refresh/);
   assert.doesNotMatch(goal, /\b0 calls per/);
-  assert.ok(w.calls.some(c => c.url === '/api/allowances/actions/squads/confirmation?calls=all'), 'every call (from fresh), not what is due now');
-  assert.ok(!w.calls.some(c => /\/(teams|fixtures|results|squads)\/confirmation\?units=/.test(c.url)), 'no counts from the page');
+  assert.ok(w.calls.some(c => c.url === '/api/allowances/actions/squads/estimate?calls=all'), 'every call (from fresh), not what is due now');
+  assert.ok(!w.calls.some(c => /\/(teams|fixtures|results|squads)\/estimate\?units=/.test(c.url)), 'no counts from the page');
 });
 
 test('the usage boxes\' lines are Steward\'s (costs-from-steward): each refresh part, the odds, a followed match, and the badge by it', async () => {
@@ -189,7 +189,7 @@ test('the usage boxes\' lines are Steward\'s (costs-from-steward): each refresh 
   assert.match(goal, /Medium Usage/, '1,000 a day covers about 5 matches at 170');
   const odds = $(w, 'liveUsage').querySelectorAll('.ui-usage')[0].textContent;
   assert.match(odds, /2 credits per match result refresh/, '1 competition: 2 credits');
-  assert.ok(w.calls.some(c => c.url === '/api/allowances/actions/squads/confirmation?calls=all'), 'Steward asked for each part');
+  assert.ok(w.calls.some(c => c.url === '/api/allowances/actions/squads/estimate?calls=all'), 'Steward asked for each part');
 });
 
 test('the four Refresh Matches rows name their part: the template makes each a link to its calls (call-breakdown)', async () => {
@@ -256,7 +256,7 @@ test('every cost on the page is Steward\'s: rows from its calls lists, tile and 
   assert.match(tile, /· 1 credit/, 'a market: Steward\'s price');
   assert.ok(w.calls.some(c => c.url === '/api/allowances/actions/extra-markets/price?markets=btts'));
   assert.ok(!w.calls.some(c => /odds\/price/.test(c.url)), 'the Match Result tile: a call of Steward\'s list, no markets known here');
-  assert.ok(!w.calls.some(c => /\/actions\/(odds|extra-markets|bet-window)\/confirmation/.test(c.url)), 'no counts made by the page');
+  assert.ok(!w.calls.some(c => /\/actions\/(odds|extra-markets|bet-window)\/estimate/.test(c.url)), 'no counts made by the page');
   assert.match($(w, 'liveCommentaryNote').textContent, /3 calls per refresh with it/);
 });
 

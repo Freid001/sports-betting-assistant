@@ -16,7 +16,7 @@ import java.util.function.IntSupplier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 
-import io.github.clockworkcastle.steward.Confirmation;
+import io.github.clockworkcastle.steward.Estimate.Part;
 import io.github.clockworkcastle.steward.Calls;
 import io.github.clockworkcastle.steward.Priority;
 import io.github.clockworkcastle.steward.StewardAction;
@@ -311,7 +311,7 @@ public class StatsRefreshService {
     }
 
     /** Calls per part, of the due calls or of all of them (from fresh), in the parts' order. */
-    private static List<Confirmation.Part> perPart(List<RefreshPlan.Call> calls, boolean dueOnly, long squadsUnknown) {
+    private static List<Part> perPart(List<RefreshPlan.Call> calls, boolean dueOnly, long squadsUnknown) {
         Map<String, Long> n = new LinkedHashMap<>();
         for (String part : List.of("teams", "fixtures", "results", "squads")) {
             n.put(part, 0L);
@@ -320,7 +320,7 @@ public class StatsRefreshService {
         if (squadsUnknown > 0) {
             n.put("squads", squadsUnknown);
         }
-        return n.entrySet().stream().map(e -> new Confirmation.Part(e.getKey(), e.getValue())).toList();
+        return n.entrySet().stream().map(e -> new Part(e.getKey(), e.getValue())).toList();
     }
 
     /**
@@ -328,13 +328,13 @@ public class StatsRefreshService {
      * Settings shows: freshParts). Before any matches are saved, which squads are due isn't known yet (gamesKnown
      * false): squads count every team in my competitions (better too high than low).
      */
-    public Estimate estimate() {
+    public RefreshEstimate estimate() {
         gamesEnded();
         List<String> mine = mine();
         List<RefreshPlan.Call> all = plan(Parts.ALL, Stage.ALL);
         boolean known = !tables.competitionsPlayingWithin(30).isEmpty();
         long unknownSquads = known ? 0 : mine.stream().mapToInt(c -> Competitions.CLUBS.getOrDefault(c, 0)).sum();
-        List<Confirmation.Part> parts = perPart(all, true, unknownSquads), fresh = perPart(all, false, unknownSquads);
+        List<Part> parts = perPart(all, true, unknownSquads), fresh = perPart(all, false, unknownSquads);
         long count = all.stream().filter(c -> c.due() && c.kind() == RefreshPlan.Kind.RESULTS && !mine.contains(c.code())).count();
         long active = all.stream().filter(c -> c.due() && c.kind() == RefreshPlan.Kind.RESULTS && mine.contains(c.code())).count();
         long otherCalls = all.stream().filter(c -> c.due() && c.part().equals("results") && !mine.contains(c.code())).mapToLong(RefreshPlan.Call::units).sum();
@@ -351,13 +351,13 @@ public class StatsRefreshService {
         // resultsMax, squadsMax: which numbers are the most it can be rather than a count: results before a season's
         // first download, squads while any are to be fetched
         boolean resultsMax = !known || all.stream().anyMatch(c -> c.due() && c.kind() == RefreshPlan.Kind.RESULTS && !seasonSaved(c.code()));
-        return new Estimate(mine.size(), units(parts, "teams"), units(parts, "fixtures"), active, squads, 0, known,
+        return new RefreshEstimate(mine.size(), units(parts, "teams"), units(parts, "fixtures"), active, squads, 0, known,
                 resultsCalls - otherCalls, resultsMax, !known || squads > 0, (int) count, otherCalls,
                 history, historyCalls, reserve, parts, fresh);
     }
 
-    private static long units(List<Confirmation.Part> parts, String part) {
-        return parts.stream().filter(p -> p.action().equals(part)).mapToLong(Confirmation.Part::units).sum();
+    private static long units(List<Part> parts, String part) {
+        return parts.stream().filter(p -> p.action().equals(part)).mapToLong(Part::units).sum();
     }
 
     /** One league's History: last season's results and any missing ones (done: nothing left to fetch). */
@@ -367,7 +367,7 @@ public class StatsRefreshService {
 
     /** What Refresh Matches would cost now, in GOAL API calls, part by part (see estimate). */
     @Schema(description = "What Refresh Matches would cost now")
-    public record Estimate(@Schema(example = "6") int competitions,
+    public record RefreshEstimate(@Schema(example = "6") int competitions,
                            @Schema(description = "Teams lists due (once a season)") long teamsCalls,
                            @Schema(description = "Fixture lists due (over 6 hours old)") long fixturesCalls,
                            @Schema(description = "Competitions with games in the next 30 days") long active,
@@ -383,10 +383,10 @@ public class StatsRefreshService {
                            @Schema(description = "History, if ticked") long historyCalls,
                            @Schema(description = "Calls kept spare for live games") int reserveCalls,
                            @Schema(description = "What Steward prices (POST /api/allowances/confirmation): each part's action and how many calls it needs")
-                           List<Confirmation.Part> parts,
+                           List<Part> parts,
                            @Schema(description = "The same parts from fresh, as if nothing were saved (what each part costs: Settings' usage box)")
-                           List<Confirmation.Part> freshParts) {
-        public Estimate {
+                           List<Part> freshParts) {
+        public RefreshEstimate {
             historyLeagues = historyLeagues == null ? List.of() : List.copyOf(historyLeagues);
             parts = parts == null ? List.of() : List.copyOf(parts);
             freshParts = freshParts == null ? parts : List.copyOf(freshParts);

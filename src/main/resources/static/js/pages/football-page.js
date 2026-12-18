@@ -205,7 +205,7 @@
   /**
    * Refresh Odds (costs-from-steward, js-tidy): what Settings says to fetch, priced by Steward from its own calls lists
    * (the match result's competitions, the favourites' matches for extra markets: no counts from the page) as one plan
-   * (/api/allowances/confirmation) and shown with the kit's UI.offer: each box with Steward's line, All / What Fits /
+   * (/api/allowances/estimate) and shown with the kit's UI.offer: each box with Steward's line, All / What Fits /
    * Not Now. Nothing to fetch: it says so, and nothing opens.
    */
   function openRefreshOdds() {
@@ -217,7 +217,7 @@
       var line = function (action, used) {
         return used ? offerCalls(action).then(costLine, function () { return ''; }) : Promise.resolve('');
       };
-      return Promise.all([F.sendJson('/api/allowances/confirmation', plan),
+      return Promise.all([F.sendJson('/api/allowances/estimate', plan),
         line('odds', on.matchResult), line('extra-markets', on.markets.length)])
         .then(function (q) {
           var boxes = UI.boxes(o.parts.map(function (p, i) { return UI.box(p.title, [p.text], null, q[i + 1]); }));
@@ -370,7 +370,7 @@
 
   /**
    * Refresh Matches (costs-from-steward, js-tidy): Steward prices its four parts from its own calls lists (no counts from
-   * the page) as one plan (/api/allowances/confirmation): the pop-up is the kit's UI.offer, always shown, with each
+   * the page) as one plan (/api/allowances/estimate): the pop-up is the kit's UI.offer, always shown, with each
    * part's box and Steward's line for it, then Steward's choices (All; What Fits: as much as fits, squads with the
    * soonest games first; Not Now). History is its own tick (optional: Steward stops it at 20% of the day left).
    */
@@ -383,7 +383,7 @@
     var history = { on: false }, squadsDue = 0;   // Steward's squads list: what's due (What Fits may take fewer)
     return F.getJson('/api/football/stats/estimate').then(function (est) {
       var todo = (est.historyLeagues || []).filter(function (l) { return !l.done; });
-      return Promise.all([F.sendJson('/api/allowances/confirmation', MATCH_PLAN),
+      return Promise.all([F.sendJson('/api/allowances/estimate', MATCH_PLAN),
         Promise.all(BOXES.map(function (b) { return offerCalls(b[0]).then(costLine, function () { return ''; }); })),
         todo.length ? offerFor('history', est.historyCalls) : Promise.resolve(null),
         F.getJson('/api/allowances/actions/squads/calls').then(function (c) { squadsDue = c.amount || 0; }, function () {})])
@@ -463,12 +463,12 @@
    */
   function priceRefreshButtons() {
     if (window.SHOW_API_COSTS !== true) return;
-    F.sendJson('/api/allowances/confirmation', MATCH_PLAN)
+    F.sendJson('/api/allowances/estimate', MATCH_PLAN)
       .then(function (o) { refreshStatsBtn.setAttribute('data-cost-text', costLine(o)); }).catch(function () { /* no badge */ });
     var odds = allMarketsOption({ parts: [{}, {}] });
     odds.ready.then(function (any) {
       if (!any) return null;
-      return F.sendJson('/api/allowances/confirmation', oddsPlan(odds.picked()));
+      return F.sendJson('/api/allowances/estimate', oddsPlan(odds.picked()));
     }).then(function (o) { if (o) refreshOddsBtn.setAttribute('data-cost-text', costLine(o)); }).catch(function () { /* no badge */ });
   }
 })();

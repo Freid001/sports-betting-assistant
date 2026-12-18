@@ -92,7 +92,7 @@ due, squads due, ticked markets, ticked feeds) and **Steward prices it**: every 
 
 | You see | From |
 |---|---|
-| A pop-up's usage box, its cost and its choices (All, What Fits, Important Only, Not Now) | Steward's offer for that work (`/api/allowances/…/confirmation`), drawn by the template's `UI.offer` |
+| A pop-up's usage box, its cost and its choices (All, What Fits, Important Only, Not Now) | Steward's offer for that work (`/api/allowances/…/estimate`), drawn by the template's `UI.offer` |
 | Refresh Matches' four boxes, Refresh Odds' two | Steward's line for each part, number first ("75 calls (max)") |
 | What Fits in Refresh Matches | Steward: the parts in order, the squads cut down to what fits, soonest games first |
 | Show API Costs badges | Steward's line for that button's work (the template's cost badges) |

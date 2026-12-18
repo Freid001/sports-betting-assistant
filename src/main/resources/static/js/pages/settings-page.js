@@ -318,7 +318,7 @@
   /**
    * Steward's lines for each row (costs-from-steward): Refresh Matches' four parts from fresh (Steward's calls lists, calls=all: what each costs, not what's due now),
    * Refresh Odds' match result and extra markets, a bet window (from this page's ticks), each priced by Steward
-   * (/api/allowances/actions/{action}/confirmation: no API calls). Asked again (once) after a change; the box is drawn again when they're in.
+   * (/api/allowances/actions/{action}/estimate: no API calls). Asked again (once) after a change; the box is drawn again when they're in.
    */
   var matchEach = null;     // Steward's learnt cost of a whole followed match (the live state's matchCost)
   var matchRefresh = null;  // and of one data refresh of it

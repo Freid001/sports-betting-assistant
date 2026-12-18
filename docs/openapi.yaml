@@ -70,9 +70,9 @@ paths:
           description: OK
       tags:
       - Allowances
-  /api/allowances/actions/{action}/confirmation:
+  /api/allowances/actions/{action}/estimate:
     get:
-      operationId: confirmation_1
+      operationId: estimate_1
       parameters:
       - in: path
         name: action
@@ -100,7 +100,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Confirmation"
+                $ref: "#/components/schemas/Estimate"
           description: OK
       tags:
       - Allowances
@@ -129,9 +129,9 @@ paths:
           description: OK
       tags:
       - Allowances
-  /api/allowances/confirmation:
+  /api/allowances/estimate:
     post:
-      operationId: confirmation
+      operationId: estimate
       requestBody:
         content:
           application/json:
@@ -145,7 +145,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Confirmation"
+                $ref: "#/components/schemas/Estimate"
           description: OK
       tags:
       - Allowances
@@ -872,7 +872,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiAnswerEstimate"
+                $ref: "#/components/schemas/ApiAnswerRefreshEstimate"
           description: OK
       summary: What Refresh Matches would cost
       tags:
@@ -1900,17 +1900,6 @@ components:
           $ref: "#/components/schemas/Meta"
           description: "When the data was fetched, where from, calls spent, warnings:\
             \ only what applies"
-    ApiAnswerEstimate:
-      type: object
-      description: "An answer: the data, and what's known about it (meta, if anything)"
-      properties:
-        data:
-          $ref: "#/components/schemas/Estimate"
-          description: "The answer: always an object (a list is in data.items)"
-        meta:
-          $ref: "#/components/schemas/Meta"
-          description: "When the data was fetched, where from, calls spent, warnings:\
-            \ only what applies"
     ApiAnswerFolders:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
@@ -2246,6 +2235,17 @@ components:
           $ref: "#/components/schemas/Meta"
           description: "When the data was fetched, where from, calls spent, warnings:\
             \ only what applies"
+    ApiAnswerRefreshEstimate:
+      type: object
+      description: "An answer: the data, and what's known about it (meta, if anything)"
+      properties:
+        data:
+          $ref: "#/components/schemas/RefreshEstimate"
+          description: "The answer: always an object (a list is in data.items)"
+        meta:
+          $ref: "#/components/schemas/Meta"
+          description: "When the data was fetched, where from, calls spent, warnings:\
+            \ only what applies"
     ApiAnswerRefreshOptions:
       type: object
       description: "An answer: the data, and what's known about it (meta, if anything)"
@@ -2426,6 +2426,25 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Warning"
+    Basis:
+      type: object
+      properties:
+        allowance:
+          type: integer
+          format: int64
+        available:
+          type: integer
+          format: int64
+        each:
+          type: integer
+          format: int64
+        period:
+          type: string
+          enum:
+          - DAY
+          - MONTH
+        unit:
+          type: string
     BbcCoverage:
       type: object
       description: BBC coverage of a game
@@ -2493,13 +2512,18 @@ components:
     Choice:
       type: object
       properties:
+        affordable:
+          type: boolean
         cost:
           type: integer
           format: int64
-        fits:
-          type: boolean
         kind:
           type: string
+          enum:
+          - ALL
+          - WHAT_FITS
+          - IMPORTANT_ONLY
+          - NOT_NOW
         parts:
           type: array
           items:
@@ -2577,19 +2601,6 @@ components:
           - soccer_uefa_nations_league
           items:
             type: string
-    Confirmation:
-      type: object
-      properties:
-        ask:
-          type: boolean
-        choices:
-          type: array
-          items:
-            $ref: "#/components/schemas/Choice"
-        usage:
-          $ref: "#/components/schemas/Balance"
-        why:
-          type: string
     Deleted:
       type: object
       description: "Everything deleted: where it's kept now (in memory), and Setup\
@@ -2626,75 +2637,48 @@ components:
           description: The suggested place for a new one
     Estimate:
       type: object
-      description: What Refresh Matches would cost now
       properties:
-        active:
-          type: integer
-          format: int64
-          description: Competitions with games in the next 30 days
-        competitions:
-          type: integer
-          format: int32
-          example: 6
-        fixturesCalls:
-          type: integer
-          format: int64
-          description: Fixture lists due (over 6 hours old)
-        freshParts:
-          type: array
-          description: "The same parts from fresh, as if nothing were saved (what\
-            \ each part costs: Settings' usage box)"
-          items:
-            $ref: "#/components/schemas/Part"
-        gamesKnown:
+        affordable:
           type: boolean
-          description: "Fixtures are saved, so which competitions have games is known"
-        historyCalls:
+        afterTheReset:
           type: integer
           format: int64
-          description: "History, if ticked"
-        historyLeagues:
+        ask:
+          type: boolean
+        choices:
           type: array
           items:
-            $ref: "#/components/schemas/HistoryLeague"
-        otherCalls:
+            $ref: "#/components/schemas/Choice"
+        cost:
           type: integer
           format: int64
-        otherLeagues:
+        howMany:
           type: integer
-          format: int32
-          description: Other leagues the clubs play in
-        parts:
-          type: array
-          description: "What Steward prices (POST /api/allowances/confirmation): each\
-            \ part's action and how many calls it needs"
-          items:
-            $ref: "#/components/schemas/Part"
-        players:
+          format: int64
+        likely:
           type: integer
-          format: int32
-        reserveCalls:
+          format: int64
+        most:
           type: integer
-          format: int32
-          description: Calls kept spare for live games
-        resultsMax:
+          format: int64
+        optional:
+          type: integer
+          format: int64
+        perRun:
+          $ref: "#/components/schemas/Basis"
+        remaining:
+          type: integer
+          format: int64
+        text:
+          type: string
+        upTo:
           type: boolean
-          description: statsCalls is the most it can be
-        squads:
-          type: integer
-          format: int32
-          description: Squads due
-        squadsMax:
+        usage:
+          $ref: "#/components/schemas/Balance"
+        useItOrLoseIt:
           type: boolean
-          description: squads is the most it can be
-        statsCalls:
-          type: integer
-          format: int64
-          description: "Tables, top scorers and results"
-        teamsCalls:
-          type: integer
-          format: int64
-          description: Teams lists due (once a season)
+        why:
+          type: string
     Extras:
       type: object
       description: Extra markets fetched for a tournament
@@ -3833,6 +3817,77 @@ components:
         used:
           type: string
           example: 19
+    RefreshEstimate:
+      type: object
+      description: What Refresh Matches would cost now
+      properties:
+        active:
+          type: integer
+          format: int64
+          description: Competitions with games in the next 30 days
+        competitions:
+          type: integer
+          format: int32
+          example: 6
+        fixturesCalls:
+          type: integer
+          format: int64
+          description: Fixture lists due (over 6 hours old)
+        freshParts:
+          type: array
+          description: "The same parts from fresh, as if nothing were saved (what\
+            \ each part costs: Settings' usage box)"
+          items:
+            $ref: "#/components/schemas/Part"
+        gamesKnown:
+          type: boolean
+          description: "Fixtures are saved, so which competitions have games is known"
+        historyCalls:
+          type: integer
+          format: int64
+          description: "History, if ticked"
+        historyLeagues:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistoryLeague"
+        otherCalls:
+          type: integer
+          format: int64
+        otherLeagues:
+          type: integer
+          format: int32
+          description: Other leagues the clubs play in
+        parts:
+          type: array
+          description: "What Steward prices (POST /api/allowances/confirmation): each\
+            \ part's action and how many calls it needs"
+          items:
+            $ref: "#/components/schemas/Part"
+        players:
+          type: integer
+          format: int32
+        reserveCalls:
+          type: integer
+          format: int32
+          description: Calls kept spare for live games
+        resultsMax:
+          type: boolean
+          description: statsCalls is the most it can be
+        squads:
+          type: integer
+          format: int32
+          description: Squads due
+        squadsMax:
+          type: boolean
+          description: squads is the most it can be
+        statsCalls:
+          type: integer
+          format: int64
+          description: "Tables, top scorers and results"
+        teamsCalls:
+          type: integer
+          format: int64
+          description: Teams lists due (once a season)
     RefreshOptions:
       type: object
       properties:
