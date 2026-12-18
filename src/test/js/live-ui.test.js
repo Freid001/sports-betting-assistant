@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { load, settle, plain } = require('./load-scripts');
+const { load, settle, quiet, plain } = require('./load-scripts');
 
 const NOW = new Date().toISOString();
 const fx = (id, extra) => Object.assign({ id, eventId: 'e1', home: 'Tottenham', away: 'Ipswich', tournament: 'epl', leagueId: 'L1',
@@ -729,7 +729,7 @@ test('Look for Highlights (and any one GOAL API call asked for): its usage and c
     { routes: { '/api/allowances/actions/*': GOAL_OFFER, '/api/football/live': state() } });
   w.Live.confirmCalls({ title: 'Look for Highlights', action: 'highlights', ok: 'Look for Highlights',
     points: ['The game\'s highlights video (GOAL API, from YouTube)'] });
-  await settle(); await settle();
+  await quiet(w); await settle();
   assert.ok(w.calls.some(c => c.url === '/api/allowances/actions/highlights/confirmation'), 'Steward asked for that action, no count from the page');
   assert.match(w.popUp().textContent, /27 of 1,000 calls used today.*Estimated cost: 1 call/);
 });

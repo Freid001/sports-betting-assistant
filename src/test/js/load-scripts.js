@@ -26,9 +26,10 @@ function load(files, options) {
   options = Object.assign({}, options);
   options.kit = options.kit === false ? null : ['app.js', 'ui.js', 'cards.js'];
   options.dir = JS;
-  // Steward's costs (steward-costs.js) go straight after football-data.js, as on every page that has it
+  // Steward's costs (steward-costs.js) and the teams (teams.js) go straight after football-data.js, as on every page that has it
   const i = files.indexOf('football-data.js');
-  if (i >= 0 && !files.includes('steward-costs.js')) files = files.slice(0, i + 1).concat(['steward-costs.js'], files.slice(i + 1));
+  const after = ['steward-costs.js', 'teams.js'].filter(f => !files.includes(f));
+  if (i >= 0 && after.length) files = files.slice(0, i + 1).concat(after, files.slice(i + 1));
   return base.load(files.map(inFolder), options);
 }
 

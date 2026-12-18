@@ -2,7 +2,7 @@
 // there's little history behind the chances.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { load, settle } = require('./load-scripts');
+const { load, settle, quiet } = require('./load-scripts');
 
 // football-match.html's page (its cards are built by match-cards.js, from the template's kit)
 const html = (id) => '<div id="page" data-match-id="' + id + '"><div id="notFound"></div>' +
@@ -30,11 +30,11 @@ function page(ev, fetchedAt) {
 
 test('no odds: before Refresh Odds it says how to get them; after, when none came, just "No odds found" (the template\'s Empty)', async () => {
   const before = page(game({ kickoffAt: new Date(Date.now() + 20 * HOUR).toISOString() }));
-  await settle();
+  await quiet(before);
   assert.equal($(before, 'bestBets').textContent, 'No odds to check yetRefresh Odds on the Football page.', 'how to get them');
   assert.match($(before, 'markets').textContent, /Refresh Odds/);
   const after = page(game({ kickoffAt: new Date(Date.now() + 20 * HOUR).toISOString() }), new Date().toISOString());
-  await settle();
+  await quiet(after);
   assert.match($(after, 'bestBets').textContent, /^No odds found/);
   assert.match($(after, 'markets').textContent, /^No .* odds found$/);
   assert.equal($(after, 'marketsNote').textContent, 'Updated just now', 'when Refresh Odds last looked');
@@ -44,7 +44,7 @@ const $ = (w, id) => w.document.getElementById(id);
 
 test('a finished game shows its saved score and FT in the header, without following it live', async () => {
   const w = page(game({ result: '0–0' }));
-  await settle();
+  await quiet(w);
   assert.equal($(w, 'teams').textContent, 'Milton Keynes Dons v Notts County');
   assert.equal($(w, 'score').textContent, '0–0');
   assert.ok(!$(w, 'score').classList.contains('d-none'));
@@ -53,7 +53,7 @@ test('a finished game shows its saved score and FT in the header, without follow
 
 test('a game not played yet shows no score', async () => {
   const w = page(game({ kickoffAt: new Date(Date.now() + 20 * HOUR).toISOString() }));
-  await settle();
+  await quiet(w);
   assert.equal($(w, 'score').textContent, '');
   assert.ok($(w, 'score').classList.contains('d-none'));
 });
@@ -63,7 +63,7 @@ test('an unknown match id says not found', async () => {
     'goal-alert.js', 'match-players.js', 'match-explain.js', 'match-media.js', 'match-bets.js', 'match-scorelines.js', 'match-prediction.js', 'match-windows.js', 'match-page.js'], { html: html('999'), routes: {
       '/api/football/tournaments': { data: { items: [{ name: 'england_league1', key: 'soccer_england_league1', cached: true }] } },
       '/api/football/games/soccer_england_league1': { events: [game()], fetchedAt: null } } });
-  await settle();
+  await quiet(w);
   assert.ok(!$(w, 'notFound').classList.contains('d-none'));
 });
 
@@ -93,7 +93,7 @@ function withHistory(n, noOdds, extra) {
 
 test('little history (e.g. a Champions League club\'s few games): Recommended Bets says so and how it\'s handled', async () => {
   const w = withHistory(3);
-  await settle(); await settle();
+  await quiet(w); await settle();
   const note = $(w, 'bestBets').querySelector('.alert');
   assert.ok(note, 'the note is shown');
   assert.match(note.textContent, /^Little history3 games each \(confidence Very Low\), so our stats move the bookmaker's chances by at most 2 points/);
@@ -101,13 +101,13 @@ test('little history (e.g. a Champions League club\'s few games): Recommended Be
 
 test('enough history (8 home games for the home side, 8 away for the away side): no note', async () => {
   const w = withHistory(16);
-  await settle(); await settle();
+  await quiet(w); await settle();
   assert.equal($(w, 'bestBets').querySelector('.alert'), null);
 });
 
 test('no odds saved yet: Team Profile\'s Goals tab still has Predicted Goals, with the better side in bold', async () => {
   const w = withHistory(16, true);
-  await settle(); await settle();
+  await quiet(w); await settle();
   const rows = $(w, 'stats').querySelectorAll('tr');
   const predicted = rows.find(r => /Predicted Goals/.test(r.textContent));
   assert.ok(predicted, 'the Predicted Goals row');
@@ -125,7 +125,7 @@ function goalsRow(w, label) {
 
 test('Goals tab: the better side of each row is bold (more scored, fewer conceded, fewer failures to score)', async () => {
   const w = withHistory(16, true);   // home side wins every game 1-0, the away side loses every game 0-1
-  await settle(); await settle();
+  await quiet(w); await settle();
   assert.match(goalsRow(w, 'Avg scored')[0], /^\*/, 'more scored');
   assert.match(goalsRow(w, 'Avg conceded')[0], /^\*/, 'fewer conceded is better');
   assert.match(goalsRow(w, 'Clean sheets')[0], /^\*/, 'more clean sheets');
@@ -135,7 +135,7 @@ test('Goals tab: the better side of each row is bold (more scored, fewer concede
 
 test('Goals tab: Predicted Goals is there with odds too', async () => {
   const w = withHistory(16);
-  await settle(); await settle();
+  await quiet(w); await settle();
   assert.ok(goalsRow(w, 'Predicted Goals'), 'the Predicted Goals row');
 });
 
@@ -149,7 +149,7 @@ test('Prediction: a settled call is coloured all through, percentages and player
       stats: { updatedAt: kickoff, final: true, rows: [], homePlayers: [], awayPlayers: [] },
       snapshots: [{ period: '30', homeScore: '1', awayScore: '0', rows: [] }, { period: 'FT', homeScore: '2', awayScore: '0', rows: [] }] }
   });
-  await settle(); await settle(); await settle();
+  await quiet(w);
   const lines = $(w, 'prediction').querySelectorAll('td div').filter(d => /[✓✗]$/.test(d.textContent));
   assert.ok(lines.length > 0, 'some calls are settled');
   lines.forEach(d => {
@@ -189,7 +189,7 @@ test('Prediction: a settled call is coloured all through, percentages and player
 
 test('Live Match: Stats and Commentary are tabs of one card; the footer note follows the tab shown', async () => {
   const w = page(game({ result: '0–0' }));
-  await settle();
+  await quiet(w);
   assert.equal($(w, 'liveStats').closest('.card'), $(w, 'commentary').closest('.card'), 'one card');
   const [statsTab, talkTab] = $(w, 'liveCard').querySelectorAll('[data-bs-toggle="tab"]');
   // (Bootstrap moves "active" and fires shown.bs.tab)
@@ -231,7 +231,7 @@ test('player pop-up: This match, from the game\'s feeds and stats (accurate) and
   const him = { name: 'Alex Smith', position: 'Attacker', stats: { matchPlayed: '10', goals: '3', shotsTotal: '15', yellowCards: '1', image: 'https://media.goal-api.com/p/1.png' } };
   const jones = { name: 'Ben Jones', position: 'Midfielder', stats: { matchPlayed: '5' } };   // set up the goal, didn't score
   w.TopScorers = { home: { team: 'MK Dons', squad: [him, jones] }, away: { team: 'Notts County', squad: [] } };
-  await settle(); await settle();
+  await quiet(w); await settle();
   // his name in the commentary opens his pop-up (the kit's Detailed pop-up)
   $(w, 'commentary').querySelectorAll('a[data-player]').find(x => x.textContent === 'A Smith').click();
   let body = w.popUp();
@@ -302,13 +302,13 @@ test('Live card: ■ during the game stops its refresh bar at once and the LIVE 
     '/api/football/live/follow*': () => { followed = false; return state(); }
   };
   const w = withHistory(16, false, routes);
-  await settle(); await settle(); await settle();
+  await quiet(w);
   const bar = () => w.document.getElementById('liveCard').querySelector('.card-refresh-bar[data-for="liveStats"]');
   const btn = (sel) => $(w, 'timeline').querySelector(sel);
   assert.ok(bar() && !bar().classList.contains('d-none'), 'followed and live: the refresh bar runs');
   assert.ok(btn('button[data-period="LIVE"]'));
   btn('button[data-follow="off"]').click();
-  await settle(); await settle(); await settle();
+  await quiet(w);
   assert.ok(bar().classList.contains('d-none'), 'stopped: no refresh bar, at once');
   assert.equal(btn('button[data-period="LIVE"]'), null, 'no LIVE: not refreshed any more');
   assert.ok(btn('button[data-follow="on"]'), '▶ to follow again');
@@ -334,7 +334,7 @@ test('Live card: a game linked to The Odds API at its first bet window (after th
       '/api/odds/cache/events/o1/live*': { points: { HT: { fetchedAt: kickoff, credits: 3, markets: [] }, 60: { fetchedAt: kickoff, credits: 3,
         markets: [{ key: 'h2h', prices: [{ name: 'Milton Keynes Dons', price: 1.44 }, { name: 'Draw', price: 4.2 }, { name: 'Notts County', price: 7.5 }] }] } } }
     } });
-  for (let i = 0; i < 6; i++) await settle();
+  for (let i = 0; i < 6; i++) await quiet(w);
   assert.ok(lists >= 2, 'the games list read again (no API call) for the id the window saved');
   assert.ok(w.calls.some(c => /\/api\/odds\/cache\/events\/o1\/live/.test(c.url || c)), 'then its saved bet-window odds');
   // no pre-match odds at all (Refresh Odds never run): 60' still shows the odds its window saved
@@ -352,7 +352,7 @@ test('Highlights: only at FT, in Bets\' place (Bets hidden then); any other poin
   const M = w.MatchPage, hidden = () => $(w, 'highlightsCard').classList.contains('d-none');
   M.liveView = { period: 'FT' };
   M.showHighlights('g1');   // a finished game: its highlights (none yet: the button to look)
-  await settle(); await settle();
+  await quiet(w); await settle();
   assert.ok(!hidden(), 'FT: Highlights shown');
   const left = Array.from($(w, 'leftCards').children), bets = left.indexOf($(w, 'bestBets').closest('.card'));
   assert.equal(left.indexOf($(w, 'highlightsCard')), bets + 1, 'right under Bets, which FT hides');
@@ -379,7 +379,7 @@ test('Live card: a new commentary read re-reads the stats and timeline at once, 
     '/api/football/live/match/g1/commentary': () => ({ lines: [], updatedAt: readAt, everySeconds: 120 })
   };
   const w = withHistory(16, false, routes);
-  await settle(); await settle(); await settle();
+  await quiet(w);
   const matchReads = () => w.calls.filter(c => /\/live\/match\/g1$/.test(c.url)).length;
   const before = matchReads();
   await w.Commentary.start(w.document.getElementById('commentary'), w.document.getElementById('commentaryNote'),
@@ -405,7 +405,7 @@ test('Live card: the BBC tab has the radio (or TV) button while the game is live
     '/api/football/live/match/g1/bbc': { url: 'https://www.bbc.co.uk/sport/football/live/abc123', station: 'BBC Radio 5 Live', kind: 'radio' }
   };
   const w = withHistory(16, false, routes);
-  await settle(); await settle(); await settle();
+  await quiet(w);
   const link = $(w, 'bbc').querySelector('#bbcLink') || $(w, 'bbc').querySelector('a');
   assert.ok(link, 'the button');
   assert.equal(link.textContent, '🎧 Listen live on BBC Radio 5 Live');
@@ -413,12 +413,12 @@ test('Live card: the BBC tab has the radio (or TV) button while the game is live
   assert.equal(link.target, '_blank');
   // checked, BBC has nothing (and has given up): it says so, no button
   const none = withHistory(16, false, Object.assign({}, routes, { '/api/football/live/match/g1/bbc': { checks: 4, checkedAt: kickoff, done: true } }));
-  await settle(); await settle(); await settle();
+  await quiet(none);
   assert.equal($(none, 'bbc').querySelector('a'), null);
   assert.equal($(none, 'bbc').textContent, 'BBC doesn\'t have this game on the radio or TV.');
   // checked but not given up yet: says so, and that it looks again
   const yet = withHistory(16, false, Object.assign({}, routes, { '/api/football/live/match/g1/bbc': { checks: 1, checkedAt: new Date().toISOString(), done: false } }));
-  await settle(); await settle(); await settle();
+  await quiet(yet);
   assert.match($(yet, 'bbc').textContent, /^BBC doesn't have this game on the radio or TV yet \(checked just now; .*checked again for a few minutes\)\.$/);
   // no note under the button
   assert.doesNotMatch($(w, 'bbc').textContent, /Opens BBC Sport/);
@@ -426,7 +426,7 @@ test('Live card: the BBC tab has the radio (or TV) button while the game is live
 
 test('Live card: on the TV & Radio tab the footer\'s "Updated" notes are hidden (they\'re about the stats and the timeline)', async () => {
   const w = page(game({ result: '0–0' }));
-  await settle();
+  await quiet(w);
   const tabs = $(w, 'liveCard').querySelectorAll('[data-bs-toggle="tab"]');
   const bbcTab = tabs.find(t => t.getAttribute('data-bs-target') === '#bbc');
   assert.ok(bbcTab, 'the tab');
@@ -452,7 +452,7 @@ test('Prediction at full time: every line is settled, green ✓ or red ✗ (resu
         rows: [{ label: 'Yellow cards', home: '0', away: '1' }, { label: 'Fouls', home: '8', away: '12' }] },
       snapshots: [{ period: 'FT', homeScore: '1', awayScore: '1', rows: [] }] }
   });
-  await settle(); await settle(); await settle();
+  await quiet(w);
   // the squads (as Refresh Matches gives them): season cards and fouls, and goals, so the card and scorer lines are made
   const player = (name, pos, o) => ({ name, position: pos, stats: Object.assign({ matchPlayed: '12', minutes: '1000' }, o) });
   const squad = (n, fouls, cards) => [player(n + ' Striker', 'Attacker', { goals: '6', shotsTotal: '30' }),
@@ -462,7 +462,7 @@ test('Prediction at full time: every line is settled, green ✓ or red ✗ (resu
     scorers: [{ id: 1, name: n + ' Striker', goals: 6, assists: 0, games: 12, position: 'Forward', shots: 30, shotGames: 12, pens: 0 }] });
   w.TopScorers = { home: team('Dons', 30, 6), away: team('County', 10, 2) };
   w.onTopScorers();   // (as when the squads come in)
-  await settle(); await settle(); await settle();
+  await quiet(w);
   // every tab's lines (hidden ones too): the call and each player marked
   const open = $(w, 'prediction').querySelectorAll('tbody tr').map(tr => tr.children[1]).filter(v => v)
     .flatMap(v => v.querySelectorAll('div').length ? v.querySelectorAll('div') : [v])
@@ -491,7 +491,7 @@ test('header score: a game not followed shows the same score as the Football lis
       '/api/football/live': { usage: {}, tracked: [], fixtures: [fx] }   // not followed
     } });
   const w = open(fixture);
-  await settle();
+  await quiet(w);
   await settle(); await settle();
   assert.equal($(w, 'score').textContent, '0–1');
   assert.match($(w, 'kickoff').textContent, /· FT$/);
@@ -499,14 +499,14 @@ test('header score: a game not followed shows the same score as the Football lis
   const ko2 = new Date(Date.now() - 1 * HOUR).toISOString();
   ev.kickoffAt = ko2;
   const w2 = open(Object.assign({}, fixture, { kickoff: ko2, status: 'LIVE', live: true, elapsed: '61', minute: '61', period: 'SECOND_HALF' }));
-  await settle(); await settle(); await settle();
+  await quiet(w2);
   assert.equal($(w2, 'score').textContent, '0–1');
   assert.match($(w2, 'kickoff').textContent, /61/);
   // GOAL API stuck on "live" hours after the game (Crystal Palace v Hull, 29 Nov: "LIVE 90+" at 6pm): its last score, as FT
   ev.kickoffAt = kickoff;
   const w3 = open(Object.assign({}, fixture, { status: 'LIVE', live: true, elapsed: '90', extra: '34', minute: '90+', period: 'SECOND_HALF',
     homeScore: '2', awayScore: '3' }));
-  await settle(); await settle(); await settle();
+  await quiet(w3);
   assert.equal($(w3, 'score').textContent, '2–3');
   assert.match($(w3, 'kickoff').textContent, /· FT$/);
   assert.match($(w3, 'score').title, /hasn't marked this game finished/);
@@ -545,7 +545,7 @@ test('the cards are the kit\'s: left Prediction, Bets and Highlights (hidden), r
 
 test('Top Players is the kit\'s table (a top 5, click a number to rank by it); Discipline is the kit\'s comparison', async () => {
   const w = page(game());
-  await settle();
+  await quiet(w);
   const pl = (id, name, st) => ({ id, name, position: 'Attacker', stats: Object.assign({ matchPlayed: '10' }, st) });
   w.TopScorers = {
     home: { team: 'Milton Keynes Dons', scorers: [{ id: 1, name: 'Alex Smith', goals: 6, assists: 1 }],
@@ -589,7 +589,7 @@ function withLineups(lineups) {
 
 test('Players › Line-ups: not out yet says so; once in, each side\'s starting XI, subs and missing side by side', async () => {
   const before = withLineups({ announced: false, from: new Date(Date.now() + HOUR).toISOString() });
-  await settle(); await settle();
+  await quiet(before); await settle();
   const empty = $(before, 'lineups').querySelector('.ui-empty');
   assert.match(empty.textContent, /^No Line-ups Yet.*about an hour before kick-off.*Follow the game \(▶ on the Live card\)/, 'says how to get them');
   assert.equal(empty.querySelectorAll('button').length, 0, 'no Fetch Line-ups button: ▶ (following the game) gets them');
@@ -599,7 +599,7 @@ test('Players › Line-ups: not out yet says so; once in, each side\'s starting 
     { side: 'home', role: 'start', name: 'Jair', number: null, position: null },
     { side: 'away', role: 'start', name: 'R. Sanchez', number: '1', position: 'Goalkeepers' },
     { side: 'away', role: 'sub', name: 'Ben Jones', number: '12', position: null }] });
-  await settle(); await settle();
+  await quiet(w); await settle();
   const box = $(w, 'lineups');
   assert.equal(box.closest('.card').querySelector('.card-header .ui-title').textContent, 'Players');
   assert.deepEqual(box.querySelectorAll('.ui-heading').map(h => h.textContent), ['Starting XI', 'Subs'], 'no Missing: none listed');
@@ -610,7 +610,7 @@ test('Players › Line-ups: not out yet says so; once in, each side\'s starting 
 
 test('a live point keeps the Players card, on its Line-ups (only the top 10s are pre-match); Pre-Match brings them back', async () => {
   const w = page(game({ result: '0–0' }));
-  await settle();
+  await quiet(w);
   const players = $(w, 'playersCard'), profile = $(w, 'form').closest('.card');
   const topTabs = () => ['topScorers', 'topFoulers', 'topDefenders']
     .map(id => w.document.querySelector('[data-bs-target="#' + id + '"]').classList.contains('d-none'));
@@ -630,7 +630,7 @@ test('Players › Line-ups: once the squads load, each player is a link to his p
   const w = withLineups({ announced: true, players: [
     { side: 'home', role: 'start', name: 'Bobby Thomas', number: '4', position: 'Defenders' },
     { side: 'away', role: 'start', name: 'Nobody Known', number: '1', position: 'Goalkeepers' }] });
-  await settle(); await settle();
+  await quiet(w); await settle();
   assert.equal($(w, 'lineups').querySelectorAll('a').length, 0, 'no squads yet: plain names');
   w.TopScorers = { home: { team: 'Coventry', squad: [{ id: 1, name: 'Bobby Thomas', position: 'Defender', stats: { matchPlayed: '12' } }] },
                    away: { team: 'Ipswich', squad: [] } };
@@ -645,13 +645,13 @@ test('Players › Line-ups: once the squads load, each player is a link to his p
 
 test('opening a match page asks no API for anything: every call is the user\'s (no POST, no fetch of line-ups or highlights)', async () => {
   const w = withLineups({ announced: false, from: new Date(Date.now() - HOUR).toISOString(), calls: 1 });
-  await settle(); await settle(); await settle();
+  await quiet(w);
   assert.deepEqual(w.calls.filter(c => c.method && c.method !== 'GET').map(c => c.method + ' ' + c.url), [], 'only reads of what\'s saved');
 });
 
 test('empty spots say how to get their data: the teams not saved: run Refresh Matches; TV & Radio: follow the game', async () => {
   const w = withLineups({ announced: false });
-  await settle(); await settle();
+  await quiet(w); await settle();
   for (const id of ['topScorers', 'topFoulers', 'topDefenders', 'discipline', 'predScore']) {
     assert.match($(w, id).textContent, /run Refresh Matches on the Football page/, id);
   }
@@ -660,7 +660,7 @@ test('empty spots say how to get their data: the teams not saved: run Refresh Ma
 
 test('a match page asks the server for each thing once (the cards share the tables, squads and games)', async () => {
   const w = withLineups({ announced: false });
-  await settle(); await settle(); await settle();
+  await quiet(w);
   const gets = w.calls.filter(c => !c.method || c.method === 'GET').map(c => c.url);
   const twice = gets.filter((u, i) => gets.indexOf(u) !== i);
   assert.deepEqual([...new Set(twice)], [], 'asked for more than once');
@@ -671,6 +671,6 @@ test('the match page does its sums once as it opens (not once per piece of data 
   let sums = 0;
   const analyse = w.ValueCheck.analyse;
   w.ValueCheck.analyse = function () { sums++; return analyse.apply(this, arguments); };
-  await settle(); await settle(); await settle();
+  await quiet(w);
   assert.ok(sums <= 2, 'worked out ' + sums + ' times (once as it opens, once when the stats are in: was 3+)');
 });
