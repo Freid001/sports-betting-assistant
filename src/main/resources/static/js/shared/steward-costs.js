@@ -4,11 +4,8 @@
 (function () {
   var F = window.Football, getJson = F.getJson;
 
-  /** Steward's words for a cost, number first: "up to 45 credits" reads "45 credits (max)". */
-  function numberFirst(t) {
-    t = String(t || '');
-    return /^up to /.test(t) ? t.slice(6) + ' (max)' : t;
-  }
+  /** Steward's words for a cost, number first: "up to 45 credits" reads "45 credits (max)" (the kit's UI.numberFirst). */
+  var numberFirst = UI.numberFirst;
   /** Steward's cost line, number first: All's "6 calls · 533 remaining": "6 calls" (else its why's); "up to 75 calls": "75 calls (max)". */
   function costLine(o) {
     var all = ((o && o.choices) || []).filter(function (c) { return c.kind === 'ALL'; })[0];
