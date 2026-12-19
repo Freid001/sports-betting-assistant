@@ -25,6 +25,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import io.github.clockworkcastle.steward.Steward;
+import io.github.clockworkcastle.steward.StalenessPolicy;
 import io.github.clockworkcastle.steward.StewardEndpoints;
 import io.github.clockworkcastle.quartermaster.debug.ApiCalls;
 import io.github.freid001.sportsbettingassistant.model.actions.PostMatch;
@@ -185,6 +186,22 @@ public class LiveService {
     @Autowired(required = false)
     public void setTasks(@Qualifier("applicationTaskExecutor") Executor tasks) {
         this.tasks = tasks;
+    }
+
+    /**
+     * When a live call is due, for Steward (GoalStaleness asks): {@code ZERO} when it's due now, {@code FOREVER} until it
+     * is, by the clocks the live refresh keeps (the last refresh, the commentary's, half time). null: not one of these
+     * (today's games: @Stale; goals, cards and subs: read when the timeline is behind).
+     */
+    public synchronized Duration staleAfter(String endpoint, Map<String, Object> args) {
+        Instant now = clock.get();
+        Boolean due = switch (endpoint) {
+            case "day" -> refresher.refreshDue(now);
+            case "liveStats" -> refresher.statsDue(String.valueOf(args.get("fixture")), now);
+            case "commentary" -> comments.dueNow(String.valueOf(args.get("fixture")), now);
+            default -> null;
+        };
+        return due == null ? null : due ? Duration.ZERO : StalenessPolicy.FOREVER;
     }
 
     /** A live call's answer, from its saver (GoalSavers.Live), for the live part that's making it. */

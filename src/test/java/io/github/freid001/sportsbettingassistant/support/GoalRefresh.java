@@ -74,7 +74,8 @@ public final class GoalRefresh {
     private static StewardEndpoints rules(Steward steward, GoalStats goal, RefreshLists lists, FootballRepository tables, Store store,
                                           ObjectFactory<LiveService> live) {
         StewardEndpoints endpoints = new StewardEndpoints(steward, lists.forEach());
-        endpoints.use(new GoalStats.ResultsDone(goal), new GoalStats.ResultsPages(goal), new GoalStaleness(tables));
+        endpoints.use(new GoalStats.ResultsDone(goal), new GoalStats.ResultsPages(goal));
+        endpoints.use(new GoalStaleness(tables, live));                    // Steward's policy (not a named rule)
         endpoints.use(new GoalStats.HistoryDone(goal), new GoalStats.HistoryPages(tables), new GoalSavers.HeadToHead(goal, tables));
         MediaRepository media = new MediaRepository(JdbcClient.create(store.dataSource()));
         GameRepository games = new GameRepository(store);

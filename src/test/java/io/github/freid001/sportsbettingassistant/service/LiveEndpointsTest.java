@@ -103,4 +103,124 @@ class LiveEndpointsTest {
         assertThat(after.rows()).as("the saved shots stay").isEqualTo(before.rows()).isNotEmpty();
         assertThat(after.stale()).as("marked stale").isTrue();
     }
+
+    // ---------------------------------------------------------------- when they're due (Steward asks Live Stats)
+
+    private static boolean due(EndpointCall call) {
+        return call.due().due();
+    }
+
+    /** g1 being played, followed and refreshed once (with Settings: Live Refresh 5 minutes, commentary on). */
+    private GoalRefresh.Live refreshed(FakeApi api, Map<String, Object> f) {
+        api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
+        api.answers.put("/fixtures/date/" + f.get("matchDate"), data(f));
+        api.answers.put("/fixtures/g1/statistics", statsBody());
+        GoalRefresh.Live wiring = live(api, LiveServiceTest.steward(api, 900, new MemoryAllowanceStore()));
+        LiveService live = wiring.service().get();
+        SettingsService settings = SettingsService.on(store);
+        settings.setLiveRefreshMinutes(5);
+        live.setSettings(settings);
+        live.loadFixtures(true);
+        live.track(List.of("g1"));
+        live.tick();
+        return wiring;
+    }
+
+    @Test
+    void statsAndScoresAreDueEveryLiveRefresh() {
+        FakeApi api = new FakeApi();
+        Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofMinutes(20)), "LIVE", true);
+        GoalRefresh.Live wiring = refreshed(api, f);
+        LiveService live = wiring.service().get();
+        Instant at = live.lastRefresh;
+
+        live.clock = () -> at.plus(Duration.ofMinutes(4));
+        assertThat(due(wiring.endpoints().call(GoalEndpoints::liveStats, "g1"))).as("4 minutes on").isFalse();
+        assertThat(due(wiring.endpoints().call(GoalEndpoints::day, LEAGUE, String.valueOf(f.get("matchDate"))))).isFalse();
+        live.clock = () -> at.plus(Duration.ofMinutes(5));
+        assertThat(due(wiring.endpoints().call(GoalEndpoints::liveStats, "g1"))).as("5 minutes on").isTrue();
+        assertThat(due(wiring.endpoints().call(GoalEndpoints::day, LEAGUE, String.valueOf(f.get("matchDate"))))).isTrue();
+    }
+
+    @Test
+    void commentaryIsDueWithTheRefresh() {
+        FakeApi api = new FakeApi();
+        GoalRefresh.Live wiring = refreshed(api, fixture("g1", Instant.now().minus(Duration.ofMinutes(20)), "LIVE", true));
+        LiveService live = wiring.service().get();
+        Instant at = live.lastRefresh;
+
+        live.clock = () -> at.plus(Duration.ofMinutes(4));
+        assertThat(due(wiring.endpoints().call(GoalEndpoints::commentary, "g1"))).isFalse();
+        live.clock = () -> at.plus(Duration.ofMinutes(5));
+        assertThat(due(wiring.endpoints().call(GoalEndpoints::commentary, "g1"))).isTrue();
+    }
+
+    @Test
+    void atHalfTimeNothingIsDueUntilTheSecondHalf() {
+        FakeApi api = new FakeApi();
+        Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofMinutes(50)), "LIVE", true);
+        f.put("matchMinute", "HT");
+        GoalRefresh.Live wiring = refreshed(api, f);                   // its half-time read
+        LiveService live = wiring.service().get();
+        Instant at = live.lastRefresh;
+        long statsCalls = api.callsTo("/statistics");
+
+        for (int minutes : new int[] {5, 10}) {
+            live.clock = () -> at.plus(Duration.ofMinutes(minutes));
+            assertThat(due(wiring.endpoints().call(GoalEndpoints::liveStats, "g1"))).as(minutes + " minutes into half time").isFalse();
+            assertThat(due(wiring.endpoints().call(GoalEndpoints::commentary, "g1"))).isFalse();
+        }
+        Map<String, Object> second = new java.util.LinkedHashMap<>(f);
+        second.put("matchMinute", "46");                                 // the second half has started
+        api.answers.put("/fixtures/date/" + f.get("matchDate"), data(second));
+        live.clock = () -> at.plus(Duration.ofMinutes(15));
+        live.tick();
+        assertThat(api.callsTo("/statistics")).as("read again at the first refresh after it").isEqualTo(statsCalls + 1);
+    }
+
+    @Test
+    void aFinishedGamesStatsAreNeverDueAgain() {
+        FakeApi api = new FakeApi();
+        Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofMinutes(115)), "FT", false);
+        f.put("homeTeamScore", "2");
+        f.put("awayTeamScore", "1");
+        f.put("matchMinute", "FT");
+        GoalRefresh.Live wiring = refreshed(api, f);                   // its final stats
+        LiveService live = wiring.service().get();
+        assertThat(live.match("g1").stats().fin()).isEqualTo(true);
+        Instant at = live.lastRefresh;
+
+        live.clock = () -> at.plus(Duration.ofMinutes(5));
+        assertThat(due(wiring.endpoints().call(GoalEndpoints::liveStats, "g1"))).isFalse();
+        long statsCalls = api.callsTo("/statistics");
+        live.tick();
+        assertThat(api.callsTo("/statistics")).as("no call for it").isEqualTo(statsCalls);
+    }
+
+    @Test
+    void withDataRefreshOffNoLiveCallIsDue() {
+        FakeApi api = new FakeApi();
+        Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofMinutes(20)), "LIVE", true);
+        GoalRefresh.Live wiring = refreshed(api, f);
+        LiveService live = wiring.service().get();
+        SettingsService.on(store).setLiveRefreshMinutes(0);             // Data Refresh: Off
+        live.lastRefresh = null;
+
+        assertThat(due(wiring.endpoints().call(GoalEndpoints::liveStats, "g1"))).isFalse();
+        assertThat(due(wiring.endpoints().call(GoalEndpoints::day, LEAGUE, String.valueOf(f.get("matchDate"))))).isFalse();
+        assertThat(due(wiring.endpoints().call(GoalEndpoints::commentary, "g1"))).isFalse();
+    }
+
+    @Test
+    void todaysGamesAreDueAfterThreeHours() {
+        FakeApi api = new FakeApi();
+        GoalRefresh.Live wiring = live(api, LiveServiceTest.steward(api, 900, new MemoryAllowanceStore()));
+        EndpointCall listedAt9 = wiring.endpoints().call(GoalEndpoints::todaysGames, LEAGUE, "2026-12-19");
+        EndpointCall listedAt9Before = wiring.endpoints().call(GoalEndpoints::todaysGames, LEAGUE, "2026-12-20");
+        listedAt9.fetchedBefore(Instant.now().minus(Duration.ofHours(3)).plus(Duration.ofMinutes(1)));   // "11:59"
+        listedAt9Before.fetchedBefore(Instant.now().minus(Duration.ofHours(3)).minus(Duration.ofMinutes(1)));   // "12:01"
+
+        assertThat(due(listedAt9)).isFalse();
+        assertThat(due(listedAt9Before)).as(String.valueOf(listedAt9Before.due())).isTrue();
+    }
 }

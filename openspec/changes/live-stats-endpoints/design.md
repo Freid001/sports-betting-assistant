@@ -59,18 +59,20 @@ call time, so there's no cycle) for the live endpoints:
 - `day`, `liveStats`: the refresh minutes (Settings, else `goal-api.refresh-minutes`) while the game is active; zero
   when a kick-off is due (the existing 1-minute retries for 10 minutes); `FOREVER` at a quiet half time, when finished
   with final stats saved, when stopped or stuck, and with Data Refresh Off.
-- `commentary`: 1 minute while live with Live Commentary on; `FOREVER` at a quiet half time or with it off. It's due
+- `commentary`: as often as Live Refresh while live with Live Commentary on (every minute without Settings); `FOREVER`
+  at a quiet half time or with it off. It's due
   with the stats when the stats are due, so the Timeline and Stats tabs stay from the same moment (as today).
 
 These read the same `LiveState` fields the timers read today, so the rules move without changing.
 
-### 4. The refresh asks for what's due
+### 4. The refresh applies the rules Steward is told
 
-`LiveRefresher.refresh()` keeps the reserve check and the one `LiveRefresh` run per refresh. Inside it: for each
-competition and day with an active game, `call(day).fetchIfDue()`; for each active game, `call(liveStats).fetchIfDue()`
-and `call(commentary).fetchIfDue()`; then `behind(...)` decides which of goals, cards and subs to `fetch()`.
-`lastRefresh` stays only for the page's "updated" time. Calls made inside the run are counted once (Steward 0.15's
-guarded calls).
+`LiveRefresher.refresh()` keeps the reserve check and the one `LiveRefresh` run per refresh. The rules live in one place
+(`refreshDue`, `statsWanted`, `LiveCommentary.dueNow`); Steward is told them through `LiveService.staleAfter`, and the
+refresh applies the same ones before each call, then fetches through Steward. It can't leave the choice to
+`fetchIfDue()`: Steward counts a call it has never fetched as due whatever the policy says, so a game first seen
+suspended, or at a quiet half time, would get a call it shouldn't. Steward's view of what's due and what the app does
+stay the same. `lastRefresh` and `lastCommentary` stay: they're the clocks the rules read.
 
 ### 5. Tests
 

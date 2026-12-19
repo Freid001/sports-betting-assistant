@@ -13,7 +13,7 @@ guards the allowance, but they don't appear in its fetch log or calls lists, and
   day's games for a competition (scores, minutes, status), a game's match stats, its goals/cards/subs (three calls), and
   its commentary.
 - When they're due moves into Steward: today's list goes stale after 3 hours; a live game's stats and day list after the
-  refresh minutes picked in Settings; commentary after 1 minute; at half time nothing is due once its half-time read is
+  refresh minutes picked in Settings; commentary as often as Live Refresh (Live Commentary on); at half time nothing is due once its half-time read is
   in; a finished game's stats are never due again once its final stats are saved. The app gives these through its
   staleness policy.
 - The live refresh asks Steward for what's due for each followed game instead of keeping its own clocks. Goals, cards

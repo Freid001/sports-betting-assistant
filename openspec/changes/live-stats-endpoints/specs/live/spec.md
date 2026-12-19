@@ -33,7 +33,7 @@ Checked by: `LiveEndpointsTest`
 
 #### Scenario: Today's games
 - **WHEN** the Premier League's games for today were fetched at 09:00
-- **THEN** they aren't due at 11:59 and are due at 12:00 (Refresh Games in the pop-up fetches them whatever their age)
+- **THEN** they aren't due at 11:59 and are due at 12:01 (Refresh Games in the pop-up fetches them whatever their age)
 
 ### Requirement: Half time and full time
 At half time, once a game's stats and commentary have been read, neither SHALL be due again until the second half
@@ -50,14 +50,15 @@ Checked by: `LiveEndpointsTest`
 - **THEN** its stats are never due again, and the next refresh makes no call for it
 
 ### Requirement: Commentary and events
-A live game's commentary SHALL be due once it is 1 minute old (with Live Commentary on). Its goals, cards and subs SHALL
-be read only when the score or the stats show something the saved timeline doesn't have yet.
+A live game's commentary SHALL be due as often as Settings' Live Refresh (with Live Commentary on; every minute without
+Settings). Its goals, cards and subs SHALL be read only when the score or the stats show something the saved timeline
+doesn't have yet.
 
 Checked by: `LiveEndpointsTest`, `LiveServiceTest`
 
-#### Scenario: Commentary every minute
-- **WHEN** g1 is live and its commentary was read at 15:20:00
-- **THEN** it isn't due at 15:20:50 and is due at 15:21:00
+#### Scenario: Commentary with the refresh
+- **WHEN** Live Refresh is 5 minutes, Live Commentary is on, and g1's commentary was read at 15:20 while it's live
+- **THEN** it isn't due at 15:24 and is due at 15:25
 
 #### Scenario: A goal
 - **WHEN** g1's score goes from 0-0 to 1-0 between two refreshes

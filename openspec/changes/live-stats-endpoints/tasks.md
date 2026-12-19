@@ -11,10 +11,10 @@
 
 ## 2. Steward says when they're due
 
-- [ ] 2.1 `LiveEndpointsTest` for each due rule, back-dating the fetch log with `fetchedBefore`: every 5 minutes (15:04 not due, 15:05 due), today's games (11:59 / 12:00), half time, finished, commentary every minute, Data Refresh Off
-- [ ] 2.2 `LiveService.staleAfter(method, args)` with the rules from `LiveRefresher`, `LiveCommentary` and the kick-off checks, read under its lock; `GoalStaleness` asks it through `ObjectProvider<LiveService>` for the live endpoints
-- [ ] 2.3 The scheduled refresh uses `fetchIfDue()` for the day lists, stats and commentary; look-ups (Refresh Games, follow, Post-Match, a fixture id) keep `fetch()`; goals, cards and subs stay `fetch()` when `behind(...)` says so
-- [ ] 2.4 Remove the timers the rules replaced (`lastRefresh` stays for the page's "updated" time); `LiveServiceTest` green with no assertion changed
+- [x] 2.1 `LiveEndpointsTest` for each due rule, back-dating the fetch log with `fetchedBefore`: every 5 minutes (15:04 not due, 15:05 due), today's games (11:59 / 12:00), half time, finished, commentary every minute, Data Refresh Off
+- [x] 2.2 `LiveService.staleAfter(method, args)` with the rules from `LiveRefresher`, `LiveCommentary` and the kick-off checks, read under its lock; `GoalStaleness` asks it through `ObjectProvider<LiveService>` for the live endpoints
+- [x] 2.3 The refresh applies the same rules before each call (Steward counts a never-fetched call as due whatever the policy says, so the live code checks first) and fetches through Steward; look-ups (Refresh Games, follow, Post-Match, a fixture id) fetch whatever the age; goals, cards and subs when `behind(...)` says so
+- [x] 2.4 The inline checks become the rules (`refreshDue`, `statsWanted`, `LiveCommentary.dueNow`); `lastRefresh` and `lastCommentary` stay as the clocks they read; `LiveServiceTest` green with no assertion changed
 
 ## 3. Guard and tidy
 

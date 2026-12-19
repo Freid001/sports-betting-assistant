@@ -43,32 +43,44 @@ final class LiveCommentary {
         this.every = every;
     }
 
+    /**
+     * Whether a live game's commentary is due (Steward asks, through LiveService.staleAfter): it's being played, Live
+     * Commentary is on, it's as old as the refresh (every minute without Settings), and it isn't a quiet half time.
+     */
+    boolean dueNow(String id, Instant now) {
+        Map<String, Object> f = kept.fixtures.get(id);
+        Duration every = this.every.get();
+        if (f == null || !JsonMaps.yes(f.get("live")) || every == null) {
+            return false;
+        }
+        Instant last = kept.lastCommentary.get(id);
+        if (last != null && last.plus(every).isAfter(now)) {
+            return false;
+        }
+        return !quietHalfTime(id, f, last, now);
+    }
+
     /** Reads the commentary of each live game in {@code on} that's due (1 call a game), unless calls are running low. */
     void due(List<Map<String, Object>> on, Instant now) {
         for (Map<String, Object> f0 : on) {
             String id = String.valueOf(f0.get("id"));
-            Map<String, Object> f = kept.fixtures.getOrDefault(id, f0);
-            if (!JsonMaps.yes(f.get("live"))) {
-                continue;
-            }
-            Instant last = kept.lastCommentary.get(id);
-            Duration every = this.every.get();
-            if (every == null) {
+            if (this.every.get() == null) {
                 return;   // Live Commentary: Off
             }
-            if (last != null && last.plus(every).isAfter(now)) {
-                continue;
-            }
-            if (quietHalfTime(id, f, last, now)) {
+            if (!dueNow(id, now)) {
                 continue;
             }
             long left = api.remaining();
             if (left >= 0 && left - 1 < reserve) {
                 return;   // the stats refresh says so in its warning
             }
-            kept.lastCommentary.put(id, now);
             try {
-                Map<String, Object> body = calls.commentary(id);
+                Map<String, Object> body;
+                try {
+                    body = calls.commentary(id);        // due: dueNow, as Steward is told
+                } finally {
+                    kept.lastCommentary.put(id, now);   // tried: not again until it's due (a failure too)
+                }
                 keep(id, body);
                 List<Map<String, Object>> moments = moments(id, body);
                 List<Map<String, Object>> list = kept.timeline.computeIfAbsent(id, k -> new ArrayList<>());

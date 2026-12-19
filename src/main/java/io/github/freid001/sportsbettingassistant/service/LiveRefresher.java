@@ -61,8 +61,49 @@ final class LiveRefresher {
         this.events = events;
     }
 
+    /**
+     * Whether a live refresh is due (Steward asks, through LiveService.staleAfter, for the day lists and stats): a
+     * followed game is about to start or being played, Data Refresh is on, and the last refresh is as old as it, or a
+     * kick-off is due.
+     */
+    boolean refreshDue(Instant now) {
+        List<Map<String, Object>> on = active(now);
+        return !on.isEmpty() && dueFor(on, now);
+    }
+
+    private boolean dueFor(List<Map<String, Object>> on, Instant now) {
+        return live.refreshMinutes() > 0 && (live.lastRefresh == null
+                || !live.lastRefresh.plus(Duration.ofMinutes(live.refreshMinutes())).isAfter(now) || kickOffDue(on, now));
+    }
+
+    /** Whether a game's stats are due (Steward asks): wanted (statsWanted) and a refresh is due. */
+    boolean statsDue(String id, Instant now) {
+        return statsWanted(id, now) && refreshDue(now);
+    }
+
+    /**
+     * Whether a refresh reads a game's stats: it's being played, or has just finished without its final stats, and it
+     * isn't a quiet half time.
+     */
+    boolean statsWanted(String id, Instant now) {
+        Map<String, Object> f = kept.fixtures.get(id);
+        if (f == null) {
+            return true;   // not listed: whoever asks for it gets it
+        }
+        boolean playing = JsonMaps.yes(f.get("live")) && !GoalData.isOff(f);   // suspended: only the scores call, to see it restart
+        boolean finishedNeedsFinal = GoalData.isFinished(f) && !(kept.stats.get(id) != null && JsonMaps.yes(kept.stats.get(id).get("final")));
+        if (!playing && !finishedNeedsFinal) {
+            return false;
+        }
+        Map<String, Object> had = kept.stats.get(id);
+        if (comments.quietHalfTime(id, f, had == null ? null : Store.instant(JsonMaps.text(had.get("updatedAt"))), now)) {
+            return false;   // half time: the HT window's stats are in; the scores call sees the restart
+        }
+        return true;
+    }
+
     void refresh() {
-        Instant now = Instant.now();
+        Instant now = live.clock.get();
         if (!kept.following.isEmpty()) {
             int before = kept.following.size();
             follows.resolveFollowing(now);
@@ -77,8 +118,7 @@ final class LiveRefresher {
         if (live.refreshMinutes() <= 0) {   // Data Refresh: Off
             return;
         }
-        if (live.lastRefresh != null && live.lastRefresh.plus(Duration.ofMinutes(live.refreshMinutes())).isAfter(now)
-                && !kickOffDue(on, now)) {
+        if (!dueFor(on, now)) {
             comments.due(on, now);   // the commentary keeps its own pace between refreshes
             return;
         }
@@ -122,7 +162,7 @@ final class LiveRefresher {
             if (done.add(league + "|" + date)) {
                 try {
                     String tournament = String.valueOf(f.get("tournament"));
-                    fixturesPart.loadDay(tournament, league, date);
+                    fixturesPart.loadDay(tournament, league, date);   // due: refreshDue, as Steward is told
                 } catch (RuntimeException e) {
                     kept.warning = "Last refresh had errors: " + e.getMessage();
                     log.warn("GOAL API scores failed: {}", e.getMessage());
@@ -133,17 +173,11 @@ final class LiveRefresher {
         for (Map<String, Object> f0 : on) {
             String id = String.valueOf(f0.get("id"));
             Map<String, Object> f = kept.fixtures.getOrDefault(id, f0);
-            boolean live = JsonMaps.yes(f.get("live")) && !GoalData.isOff(f);   // suspended: only the scores call, to see it restart
-            boolean finishedNeedsFinal = GoalData.isFinished(f) && !(kept.stats.get(id) != null && JsonMaps.yes(kept.stats.get(id).get("final")));
-            if (!live && !finishedNeedsFinal) {
+            if (!statsWanted(id, now)) {
                 continue;
             }
-            Map<String, Object> had = kept.stats.get(id);
-            if (comments.quietHalfTime(id, f, had == null ? null : Store.instant(JsonMaps.text(had.get("updatedAt"))), now)) {
-                continue;   // half time: the HT window's stats are in; the scores call above sees the restart
-            }
             try {
-                Map<String, Object> body = calls.stats(id);
+                Map<String, Object> body = calls.stats(id);   // due: statsDue, as Steward is told
                 Map<String, Object> s = GoalData.computeStats(body);
                 s.put("minute", f.get("minute"));
                 s.put("final", GoalData.isFinished(f));
