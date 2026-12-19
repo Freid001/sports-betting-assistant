@@ -87,7 +87,7 @@ class StatsRefreshServiceTest {
     }
 
     /** What a Settings row's pop-up lists: Steward's calls of that part. */
-    private List<io.github.clockworkcastle.steward.Calls.Call> breakdown(String part) {
+    private List<io.github.clockworkcastle.steward.Calls.Entry> breakdown(String part) {
         return io.github.freid001.sportsbettingassistant.config.RefreshBreakdowns.of(part, endpoints).calls();
     }
 
@@ -608,8 +608,8 @@ class StatsRefreshServiceTest {
         game.accept(new Object[] {now.plus(Duration.ofDays(20)).toString(), 4L, 9L}, "SCHEDULED");  // Leeds in 20 days
         api.answer("/teams/g1/players", 200, EMPTY);
         api.answer("/teams/g2/players", 200, EMPTY);
-        endpoints.calls(io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints::squad).fetch(new Object[] {1L});
-        endpoints.calls(io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints::squad).fetch(new Object[] {2L});
+        endpoints.call(io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints::squad, 1L).fetch();
+        endpoints.call(io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints::squad, 2L).fetch();
         clock.now = clock.now.plusSeconds(60);
         steward.publish(new io.github.freid001.sportsbettingassistant.model.actions.GameFinished("PL", 99, List.of(2L, 9L)));   // Peterborough played
 
@@ -648,12 +648,13 @@ class StatsRefreshServiceTest {
         io.github.clockworkcastle.steward.Steward steward = new io.github.clockworkcastle.steward.Steward(
                 List.of(new io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance(50)),
                 new io.github.clockworkcastle.steward.MemoryAllowanceStore());
-        steward.said(io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance.NAME, 110L, 1000L, null);
+        steward.hooks().said(io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance.NAME, 110L, 1000L, null);
         var offer = io.github.clockworkcastle.steward.StewardActions.of(steward, List.of(), List.of(
                 io.github.freid001.sportsbettingassistant.model.actions.Teams.class,
                 io.github.freid001.sportsbettingassistant.model.actions.Fixtures.class,
                 io.github.freid001.sportsbettingassistant.model.actions.Results.class,
-                io.github.freid001.sportsbettingassistant.model.actions.Squads.class)).estimate(est.parts());
+                io.github.freid001.sportsbettingassistant.model.actions.Squads.class)).estimate(est.parts().stream()
+                        .map(p -> io.github.clockworkcastle.steward.StewardActions.Ask.of(p.action()).units(p.units())).toList());
         assertThat(offer.ask()).isTrue();
         assertThat(offer.choices()).extracting(c -> c.kind().name()).containsExactly("WHAT_FITS", "NOT_NOW");
         var fits = offer.choices().get(0);
@@ -690,7 +691,7 @@ class StatsRefreshServiceTest {
 
     @Test
     void historyStopsWhenTheCallsLeftWouldEatIntoTheLiveReserve() throws Exception {
-        steward.said(GoalApiAllowance.NAME, 52L, 1000L, null);   // 52 left: below the optional floor (20%), so no history   // 52 left, 4 needed, 50 kept spare
+        steward.hooks().said(GoalApiAllowance.NAME, 52L, 1000L, null);   // 52 left: below the optional floor (20%), so no history   // 52 left, 4 needed, 50 kept spare
         stats.start(new StatsRefreshService.Parts(false, false, false, true));
         waitUntilDone(stats);
         assertThat(stats.status().errors).anyMatch(m -> m.startsWith("History stopped before PL: 4 GOAL API calls needed, 0 remaining for optional work"));
@@ -699,7 +700,7 @@ class StatsRefreshServiceTest {
 
     @Test
     void historyWhenTickedIsFetchedAndMarkedDone() throws Exception {
-        steward.said(GoalApiAllowance.NAME, 900L, 1000L, null);
+        steward.hooks().said(GoalApiAllowance.NAME, 900L, 1000L, null);
         api.answer("/leagues/" + Competitions.GOAL_LEAGUES.get("PL") + "/results", 200, "{\"data\":["
                 + GoalStatsTest.game(4001, "2025/2026", "FINISHED", "Club 1", 1, "Club 2", 2, "2025-09-13T14:00:00Z", "1-1", "0-0")
                 + "],\"pagination\":{\"hasMore\":false}}");

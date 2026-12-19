@@ -14,11 +14,11 @@ class LiveRefreshCallsTest {
     void oneRefreshIsScoresStatsAndCommentaryWhenOn() {
         Calls on = RefreshBreakdowns.liveRefresh(() -> true);
         assertThat(on.action().name()).isEqualTo("live-refresh");
-        assertThat(on.calls()).extracting(Calls.Call::label).containsExactly("Scores", "Match stats", "Running commentary");
+        assertThat(on.calls()).extracting(Calls.Entry::label).containsExactly("Scores", "Match stats", "Running commentary");
         assertThat(on.calls()).allSatisfy(c -> assertThat(c.cost()).isEqualTo(1L));
         assertThat((long) on.calls().size()).as("the action's own price").isEqualTo(new LiveRefresh(true).cost());
         Calls off = RefreshBreakdowns.liveRefresh(() -> false);
-        assertThat(off.calls()).extracting(Calls.Call::label).containsExactly("Scores", "Match stats");
+        assertThat(off.calls()).extracting(Calls.Entry::label).containsExactly("Scores", "Match stats");
         assertThat((long) off.calls().size()).isEqualTo(new LiveRefresh(false).cost());
     }
 }

@@ -306,3 +306,9 @@ The app reads and carries over through one handle per call (`endpoints.call(Goal
 `.fetchedBefore(at)`), marks staleness with `@Stale(after = ..., on = ...)`, and its page rules and savers take the call
 (`call.text("league")`) instead of records that copied each method's parameters. Tests that need optional work use
 `Steward.forTests(...)`. Nothing the app does changed.
+
+### B37. Steward 0.15's names (19 Dec 2026)
+Steward 0.15 gives each name one meaning: the app's tests tell Steward the API's count through `steward.hooks().said(...)`;
+rules and savers read a call's values from `StewardEndpoints.Args`; Refresh Matches fetches each planned call with
+`endpoints.call(...).fetch()` and reads what's due from `calls(m).due()` handles; History and bet windows run at
+`@RunsAt(...)`. Nothing the app does changed.

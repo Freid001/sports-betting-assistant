@@ -182,8 +182,8 @@ public class OddsPlan {
         // matches them (ExtraMarkets is "up to": The Odds API may not list every game)
         return new Calls() {
             @Override public ActionInfo action() { return matched.action(); }
-            @Override public List<Calls.Call> calls() {
-                List<Calls.Call> all = new ArrayList<>(matched.calls());
+            @Override public List<Calls.Entry> calls() {
+                List<Calls.Entry> all = new ArrayList<>(matched.calls());
                 all.addAll(notMatchedYet());
                 return all;
             }
@@ -191,7 +191,7 @@ public class OddsPlan {
     }
 
     /** Favourites' games coming up in a competition with odds, not matched to an Odds API event yet: a call each, at its price. */
-    List<Calls.Call> notMatchedYet() {
+    List<Calls.Entry> notMatchedYet() {
         List<String> markets = markets();
         if (markets.isEmpty()) {
             return List.of();
@@ -199,10 +199,10 @@ public class OddsPlan {
         Set<String> withOdds = new HashSet<>();
         odds.tournaments().forEach(sport -> Optional.ofNullable(code(sport)).ifPresent(withOdds::add));
         long each = new ExtraMarkets(String.join(",", markets)).cost();
-        List<Calls.Call> out = new ArrayList<>();
+        List<Calls.Entry> out = new ArrayList<>();
         for (FootballRepository.OddsGame g : tables.upcomingGamesWithoutOdds(DAYS)) {
             if (withOdds.contains(g.competition()) && (favourites.isFavourite(g.homeId()) || favourites.isFavourite(g.awayId()))) {
-                out.add(new Calls.Call(g.home() + " v " + g.away() + " · " + DAY.format(g.kickoff()),
+                out.add(new Calls.Entry(g.home() + " v " + g.away() + " · " + DAY.format(g.kickoff()),
                         "found at The Odds API by the match result first", Competitions.NAMES.getOrDefault(g.competition(), g.competition()), true, null, each));
             }
         }
@@ -227,7 +227,7 @@ public class OddsPlan {
     private static Calls live(Supplier<EndpointCalls> make) {
         return new Calls() {
             @Override public ActionInfo action() { return make.get().action(); }
-            @Override public List<Call> calls() { return make.get().calls(); }
+            @Override public List<Calls.Entry> calls() { return make.get().calls(); }
         };
     }
 

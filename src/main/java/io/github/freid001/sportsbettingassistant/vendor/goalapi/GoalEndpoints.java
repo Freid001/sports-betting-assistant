@@ -2,7 +2,7 @@ package io.github.freid001.sportsbettingassistant.vendor.goalapi;
 
 import io.github.clockworkcastle.steward.endpoint.Stale;
 import io.github.clockworkcastle.steward.endpoint.SaveWith;
-import io.github.clockworkcastle.steward.endpoint.Priority;
+import io.github.clockworkcastle.steward.endpoint.RunsAt;
 import static io.github.clockworkcastle.steward.Priority.OPTIONAL;
 import io.github.clockworkcastle.steward.Spends;
 import java.util.Map;
@@ -62,7 +62,7 @@ public interface GoalEndpoints {
     @ForEach(RefreshLists.HistoryLeagues.class)
     @Pages(param = "page", atMost = GoalStats.HISTORY_PAGES, until = GoalStats.HistoryDone.class, expect = GoalStats.HistoryPages.class)
     @Stale(on = NewSeason.class)                                     // complete: not again until the next season
-    @Priority(OPTIONAL)                                           // only while plenty is left
+    @RunsAt(OPTIONAL)                                           // only while plenty is left
     @Describe(what = "history", why = "last season's results, for form and the model", group = "league", notDue = "saved this season")
     Map<String, Object> history(String league, int page);
 

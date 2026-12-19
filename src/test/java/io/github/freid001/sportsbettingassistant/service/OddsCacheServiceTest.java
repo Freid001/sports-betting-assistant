@@ -461,7 +461,7 @@ class OddsCacheServiceTest {
         var clients = new StaticListableBeanFactory().getBeanProvider(OddsApiClient.class);
         Steward steward = new Steward(List.of(new OddsApiAllowance(clients)), new MemoryAllowanceStore());
         OddsCacheService guarded = OddsCache.of(api, store, new MockEnvironment().withProperty("football.tournaments[0]", "epl"), steward);
-        steward.said(OddsApiAllowance.NAME, 10L, 500L, null);        // 10 left: below the 20 kept for bet windows
+        steward.hooks().said(OddsApiAllowance.NAME, 10L, 500L, null);        // 10 left: below the 20 kept for bet windows
         api.answer("/sports/soccer_epl/events/e1/odds", 200, LIVE, Map.of("x-requests-last", "3"));
 
         assertThat(guarded.refreshLive("soccer_epl", "e1", "skybet", "HT").credits()).isEqualTo(3);   // essential
@@ -603,7 +603,7 @@ class OddsCacheServiceTest {
     void theCreditsLeftAreStewards() {   // odds spec, Quota: "Steward's count"
         Steward steward = OddsCache.steward();
         OddsCacheService counted = OddsCache.of(api, store, new MockEnvironment(), steward);
-        steward.said(OddsApiAllowance.NAME, 300L, 500L, null);
+        steward.hooks().said(OddsApiAllowance.NAME, 300L, 500L, null);
         assertThat(counted.creditsLeft()).isEqualTo(300);
         assertThat(counted.usage(0).remaining()).isEqualTo(300L);
         assertThat(counted.usage(0).resetsAt()).isNotNull();          // the 1st of next month, from Steward

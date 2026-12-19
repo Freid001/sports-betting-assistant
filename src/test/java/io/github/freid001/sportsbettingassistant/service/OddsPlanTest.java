@@ -77,7 +77,7 @@ class OddsPlanTest {
     void theMatchResultIsOneCallPerCompetitionWithGamesAt2Credits() {
         Calls.Answer a = plan.matchResultCalls().answer(wired.steward());
         assertThat(a.action()).isEqualTo("odds");
-        assertThat(a.calls()).extracting(Calls.Item::label).containsExactly("Premier League · match odds");   // none in the Champions League
+        assertThat(a.calls()).extracting(Calls.Line::label).containsExactly("Premier League · match odds");   // none in the Champions League
         assertThat(plan.matchResultCalls().action().estimatedCost().total(1)).as("h2h and totals").isEqualTo(2);
         assertThat(api.total()).as("no calls").isZero();
     }
@@ -86,7 +86,7 @@ class OddsPlanTest {
     void extraMarketsAreOneCallPerFavouritesMatchWithEveryTickedOfferedMarket() {
         Calls.Answer a = plan.extraMarketsCalls().answer(wired.steward());
         assertThat(a.action()).isEqualTo("extra-markets");
-        assertThat(a.calls()).extracting(Calls.Item::label)
+        assertThat(a.calls()).extracting(Calls.Line::label)
                 .containsExactly(plan.matchName("e1") + " · Both Teams to Score, Over/Under Goals (all lines)");
         assertThat(plan.matchName("e1")).startsWith("Arsenal v Chelsea · ");
         assertThat(plan.extraMarketsCalls().action().estimatedCost().total(1)).as("2 markets").isEqualTo(2);
@@ -103,7 +103,7 @@ class OddsPlanTest {
                 + "(3, 'PL', ?, 1, 3, 'SCHEDULED'), (4, 'PL', ?, 4, 2, 'SCHEDULED'), (5, 'ELC', ?, 5, 1, 'SCHEDULED')",
                 at(10).toString(), at(11).toString(), at(12).toString());
         Calls.Answer a = plan.extraMarketsCalls().answer(wired.steward());
-        assertThat(a.calls()).extracting(Calls.Item::label).hasSize(2)
+        assertThat(a.calls()).extracting(Calls.Line::label).hasSize(2)
                 .anyMatch(l -> l.startsWith("Arsenal v Spurs · "));
         assertThat(a.calls()).filteredOn(i -> i.label().startsWith("Arsenal v Spurs")).singleElement()
                 .satisfies(i -> {
@@ -133,7 +133,7 @@ class OddsPlanTest {
     @Test
     void withExtraMarketsOffABetWindowIsTheMatchResultOnly() {
         settings.setRefreshOptions(true, "off", List.of("btts", "alternate_totals"));
-        assertThat(plan.betWindowCalls().calls()).extracting(Calls.Call::label).containsOnly("Home / Draw / Away");
+        assertThat(plan.betWindowCalls().calls()).extracting(Calls.Entry::label).containsOnly("Home / Draw / Away");
     }
 
     @Test

@@ -1817,7 +1817,7 @@ components:
         calls:
           type: array
           items:
-            $ref: "#/components/schemas/Item"
+            $ref: "#/components/schemas/Line"
         cost:
           type: string
         due:
@@ -2385,6 +2385,12 @@ components:
           type: string
         calls:
           type: string
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+        settings:
+          type: string
         units:
           type: integer
           format: int64
@@ -2896,25 +2902,6 @@ components:
         name:
           type: string
           example: Premier League
-    Item:
-      type: object
-      properties:
-        cost:
-          type: integer
-          format: int64
-        due:
-          type: boolean
-        group:
-          type: string
-        label:
-          type: string
-        notDueBecause:
-          type: string
-        order:
-          type: integer
-          format: int32
-        why:
-          type: string
     ItemsCapability:
       type: object
       description: A list
@@ -3117,6 +3104,25 @@ components:
           type: integer
           format: int64
         text:
+          type: string
+    Line:
+      type: object
+      properties:
+        cost:
+          type: integer
+          format: int64
+        due:
+          type: boolean
+        group:
+          type: string
+        label:
+          type: string
+        notDueBecause:
+          type: string
+        order:
+          type: integer
+          format: int32
+        why:
           type: string
     LineupPlayer:
       type: object

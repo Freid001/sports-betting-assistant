@@ -31,7 +31,7 @@ class OddsApiAllowanceTest {
         Steward steward = new Steward(List.of(new OddsApiAllowance(clients)), new MemoryAllowanceStore());
         api.answer("/sports", 200, "[]", Map.of("x-requests-remaining", "481", "x-requests-used", "19"));
 
-        steward.catchUp(OddsApiAllowance.NAME);                                      // as at start-up: the free call
+        steward.hooks().catchUp(OddsApiAllowance.NAME);                                      // as at start-up: the free call
         assertThat(steward.balance(OddsApiAllowance.NAME).remaining()).isEqualTo(481);
         assertThat(steward.balance(OddsApiAllowance.NAME).limit()).isEqualTo(500);
 

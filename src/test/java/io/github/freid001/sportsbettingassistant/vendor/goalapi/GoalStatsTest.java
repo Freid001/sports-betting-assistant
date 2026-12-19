@@ -54,18 +54,18 @@ public class GoalStatsTest {
     /** A competition's results through its endpoint, as a refresh fetches them: how many pages (calls) it took. */
     int results(String code) {
         int before = api.total();
-        endpoints.calls(GoalEndpoints::results).fetch(new Object[] {code, 1});
+        endpoints.call(GoalEndpoints::results, code, 1).fetch();
         return api.total() - before;
     }
 
-    void table(String code) { endpoints.calls(GoalEndpoints::table).fetch(new Object[] {code}); }
+    void table(String code) { endpoints.call(GoalEndpoints::table, code).fetch(); }
 
-    void scorers(String code) { endpoints.calls(GoalEndpoints::scorers).fetch(new Object[] {code}); }
+    void scorers(String code) { endpoints.call(GoalEndpoints::scorers, code).fetch(); }
 
     /** A team's squad through its endpoint: false if GOAL API doesn't know the team (no call). */
     boolean squad(long team) {
         try {
-            endpoints.calls(GoalEndpoints::squad).fetch(new Object[] {team});
+            endpoints.call(GoalEndpoints::squad, team).fetch();
             return true;
         } catch (IllegalStateException unknown) {
             return false;
@@ -436,7 +436,7 @@ public class GoalStatsTest {
 
     /** A league's history fetched as Refresh Matches does: through Steward, page by page, saved and logged. */
     private int fetchHistory() {
-        endpoints.calls(GoalEndpoints::history).fetch(new Object[] {"PL", 1});
+        endpoints.call(GoalEndpoints::history, "PL", 1).fetch();
         return goal.historyPagesRead("PL");
     }
 

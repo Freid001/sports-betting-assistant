@@ -63,7 +63,7 @@ class ActionClassesTest {
                 Highlights.class, Odds.class, ExtraMarkets.class, BetWindow.class,
                 LiveOddsTest.class, LiveRefresh.class, GameFinished.class, NewSeason.class));   // two with one name would fail here
         assertThat(actions.all()).hasSize(15);
-        assertThat(actions.estimate("squads", 40, null).choices().get(0).text()).startsWith("up to 40 calls");
+        assertThat(actions.estimate(StewardActions.Ask.of("squads").units(40)).choices().get(0).text()).startsWith("up to 40 calls");
     }
 
     @Test

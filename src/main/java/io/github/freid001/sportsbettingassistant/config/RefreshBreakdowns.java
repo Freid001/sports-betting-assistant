@@ -50,12 +50,12 @@ public class RefreshBreakdowns {
 
     /** Results, tables and top scorers, a competition at a time (in the order its results are listed), as a refresh makes them. */
     @SafeVarargs
-    private static List<Calls.Call> byCompetition(List<Calls.Call>... lists) {
-        List<Calls.Call> all = new ArrayList<>();
+    private static List<Calls.Entry> byCompetition(List<Calls.Entry>... lists) {
+        List<Calls.Entry> all = new ArrayList<>();
         List<String> order = new ArrayList<>();
-        for (List<Calls.Call> list : lists) {
+        for (List<Calls.Entry> list : lists) {
             all.addAll(list);
-            list.stream().map(Calls.Call::group).filter(g -> !order.contains(g)).forEach(order::add);
+            list.stream().map(Calls.Entry::group).filter(g -> !order.contains(g)).forEach(order::add);
         }
         all.sort(Comparator.comparingInt(c -> order.indexOf(c.group())));   // stable: results, table, scorers within each
         return all;
@@ -74,11 +74,11 @@ public class RefreshBreakdowns {
      */
     public static Calls liveRefresh(java.util.function.BooleanSupplier commentary) {
         return Calls.of(LiveRefresh.class, () -> {
-            List<Calls.Call> out = new ArrayList<>(List.of(
-                    new Calls.Call("Scores", "the day's games in its league: score, minute, status", null, true, null, 1L),
-                    new Calls.Call("Match stats", "shots, possession, cards and the rest, for the stats and the model", null, true, null, 1L)));
+            List<Calls.Entry> out = new ArrayList<>(List.of(
+                    new Calls.Entry("Scores", "the day's games in its league: score, minute, status", null, true, null, 1L),
+                    new Calls.Entry("Match stats", "shots, possession, cards and the rest, for the stats and the model", null, true, null, 1L)));
             if (commentary.getAsBoolean()) {
-                out.add(new Calls.Call("Running commentary", "what's happening, for the live text and goal alerts", null, true, null, 1L));
+                out.add(new Calls.Entry("Running commentary", "what's happening, for the live text and goal alerts", null, true, null, 1L));
             }
             return out;
         });

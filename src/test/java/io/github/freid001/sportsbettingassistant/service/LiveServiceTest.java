@@ -108,7 +108,7 @@ public class LiveServiceTest {
         public Map<String, Object> getJson(String path, Map<String, String> params) {
             calls.add(path);
             if (steward != null) {
-                steward.spent(GoalApiAllowance.NAME, 1);
+                steward.hooks().spent(GoalApiAllowance.NAME, 1);
             }
             if (failing.contains(path)) {
                 throw new IllegalStateException("GOAL API 500: down");
@@ -1531,7 +1531,7 @@ public class LiveServiceTest {
     /** A Steward with this many GOAL API calls left today, counting the fake's calls and watching the live service. */
     private static Steward steward(FakeApi api, LiveService live, long left, MemoryAllowanceStore saved) {
         Steward steward = new Steward(List.of(new GoalApiAllowance()), saved);
-        steward.said(GoalApiAllowance.NAME, left, 1000L, null);
+        steward.hooks().said(GoalApiAllowance.NAME, left, 1000L, null);
         api.steward = steward;
         live.setSteward(steward);
         return steward;
@@ -1644,7 +1644,7 @@ public class LiveServiceTest {
         live.track(List.of("g1"));
         waitFor(() -> asMap(live.state()).get("lastRefresh") != null);
 
-        steward.said(GoalApiAllowance.NAME, 51L, 1000L, null);       // 51 left: a refresh's 2 calls would dip into the 50
+        steward.hooks().said(GoalApiAllowance.NAME, 51L, 1000L, null);       // 51 left: a refresh's 2 calls would dip into the 50
         live.lastRefresh = null;                                    // due again
         int before = api.calls.size();
         live.tick();

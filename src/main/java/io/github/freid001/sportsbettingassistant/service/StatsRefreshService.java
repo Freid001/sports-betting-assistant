@@ -21,6 +21,7 @@ import io.github.clockworkcastle.steward.Calls;
 import io.github.clockworkcastle.steward.Priority;
 import io.github.clockworkcastle.steward.StewardAction;
 import io.github.freid001.sportsbettingassistant.model.actions.History;
+import io.github.clockworkcastle.steward.EndpointCall;
 import io.github.clockworkcastle.steward.StewardEndpoints;
 import io.github.clockworkcastle.steward.Steward;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
@@ -110,7 +111,7 @@ public class StatsRefreshService {
     long historyCalls(String code) {
         carryOverHistory();
         return endpoints.calls(GoalEndpoints::history).forEach("league", List.of(code)).calls().stream()
-                .filter(io.github.clockworkcastle.steward.Calls.Call::due).mapToLong(c -> c.cost() == null ? 1 : c.cost()).sum();
+                .filter(io.github.clockworkcastle.steward.Calls.Entry::due).mapToLong(c -> c.cost() == null ? 1 : c.cost()).sum();
     }
 
     /**
@@ -129,7 +130,7 @@ public class StatsRefreshService {
 
     /** Fetches a league's history through Steward (its pages, saved and logged); the pages it read. */
     private int fetchHistory(String code) {
-        endpoints.calls(GoalEndpoints::history).fetch(new Object[] {code, 1});
+        endpoints.call(GoalEndpoints::history, code, 1).fetch();
         return goal.historyPagesRead(code);
     }
 
@@ -226,11 +227,16 @@ public class StatsRefreshService {
 
     /** The values Steward says an endpoint's calls are due for now (its fetch log and @StaleAfter / @StaleOn). */
     private <P> Set<Object> due(StewardEndpoints.M2<GoalEndpoints, P, ?> m) {
-        return endpoints.calls(m).dueArgs().stream().map(a -> a[0]).collect(java.util.stream.Collectors.toSet());
+        return endpoints.calls(m).due().stream().map(StatsRefreshService::firstValue).collect(java.util.stream.Collectors.toSet());
+    }
+
+    /** A due call's first value: the league, or the team. */
+    private static Object firstValue(EndpointCall c) {
+        return c.args().values().values().iterator().next();
     }
 
     private Set<Object> due(StewardEndpoints.M3<GoalEndpoints, String, Integer, ?> m) {
-        return endpoints.calls(m).dueArgs().stream().map(a -> a[0]).collect(java.util.stream.Collectors.toSet());
+        return endpoints.calls(m).due().stream().map(StatsRefreshService::firstValue).collect(java.util.stream.Collectors.toSet());
     }
 
     /** The squads a run fetches: none if Squads isn't picked, else those due, at most squadsLimit (soonest first). */
@@ -487,12 +493,12 @@ public class StatsRefreshService {
     /** One planned call: the calls it made. */
     private int make(RefreshPlan.Call c) {
         return switch (c.kind()) {
-            case TEAMS -> { endpoints.calls(GoalEndpoints::teams).fetch(new Object[] {c.code()}); yield 1; }      // saved and logged by Steward
-            case FIXTURES -> { endpoints.calls(GoalEndpoints::fixtures).fetch(new Object[] {c.code()}); yield 1; }
-            case RESULTS -> { endpoints.calls(GoalEndpoints::results).fetch(new Object[] {c.code(), 1}); yield 1; }   // its pages
-            case TABLE -> { endpoints.calls(GoalEndpoints::table).fetch(new Object[] {c.code()}); yield 1; }
-            case SCORERS -> { endpoints.calls(GoalEndpoints::scorers).fetch(new Object[] {c.code()}); yield 1; }
-            case SQUAD -> { endpoints.calls(GoalEndpoints::squad).fetch(new Object[] {c.teamId()}); yield 1; }
+            case TEAMS -> { endpoints.call(GoalEndpoints::teams, c.code()).fetch(); yield 1; }      // saved and logged by Steward
+            case FIXTURES -> { endpoints.call(GoalEndpoints::fixtures, c.code()).fetch(); yield 1; }
+            case RESULTS -> { endpoints.call(GoalEndpoints::results, c.code(), 1).fetch(); yield 1; }   // its pages
+            case TABLE -> { endpoints.call(GoalEndpoints::table, c.code()).fetch(); yield 1; }
+            case SCORERS -> { endpoints.call(GoalEndpoints::scorers, c.code()).fetch(); yield 1; }
+            case SQUAD -> { endpoints.call(GoalEndpoints::squad, c.teamId()).fetch(); yield 1; }
         };
     }
 

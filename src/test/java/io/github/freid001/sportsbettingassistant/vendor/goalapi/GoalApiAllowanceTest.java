@@ -35,7 +35,7 @@ class GoalApiAllowanceTest {
         assertThat(goal.remaining()).isEqualTo(973);                                 // the API's own count, through Steward
         assertThat(goal.usage()).containsEntry("remaining", "973").containsEntry("limit", "1000");
 
-        steward.said(GoalApiAllowance.NAME, 50L, null, null);                        // only the 50 kept spare left
+        steward.hooks().said(GoalApiAllowance.NAME, 50L, null, null);                        // only the 50 kept spare left
         assertThatThrownBy(() -> goal.getJson("/fixtures/live", Map.of()))
                 .isInstanceOf(Steward.Refused.class).hasMessageContaining("50 kept spare");
         assertThat(api.requests).hasSize(1);                                         // the refused call was never sent

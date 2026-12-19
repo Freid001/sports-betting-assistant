@@ -90,7 +90,7 @@ class GoalEndpointsRestTest {
     @Test
     void historyIsDueAgainOnceANewSeasonStarts() {
         api.answer(GoalStatsTest.PL + "/results", 200, "{\"data\":[],\"pagination\":{\"hasMore\":false}}");
-        endpoints.calls(GoalEndpoints::history).fetch(new Object[] {"PL", 1});
+        endpoints.call(GoalEndpoints::history, "PL", 1).fetch();
         assertThat(due()).as("complete").isFalse();
         clock.forward(java.time.Duration.ofDays(200));
         steward.publish(new NewSeason());
