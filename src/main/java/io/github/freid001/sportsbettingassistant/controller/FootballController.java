@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Controller;
@@ -40,6 +39,7 @@ public class FootballController {
 
     private final OddsCacheService cache;
     private final TeamLogoService logos;
+    private final GameRepository games;   // our games: an old link (The Odds API's id) goes to its game's page
 
     /** One of my tournaments: its name, its sport key, and whether it has games saved to list. */
     public record Tournament(@Schema(example = "EPL") String name,
@@ -47,9 +47,10 @@ public class FootballController {
                              @Schema(description = "It has games saved (Refresh Matches saves them)") boolean cached) {
     }
 
-    public FootballController(OddsCacheService cache, TeamLogoService logos) {
+    public FootballController(OddsCacheService cache, TeamLogoService logos, GameRepository games) {
         this.cache = cache;
         this.logos = logos;
+        this.games = games;
     }
 
     /** Team crests for a tournament (saved after the first call). Empty list if not available. */
@@ -66,13 +67,6 @@ public class FootballController {
         return "betting/football";
     }
 
-    private GameRepository games;   // our games: an old link (The Odds API's id) goes to its game's page
-
-    @Autowired(required = false)
-    public void setGames(GameRepository games) {
-        this.games = games;
-    }
-
     /**
      * Match page: our main page for everything about one match. Data is loaded by the page itself. id: our game id;
      * an old link with The Odds API's id goes to its game's page (a match no game is matched to keeps its odds id).
@@ -80,7 +74,7 @@ public class FootballController {
     @GetMapping("/football/match/{id}")
     public String match(@PathVariable String id, Model model) {
         OddsIds.safe(id);
-        if (games != null && !id.matches("\\d+")) {
+        if (!id.matches("\\d+")) {
             Optional<Long> game = games.game(GameRepository.ODDS, id);
             if (game.isPresent()) {
                 return "redirect:/football/match/" + game.get();

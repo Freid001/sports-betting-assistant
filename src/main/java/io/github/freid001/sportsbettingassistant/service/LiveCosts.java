@@ -1,5 +1,7 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import java.util.function.Supplier;
+import io.github.clockworkcastle.steward.StewardAction;
 import io.github.clockworkcastle.steward.Priority;
 import io.github.clockworkcastle.steward.Steward;
 import io.github.freid001.sportsbettingassistant.model.actions.LiveRefresh;
@@ -55,7 +57,7 @@ final class LiveCosts {
      * fit, and learns what it really cost under these settings (what was asked, so the pop-ups' price isn't mixed up
      * with it). Without Steward (tests), it just runs.
      */
-    <T> T run(io.github.clockworkcastle.steward.StewardAction action, long units, String settings, java.util.function.Supplier<T> work) {
+    <T> T run(StewardAction action, long units, String settings, Supplier<T> work) {
         Steward s = steward;
         return s == null ? work.get() : s.run(action.times(units, settings), work).result();
     }

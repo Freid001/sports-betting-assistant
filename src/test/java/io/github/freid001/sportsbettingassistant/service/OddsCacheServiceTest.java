@@ -572,9 +572,8 @@ class OddsCacheServiceTest {
     @Test
     void eachPointFetchesExactlyWhatIsTickedInSettings() {
         var settings = SettingsService.on(store);
-        LiveOddsAtPoints atPoints = new LiveOddsAtPoints(cache);
-        assertThat(atPoints.marketsFor(null)).isNull();   // no Settings: the usual markets
-        atPoints.setSettings(settings);
+        assertThat(new LiveOddsAtPoints(cache).marketsFor(null)).isNull();   // no Settings: the usual markets
+        LiveOddsAtPoints atPoints = new LiveOddsAtPoints(cache, settings, Thread::startVirtualThread);
         var at60 = new LiveService.PointSaved("g1", "60", "k", "A", "B", "1-2");
         assertThat(atPoints.marketsFor(at60)).containsExactly("h2h");   // Home / Draw / Away ticked by default
         settings.setRefreshOptions(true, "favs", List.of("btts", "player_goal_scorer_anytime"));

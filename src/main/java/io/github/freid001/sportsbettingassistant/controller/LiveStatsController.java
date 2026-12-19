@@ -5,7 +5,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.ErrorResponseException;
@@ -47,9 +46,11 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class LiveStatsController {
 
     private final LiveService live;
+    private final BbcScraper bbc;   // null: no BBC lookups (tests)
 
-    public LiveStatsController(LiveService live) {
+    public LiveStatsController(LiveService live, BbcScraper bbc) {
         this.live = live;
+        this.bbc = bbc;
     }
 
     @Operation(summary = "Games being followed", description = "The followed games, their scores, the GOAL API calls left, and an estimate of what a whole match costs (matchCost). No calls.")
@@ -170,13 +171,6 @@ public class LiveStatsController {
     @PostMapping("/match/{id}/highlights")
     public ApiAnswer<LiveAnswers.Highlights> fetchHighlights(@PathVariable String id) {
         return ApiAnswer.of(live.highlights(id, true));
-    }
-
-    private BbcScraper bbc;
-
-    @Autowired(required = false)
-    public void setBbc(BbcScraper bbc) {
-        this.bbc = bbc;
     }
 
     /**

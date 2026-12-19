@@ -10,6 +10,7 @@ import static io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalShape
 import static io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalShapes.utc;
 import static io.github.freid001.sportsbettingassistant.json.JsonMaps.whole;
 
+import java.util.concurrent.ConcurrentHashMap;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -48,8 +49,8 @@ public class GoalStats {
     private static final Logger log = LoggerFactory.getLogger(GoalStats.class);
 
     static final int PAGE = 100;        // GOAL API's largest page
-    private final Map<String, String> seasons = new java.util.concurrent.ConcurrentHashMap<>();       // a results run's season label
-    private final Map<String, Boolean> resultsDone = new java.util.concurrent.ConcurrentHashMap<>(); // its last page's verdict
+    private final Map<String, String> seasons = new ConcurrentHashMap<>();       // a results run's season label
+    private final Map<String, Boolean> resultsDone = new ConcurrentHashMap<>(); // its last page's verdict
     public static final int MAX_PAGES = 5;     // a season's results: 2-4 pages for most leagues
     static final int H2H_SHOWN = 6;     // meetings kept for the Head to Head card
     private static final ZoneId UK = ZoneId.of("Europe/London");
@@ -196,9 +197,9 @@ public class GoalStats {
     }
 
     /** How many pages each league's history fetch read in its last run (for Refresh Matches' progress). */
-    private final Map<String, Integer> historyPagesRead = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, Integer> historyPagesRead = new ConcurrentHashMap<>();
     /** Whether the history page just saved was the last one wanted, per league (GoalEndpoints.history's @Pages until). */
-    private final Map<String, Boolean> historyDone = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, Boolean> historyDone = new ConcurrentHashMap<>();
 
     /**
      * One page of a league's history (GoalEndpoints.history's save): last season's results and any of this season's,

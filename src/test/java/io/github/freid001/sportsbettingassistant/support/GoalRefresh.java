@@ -11,6 +11,7 @@ import org.springframework.core.env.Environment;
 
 import io.github.clockworkcastle.steward.StewardEndpoints;
 import io.github.clockworkcastle.steward.Steward;
+import io.github.freid001.sportsbettingassistant.config.ApiCallNames;
 import io.github.freid001.sportsbettingassistant.config.StatsProperties;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
@@ -34,16 +35,28 @@ public final class GoalRefresh {
 
     public static StewardEndpoints endpoints(Steward steward, GoalApiClient client, GoalStats goal, RefreshLists lists, FootballRepository tables,
                                              Store store) {
+        StewardEndpoints endpoints = rules(steward, goal, lists, tables, store);
+        endpoints.register(GoalEndpoints.class, new GoalCalls(client, tables, goal));
+        return endpoints;
+    }
+
+    /** The app's GoalEndpoints on this client and Store, as Steward wraps them (line-ups and highlights saved by GoalSavers). */
+    public static GoalEndpoints goal(Steward steward, GoalApiClient client, Store store) {
+        FootballRepository tables = new FootballRepository(store);
+        GoalStats stats = new GoalStats(client, tables, store);
+        RefreshLists lists = new RefreshLists(null, tables, new StatsProperties(true, false, null));
+        return rules(steward, stats, lists, tables, store).register(GoalEndpoints.class, new GoalCalls(client, tables, stats));
+    }
+
+    /** Steward's endpoints with every rule class GoalEndpoints names, as Spring Boot finds them in the app. */
+    private static StewardEndpoints rules(Steward steward, GoalStats goal, RefreshLists lists, FootballRepository tables, Store store) {
         StewardEndpoints endpoints = new StewardEndpoints(steward, lists.forEach());
-        endpoints.use(new GoalStats.ResultsDone(goal));
-        endpoints.use(new GoalStats.ResultsPages(goal));
-        endpoints.use(new GoalStaleness(tables));
+        endpoints.use(new GoalStats.ResultsDone(goal), new GoalStats.ResultsPages(goal), new GoalStaleness(tables));
         endpoints.use(new GoalStats.HistoryDone(goal), new GoalStats.HistoryPages(tables), new GoalSavers.HeadToHead(goal, tables));
         MediaRepository media = new MediaRepository(JdbcClient.create(store.dataSource()));
         GameRepository games = new GameRepository(store);
         endpoints.use(new GoalSavers.Lineups(media, games), new GoalSavers.Highlights(media, games));
-        endpoints.useNames(new io.github.freid001.sportsbettingassistant.config.ApiCallNames(tables));
-        endpoints.register(GoalEndpoints.class, new GoalCalls(client, tables, goal));
+        endpoints.useNames(new ApiCallNames(tables));
         return endpoints;
     }
 }

@@ -42,6 +42,7 @@ import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.sportsbettingassistant.repository.LiveRepository;
 import io.github.freid001.sportsbettingassistant.repository.MediaRepository;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
 import io.github.freid001.sportsbettingassistant.model.live.LiveAnswers;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.MatchTimeline;
@@ -141,13 +142,6 @@ public class LiveService {
     @Autowired(required = false)
     public void setSteward(Steward steward) {
         costs.steward = steward;
-        media.steward = steward;
-    }
-
-    /** Steward's GoalEndpoints (goal-endpoints-rest): line-ups and highlights are fetched through it, saved and logged. */
-    @Autowired(required = false)
-    public void setGoalEndpoints(io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints goal) {
-        media.goal = goal;
     }
 
     public LiveAnswers.MatchCost matchCost() {   // a whole match's cost and how many fit today (LiveCosts)
@@ -160,8 +154,9 @@ public class LiveService {
         return settings != null ? settings.liveRefreshMinutes() : refreshMinutes;
     }
 
+    /** goal: Steward's GoalEndpoints, through which line-ups and highlights are fetched, saved and logged. */
     @Autowired
-    public LiveService(GoalApiClient api, GoalApiProperties props, Store store,
+    public LiveService(GoalApiClient api, GoalEndpoints goal, GoalApiProperties props, Store store,
                        GameRepository games, MediaRepository mediaRepository, LiveRepository saved) {
         this.api = api;
         this.store = store;
@@ -175,23 +170,17 @@ public class LiveService {
         this.comments = new LiveCommentary(api, kept, reserve, this::commentaryEvery);
         this.fixturesPart = new LiveFixtures(api, kept, games, saved, leagues);
         this.follows = new LiveFollowing(kept, games, fixturesPart, leagues, maxGames);
-        this.media = new GoalMedia(api, store, mediaRepository, games, this::goalFixture, this::finishedFixture);
+        this.media = new GoalMedia(goal, mediaRepository, games, this::goalFixture, this::finishedFixture);
         this.timelinePart = new LiveTimeline(api, kept, media, comments, () -> clock.get());
         this.refresher = new LiveRefresher(this, api, kept, fixturesPart, follows, comments, timelinePart, reserve, () -> events);
         this.postMatches = new LivePostMatch(fixturesPart, leagues, games, kept, refresher, this::save);
         lastRefresh = kept.load();
     }
 
-    /** Tests: the repositories on this Store. */
-    public LiveService(GoalApiClient api, GoalApiProperties props, Store store) {
-        this(api, props, store, new GameRepository(store),
+    /** Tests: the repositories on this Store; goal-api's leagues from these settings, the limits as given. */
+    public LiveService(GoalApiClient api, GoalEndpoints goal, Environment env, Store store, int refreshMinutes, int maxGames, int reserve) {
+        this(api, goal, GoalApiProperties.from(env).with(refreshMinutes, maxGames, reserve), store, new GameRepository(store),
                 new MediaRepository(JdbcClient.create(store.dataSource())), new LiveRepository(store));
-    }
-
-    /** Tests: goal-api's leagues from these settings, the limits as given. */
-    public LiveService(GoalApiClient api, Environment env, Store store, int refreshMinutes, int maxGames, int reserve) {
-        this(api, GoalApiProperties.from(env)
-                .with(refreshMinutes, maxGames, reserve), store);
     }
 
     // background work (a refresh straight away): Spring's task executor; tests, a virtual thread

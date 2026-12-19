@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import java.util.stream.Collectors;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -111,7 +112,7 @@ public class StatsRefreshService {
     long historyCalls(String code) {
         carryOverHistory();
         return endpoints.calls(GoalEndpoints::history).forEach("league", List.of(code)).calls().stream()
-                .filter(io.github.clockworkcastle.steward.Calls.Entry::due).mapToLong(c -> c.cost() == null ? 1 : c.cost()).sum();
+                .filter(Calls.Entry::due).mapToLong(c -> c.cost() == null ? 1 : c.cost()).sum();
     }
 
     /**
@@ -227,7 +228,7 @@ public class StatsRefreshService {
 
     /** The values Steward says an endpoint's calls are due for now (its fetch log and @StaleAfter / @StaleOn). */
     private <P> Set<Object> due(StewardEndpoints.M2<GoalEndpoints, P, ?> m) {
-        return endpoints.calls(m).due().stream().map(StatsRefreshService::firstValue).collect(java.util.stream.Collectors.toSet());
+        return endpoints.calls(m).due().stream().map(StatsRefreshService::firstValue).collect(Collectors.toSet());
     }
 
     /** A due call's first value: the league, or the team. */
@@ -236,7 +237,7 @@ public class StatsRefreshService {
     }
 
     private Set<Object> due(StewardEndpoints.M3<GoalEndpoints, String, Integer, ?> m) {
-        return endpoints.calls(m).due().stream().map(StatsRefreshService::firstValue).collect(java.util.stream.Collectors.toSet());
+        return endpoints.calls(m).due().stream().map(StatsRefreshService::firstValue).collect(Collectors.toSet());
     }
 
     /** The squads a run fetches: none if Squads isn't picked, else those due, at most squadsLimit (soonest first). */

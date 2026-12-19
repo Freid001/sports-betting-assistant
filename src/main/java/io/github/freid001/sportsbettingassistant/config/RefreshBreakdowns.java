@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.config;
 
+import java.util.function.BooleanSupplier;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -72,7 +73,7 @@ public class RefreshBreakdowns {
      * stats and, with Live Commentary on, its running commentary; a call each. (The scores call is shared by the games of
      * one league on one day.)
      */
-    public static Calls liveRefresh(java.util.function.BooleanSupplier commentary) {
+    public static Calls liveRefresh(BooleanSupplier commentary) {
         return Calls.of(LiveRefresh.class, () -> {
             List<Calls.Entry> out = new ArrayList<>(List.of(
                     new Calls.Entry("Scores", "the day's games in its league: score, minute, status", null, true, null, 1L),

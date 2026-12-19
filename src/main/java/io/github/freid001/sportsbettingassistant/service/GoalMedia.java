@@ -2,7 +2,6 @@ package io.github.freid001.sportsbettingassistant.service;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -13,13 +12,11 @@ import java.util.function.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints;
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.freid001.sportsbettingassistant.model.live.LiveAnswers;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.sportsbettingassistant.repository.MediaRepository;
-import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.MatchTimeline;
 
@@ -33,8 +30,8 @@ class GoalMedia {
 
     private static final Logger log = LoggerFactory.getLogger(GoalMedia.class);
 
-    private final GoalApiClient api;
-    private final Store store;
+    /** Steward's GoalEndpoints: line-ups and highlights are checked, counted, saved (GoalSavers) and logged. */
+    private final GoalEndpoints goal;
     private final MediaRepository media;
     private final GameRepository games;
     /** Our game's GOAL API fixture id: as linked, else from its day's games (1 call); null if GOAL API hasn't it. */
@@ -42,10 +39,9 @@ class GoalMedia {
     /** Whether a GOAL API fixture is finished (as listed). */
     private final Predicate<String> finished;
 
-    GoalMedia(GoalApiClient api, Store store, MediaRepository media, GameRepository games, LongFunction<String> fixtureFor,
+    GoalMedia(GoalEndpoints goal, MediaRepository media, GameRepository games, LongFunction<String> fixtureFor,
               Predicate<String> finished) {
-        this.api = api;
-        this.store = store;
+        this.goal = goal;
         this.media = media;
         this.games = games;
         this.fixtureFor = fixtureFor;
@@ -93,14 +89,8 @@ class GoalMedia {
         if (id == null) {
             throw new IllegalArgumentException("Couldn't find this game in GOAL API.");
         }
-        GoalEndpoints g = goal;
-        Map<String, Object> body = g != null ? g.lineups(id)          // through Steward: checked, counted, saved (GoalSavers), logged
-                : asked(new io.github.freid001.sportsbettingassistant.model.actions.Lineups(),
-                        () -> api.getJson("/fixtures/" + id + "/lineups", Map.of()));
+        Map<String, Object> body = goal.lineups(id);                  // saved by GoalSavers.Lineups
         List<Map<String, Object>> players = MatchTimeline.lineupsOf(body);
-        if (g == null) {
-            saveLineups(game, players);
-        }
         LiveAnswers.Lineups out = lineups(game);
         if (players.isEmpty()) {
             // none read from GOAL API's answer: what it said, the start of it (Settings › Debugging and the logs: to see
@@ -112,10 +102,6 @@ class GoalMedia {
         return out;
     }
 
-    /** Keeps a game's line-ups (none: not out yet, so only when it was looked). */
-    void saveLineups(long game, List<Map<String, Object>> players) {
-        store.transaction(() -> media.saveLineups(game, players, Instant.now().toString()));
-    }
 
     /**
      * Each side's starting goalkeeper [home, away] for a followed game: from its saved line-ups (no call), else GOAL
@@ -125,11 +111,7 @@ class GoalMedia {
         Long game = games.game(GameRepository.GOAL, fixtureId).orElse(null);
         List<Map<String, Object>> saved = game == null ? List.of() : savedLineups(game);
         if (saved.isEmpty()) {
-            Map<String, Object> body = api.getJson("/fixtures/" + fixtureId + "/lineups", Map.of());
-            if (game != null) {
-                saveLineups(game, MatchTimeline.lineupsOf(body));
-            }
-            return MatchTimeline.keepersOf(body);
+            return MatchTimeline.keepersOf(goal.lineups(fixtureId));     // saved by GoalSavers.Lineups
         }
         String[] gk = new String[2];
         for (Map<String, Object> p : saved) {
@@ -163,7 +145,7 @@ class GoalMedia {
         }
         String url = null, title = null;
         try {
-            for (Map<String, Object> v : JsonMaps.maps(videos(id).get("data"))) {
+            for (Map<String, Object> v : JsonMaps.maps(goal.highlights(id).get("data"))) {   // saved by GoalSavers.Highlights
                 String u = JsonMaps.text(v.get("url"));
                 if (u != null && u.startsWith("https://")) {
                     url = u;
@@ -175,28 +157,6 @@ class GoalMedia {
             log.warn("GOAL API video for {} failed: {}", id, e.getMessage());
             return out;
         }
-        if (game != null && goal == null) {   // through Steward, GoalSavers.Highlights saved it
-            media.saveVideo(game, url, title, Instant.now().toString());
-        }
         return url != null ? new LiveAnswers.Highlights(url, title, null) : out;
-    }
-
-    /** Steward (set by LiveService): Look for Highlights and Fetch Line-Ups run as their actions (held, checked, learnt). */
-    volatile io.github.clockworkcastle.steward.Steward steward;
-
-    /** Steward's GoalEndpoints (LiveService sets it in Spring Boot): line-ups and highlights go through it. Null: direct. */
-    volatile GoalEndpoints goal;
-
-    /** GOAL API's videos for a fixture (1 call): through Steward's endpoint, else as the Highlights action. */
-    private Map<String, Object> videos(String id) {
-        GoalEndpoints g = goal;
-        return g != null ? g.highlights(id) : asked(new io.github.freid001.sportsbettingassistant.model.actions.Highlights(),
-                () -> api.getJson("/videos/match/" + id, Map.of()));
-    }
-
-    /** One call the person asked for, run as its Steward action when Steward is there (held, checked, learnt). */
-    private Map<String, Object> asked(io.github.clockworkcastle.steward.StewardAction action, java.util.function.Supplier<Map<String, Object>> call) {
-        io.github.clockworkcastle.steward.Steward s = steward;
-        return s == null ? call.get() : s.run(action.times(1), call).result();
     }
 }

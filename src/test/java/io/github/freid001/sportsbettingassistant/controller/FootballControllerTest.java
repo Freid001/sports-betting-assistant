@@ -53,7 +53,7 @@ class FootballControllerTest {
                 .withProperty("football.tournaments[1]", "fifa_world_cup");
         tables = new FootballRepository(store);
         odds = OddsCache.of(api, store, env);
-        controller = new FootballController(odds, new TeamLogoService(new GoalStats(new GoalApiClient("", api.url()), tables, store), tables));
+        controller = new FootballController(odds, new TeamLogoService(new GoalStats(new GoalApiClient("", api.url()), tables, store), tables), new GameRepository(store));
     }
 
     @AfterEach
@@ -103,7 +103,6 @@ class FootballControllerTest {
         assertThat(controller.tournaments().data().items()).filteredOn(t -> "soccer_epl".equals(t.key())).first()
                 .satisfies(t -> assertThat(t.cached()).isTrue());
 
-        controller.setGames(games);
         assertThat(controller.match("e1", new ExtendedModelMap())).isEqualTo("redirect:/football/match/" + arsenal);   // an old link
         ExtendedModelMap model = new ExtendedModelMap();
         assertThat(controller.match(String.valueOf(arsenal), model)).isEqualTo("betting/football-match");

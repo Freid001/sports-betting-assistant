@@ -37,6 +37,7 @@ import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.model.TeamNames;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
+import io.github.freid001.sportsbettingassistant.support.GoalRefresh;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
@@ -122,8 +123,13 @@ public class LiveServiceTest {
     }
 
     private LiveService service(FakeApi api, int maxGames) {
+        return service(api, maxGames, Steward.forTests(new GoalApiAllowance()));
+    }
+
+    /** With the app's GoalEndpoints, run by this Steward (line-ups and highlights go through them). */
+    private LiveService service(FakeApi api, int maxGames, Steward steward) {
         MockEnvironment env = new MockEnvironment().withProperty("goal-api.leagues.epl", LEAGUE);
-        LiveService live = new LiveService(api, env, store, 5, maxGames, 50);
+        LiveService live = new LiveService(api, GoalRefresh.goal(steward, api, store), env, store, 5, maxGames, 50);
         live.setTasks(r -> refreshes.add(Thread.startVirtualThread(r)));
         return live;
     }
@@ -1530,10 +1536,16 @@ public class LiveServiceTest {
 
     /** A Steward with this many GOAL API calls left today, counting the fake's calls and watching the live service. */
     private static Steward steward(FakeApi api, LiveService live, long left, MemoryAllowanceStore saved) {
+        Steward steward = steward(api, left, saved);
+        live.setSteward(steward);
+        return steward;
+    }
+
+    /** The same, before the live service is made (for one whose GoalEndpoints it runs). */
+    private static Steward steward(FakeApi api, long left, MemoryAllowanceStore saved) {
         Steward steward = new Steward(List.of(new GoalApiAllowance()), saved);
         steward.hooks().said(GoalApiAllowance.NAME, left, 1000L, null);
         api.steward = steward;
-        live.setSteward(steward);
         return steward;
     }
 
@@ -1575,17 +1587,21 @@ public class LiveServiceTest {
         api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
         api.answers.put("/fixtures/date/" + f.get("matchDate"), data(f));
         api.answers.put("/fixtures/g1/statistics", statsBody());
-        LiveService live = service(api, 20);
-        live.loadFixtures(true);
         MemoryAllowanceStore saved = new MemoryAllowanceStore();
-        steward(api, live, 900, saved);
+        Steward steward = steward(api, 900, saved);                  // the same Steward runs the endpoints (line-ups)
+        LiveService live = service(api, 20, steward);
+        live.setSteward(steward);
+        live.loadFixtures(true);
         int before = api.calls.size();
 
         live.track(List.of("g1"));
         String settings = "every 5 min, commentary, 1 game";         // what a refresh's cost depends on
         waitFor(() -> !saved.recentRuns(GoalApiAllowance.NAME, "live-refresh", settings, 10).isEmpty());
+        long lineups = api.callsTo("/lineups");                       // its once-a-game line-ups: their own endpoint's cost
+        assertThat(lineups).isEqualTo(1);
         assertThat(saved.recentRuns(GoalApiAllowance.NAME, "live-refresh", settings, 10))
-                .containsExactly((long) (api.calls.size() - before));   // every call the refresh made, counted
+                .containsExactly(api.calls.size() - before - lineups);   // every other call the refresh made, counted
+        assertThat(saved.recentRuns(GoalApiAllowance.NAME, "GoalEndpoints.lineups", "", 10)).containsExactly(1L);
     }
 
     @Test
@@ -1598,28 +1614,28 @@ public class LiveServiceTest {
         new GameRepository(store).alsoKnownAs(game, GameRepository.GOAL, "g1");
         api.answers.put("/fixtures/g1/statistics", statsWithHalves());
         api.answers.put("/videos/match/g1", JsonMaps.parse("{\"data\":[{\"url\":\"https://www.youtube.com/embed/abc\",\"title\":\"Highlights\"}]}"));
-        LiveService live = service(api, 20);
         MemoryAllowanceStore saved = new MemoryAllowanceStore();
-        steward(api, live, 900, saved);
+        Steward steward = steward(api, 900, saved);
+        LiveService live = service(api, 20, steward);
+        live.setSteward(steward);
 
         live.replay("e1", false, false);
         assertThat(saved.recentRuns(GoalApiAllowance.NAME, "post-match", "stats", 10)).as("its stats: 1 call").containsExactly(1L);
         live.highlights("g1", true);
-        assertThat(saved.recentRuns(GoalApiAllowance.NAME, "highlights", "", 10)).as("1 call").containsExactly(1L);
+        assertThat(saved.recentRuns(GoalApiAllowance.NAME, "GoalEndpoints.highlights", "", 10)).as("1 call, through its endpoint").containsExactly(1L);
         live.highlights("g1", true);
-        assertThat(saved.recentRuns(GoalApiAllowance.NAME, "highlights", "", 10)).as("kept: no call, no run").hasSize(1);
+        assertThat(saved.recentRuns(GoalApiAllowance.NAME, "GoalEndpoints.highlights", "", 10)).as("kept: no call, no run").hasSize(1);
     }
 
     @Test
     void fetchLineUpsIsAStewardRun() {
         FakeApi api = new FakeApi();
-        LiveService live = service(api, 5);
+        MemoryAllowanceStore saved = new MemoryAllowanceStore();
+        LiveService live = service(api, 5, steward(api, 900, saved));
         long soon = new GameRepository(store).link(GameRepository.GOAL, "fxSoon", "PL",
                 Instant.now().plus(Duration.ofMinutes(30)).toString(), 3L, 4L).orElseThrow();
-        MemoryAllowanceStore saved = new MemoryAllowanceStore();
-        steward(api, live, 900, saved);
         live.fetchLineups(soon);
-        assertThat(saved.recentRuns(GoalApiAllowance.NAME, "lineups", "", 10)).as("its 1 call").containsExactly(1L);
+        assertThat(saved.recentRuns(GoalApiAllowance.NAME, "GoalEndpoints.lineups", "", 10)).as("its 1 call, through its endpoint").containsExactly(1L);
     }
 
     @Test

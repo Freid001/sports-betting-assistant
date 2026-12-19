@@ -27,23 +27,19 @@ public class LiveOddsAtPoints {
     private static final Logger log = LoggerFactory.getLogger(LiveOddsAtPoints.class);
 
     private final OddsCacheService odds;
-    private SettingsService settings;   // Live Odds: On (at each bet window) or Off
+    private final SettingsService settings;   // Live Odds: On (at each bet window) or Off; null: no Settings (tests)
+    private final Executor tasks;             // the retries wait a minute at a time: Spring's task executor (virtual threads)
 
-    public LiveOddsAtPoints(OddsCacheService odds) {
+    @Autowired
+    public LiveOddsAtPoints(OddsCacheService odds, SettingsService settings, @Qualifier("applicationTaskExecutor") Executor tasks) {
         this.odds = odds;
-    }
-
-    // the retries wait a minute at a time: Spring's task executor (virtual threads: application.yaml); tests, a virtual thread
-    private Executor tasks = Thread::startVirtualThread;
-
-    @Autowired(required = false)
-    public void setTasks(@Qualifier("applicationTaskExecutor") Executor tasks) {
+        this.settings = settings;
         this.tasks = tasks;
     }
 
-    @Autowired(required = false)
-    public void setSettings(SettingsService settings) {
-        this.settings = settings;
+    /** Tests: no Settings (the usual markets at every point), retries on a virtual thread. */
+    public LiveOddsAtPoints(OddsCacheService odds) {
+        this(odds, null, Thread::startVirtualThread);
     }
 
     @EventListener

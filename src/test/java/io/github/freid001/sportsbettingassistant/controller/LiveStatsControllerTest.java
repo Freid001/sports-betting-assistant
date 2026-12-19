@@ -1,5 +1,8 @@
 package io.github.freid001.sportsbettingassistant.controller;
 
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
+import io.github.clockworkcastle.steward.Steward;
+import io.github.freid001.sportsbettingassistant.support.GoalRefresh;
 import static io.github.freid001.sportsbettingassistant.support.JsonOf.json;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -36,9 +39,9 @@ class LiveStatsControllerTest {
         f.put("matchStatus", "SCHEDULED");
         f.put("matchLive", "0");
         api.answers.put("/leagues/L1/fixtures", Map.of("data", List.of(f)));
-        LiveService service = new LiveService(api, new MockEnvironment().withProperty("goal-api.leagues.epl", "L1"),
+        LiveService service = new LiveService(api, GoalRefresh.goal(Steward.forTests(new GoalApiAllowance()), api, store), new MockEnvironment().withProperty("goal-api.leagues.epl", "L1"),
                 store, 5, 20, 50);
-        LiveStatsController c = new LiveStatsController(service);
+        LiveStatsController c = new LiveStatsController(service, null);
 
         assertThat(json(c.state())).startsWith("{\"data\":{").contains("\"configured\":true").contains("\"fixtures\":[]");
         assertThat(json(c.fixtures(false))).contains("\"id\":\"g1\"");
