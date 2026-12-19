@@ -125,34 +125,6 @@ public class BettingSchema implements AppSchema {
         """;
 
     /**
-     * Clean-ups of older versions' data, run after the tables (each does nothing once done). Safe to delete a line
-     * once no database from before it is in use.
-     */
-    static final String LEGACY_CLEANUP = """
-        -- tables earlier versions used: the key -> JSON table (and its import marker), odds_extras (one row per match,
-        -- now odds_extra_fetches), odds_live (only the last fetch, now odds_live_points), live_events (now
-        -- live_timeline), goal_badges
-        DROP TABLE IF EXISTS saved;
-        DELETE FROM refreshes WHERE name = 'old-files-imported';
-        DROP TABLE IF EXISTS odds_extras;
-        DROP TABLE IF EXISTS odds_live;
-        DROP TABLE IF EXISTS live_events;
-        DROP TABLE IF EXISTS goal_badges;
-        -- once, when stats moved from football-data.org to GOAL API: its saved stats go (team ids differ)
-        DELETE FROM competition_teams WHERE NOT EXISTS (SELECT 1 FROM settings WHERE name = 'stats-source');
-        DELETE FROM squads WHERE NOT EXISTS (SELECT 1 FROM settings WHERE name = 'stats-source');
-        DELETE FROM scorers WHERE NOT EXISTS (SELECT 1 FROM settings WHERE name = 'stats-source');
-        DELETE FROM matches WHERE NOT EXISTS (SELECT 1 FROM settings WHERE name = 'stats-source');
-        DELETE FROM head_to_head_matches WHERE NOT EXISTS (SELECT 1 FROM settings WHERE name = 'stats-source');
-        DELETE FROM head_to_head WHERE NOT EXISTS (SELECT 1 FROM settings WHERE name = 'stats-source');
-        DELETE FROM teams WHERE NOT EXISTS (SELECT 1 FROM settings WHERE name = 'stats-source');
-        DELETE FROM competitions WHERE NOT EXISTS (SELECT 1 FROM settings WHERE name = 'stats-source');
-        DELETE FROM refreshes WHERE (name = 'stats' OR name LIKE 'teams/%' OR name LIKE 'matches/%' OR name LIKE 'scorers/%'
-            OR name LIKE 'squad/%') AND NOT EXISTS (SELECT 1 FROM settings WHERE name = 'stats-source');
-        INSERT OR IGNORE INTO settings (name, value) VALUES ('stats-source', 'goal-api');
-        """;
-
-    /**
      * Schema changes from version 2 on, in order: MIGRATIONS.get(0) takes a database from version 1 (the tables
      * above) to 2, the next to 3, and so on. Each runs once, in a transaction, and records its version in SQLite's
      * user_version. A database file that has data gets a backup copy first (see backupBefore).
@@ -507,11 +479,6 @@ public class BettingSchema implements AppSchema {
     @Override
     public List<String> newColumns() {
         return NEW_COLUMNS;
-    }
-
-    @Override
-    public String cleanup() {
-        return LEGACY_CLEANUP;
     }
 
     @Override

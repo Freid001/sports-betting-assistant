@@ -145,20 +145,20 @@ public class StatsRefreshService {
 
     /**
      * What a refresh fetches besides the matches (teams and fixtures, always): results (with tables and top
-     * scorers) and squads. Untick one to save its calls. (players: top scorers looked up by name: no longer done.)
+     * scorers) and squads. Untick one to save its calls.
      * squadsLimit: at most this many squads, soonest games first (Steward's What Fits); -1: all that are due.
      */
-    public record Parts(boolean results, boolean squads, boolean players, boolean history, int squadsLimit) {
-        public static final Parts ALL = new Parts(true, true, true);
+    public record Parts(boolean results, boolean squads, boolean history, int squadsLimit) {
+        public static final Parts ALL = new Parts(true, true);
 
         /** The usual parts, without History (spec 001: it's only fetched when ticked). */
-        public Parts(boolean results, boolean squads, boolean players) {
-            this(results, squads, players, false);
+        public Parts(boolean results, boolean squads) {
+            this(results, squads, false);
         }
 
         /** Every squad that's due. */
-        public Parts(boolean results, boolean squads, boolean players, boolean history) {
-            this(results, squads, players, history, -1);
+        public Parts(boolean results, boolean squads, boolean history) {
+            this(results, squads, history, -1);
         }
     }
 

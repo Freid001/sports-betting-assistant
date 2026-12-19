@@ -413,7 +413,6 @@ public class GoalStatsTest {
         assertThat(api.last().query()).contains("offset=100");
         assertThat(savedGames()).as("100 this season + 2 finished last season; not the postponed one or 2024/25's").isEqualTo(102);
         assertThat(historyDue()).as("complete: not due until the next season").isFalse();
-        assertThat(GoalStats.historyName("PL", TODAY)).isEqualTo("history/PL/2025-07-01");
     }
 
     @Test

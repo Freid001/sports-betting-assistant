@@ -447,7 +447,7 @@ class StatsRefreshServiceTest {
     void untickedPartsCostNothing() throws Exception {
         premierLeagueHasFixtures();
         premierLeagueAnswers(goalTeams("England", "England"));
-        stats.start(new StatsRefreshService.Parts(false, false, false));   // the matches only
+        stats.start(new StatsRefreshService.Parts(false, false));   // the matches only
         waitUntilDone(stats);
         assertThat(stats.status().total).isEqualTo(2);
         assertThat(api.count(PL + "/teams")).isEqualTo(1);
@@ -474,7 +474,7 @@ class StatsRefreshServiceTest {
     void resultsWithoutSquads() throws Exception {
         premierLeagueHasFixtures();
         premierLeagueAnswers(goalTeams("England", "England"));
-        stats.start(new StatsRefreshService.Parts(true, false, true));
+        stats.start(new StatsRefreshService.Parts(true, false));
         waitUntilDone(stats);
         assertThat(api.count(PL + "/results")).isEqualTo(1);
         assertThat(api.count("/teams/g1/players")).isZero();
@@ -632,9 +632,9 @@ class StatsRefreshServiceTest {
                 .containsExactly("null Brentford · squad", "1 Peterborough · squad", "2 Oxford · squad");
         assertThat(api.total()).as("no calls").isEqualTo(calls);
         // What Fits for 1 squad: the soonest game's team only; none picked: none
-        assertThat(stats.planner().squadsToFetch(new StatsRefreshService.Parts(true, true, true, false, 1))).containsExactly(2L);
-        assertThat(stats.planner().squadsToFetch(new StatsRefreshService.Parts(true, true, true, false, -1))).containsExactly(2L, 3L);
-        assertThat(stats.planner().squadsToFetch(new StatsRefreshService.Parts(true, false, true, false, -1))).isEmpty();
+        assertThat(stats.planner().squadsToFetch(new StatsRefreshService.Parts(true, true, false, 1))).containsExactly(2L);
+        assertThat(stats.planner().squadsToFetch(new StatsRefreshService.Parts(true, true, false, -1))).containsExactly(2L, 3L);
+        assertThat(stats.planner().squadsToFetch(new StatsRefreshService.Parts(true, false, false, -1))).isEmpty();
     }
 
     @Test
@@ -670,7 +670,7 @@ class StatsRefreshServiceTest {
     @SuppressWarnings("unchecked")
     void historyIsOffByDefaultAndItsCostIsShownPerLeague() {
         assertThat(StatsRefreshService.Parts.ALL.history()).as("a normal Refresh Matches doesn't fetch it").isFalse();
-        assertThat(new StatsRefreshService.Parts(true, true, true).history()).isFalse();
+        assertThat(new StatsRefreshService.Parts(true, true).history()).isFalse();
         Map<String, Object> e = asMap(stats.estimate());
         // nothing saved yet: last season's 380 Premier League games, 100 a call, plus the call reaching the season before
         assertThat(e).containsEntry("historyCalls", 4L).containsEntry("reserveCalls", 50);
@@ -683,7 +683,7 @@ class StatsRefreshServiceTest {
     @Test
     @SuppressWarnings("unchecked")
     void aLeagueWhoseHistoryIsFetchedCostsNothing() {
-        store.markRefreshed(GoalStats.historyName("PL", LocalDate.now(UK_ZONE)), Instant.now());
+        endpoints.call(io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints::history, "PL", 1).fetchedBefore(Instant.now());   // Steward's fetch log says so
         Map<String, Object> e = asMap(stats.estimate());
         assertThat(e).containsEntry("historyCalls", 0L);
         assertThat(((List<Map<String, Object>>) e.get("historyLeagues")).get(0)).containsEntry("done", true);
@@ -692,7 +692,7 @@ class StatsRefreshServiceTest {
     @Test
     void historyStopsWhenTheCallsLeftWouldEatIntoTheLiveReserve() throws Exception {
         steward.hooks().said(GoalApiAllowance.NAME, 52L, 1000L, null);   // 52 left: below the optional floor (20%), so no history   // 52 left, 4 needed, 50 kept spare
-        stats.start(new StatsRefreshService.Parts(false, false, false, true));
+        stats.start(new StatsRefreshService.Parts(false, false, true));
         waitUntilDone(stats);
         assertThat(stats.status().errors).anyMatch(m -> m.startsWith("History stopped before PL: 4 GOAL API calls needed, 0 remaining for optional work"));
         assertThat(asMap(stats.estimate())).as("still due").containsEntry("historyCalls", 4L);
@@ -704,7 +704,7 @@ class StatsRefreshServiceTest {
         api.answer("/leagues/" + Competitions.GOAL_LEAGUES.get("PL") + "/results", 200, "{\"data\":["
                 + GoalStatsTest.game(4001, "2025/2026", "FINISHED", "Club 1", 1, "Club 2", 2, "2025-09-13T14:00:00Z", "1-1", "0-0")
                 + "],\"pagination\":{\"hasMore\":false}}");
-        stats.start(new StatsRefreshService.Parts(false, false, false, true));
+        stats.start(new StatsRefreshService.Parts(false, false, true));
         waitUntilDone(stats);
         assertThat(asMap(stats.estimate())).as("complete: Steward has it logged").containsEntry("historyCalls", 0L);
         assertThat(endpoints.calls(GoalEndpoints::history).forEach("league", List.of("PL")).due()).isEmpty();

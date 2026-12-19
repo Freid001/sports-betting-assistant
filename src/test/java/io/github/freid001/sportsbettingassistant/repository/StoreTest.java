@@ -265,20 +265,6 @@ class StoreTest {
     }
 
     @Test
-    void anOlderDatabaseLosesItsUnusedKeyValueTable() {
-        Path db = tmp.resolve("data/test.db");
-        try (Store s = legacy(db, new BettingSchema(List.of()))) {   // a database from before schema versions
-            Db.update(s, "CREATE TABLE saved (key TEXT PRIMARY KEY, value TEXT, saved_at INTEGER)");
-            s.markRefreshed("old-files-imported", Instant.now());
-            Db.update(s, "PRAGMA user_version = 0");
-        }
-        try (Store s = open()) {
-            assertThat(Db.query(s, "SELECT name FROM sqlite_master WHERE name = 'saved'", rs -> rs.getString(1))).isEmpty();
-            assertThat(s.refreshedAt("old-files-imported")).isEmpty();
-        }
-    }
-
-    @Test
     void unusedSpaceIsGivenBackWhenMostOfTheFileIsEmpty() {
         try (Store s = open()) {
             String big = "x".repeat(100_000);

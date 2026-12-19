@@ -51,23 +51,8 @@ final class RefreshPlanner {
      * plus last season's, 100 a page, plus the page that reaches the season before), 0 once it's complete this season.
      */
     long historyCalls(String code) {
-        carryOverHistory();
         return endpoints.calls(GoalEndpoints::history).forEach("league", List.of(code)).calls().stream()
                 .filter(Calls.Entry::due).mapToLong(c -> c.cost() == null ? 1 : c.cost()).sum();
-    }
-
-    /**
-     * History completed before it was a Steward endpoint (its refresh mark for this season): noted in Steward's fetch log
-     * once, so it isn't fetched again.
-     */
-    private void carryOverHistory() {
-        LocalDate today = LocalDate.now(UK);
-        Set<Object> due = due(GoalEndpoints::history);
-        for (String code : historyLeagues()) {
-            if (due.contains(code)) {
-                store.refreshedAt(GoalStats.historyName(code, today)).ifPresent(at -> endpoints.call(GoalEndpoints::history, code, 1).fetchedBefore(at));
-            }
-        }
     }
 
     /** My competitions GOAL API has (not only those with saved odds). */

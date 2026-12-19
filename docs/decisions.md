@@ -312,3 +312,10 @@ Steward 0.15 gives each name one meaning: the app's tests tell Steward the API's
 rules and savers read a call's values from `StewardEndpoints.Args`; Refresh Matches fetches each planned call with
 `endpoints.call(...).fetch()` and reads what's due from `calls(m).due()` handles; History and bet windows run at
 `@RunsAt(...)`. Nothing the app does changed.
+
+### B38. Old code removed (19 Dec 2026)
+Removed once the database in use showed nothing needed it: the History carry-over (no History was fetched before it was
+a Steward endpoint), the head-to-head carry-over (at most 2 head-to-heads still inside their week), the clean-ups of
+version 0–1 databases (the database and its backups are at versions 8–10; the upgrade steps from version 2 on stay, so a
+backup can still be restored), and Refresh Matches' `players` option (looking top scorers up by name: no longer
+done, so it changed nothing). Steward's fetch log is the one record of what was fetched.

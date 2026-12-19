@@ -913,14 +913,6 @@ paths:
         schema:
           type: boolean
           default: true
-      - description: Top scorers
-        example: true
-        in: query
-        name: players
-        required: false
-        schema:
-          type: boolean
-          default: true
       - description: Also last season's results and any missing ones (see historyCalls
           in /stats/estimate)
         example: false

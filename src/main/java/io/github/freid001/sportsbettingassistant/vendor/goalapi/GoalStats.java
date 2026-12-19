@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
 import java.util.Optional;
-import java.util.TreeMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -189,11 +188,6 @@ public class GoalStats {
     /** Last season's start: 1 July a year before this season's (spec 001). */
     public static Instant lastSeasonStart(LocalDate today) {
         return seasonStart(today.minusYears(1));
-    }
-
-    /** The refresh name a league's history is marked under once it's complete (per last season). */
-    public static String historyName(String code, LocalDate today) {
-        return "history/" + code + "/" + LocalDate.ofInstant(lastSeasonStart(today), UK);
     }
 
     /** How many pages each league's history fetch read in its last run (for Refresh Matches' progress). */

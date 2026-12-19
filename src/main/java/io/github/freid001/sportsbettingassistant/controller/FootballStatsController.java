@@ -3,7 +3,6 @@ package io.github.freid001.sportsbettingassistant.controller;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 import org.springframework.http.HttpStatus;
@@ -46,7 +45,6 @@ public class FootballStatsController {
     private final FootballRepository tables;
     private final StewardEndpoints endpoints;   // head to head: Steward's endpoint (GoalEndpoints.headToHead)
     /** Head to head saved before it was an endpoint, noted in Steward's fetch log (once a run each). */
-    private final Set<Long> carried = ConcurrentHashMap.newKeySet();
 
     public FootballStatsController(GoalStats goal, StatsRefreshService refresh, FootballRepository tables, StewardEndpoints endpoints) {
         this.goal = goal;
@@ -57,14 +55,13 @@ public class FootballStatsController {
 
     // ---- Refresh Matches (background) ----
 
-    @Operation(summary = "Start Refresh Matches", description = "Runs in the background: GET /api/football/stats/refresh for its progress. Uses GOAL API calls (see /stats/estimate first).", parameters = {@Parameter(name = "results", description = "Results, fixtures and tables", example = "true"), @Parameter(name = "squads", description = "Squads of teams playing soon", example = "true"), @Parameter(name = "players", description = "Top scorers", example = "true"), @Parameter(name = "history", description = "Also last season's results and any missing ones (see historyCalls in /stats/estimate)", example = "false"), @Parameter(name = "squadsLimit", description = "At most this many squads, soonest games first (Steward's What Fits); -1: all due", example = "48")})
+    @Operation(summary = "Start Refresh Matches", description = "Runs in the background: GET /api/football/stats/refresh for its progress. Uses GOAL API calls (see /stats/estimate first).", parameters = {@Parameter(name = "results", description = "Results, fixtures and tables", example = "true"), @Parameter(name = "squads", description = "Squads of teams playing soon", example = "true"), @Parameter(name = "history", description = "Also last season's results and any missing ones (see historyCalls in /stats/estimate)", example = "false"), @Parameter(name = "squadsLimit", description = "At most this many squads, soonest games first (Steward's What Fits); -1: all due", example = "48")})
     @PostMapping("/stats/refresh")
     public ApiAnswer<StatsRefreshService.Status> startRefresh(@RequestParam(defaultValue = "true") boolean results,
                                                    @RequestParam(defaultValue = "true") boolean squads,
-                                                   @RequestParam(defaultValue = "true") boolean players,
                                                    @RequestParam(defaultValue = "false") boolean history,
                                                    @RequestParam(defaultValue = "-1") int squadsLimit) {
-        refresh.start(new StatsRefreshService.Parts(results, squads, players, history, squadsLimit));
+        refresh.start(new StatsRefreshService.Parts(results, squads, history, squadsLimit));
         return ApiAnswer.of(refresh.status());
     }
 
@@ -134,9 +131,6 @@ public class FootballStatsController {
     public ApiAnswer<StatsAnswers.HeadToHead> headToHead(@PathVariable long id) {
         Optional<Instant> savedAt = tables.headToHeadSavedAt(id);
         boolean saved = savedAt.isPresent();
-        if (saved && carried.add(id)) {   // its saved time is when it was fetched (the saver writes both together)
-            endpoints.call(GoalEndpoints::headToHead, id).fetchedBefore(savedAt.get());
-        }
         if (!goal.configured() || goal.headToHeadPath(id).isEmpty()) {     // GOAL API doesn't know the teams: no call
             return ApiAnswer.of(saved ? tables.headToHead(id).orElseThrow() : StatsAnswers.HeadToHead.none());
         }
