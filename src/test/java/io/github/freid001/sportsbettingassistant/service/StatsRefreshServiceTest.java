@@ -615,7 +615,7 @@ class StatsRefreshServiceTest {
 
         // Brentford: fetched, not played since, not due; Peterborough: played since, due; Oxford: never fetched, due;
         // Leeds: next plays in 20 days, not due. Soonest game first (What Fits takes them in this order)
-        assertThat(stats.squadsDue()).containsExactly(2L, 3L);
+        assertThat(stats.planner().squadsDue()).containsExactly(2L, 3L);
         // from fresh (Settings' usage box): every team playing in the next 2 weeks, saved or not; Leeds still too far off
         assertThat(lists.teamsPlayingSoon()).containsExactlyInAnyOrder(1L, 2L, 3L);
         // the squads breakdown (Settings): every team playing in the next 2 weeks, soonest first, each due or not
@@ -632,9 +632,9 @@ class StatsRefreshServiceTest {
                 .containsExactly("null Brentford · squad", "1 Peterborough · squad", "2 Oxford · squad");
         assertThat(api.total()).as("no calls").isEqualTo(calls);
         // What Fits for 1 squad: the soonest game's team only; none picked: none
-        assertThat(stats.squadsToFetch(new StatsRefreshService.Parts(true, true, true, false, 1))).containsExactly(2L);
-        assertThat(stats.squadsToFetch(new StatsRefreshService.Parts(true, true, true, false, -1))).containsExactly(2L, 3L);
-        assertThat(stats.squadsToFetch(new StatsRefreshService.Parts(true, false, true, false, -1))).isEmpty();
+        assertThat(stats.planner().squadsToFetch(new StatsRefreshService.Parts(true, true, true, false, 1))).containsExactly(2L);
+        assertThat(stats.planner().squadsToFetch(new StatsRefreshService.Parts(true, true, true, false, -1))).containsExactly(2L, 3L);
+        assertThat(stats.planner().squadsToFetch(new StatsRefreshService.Parts(true, false, true, false, -1))).isEmpty();
     }
 
     @Test
