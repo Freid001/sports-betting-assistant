@@ -2,12 +2,12 @@
 
 ## 1. Endpoints and savers (calls through Steward; timing unchanged)
 
-- [ ] 1.1 `LiveEndpointsTest`: a live refresh of g1 leaves the day's games and g1's stats in Steward's fetch log, at the refresh time (fails: no such endpoints yet)
-- [ ] 1.2 Add `todaysGames`, `day`, `liveStats`, `goals`, `cards`, `subs`, `commentary` to `GoalEndpoints` and their paths to `GoalCalls` (`todaysGames` with `@Stale(after = "3h")`)
-- [ ] 1.3 Live savers in `GoalSavers`, each taking `ObjectProvider<LiveService>` and handing the answer to the live part that saves it today; register them in the app's Steward config and in `support/GoalRefresh`
-- [ ] 1.4 Switch the nine `api.getJson(...)` calls to `endpoints.call(...).fetch()` (still made when the live code decides): `LiveService.loadFixtures`, `LiveFixtures.loadDay`, `LiveRefresher` (2), `LiveTimeline` (4), `LiveCommentary`
-- [ ] 1.5 `LiveServiceTest` green with no assertion changed; `LiveEndpointsTest` 1.1 green
-- [ ] 1.6 `LiveEndpointsTest`: an empty stats answer keeps the 12 saved shots, marked stale, and the stats stay due
+- [x] 1.1 `LiveEndpointsTest`: a live refresh of g1 leaves the day's games and g1's stats in Steward's fetch log, at the refresh time (fails: no such endpoints yet)
+- [x] 1.2 Add `todaysGames`, `day`, `liveStats`, `goals`, `cards`, `subs`, `commentary` to `GoalEndpoints` and their paths to `GoalCalls` (`todaysGames` with `@Stale(after = "3h")`)
+- [x] 1.3 One live saver, `GoalSavers.Live` (taking `ObjectFactory<LiveService>`), handing each answer back through `LiveCalls` to the live part that keeps it today; Spring builds it in the app, `support/GoalRefresh` registers it in tests
+- [x] 1.4 Switch the nine `api.getJson(...)` calls to `endpoints.call(...).fetch()` (still made when the live code decides): `LiveService.loadFixtures`, `LiveFixtures.loadDay`, `LiveRefresher` (2), `LiveTimeline` (4), `LiveCommentary`
+- [x] 1.5 `LiveServiceTest` green (one assertion made stricter: a live refresh's run now holds its line-ups call too, after Steward's runs-inside-runs fix); `LiveEndpointsTest` 1.1 green
+- [x] 1.6 `LiveEndpointsTest`: an empty stats answer keeps the 12 saved shots, marked stale, and the stats stay due
 
 ## 2. Steward says when they're due
 

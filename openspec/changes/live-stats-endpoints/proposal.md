@@ -41,5 +41,7 @@ None.
 ## Out of scope
 
 - The Odds API's freshness and saving (a separate change: `OddsEndpoints` has no `@Stale` or savers yet).
-- Any Steward change: its `StalenessPolicy` already lets the app say how fresh each call must be at run time.
+- New Steward features: its `StalenessPolicy` already lets the app say how fresh each call must be at run time. (One
+  Steward fix was needed: an endpoint call inside an action now counts towards that action's run too, so a live
+  refresh still learns what it costs.)
 - `dueValues(...)` (Steward 0.16) and any change to what Live Stats shows or costs.

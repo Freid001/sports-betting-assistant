@@ -39,8 +39,10 @@ class LiveStatsControllerTest {
         f.put("matchStatus", "SCHEDULED");
         f.put("matchLive", "0");
         api.answers.put("/leagues/L1/fixtures", Map.of("data", List.of(f)));
-        LiveService service = new LiveService(api, GoalRefresh.goal(Steward.forTests(new GoalApiAllowance()), api, store), new MockEnvironment().withProperty("goal-api.leagues.epl", "L1"),
+        GoalRefresh.Live wiring = GoalRefresh.live(Steward.forTests(new GoalApiAllowance()), api, store);
+        LiveService service = new LiveService(api, wiring.goal(), wiring.endpoints(), new MockEnvironment().withProperty("goal-api.leagues.epl", "L1"),
                 store, 5, 20, 50);
+        wiring.service().set(service);
         LiveStatsController c = new LiveStatsController(service, null);
 
         assertThat(json(c.state())).startsWith("{\"data\":{").contains("\"configured\":true").contains("\"fixtures\":[]");

@@ -37,6 +37,7 @@ final class LiveRefresher {
 
     private final LiveService live;
     private final GoalApiClient api;
+    private final LiveCalls calls;   // Live Stats\' GOAL API calls, through Steward
     private final LiveState kept;
     private final LiveFixtures fixturesPart;
     private final LiveFollowing follows;
@@ -46,10 +47,11 @@ final class LiveRefresher {
     /** Tells others (the live odds) when a timeline point is saved; null in tests without Spring. */
     private final Supplier<ApplicationEventPublisher> events;
 
-    LiveRefresher(LiveService live, GoalApiClient api, LiveState kept, LiveFixtures fixturesPart, LiveFollowing follows,
+    LiveRefresher(LiveService live, GoalApiClient api, LiveCalls calls, LiveState kept, LiveFixtures fixturesPart, LiveFollowing follows,
                   LiveCommentary comments, LiveTimeline timelinePart, int reserve, Supplier<ApplicationEventPublisher> events) {
         this.live = live;
         this.api = api;
+        this.calls = calls;
         this.kept = kept;
         this.fixturesPart = fixturesPart;
         this.follows = follows;
@@ -141,7 +143,7 @@ final class LiveRefresher {
                 continue;   // half time: the HT window's stats are in; the scores call above sees the restart
             }
             try {
-                Map<String, Object> body = api.getJson("/fixtures/" + id + "/statistics", Map.of());
+                Map<String, Object> body = calls.stats(id);
                 Map<String, Object> s = GoalData.computeStats(body);
                 s.put("minute", f.get("minute"));
                 s.put("final", GoalData.isFinished(f));
@@ -272,7 +274,7 @@ final class LiveRefresher {
 
     /** One game's stats (1 call), saved as its latest stats plus HT and FT points where it's got that far. */
     void loadStats(String id, Map<String, Object> f) {
-        Map<String, Object> body = api.getJson("/fixtures/" + id + "/statistics", Map.of());
+        Map<String, Object> body = calls.stats(id);
         Map<String, Object> s = GoalData.computeStats(body);
         s.put("minute", f.get("minute"));
         s.put("final", GoalData.isFinished(f));

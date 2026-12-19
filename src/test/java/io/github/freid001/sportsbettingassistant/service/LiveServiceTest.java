@@ -47,7 +47,7 @@ import io.github.freid001.sportsbettingassistant.support.Db;
 /** Live Stats: xG estimate, stats layout, and when GOAL API calls are (and aren't) made. */
 public class LiveServiceTest {
 
-    private static final String LEAGUE = "L1";
+    static final String LEAGUE = "L1";
 
     @TempDir
     Path tmp;
@@ -129,13 +129,15 @@ public class LiveServiceTest {
     /** With the app's GoalEndpoints, run by this Steward (line-ups and highlights go through them). */
     private LiveService service(FakeApi api, int maxGames, Steward steward) {
         MockEnvironment env = new MockEnvironment().withProperty("goal-api.leagues.epl", LEAGUE);
-        LiveService live = new LiveService(api, GoalRefresh.goal(steward, api, store), env, store, 5, maxGames, 50);
+        GoalRefresh.Live wiring = GoalRefresh.live(steward, api, store);
+        LiveService live = new LiveService(api, wiring.goal(), wiring.endpoints(), env, store, 5, maxGames, 50);
+        wiring.service().set(live);
         live.setTasks(r -> refreshes.add(Thread.startVirtualThread(r)));
         return live;
     }
 
     /** A fixture as GOAL API sends it (numbers and flags as text). */
-    private static Map<String, Object> fixture(String id, Instant kickoff, String status, boolean live) {
+    static Map<String, Object> fixture(String id, Instant kickoff, String status, boolean live) {
         Map<String, Object> f = new LinkedHashMap<>();
         f.put("id", id);
         f.put("leagueId", LEAGUE);
@@ -152,11 +154,11 @@ public class LiveServiceTest {
         return f;
     }
 
-    private static Map<String, Object> data(Object... fixtures) {
+    static Map<String, Object> data(Object... fixtures) {
         return Map.of("data", List.of(fixtures));
     }
 
-    private static Map<String, Object> statsBody() {
+    static Map<String, Object> statsBody() {
         List<Map<String, Object>> fullTime = List.of(
                 row("Corners", "8", "1"),
                 row("Shots Total", "14", "8"),
@@ -1542,7 +1544,7 @@ public class LiveServiceTest {
     }
 
     /** The same, before the live service is made (for one whose GoalEndpoints it runs). */
-    private static Steward steward(FakeApi api, long left, MemoryAllowanceStore saved) {
+    static Steward steward(FakeApi api, long left, MemoryAllowanceStore saved) {
         Steward steward = new Steward(List.of(new GoalApiAllowance()), saved);
         steward.hooks().said(GoalApiAllowance.NAME, left, 1000L, null);
         api.steward = steward;
@@ -1597,11 +1599,10 @@ public class LiveServiceTest {
         live.track(List.of("g1"));
         String settings = "every 5 min, commentary, 1 game";         // what a refresh's cost depends on
         waitFor(() -> !saved.recentRuns(GoalApiAllowance.NAME, "live-refresh", settings, 10).isEmpty());
-        long lineups = api.callsTo("/lineups");                       // its once-a-game line-ups: their own endpoint's cost
-        assertThat(lineups).isEqualTo(1);
+        assertThat(api.callsTo("/lineups")).as("its once-a-game line-ups, inside the refresh").isEqualTo(1);
         assertThat(saved.recentRuns(GoalApiAllowance.NAME, "live-refresh", settings, 10))
-                .containsExactly(api.calls.size() - before - lineups);   // every other call the refresh made, counted
-        assertThat(saved.recentRuns(GoalApiAllowance.NAME, "GoalEndpoints.lineups", "", 10)).containsExactly(1L);
+                .containsExactly((long) (api.calls.size() - before));   // every call the refresh made, line-ups included
+        assertThat(saved.recentRuns(GoalApiAllowance.NAME, "GoalEndpoints.lineups", "", 10)).as("and each in its own run").containsExactly(1L);
     }
 
     @Test

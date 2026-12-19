@@ -7,10 +7,12 @@ import java.util.Optional;
 
 import io.github.clockworkcastle.steward.StewardEndpoints.Args;
 import io.github.clockworkcastle.steward.endpoint.Saver;
+import org.springframework.beans.factory.ObjectFactory;
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.sportsbettingassistant.repository.MediaRepository;
+import io.github.freid001.sportsbettingassistant.service.LiveService;
 
 /**
  * Where GoalEndpoints' on-demand calls' answers go (@SaveWith), and whether what they found is still there: Steward
@@ -64,5 +66,13 @@ public final class GoalSavers {
             Optional<Long> game = games.game(GameRepository.GOAL, args.text("fixture"));
             return game.flatMap(media::video).map(v -> v.url() != null && !v.url().isBlank()).orElse(false);
         }
+    }
+
+    /**
+     * A Live Stats answer (GoalEndpoints' live calls): handed back to Live Stats, which keeps it as it does today
+     * (LiveCalls). Live Stats is looked up when an answer comes, not when Steward registers its endpoints: it needs them.
+     */
+    public record Live(ObjectFactory<LiveService> live) implements Saver<Map<String, Object>, Args> {
+        public void save(Map<String, Object> response, Args args) { live.getObject().answered(response); }
     }
 }

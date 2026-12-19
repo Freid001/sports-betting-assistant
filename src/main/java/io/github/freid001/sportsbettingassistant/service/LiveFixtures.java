@@ -14,7 +14,6 @@ import org.slf4j.LoggerFactory;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.sportsbettingassistant.repository.LiveRepository;
-import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
 
 /**
@@ -28,14 +27,14 @@ final class LiveFixtures {
 
     private static final ZoneId UK = ZoneId.of("Europe/London");
 
-    private final GoalApiClient api;
+    private final LiveCalls calls;   // Live Stats' GOAL API calls, through Steward
     private final LiveState kept;
     private final GameRepository games;
     private final LiveRepository saved;
     private final Map<String, String> leagues;   // our tournament key -> GOAL API league id
 
-    LiveFixtures(GoalApiClient api, LiveState kept, GameRepository games, LiveRepository saved, Map<String, String> leagues) {
-        this.api = api;
+    LiveFixtures(LiveCalls calls, LiveState kept, GameRepository games, LiveRepository saved, Map<String, String> leagues) {
+        this.calls = calls;
         this.kept = kept;
         this.games = games;
         this.saved = saved;
@@ -44,7 +43,7 @@ final class LiveFixtures {
 
     /** That day's games in a competition (1 call), kept and linked. */
     void loadDay(String tournament, String league, String date) {
-        for (Map<String, Object> g : GoalData.list(api.getJson("/fixtures/date/" + date, Map.of("leagueId", league)))) {
+        for (Map<String, Object> g : GoalData.list(calls.day(league, date))) {
             put(GoalData.summary(g, tournament));
         }
     }

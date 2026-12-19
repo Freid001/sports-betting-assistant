@@ -16,10 +16,10 @@ import io.github.freid001.sportsbettingassistant.model.actions.NewSeason;
 import io.github.freid001.sportsbettingassistant.service.RefreshLists;
 
 /**
- * GOAL API's calls other than live ones, as Steward endpoints: Refresh Matches' (steward-endpoints) and History, and
- * the match page's head to head, line-ups and highlights (goal-endpoints-rest): what each fetches, for which values,
- * when it's due, how it reads in the Settings pop-ups. GoalCalls makes them; Steward plans,
- * counts and logs them. {@code league} is our competition code ("PL").
+ * GOAL API's calls as Steward endpoints: Refresh Matches' (steward-endpoints) and History, the match page's head to
+ * head, line-ups and highlights (goal-endpoints-rest), and Live Stats' (live-stats-endpoints): what each fetches, for
+ * which values, when it's due, how it reads in the Settings pop-ups. GoalCalls makes them; Steward plans, counts, saves
+ * and logs them. {@code league} is our competition code ("PL"); {@code leagueId} is GOAL API's own league id.
  */
 @Spends("goal-api")
 @Cost(1)                                                          // every call: 1 of the day's calls
@@ -80,4 +80,35 @@ public interface GoalEndpoints {
     @SaveWith(GoalSavers.Highlights.class)
     @Describe(what = "highlights", why = "the match's video", group = "fixture", notDue = "a video is saved")
     Map<String, Object> highlights(String fixture);
+
+    // ---- Live Stats (live-stats-endpoints): each answer goes back to the live part that asked (GoalSavers.Live)
+
+    @Stale(after = "3h")                                             // Refresh Games in the pop-up fetches it whatever its age
+    @SaveWith(GoalSavers.Live.class)
+    @Describe(what = "today's games", why = "the games to follow in Live Stats", group = "leagueId", notDue = "listed under 3 hours ago")
+    Map<String, Object> todaysGames(String leagueId, String date);
+
+    @SaveWith(GoalSavers.Live.class)
+    @Describe(what = "scores", why = "a day's scores, minutes and status for the games followed", group = "leagueId")
+    Map<String, Object> day(String leagueId, String date);
+
+    @SaveWith(GoalSavers.Live.class)
+    @Describe(what = "match stats", why = "shots, corners and xG for a game being played", group = "fixture")
+    Map<String, Object> liveStats(String fixture);
+
+    @SaveWith(GoalSavers.Live.class)
+    @Describe(what = "goals", why = "who scored, read when the score changes", group = "fixture")
+    Map<String, Object> goals(String fixture);
+
+    @SaveWith(GoalSavers.Live.class)
+    @Describe(what = "cards", why = "who was booked, read when the stats show a new card", group = "fixture")
+    Map<String, Object> cards(String fixture);
+
+    @SaveWith(GoalSavers.Live.class)
+    @Describe(what = "subs", why = "who came on, read when the stats show a new sub", group = "fixture")
+    Map<String, Object> subs(String fixture);
+
+    @SaveWith(GoalSavers.Live.class)
+    @Describe(what = "commentary", why = "the minute-by-minute commentary", group = "fixture")
+    Map<String, Object> commentary(String fixture);
 }

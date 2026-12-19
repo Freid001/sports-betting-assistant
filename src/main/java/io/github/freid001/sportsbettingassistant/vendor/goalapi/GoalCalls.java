@@ -92,6 +92,43 @@ public class GoalCalls implements GoalEndpoints {
         return api.getJson("/videos/match/" + fixture, Map.of());
     }
 
+    /** Today's games in a competition, by GOAL API's league id (Live Stats' list). */
+    @Override
+    public Map<String, Object> todaysGames(String leagueId, String date) {
+        return api.getJson("/leagues/" + leagueId + "/fixtures", Map.of("from", date, "to", date));
+    }
+
+    /** A day's games in a competition, with their scores, minutes and status (Live Stats' refresh). */
+    @Override
+    public Map<String, Object> day(String leagueId, String date) {
+        return api.getJson("/fixtures/date/" + date, Map.of("leagueId", leagueId));
+    }
+
+    @Override
+    public Map<String, Object> liveStats(String fixture) {
+        return api.getJson("/fixtures/" + fixture + "/statistics", Map.of());
+    }
+
+    @Override
+    public Map<String, Object> goals(String fixture) {
+        return api.getJson("/fixtures/" + fixture + "/events", Map.of());
+    }
+
+    @Override
+    public Map<String, Object> cards(String fixture) {
+        return api.getJson("/fixtures/" + fixture + "/cards", Map.of());
+    }
+
+    @Override
+    public Map<String, Object> subs(String fixture) {
+        return api.getJson("/fixtures/" + fixture + "/substitutions", Map.of());
+    }
+
+    @Override
+    public Map<String, Object> commentary(String fixture) {
+        return api.getJson("/fixtures/" + fixture + "/commentary", Map.of());
+    }
+
     /** The answer, saved with the fetch: Steward saves it and notes the call together once it returns (a failed save notes nothing). */
     private static Map<String, Object> saved(Map<String, Object> body, Consumer<Map<String, Object>> save) {
         StewardEndpoints.save(() -> save.accept(body));

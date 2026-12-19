@@ -25,6 +25,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import io.github.clockworkcastle.steward.Steward;
+import io.github.clockworkcastle.steward.StewardEndpoints;
 import io.github.clockworkcastle.quartermaster.debug.ApiCalls;
 import io.github.freid001.sportsbettingassistant.model.actions.PostMatch;
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
@@ -77,6 +78,7 @@ public class LiveService {
     private final LiveRepository saved;   // the live tables (saved after each change, read back after a restart)
     private final GameRepository games;
     private final GoalMedia media;   // line-ups and highlights
+    private final LiveCalls calls;   // Live Stats' GOAL API calls, through Steward (live-stats-endpoints)
     private final Map<String, String> leagues;   // our tournament key -> GOAL API league id
     private final int refreshMinutes, maxGames, reserve;
     /** Everything held in memory, and its saved copy (LiveState). */
@@ -148,7 +150,7 @@ public class LiveService {
 
     /** goal: Steward's GoalEndpoints, through which line-ups and highlights are fetched, saved and logged. */
     @Autowired
-    public LiveService(GoalApiClient api, GoalEndpoints goal, GoalApiProperties props, Store store,
+    public LiveService(GoalApiClient api, GoalEndpoints goal, StewardEndpoints endpoints, GoalApiProperties props, Store store,
                        GameRepository games, MediaRepository mediaRepository, LiveRepository saved) {
         this.api = api;
         this.store = store;
@@ -159,19 +161,21 @@ public class LiveService {
         this.maxGames = props.maxGames();
         this.reserve = props.reserveCalls();
         this.kept = new LiveState(api, store, saved, games);
-        this.comments = new LiveCommentary(api, kept, reserve, this::commentaryEvery);
-        this.fixturesPart = new LiveFixtures(api, kept, games, saved, leagues);
+        this.calls = new LiveCalls(endpoints);
+        this.comments = new LiveCommentary(api, calls, kept, reserve, this::commentaryEvery);
+        this.fixturesPart = new LiveFixtures(calls, kept, games, saved, leagues);
         this.follows = new LiveFollowing(kept, games, fixturesPart, leagues, maxGames);
         this.media = new GoalMedia(goal, mediaRepository, games, this::goalFixture, this::finishedFixture);
-        this.timelinePart = new LiveTimeline(api, kept, media, comments, () -> clock.get());
-        this.refresher = new LiveRefresher(this, api, kept, fixturesPart, follows, comments, timelinePart, reserve, () -> events);
+        this.timelinePart = new LiveTimeline(calls, kept, media, comments, () -> clock.get());
+        this.refresher = new LiveRefresher(this, api, calls, kept, fixturesPart, follows, comments, timelinePart, reserve, () -> events);
         this.postMatches = new LivePostMatch(fixturesPart, leagues, games, kept, refresher, timelinePart, this::save);
         lastRefresh = kept.load();
     }
 
     /** Tests: the repositories on this Store; goal-api's leagues from these settings, the limits as given. */
-    public LiveService(GoalApiClient api, GoalEndpoints goal, Environment env, Store store, int refreshMinutes, int maxGames, int reserve) {
-        this(api, goal, GoalApiProperties.from(env).with(refreshMinutes, maxGames, reserve), store, new GameRepository(store),
+    public LiveService(GoalApiClient api, GoalEndpoints goal, StewardEndpoints endpoints, Environment env, Store store,
+                       int refreshMinutes, int maxGames, int reserve) {
+        this(api, goal, endpoints, GoalApiProperties.from(env).with(refreshMinutes, maxGames, reserve), store, new GameRepository(store),
                 new MediaRepository(JdbcClient.create(store.dataSource())), new LiveRepository(store));
     }
 
@@ -181,6 +185,11 @@ public class LiveService {
     @Autowired(required = false)
     public void setTasks(@Qualifier("applicationTaskExecutor") Executor tasks) {
         this.tasks = tasks;
+    }
+
+    /** A live call's answer, from its saver (GoalSavers.Live), for the live part that's making it. */
+    public void answered(Map<String, Object> response) {
+        calls.answered(response);
     }
 
     // ---------------------------------------------------------------- what the pages read
@@ -254,11 +263,10 @@ public class LiveService {
     public synchronized LiveAnswers.LiveState loadFixtures(boolean force) {
         if (force || kept.lastList == null || kept.lastList.plus(LIST_TTL).isBefore(Instant.now())) {
             LocalDate today = LocalDate.now(UK);
-            Map<String, String> params = Map.of("from", today.toString(), "to", today.toString());
             List<String> failed = new ArrayList<>();
             for (Map.Entry<String, String> l : leagues.entrySet()) {
                 try {
-                    for (Map<String, Object> f : GoalData.list(api.getJson("/leagues/" + l.getValue() + "/fixtures", params))) {
+                    for (Map<String, Object> f : GoalData.list(calls.todaysGames(l.getValue(), today.toString()))) {
                         fixturesPart.put(GoalData.summary(f, l.getKey()));
                     }
                 } catch (RuntimeException e) {

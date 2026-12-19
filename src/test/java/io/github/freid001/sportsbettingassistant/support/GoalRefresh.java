@@ -1,5 +1,8 @@
 package io.github.freid001.sportsbettingassistant.support;
 
+import io.github.freid001.sportsbettingassistant.service.LiveService;
+import org.springframework.beans.factory.ObjectFactory;
+import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalSavers;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
@@ -42,20 +45,40 @@ public final class GoalRefresh {
 
     /** The app's GoalEndpoints on this client and Store, as Steward wraps them (line-ups and highlights saved by GoalSavers). */
     public static GoalEndpoints goal(Steward steward, GoalApiClient client, Store store) {
+        return live(steward, client, store).goal();
+    }
+
+    /**
+     * Live Stats' wiring: Steward's endpoints and the GoalEndpoints they wrap, and where to put the LiveService made
+     * on them, which their live answers go back to (GoalSavers.Live), as Spring does in the app.
+     */
+    public record Live(StewardEndpoints endpoints, GoalEndpoints goal, AtomicReference<LiveService> service) {
+    }
+
+    public static Live live(Steward steward, GoalApiClient client, Store store) {
         FootballRepository tables = new FootballRepository(store);
         GoalStats stats = new GoalStats(client, tables, store);
         RefreshLists lists = new RefreshLists(null, tables, new StatsProperties(true, false, null));
-        return rules(steward, stats, lists, tables, store).register(GoalEndpoints.class, new GoalCalls(client, tables, stats));
+        AtomicReference<LiveService> service = new AtomicReference<>();
+        StewardEndpoints endpoints = rules(steward, stats, lists, tables, store, service::get);
+        return new Live(endpoints, endpoints.register(GoalEndpoints.class, new GoalCalls(client, tables, stats)), service);
     }
 
     /** Steward's endpoints with every rule class GoalEndpoints names, as Spring Boot finds them in the app. */
     private static StewardEndpoints rules(Steward steward, GoalStats goal, RefreshLists lists, FootballRepository tables, Store store) {
+        return rules(steward, goal, lists, tables, store, () -> {
+            throw new IllegalStateException("no Live Stats in this test");
+        });
+    }
+
+    private static StewardEndpoints rules(Steward steward, GoalStats goal, RefreshLists lists, FootballRepository tables, Store store,
+                                          ObjectFactory<LiveService> live) {
         StewardEndpoints endpoints = new StewardEndpoints(steward, lists.forEach());
         endpoints.use(new GoalStats.ResultsDone(goal), new GoalStats.ResultsPages(goal), new GoalStaleness(tables));
         endpoints.use(new GoalStats.HistoryDone(goal), new GoalStats.HistoryPages(tables), new GoalSavers.HeadToHead(goal, tables));
         MediaRepository media = new MediaRepository(JdbcClient.create(store.dataSource()));
         GameRepository games = new GameRepository(store);
-        endpoints.use(new GoalSavers.Lineups(media, games), new GoalSavers.Highlights(media, games));
+        endpoints.use(new GoalSavers.Lineups(media, games), new GoalSavers.Highlights(media, games), new GoalSavers.Live(live));
         endpoints.useNames(new ApiCallNames(tables));
         return endpoints;
     }

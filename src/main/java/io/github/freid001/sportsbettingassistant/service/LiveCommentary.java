@@ -5,7 +5,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -30,13 +29,15 @@ final class LiveCommentary {
     private static final Logger log = LoggerFactory.getLogger(LiveCommentary.class);
 
     private final GoalApiClient api;
+    private final LiveCalls calls;
     private final LiveState kept;
     private final int reserve;
     /** How often it's read (LiveService.commentaryEvery: Settings' Data Refresh, if Live Commentary is on); null: off. */
     private final Supplier<Duration> every;
 
-    LiveCommentary(GoalApiClient api, LiveState kept, int reserve, Supplier<Duration> every) {
+    LiveCommentary(GoalApiClient api, LiveCalls calls, LiveState kept, int reserve, Supplier<Duration> every) {
         this.api = api;
+        this.calls = calls;
         this.kept = kept;
         this.reserve = reserve;
         this.every = every;
@@ -67,7 +68,7 @@ final class LiveCommentary {
             }
             kept.lastCommentary.put(id, now);
             try {
-                Map<String, Object> body = api.getJson("/fixtures/" + id + "/commentary", Map.of());
+                Map<String, Object> body = calls.commentary(id);
                 keep(id, body);
                 List<Map<String, Object>> moments = moments(id, body);
                 List<Map<String, Object>> list = kept.timeline.computeIfAbsent(id, k -> new ArrayList<>());

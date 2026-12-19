@@ -17,7 +17,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
-import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.MatchTimeline;
 
@@ -30,15 +29,15 @@ final class LiveTimeline {
 
     private static final Logger log = LoggerFactory.getLogger(LiveTimeline.class);
 
-    private final GoalApiClient api;
+    private final LiveCalls calls;   // Live Stats' GOAL API calls, through Steward
     private final LiveState kept;
     private final GoalMedia media;          // the line-ups: each side's goalkeeper, to name him on saves
     private final LiveCommentary comments;  // its moments go in the timeline too
     /** The time now: LiveService's clock (tests move it on). */
     private final Supplier<Instant> clock;
 
-    LiveTimeline(GoalApiClient api, LiveState kept, GoalMedia media, LiveCommentary comments, Supplier<Instant> clock) {
-        this.api = api;
+    LiveTimeline(LiveCalls calls, LiveState kept, GoalMedia media, LiveCommentary comments, Supplier<Instant> clock) {
+        this.calls = calls;
         this.kept = kept;
         this.media = media;
         this.comments = comments;
@@ -214,19 +213,19 @@ final class LiveTimeline {
         Set<String> kinds = new HashSet<>();
         try {
             if (parts.contains("goals")) {
-                official.addAll(MatchTimeline.officialGoals(api.getJson("/fixtures/" + id + "/events", Map.of())));
+                official.addAll(MatchTimeline.officialGoals(calls.goals(id)));
                 kinds.add("goal");
             }
             if (parts.contains("cards")) {
-                official.addAll(MatchTimeline.officialCards(api.getJson("/fixtures/" + id + "/cards", Map.of())));
+                official.addAll(MatchTimeline.officialCards(calls.cards(id)));
                 kinds.addAll(List.of("yellow", "red"));
             }
             if (parts.contains("subs")) {
-                official.addAll(MatchTimeline.officialSubs(api.getJson("/fixtures/" + id + "/substitutions", Map.of())));
+                official.addAll(MatchTimeline.officialSubs(calls.subs(id)));
                 kinds.add("sub");
             }
             if (withCommentary) {
-                Map<String, Object> body = api.getJson("/fixtures/" + id + "/commentary", Map.of());
+                Map<String, Object> body = calls.commentary(id);
                 comments.keep(id, body);
                 official.addAll(comments.moments(id, body));
             }

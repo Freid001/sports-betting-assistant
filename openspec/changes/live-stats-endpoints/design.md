@@ -18,7 +18,8 @@ one `StalenessPolicy` per Steward (`GoalStaleness`). Steward allows one policy, 
 rules in one place, readable as rules rather than spread across timers.
 
 **Non-Goals:** changing what Live Stats shows, how often it calls, what it costs, or the pause at the spare calls;
-changing the live tables; changing Steward.
+changing the live tables; new Steward features. (Building it found one Steward fix: an endpoint call inside an action
+counted only in its own run, so a live refresh would have learnt 0. Now a run inside another counts towards both.)
 
 ## Decisions
 
@@ -36,19 +37,19 @@ Look-ups that need an answer now (Refresh Games, following a game, Post-Match, a
 (whatever its age); the scheduled refresh uses `fetchIfDue()`. Alternative considered: one generic `live(path)`
 endpoint. Rejected: Steward's calls list and fetch log would show paths, not what was fetched.
 
-### 2. Savers that hand the answer to `LiveService`
+### 2. One saver that hands the answer back
 
-The savers need what the live parts hold (the game as it was, for the timeline; the last good stats). Steward resolves a
-`@SaveWith` saver when `GoalEndpoints` is registered (a registered instance, or in Spring a bean built with its
-dependencies), before `LiveService` exists, and `LiveService` needs `GoalEndpoints`: a direct dependency would be a
-cycle. So each live saver (`GoalSavers.Day`, `.LiveStats`, `.Goals`, `.Cards`, `.Subs`, `.Commentary`) takes an
-`ObjectProvider<LiveService>`, looked up only when an answer arrives, and hands the answer to the live part that saves
-it today: put the game, compute and keep stats (keeping the last good ones when GOAL API sends none, marked stale), add
-timeline events, save the bet-window points and publish `PointSaved`. A saver's `has(...)` says false for stale stats,
-so they stay due. Tests register the same savers with a `LiveService` they built.
+Steward resolves a `@SaveWith` saver when `GoalEndpoints` is registered (a registered instance, or in Spring a bean
+built with its dependencies), before `LiveService` exists, and `LiveService` needs `GoalEndpoints`: a direct
+dependency would be a cycle. So the live endpoints share one saver, `GoalSavers.Live`, taking an
+`ObjectFactory<LiveService>` looked up only when an answer arrives. It hands the answer to `LiveCalls` (one method per
+live call, used by the live parts), which returns it to the part that asked; that part keeps it exactly as today (the
+game put, stats computed and the last good ones kept when GOAL API sends none, timeline events, bet-window points).
+The same answer is handled differently by who asked (a live refresh keeps the last good stats and saves bet windows;
+Post-Match saves HT and FT points), which is why the handling stays with the caller.
 
-Alternative considered: a `LiveState` bean made before both, injected into the parts and the savers. Rejected for now:
-it moves more (the parts are built inside `LiveService` today) for the same result.
+Alternative considered: a saver per endpoint doing the handling itself. Rejected: one endpoint's answer is handled two
+ways depending on who asked, and the handling is the most tested code in Live Stats; moving it would risk it for no gain.
 
 ### 3. A live staleness policy, consulted through `GoalStaleness`
 
