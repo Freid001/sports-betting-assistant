@@ -21,7 +21,7 @@ import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
 /**
  * Post-Match for many games at once (Live Stats pop-up): for each competition and day, its games (1 call), then each
  * finished game's stats (1 call) saved as HT and FT points. Games that already have FT are skipped. No odds (finished
- * games have none). LiveService runs it as the post-match action.
+ * games have none). Also one game at a time ({@link #one}). LiveService runs both as the post-match action.
  */
 final class LivePostMatch {
 
@@ -33,16 +33,51 @@ final class LivePostMatch {
     private final GameRepository games;
     private final LiveState kept;
     private final LiveRefresher refresher;
+    private final LiveTimeline timeline;
     private final Runnable save;
 
     LivePostMatch(LiveFixtures fixturesPart, Map<String, String> leagues, GameRepository games, LiveState kept,
-                  LiveRefresher refresher, Runnable save) {
+                  LiveRefresher refresher, LiveTimeline timeline, Runnable save) {
         this.fixturesPart = fixturesPart;
         this.leagues = leagues;
         this.games = games;
         this.kept = kept;
         this.refresher = refresher;
+        this.timeline = timeline;
         this.save = save;
+    }
+
+    /**
+     * One game, even a finished one (LiveService.replay, under its lock): found in its day's games unless Refresh Matches
+     * saved it as finished, then its stats as HT and FT points; events: its goals, cards and subs; withCommentary: its
+     * commentary (already off when Live Commentary is). The game is ticked. Returns its GOAL API fixture id.
+     */
+    String one(String eventId, boolean events, boolean withCommentary) {
+        long game = fixturesPart.gameOf(eventId);
+        String tournament = fixturesPart.tournamentOf(game);
+        Map<String, Object> g = games.get(game).orElseThrow();
+        String date = LocalDate.ofInstant(GoalData.instant(g.get("kickoffAt")), UK).toString();
+        String known = games.sourceId(game, GameRepository.GOAL).orElse(null);
+        if (known != null && !kept.fixtures.containsKey(known) && "FINISHED".equals(g.get("status")) && g.get("homeGoals") != null) {
+            fixturesPart.put(fixturesPart.savedFixture(known, game, g, tournament, date));   // no look-up: the game as Refresh Matches saved it
+        }
+        String id = fixturesPart.fixtureOf(game);
+        if (id == null) {
+            fixturesPart.loadDay(tournament, leagues.get(tournament), date);
+            id = fixturesPart.fixtureOf(game);
+        }
+        if (id == null) {
+            throw new IllegalArgumentException("Couldn't find this game on " + date + " in GOAL API.");
+        }
+        refresher.loadStats(id, kept.fixtures.get(id));
+        kept.tracked.add(id);
+        if (events || withCommentary) {
+            if (timeline.refreshOfficial(id, events ? new LinkedHashSet<>(LiveTimeline.PARTS) : new LinkedHashSet<>(), withCommentary)) {
+                kept.lastOfficial.put(id, Instant.now());
+            }
+        }
+        save.run();
+        return id;
     }
 
     /** list: [{eventId, home, away}] (the names only for the message). Returns {loaded, skipped, missing:[names], calls}. */

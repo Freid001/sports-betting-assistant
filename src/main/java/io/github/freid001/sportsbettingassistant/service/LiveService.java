@@ -6,24 +6,17 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Executor;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.env.Environment;
@@ -37,7 +30,6 @@ import io.github.freid001.sportsbettingassistant.model.actions.PostMatch;
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.config.GoalApiProperties;
-import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.repository.GameRepository;
 import io.github.freid001.sportsbettingassistant.repository.LiveRepository;
 import io.github.freid001.sportsbettingassistant.repository.MediaRepository;
@@ -173,7 +165,7 @@ public class LiveService {
         this.media = new GoalMedia(goal, mediaRepository, games, this::goalFixture, this::finishedFixture);
         this.timelinePart = new LiveTimeline(api, kept, media, comments, () -> clock.get());
         this.refresher = new LiveRefresher(this, api, kept, fixturesPart, follows, comments, timelinePart, reserve, () -> events);
-        this.postMatches = new LivePostMatch(fixturesPart, leagues, games, kept, refresher, this::save);
+        this.postMatches = new LivePostMatch(fixturesPart, leagues, games, kept, refresher, timelinePart, this::save);
         lastRefresh = kept.load();
     }
 
@@ -379,36 +371,7 @@ public class LiveService {
     public synchronized LiveAnswers.LiveMatch replay(String eventId, boolean events, boolean withCommentary) {
         boolean commentaryOn = withCommentary && (settings == null || settings.liveCommentary());
         String asked = "stats" + (events ? ", events" : "") + (commentaryOn ? ", commentary" : "");
-        return costs.run(new PostMatch(false, events, commentaryOn), 1, asked, () -> replayNow(eventId, events, withCommentary));
-    }
-
-    private LiveAnswers.LiveMatch replayNow(String eventId, boolean events, boolean withCommentary) {
-        long game = fixturesPart.gameOf(eventId);
-        String tournament = fixturesPart.tournamentOf(game);
-        Map<String, Object> g = games.get(game).orElseThrow();
-        String date = LocalDate.ofInstant(GoalData.instant(g.get("kickoffAt")), UK).toString();
-        String known = games.sourceId(game, GameRepository.GOAL).orElse(null);
-        if (known != null && !kept.fixtures.containsKey(known) && "FINISHED".equals(g.get("status")) && g.get("homeGoals") != null) {
-            fixturesPart.put(fixturesPart.savedFixture(known, game, g, tournament, date));   // no look-up: the game as Refresh Matches saved it
-        }
-        String id = fixturesPart.fixtureOf(game);
-        if (id == null) {
-            fixturesPart.loadDay(tournament, leagues.get(tournament), date);
-            id = fixturesPart.fixtureOf(game);
-        }
-        if (id == null) {
-            throw new IllegalArgumentException("Couldn't find this game on " + date + " in GOAL API.");
-        }
-        refresher.loadStats(id, kept.fixtures.get(id));
-        kept.tracked.add(id);
-        withCommentary = withCommentary && (settings == null || settings.liveCommentary());   // Live Commentary off: not read
-        if (events || withCommentary) {
-            if (refreshOfficial(id, events ? new LinkedHashSet<>(LiveTimeline.PARTS) : new LinkedHashSet<>(), withCommentary)) {
-                kept.lastOfficial.put(id, Instant.now());
-            }
-        }
-        save();
-        return match(id);
+        return costs.run(new PostMatch(false, events, commentaryOn), 1, asked, () -> match(postMatches.one(eventId, events, commentaryOn)));
     }
 
     /**
@@ -472,19 +435,9 @@ public class LiveService {
         return media.highlights(id, fetch);
     }
 
-    /** Our game's GOAL API fixture id: as linked, else from its day's games (1 call); null if GOAL API hasn't it. */
+    /** Our game's GOAL API fixture id (LiveFixtures.goalIdFor), under the one lock: GoalMedia asks from outside it. */
     private synchronized String goalFixture(long game) {
-        String id = games.sourceId(game, GameRepository.GOAL).orElse(null);
-        if (id != null) {
-            return id;
-        }
-        Instant kickoff = games.get(game).map(g -> GoalData.instant(g.get("kickoffAt"))).orElse(null);
-        String tournament = fixturesPart.tournamentOf(game);
-        if (kickoff == null || tournament == null || !leagues.containsKey(tournament)) {
-            throw new IllegalArgumentException("No GOAL API league for this game's competition.");
-        }
-        fixturesPart.loadDay(tournament, leagues.get(tournament), LocalDate.ofInstant(kickoff, UK).toString());
-        return fixturesPart.fixtureOf(game);
+        return fixturesPart.goalIdFor(game);
     }
 
     /** Whether a GOAL API fixture is finished, as listed. */
@@ -522,12 +475,12 @@ public class LiveService {
 
     // ---------------------------------------------------------------- saved copy
 
-    /** Clear Data (Settings): forget every game and its live data held here, then save that (nothing). */
     /** Writes what's held to the live tables (LiveState.save), with the last refresh's time. */
     void save() {
         kept.save(lastRefresh);
     }
 
+    /** Clear Data (Settings): forget every game and its live data held here, then save that (nothing). */
     @EventListener
     public synchronized void onCleared(Store.DataCleared e) {
         kept.clear();

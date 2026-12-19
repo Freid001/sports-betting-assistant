@@ -2,6 +2,8 @@ package io.github.freid001.sportsbettingassistant.service;
 
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -23,6 +25,8 @@ import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
 final class LiveFixtures {
 
     private static final Logger log = LoggerFactory.getLogger(LiveFixtures.class);
+
+    private static final ZoneId UK = ZoneId.of("Europe/London");
 
     private final GoalApiClient api;
     private final LiveState kept;
@@ -170,5 +174,20 @@ final class LiveFixtures {
             w.put("away", g[3]);
             return w;
         });
+    }
+
+    /** Our game's GOAL API fixture id: as linked, else from its day's games (1 call); null if GOAL API hasn't it. */
+    String goalIdFor(long game) {
+        String id = games.sourceId(game, GameRepository.GOAL).orElse(null);
+        if (id != null) {
+            return id;
+        }
+        Instant kickoff = games.get(game).map(g -> GoalData.instant(g.get("kickoffAt"))).orElse(null);
+        String tournament = tournamentOf(game);
+        if (kickoff == null || tournament == null || !leagues.containsKey(tournament)) {
+            throw new IllegalArgumentException("No GOAL API league for this game's competition.");
+        }
+        loadDay(tournament, leagues.get(tournament), LocalDate.ofInstant(kickoff, UK).toString());
+        return fixtureOf(game);
     }
 }
