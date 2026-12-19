@@ -18,7 +18,7 @@
 
 ## 3. Guard and tidy
 
-- [ ] 3.1 A source check (in `StewardRulesTest` or its own test) failing when a GOAL API live path appears outside `GoalCalls`
-- [ ] 3.2 Prune the live endpoints' fetch-log rows with the live data (games kept 14 days)
-- [ ] 3.3 Specs: fold this change's `live` requirements in (with the tests named); README's Live Stats section says Steward fetches, saves and logs them; decision B39 in `docs/decisions.md`
-- [ ] 3.4 `.\run test` green, JS tests green, `openspec validate --all --strict`
+- [x] 3.1 A source check (`LiveEndpointsTest.nothingCallsGoalApiAroundSteward`): no GOAL API call outside `vendor/goalapi` but Settings' Test Key
+- [x] 3.2 Prune the live endpoints' fetch-log rows with the live data (games kept 14 days)
+- [x] 3.3 README says Steward counts, saves and logs every GOAL API call, live ones included; decision B39 in `docs/decisions.md` (the `live` requirements fold into the specs when the change is archived)
+- [x] 3.4 `.\run test` green, JS tests green, `openspec validate --all --strict`

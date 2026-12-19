@@ -53,6 +53,19 @@ final class LiveCalls {
         return fetch(endpoints.call(GoalEndpoints::commentary, fixture));
     }
 
+    /** A game Live Stats no longer keeps: Steward's notes of its calls go too (no call). */
+    void forget(Map<String, Object> fixture) {
+        String id = String.valueOf(fixture.get("id"));
+        String league = String.valueOf(fixture.get("leagueId")), date = String.valueOf(fixture.get("date"));
+        endpoints.call(GoalEndpoints::liveStats, id).evict();
+        endpoints.call(GoalEndpoints::goals, id).evict();
+        endpoints.call(GoalEndpoints::cards, id).evict();
+        endpoints.call(GoalEndpoints::subs, id).evict();
+        endpoints.call(GoalEndpoints::commentary, id).evict();
+        endpoints.call(GoalEndpoints::day, league, date).evict();
+        endpoints.call(GoalEndpoints::todaysGames, league, date).evict();
+    }
+
     /** Fetches the call now, whatever its age, and returns what its saver handed back. */
     private Map<String, Object> fetch(EndpointCall call) {
         answer = null;

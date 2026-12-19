@@ -7,6 +7,10 @@ import static io.github.freid001.sportsbettingassistant.service.LiveServiceTest.
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.util.stream.Stream;
+import java.util.ArrayList;
+import java.nio.file.Files;
+import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -222,5 +226,38 @@ class LiveEndpointsTest {
 
         assertThat(due(listedAt9)).isFalse();
         assertThat(due(listedAt9Before)).as(String.valueOf(listedAt9Before.due())).isTrue();
+    }
+
+    /** live-stats-endpoints: GOAL API is called only through Steward's endpoints (GoalCalls, in vendor/goalapi). */
+    @Test
+    void nothingCallsGoalApiAroundSteward() throws IOException {
+        Path main = Path.of("src/main/java/io/github/freid001/sportsbettingassistant");
+        List<String> found = new ArrayList<>();
+        try (Stream<Path> files = Files.walk(main)) {
+            for (Path p : files.filter(f -> f.toString().endsWith(".java")).toList()) {
+                String file = main.relativize(p).toString().replace('\\', '/');
+                if (file.startsWith("vendor/goalapi/") || file.equals("config/BettingApis.java")) {
+                    continue;   // GOAL API's own classes; Settings' Test Key check
+                }
+                if (Files.readString(p).contains("getJson(")) {
+                    found.add(file);
+                }
+            }
+        }
+        assertThat(found).as("calls GOAL API itself").isEmpty();
+    }
+
+    @Test
+    void aGameLiveStatsNoLongerKeepsLeavesNothingInStewardsFetchLog() {
+        FakeApi api = new FakeApi();
+        Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofDays(2)), "FT", false);   // 2 days ago, no points saved
+        api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
+        GoalRefresh.Live wiring = live(api, LiveServiceTest.steward(api, 900, new MemoryAllowanceStore()));
+        EndpointCall stats = wiring.endpoints().call(GoalEndpoints::liveStats, "g1");
+        stats.fetchedBefore(Instant.now().minus(Duration.ofDays(2)));
+
+        wiring.service().get().loadFixtures(true);                    // kept a day without points: dropped
+
+        assertThat(age(stats)).as("its note gone").isNull();
     }
 }

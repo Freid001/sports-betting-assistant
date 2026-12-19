@@ -84,12 +84,17 @@ final class LiveState {
 
 
     /** Forget games that kicked off more than a day ago (14 days for games with snapshots). */
-    void prune() {
+    List<Map<String, Object>> prune() {
         Instant now = Instant.now();
+        List<Map<String, Object>> gone = new ArrayList<>();
         fixtures.values().removeIf(f -> {
             Instant ko = GoalData.instant(f.get("kickoff"));
             Duration keep = snapshots.containsKey(String.valueOf(f.get("id"))) ? KEEP_SNAPSHOTS : Duration.ofDays(1);
-            return ko != null && ko.isBefore(now.minus(keep));
+            boolean old = ko != null && ko.isBefore(now.minus(keep));
+            if (old) {
+                gone.add(f);
+            }
+            return old;
         });
         tracked.retainAll(fixtures.keySet());
         stats.keySet().retainAll(fixtures.keySet());
@@ -98,6 +103,7 @@ final class LiveState {
         lastPlayers.keySet().retainAll(fixtures.keySet());
         commentary.keySet().retainAll(fixtures.keySet());   // kept as long as the game's other live data
         commentaryAt.keySet().retainAll(fixtures.keySet());
+        return gone;
     }
 
     /** Clear Data (Settings): forgets every game and its live data held here. */

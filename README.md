@@ -139,6 +139,8 @@ Notes:
 - Live refreshing pauses at the 50 GOAL API calls kept spare (`goal-api.reserve-calls`). Following a game first checks
   a whole match fits today ("A full match needs about 72 GOAL API calls, 40 left today"); the ▶ button says how many
   more fit. Bet-window odds may use the 20 Odds API credits kept for them; nothing else may.
+- Every GOAL API call, live ones included, goes through Steward, which counts it, saves the answer and notes when it
+  was made; each live refresh is learnt as one run with all its calls in it.
 - **Show API Costs** (Settings › General, off by default) puts a small badge on each button that spends calls.
 - **What a cost is made of:** in Settings' usage boxes, click a cost (GOAL API: teams, squads, fixtures, results; The
   Odds API: match result, extra markets, bet window) to see every call or credit behind it, what each is for, which are

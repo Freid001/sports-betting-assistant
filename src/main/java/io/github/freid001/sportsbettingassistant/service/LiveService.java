@@ -291,7 +291,7 @@ public class LiveService {
                     log.warn("GOAL API fixtures for {} failed: {}", l.getKey(), e.getMessage());
                 }
             }
-            kept.prune();
+            kept.prune().forEach(calls::forget);   // and Steward's notes of their calls
             kept.lastList = Instant.now();
             kept.warning = failed.isEmpty() ? null : "Couldn't load games for: " + String.join(", ", failed);
             save();

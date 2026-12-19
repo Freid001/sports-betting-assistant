@@ -319,3 +319,13 @@ a Steward endpoint), the head-to-head carry-over (at most 2 head-to-heads still 
 version 0–1 databases (the database and its backups are at versions 8–10; the upgrade steps from version 2 on stay, so a
 backup can still be restored), and Refresh Matches' `players` option (looking top scorers up by name: no longer
 done, so it changed nothing). Steward's fetch log is the one record of what was fetched.
+
+### B39. Live Stats through Steward's endpoints (19 Dec 2026)
+Live Stats' seven kinds of GOAL API call (today's games, a day's scores, match stats, goals, cards, subs, commentary) are
+`GoalEndpoints` calls: Steward checks, counts, saves and logs them like every other GOAL API call, and nothing outside
+`vendor/goalapi` calls GOAL API itself (only Settings' Test Key). One saver (`GoalSavers.Live`) hands each answer back
+to the live part that asked, which keeps it as before: the same answer is kept differently by a live refresh and by
+Post-Match. Steward is told when each is due through `GoalStaleness` → `LiveService.staleAfter`, from the clocks the
+refresh keeps; the refresh applies the same rules before each call, as Steward counts a call it has never fetched as due
+whatever its policy says. It needed one Steward fix: a run inside another (an endpoint call inside a live refresh) now
+counts towards both, so a refresh still learns what it costs. What Live Stats shows, calls and costs is unchanged.
