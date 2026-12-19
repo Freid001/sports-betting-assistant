@@ -1,0 +1,24 @@
+# Tasks
+
+## 1. Endpoints and savers (calls through Steward; timing unchanged)
+
+- [ ] 1.1 `LiveEndpointsTest`: a live refresh of g1 leaves the day's games and g1's stats in Steward's fetch log, at the refresh time (fails: no such endpoints yet)
+- [ ] 1.2 Add `todaysGames`, `day`, `liveStats`, `goals`, `cards`, `subs`, `commentary` to `GoalEndpoints` and their paths to `GoalCalls` (`todaysGames` with `@Stale(after = "3h")`)
+- [ ] 1.3 Live savers in `GoalSavers`, each taking `ObjectProvider<LiveService>` and handing the answer to the live part that saves it today; register them in the app's Steward config and in `support/GoalRefresh`
+- [ ] 1.4 Switch the nine `api.getJson(...)` calls to `endpoints.call(...).fetch()` (still made when the live code decides): `LiveService.loadFixtures`, `LiveFixtures.loadDay`, `LiveRefresher` (2), `LiveTimeline` (4), `LiveCommentary`
+- [ ] 1.5 `LiveServiceTest` green with no assertion changed; `LiveEndpointsTest` 1.1 green
+- [ ] 1.6 `LiveEndpointsTest`: an empty stats answer keeps the 12 saved shots, marked stale, and the stats stay due
+
+## 2. Steward says when they're due
+
+- [ ] 2.1 `LiveEndpointsTest` for each due rule, back-dating the fetch log with `fetchedBefore`: every 5 minutes (15:04 not due, 15:05 due), today's games (11:59 / 12:00), half time, finished, commentary every minute, Data Refresh Off
+- [ ] 2.2 `LiveService.staleAfter(method, args)` with the rules from `LiveRefresher`, `LiveCommentary` and the kick-off checks, read under its lock; `GoalStaleness` asks it through `ObjectProvider<LiveService>` for the live endpoints
+- [ ] 2.3 The scheduled refresh uses `fetchIfDue()` for the day lists, stats and commentary; look-ups (Refresh Games, follow, Post-Match, a fixture id) keep `fetch()`; goals, cards and subs stay `fetch()` when `behind(...)` says so
+- [ ] 2.4 Remove the timers the rules replaced (`lastRefresh` stays for the page's "updated" time); `LiveServiceTest` green with no assertion changed
+
+## 3. Guard and tidy
+
+- [ ] 3.1 A source check (in `StewardRulesTest` or its own test) failing when a GOAL API live path appears outside `GoalCalls`
+- [ ] 3.2 Prune the live endpoints' fetch-log rows with the live data (games kept 14 days)
+- [ ] 3.3 Specs: fold this change's `live` requirements in (with the tests named); README's Live Stats section says Steward fetches, saves and logs them; decision B39 in `docs/decisions.md`
+- [ ] 3.4 `.\run test` green, JS tests green, `openspec validate --all --strict`
