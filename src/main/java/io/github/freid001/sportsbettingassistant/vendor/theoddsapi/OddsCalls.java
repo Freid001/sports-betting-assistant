@@ -38,6 +38,12 @@ public class OddsCalls implements OddsEndpoints {
     }
 
     @Override
+    public ResponseEntity<String> upcoming(String sport, int days) {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        return events(sport, now.toString(), now.plus(days, ChronoUnit.DAYS).toString());
+    }
+
+    @Override
     public ResponseEntity<String> odds(String sport, String markets, String bookmakers, int days) {
         Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
         Map<String, String> params = priced(markets, bookmakers);
@@ -47,7 +53,16 @@ public class OddsCalls implements OddsEndpoints {
     }
 
     @Override
-    public ResponseEntity<String> eventOdds(String sport, String event, String markets, String bookmaker) {
+    public ResponseEntity<String> extraMarkets(String sport, String event, String markets, String bookmaker) {
+        return eventOdds(sport, event, markets, bookmaker);
+    }
+
+    @Override
+    public ResponseEntity<String> betWindow(String sport, String event, String markets, String bookmaker, String point) {
+        return eventOdds(sport, event, markets, bookmaker);   // the point isn't sent: it keys the call and its save
+    }
+
+    private ResponseEntity<String> eventOdds(String sport, String event, String markets, String bookmaker) {
         return client.get("/sports/" + OddsIds.safe(sport) + "/events/" + OddsIds.safe(event) + "/odds", priced(markets, bookmaker));
     }
 

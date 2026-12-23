@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.vendor.theoddsapi;
 
+import io.github.clockworkcastle.steward.StewardEndpoints;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
@@ -18,7 +19,6 @@ import io.github.freid001.sportsbettingassistant.model.odds.Bookmaker;
 import io.github.freid001.sportsbettingassistant.model.odds.Market;
 import io.github.freid001.sportsbettingassistant.model.odds.Match;
 import io.github.freid001.sportsbettingassistant.model.odds.OddsAnswer;
-import io.github.freid001.sportsbettingassistant.model.odds.OddsIds;
 import io.github.freid001.sportsbettingassistant.model.odds.OddsProvider;
 import io.github.freid001.sportsbettingassistant.model.odds.OddsRefused;
 import io.github.freid001.sportsbettingassistant.model.odds.Price;
@@ -33,17 +33,19 @@ import io.github.freid001.sportsbettingassistant.model.odds.Quota;
 public class TheOddsApiOdds implements OddsProvider {
 
     private final OddsApiClient client;
-    private final OddsEndpoints calls;   // Steward's: every call checked, counted and planned (odds-endpoints)
+    private final OddsEndpoints calls;   // Steward's: every call checked, counted, saved and logged (odds-endpoints-save)
+    private final StewardEndpoints endpoints;   // which calls are due (null: tests of the answers only)
 
     @org.springframework.beans.factory.annotation.Autowired
-    public TheOddsApiOdds(OddsApiClient client, OddsEndpoints calls) {
+    public TheOddsApiOdds(OddsApiClient client, OddsEndpoints calls, StewardEndpoints endpoints) {
         this.client = client;
         this.calls = calls;
+        this.endpoints = endpoints;
     }
 
-    /** Tests of the answers only: the calls made straight (not through Steward). */
+    /** Tests of the answers only: the calls made straight (not through Steward, so nothing is saved). */
     public TheOddsApiOdds(OddsApiClient client) {
-        this(client, new OddsCalls(client));
+        this(client, new OddsCalls(client), null);
     }
 
     @Override
@@ -82,14 +84,32 @@ public class TheOddsApiOdds implements OddsProvider {
     }
 
     @Override
+    public OddsAnswer<List<Match>> upcoming(String sport, int days) {
+        ResponseEntity<String> res = checked(calls.upcoming(sport, days));
+        return new OddsAnswer<>(matches(body(res), sport), quota(res));
+    }
+
+    /** Steward's rule (@Stale after 30m, from its fetch log): kept across restarts. */
+    @Override
+    public boolean upcomingDue(String sport, int days) {
+        return endpoints == null || endpoints.call(OddsEndpoints::upcoming, sport, days).due().due();
+    }
+
+    @Override
     public OddsAnswer<List<Match>> matchOdds(String sport, List<String> markets, List<String> bookmakers, int days) {
         ResponseEntity<String> res = checked(calls.odds(sport, String.join(",", markets), String.join(",", bookmakers), days));
         return new OddsAnswer<>(matches(body(res), sport), quota(res));
     }
 
     @Override
-    public OddsAnswer<Match> eventOdds(String sport, String eventId, List<String> markets, String bookmaker) {
-        ResponseEntity<String> res = checked(calls.eventOdds(sport, eventId, String.join(",", markets), bookmaker));
+    public OddsAnswer<Match> extraMarkets(String sport, String eventId, List<String> markets, String bookmaker) {
+        ResponseEntity<String> res = checked(calls.extraMarkets(sport, eventId, String.join(",", markets), bookmaker));
+        return new OddsAnswer<>(match(res.getBody(), sport, eventId), quota(res));
+    }
+
+    @Override
+    public OddsAnswer<Match> betWindowOdds(String sport, String eventId, List<String> markets, String bookmaker, String point) {
+        ResponseEntity<String> res = checked(calls.betWindow(sport, eventId, String.join(",", markets), bookmaker, point));
         return new OddsAnswer<>(match(res.getBody(), sport, eventId), quota(res));
     }
 
@@ -167,7 +187,7 @@ public class TheOddsApiOdds implements OddsProvider {
     // ---------------------------------------------------------------- calls
 
     /** One call; a refusal (no key, 4xx, 5xx) is an {@link OddsRefused} with The Odds API's own message. */
-    private static ResponseEntity<String> checked(ResponseEntity<String> res) {
+    static ResponseEntity<String> checked(ResponseEntity<String> res) {
         if (!res.getStatusCode().is2xxSuccessful()) {
             Map<String, Object> err = JsonMaps.parse(res.getBody() == null || res.getBody().isBlank() ? "{}" : res.getBody());
             String reason = JsonMaps.text(err.get("message"));
@@ -176,7 +196,7 @@ public class TheOddsApiOdds implements OddsProvider {
         return res;
     }
 
-    private static String body(ResponseEntity<String> res) {
+    static String body(ResponseEntity<String> res) {
         return res.getBody() == null || res.getBody().isBlank() ? "[]" : res.getBody();
     }
 

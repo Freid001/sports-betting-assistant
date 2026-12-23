@@ -158,7 +158,8 @@ class OddsCacheServiceTest {
         var read = JsonMaps.parse(raw);
         assertThat(JsonMaps.maps(read.get("events"))).extracting(e -> e.get("homeName")).containsExactly("Arsenal", "Spurs");
 
-        assertThat(cache.listMatches(30, false)).isEmpty();                           // again within 30 minutes: not asked
+        assertThat(cache.listMatches(30, false)).extracting(OddsAnswers.Listed::sport)   // again within 30 minutes: not asked
+                .doesNotContain("soccer_epl");                                        // (a sport not listed yet is tried again)
         assertThat(api.count("/sports/soccer_epl/events")).isEqualTo(1);
 
         api.answer("/sports/soccer_epl/events", 200, "[{\"id\":\"e1\",\"sport_title\":\"EPL\",\"commence_time\":\"2030-01-01T15:00:00Z\","
@@ -238,9 +239,9 @@ class OddsCacheServiceTest {
                 .contains("\"homeName\":\"Arsenal\"").contains("\"kickoffAt\":\"2030-11-21T15:00:00Z\"")
                 .doesNotContain("outcomes").doesNotContain("commence_time").doesNotContain("home_team\"");
 
-        cache.save("soccer_epl", "2026-11-20T12:00:00Z", 30, "h2h", "skybet", 1, matches("[]"));   // a new refresh replaces it
-        assertThat(saved("soccer_epl")).contains("\"events\":[]");
-        assertThat(cache.hasFixtures("soccer_epl")).isFalse();
+        cache.save("soccer_epl", "2026-11-20T12:00:00Z", 30, "h2h", "skybet", 1, matches("[]"));   // an empty refresh: saved,
+        assertThat(saved("soccer_epl")).contains("\"fetchedAt\":\"2026-11-20T12:00:00Z\"").contains("\"homeName\":\"Arsenal\"");
+        assertThat(cache.hasFixtures("soccer_epl")).as("the match not started is kept").isTrue();
     }
 
 

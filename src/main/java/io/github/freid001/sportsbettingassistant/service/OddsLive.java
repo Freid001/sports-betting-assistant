@@ -65,9 +65,23 @@ final class OddsLive {
         if (steward.balance(OddsApiAllowance.NAME).remaining() == 0) {
             throw new IllegalStateException("No odds credits left this month.");
         }
-        OddsAnswer<Match> answer = provider.eventOdds(sport, eventId, markets, bookmaker);
+        OddsAnswer<Match> answer = provider.betWindowOdds(sport, eventId, markets, bookmaker, save ? point : null);   // saved by the call
+        List<Market> got = priced(answer.value().bookmakers(), bookmaker, markets);
+        String fetchedAt = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString();
+        return new OddsAnswers.Live(eventId, bookmaker, point, fetchedAt, answer.quota().cost(), markets, got);
+    }
+
+    /** Saves a match's prices at a bet window; nothing back keeps what was saved for it (and the call isn't logged). */
+    void save(String eventId, String bookmaker, String point, List<String> markets, List<Bookmaker> books, int cost) {
+        List<Market> got = priced(books, bookmaker, markets);
+        String fetchedAt = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString();
+        store.transaction(() -> odds.saveLivePoint(eventId, bookmaker, point, fetchedAt, cost, got));
+    }
+
+    /** This bookmaker's markets that came back with prices; none: an error (after full time, or suspended). */
+    private static List<Market> priced(List<Bookmaker> books, String bookmaker, List<String> markets) {
         List<Market> got = new ArrayList<>();
-        for (Bookmaker b : answer.value().bookmakers()) {
+        for (Bookmaker b : books) {
             if (bookmaker.equals(b.key())) {
                 b.markets().stream().filter(m -> !m.prices().isEmpty()).forEach(got::add);
             }
@@ -76,12 +90,7 @@ final class OddsLive {
             throw new IllegalStateException("The bookmaker has no in-play odds for this match right now (asked for "
                     + String.join(", ", markets) + "). Nothing was charged and the saved odds are kept.");
         }
-        String fetchedAt = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString();
-        int cost = answer.quota().cost();
-        if (save) {
-            store.transaction(() -> odds.saveLivePoint(eventId, bookmaker, point, fetchedAt, cost, got));
-        }
-        return new OddsAnswers.Live(eventId, bookmaker, point, fetchedAt, cost, markets, got);
+        return got;
     }
 
     /** The in-play prices saved for a match, by point (no call). */

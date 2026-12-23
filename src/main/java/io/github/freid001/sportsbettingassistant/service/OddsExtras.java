@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.TreeSet;
 
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.model.odds.Bookmaker;
@@ -60,7 +59,7 @@ final class OddsExtras {
             }
             OddsAnswer<Match> answer;
             try {
-                answer = provider.eventOdds(sport, id, markets, bookmaker);
+                answer = provider.extraMarkets(sport, id, markets, bookmaker);   // saved by the call (save)
             } catch (OddsRefused e) {
                 if (e.stopsEverything()) {
                     stopped = "Stopped: " + provider.name() + " answered " + e.status() + ".";
@@ -71,17 +70,20 @@ final class OddsExtras {
                 continue;
             }
             int cost = answer.quota().cost();
-            List<Bookmaker> books = answer.value().bookmakers();
-            Set<String> got = new TreeSet<>();
-            store.transaction(() -> {
-                got.addAll(odds.savePrices(id, books, new HashSet<>(markets), Set.of(bookmaker)));
-                odds.saveExtraFetch(id, bookmaker, Instant.now().truncatedTo(ChronoUnit.SECONDS).toString(), cost, got);
-            });
+            Set<String> got = OddsRepository.pricedMarkets(answer.value().bookmakers());
             got.forEach(m -> returned.merge(m, 1, Integer::sum));
             matches++;
             spent += cost;
         }
         return new OddsAnswers.Extras(sport, bookmaker, matches, spent, returned, errors, lastError, stopped);
+    }
+
+    /** Saves one match's extra markets: only those markets' saved prices from this bookmaker are replaced. */
+    void save(String id, String bookmaker, List<String> markets, List<Bookmaker> books, int cost) {
+        store.transaction(() -> {
+            Set<String> got = odds.savePrices(id, books, new HashSet<>(markets), Set.of(bookmaker));
+            odds.saveExtraFetch(id, bookmaker, Instant.now().truncatedTo(ChronoUnit.SECONDS).toString(), cost, got);
+        });
     }
 
     /** Which markets each bookmaker in these regions has for one match (the provider charges 1 credit). */

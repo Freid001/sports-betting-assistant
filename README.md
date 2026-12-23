@@ -122,6 +122,9 @@ Notes:
   The rest of the app, its tables and its pages use our records (`Match`, `Bookmaker`, `Market`, `Price`: kick-offs
   in ISO-8601 UTC, decimal odds above 1), so another odds source would be a new adapter. `GET /api/capabilities`
   says which capabilities have a provider and whether it's ready.
+- **Odds are saved by Steward:** each Odds API response is saved with its fetch and logged (Settings' usage boxes list
+  them). Prices are always fetched fresh; the free list of upcoming matches is asked at most every 30 minutes, even
+  across restarts. A refused call, or a refresh with no matches, keeps the odds already saved.
 - **Bookmaker**: Refresh Odds starts with a Bookmaker switch: Sky Bet, Betway, Paddy Power or William Hill. It picks whose match result and extra markets are
   fetched, and whose odds the Football page, match pages and Value Check show from then on. Each bookmaker's
   prices are saved separately, so switching never overwrites the other's.

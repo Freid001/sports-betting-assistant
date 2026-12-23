@@ -11,7 +11,6 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.event.EventListener;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 
@@ -23,6 +22,7 @@ import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.config.FootballProperties;
 import io.github.freid001.sportsbettingassistant.config.OddsApiProperties;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
+import io.github.freid001.sportsbettingassistant.model.odds.Bookmaker;
 import io.github.freid001.sportsbettingassistant.model.odds.Match;
 import io.github.freid001.sportsbettingassistant.model.odds.OddsAnswers;
 import io.github.freid001.sportsbettingassistant.model.odds.OddsIds;
@@ -93,12 +93,6 @@ public class OddsCacheService {
     @Autowired(required = false)
     public void setSettings(SettingsService settings) {
         this.settings = settings;
-    }
-
-    /** Clear Data (Settings): the matches are listed again next time (the list is free). */
-    @EventListener
-    public void onCleared(Store.DataCleared e) {
-        refresh.forgetListed();
     }
 
     /** Our name for a tournament key, e.g. soccer_uefa_champs_league -> uefa_champs_league. */
@@ -190,6 +184,29 @@ public class OddsCacheService {
     /** The matches coming up in my tournaments within {@code days}: free, at most every 30 minutes unless forced. */
     public List<OddsAnswers.Listed> listMatches(int days, boolean force) {
         return refresh.listMatches(tournaments, checkDays(days), force);
+    }
+
+    // ---------------------------------------------------------------- saved with each call (OddsSavers, for Steward)
+
+    /** A sport's upcoming matches (no prices), from the free list. */
+    public void saveListed(String sport, List<Match> matches) {
+        refresh.saveListed(OddsIds.safe(sport), matches);
+    }
+
+    /** Matches looked up around a game's kick-off: saved and linked to their games, nothing removed. */
+    public void saveEvents(List<Match> matches) {
+        store.transaction(() -> matches.forEach(odds::saveEvent));
+        games.linkOddsEvents();
+    }
+
+    /** One match's extra markets from one bookmaker. */
+    public void saveExtraMarkets(String eventId, String bookmaker, List<String> markets, List<Bookmaker> books, int cost) {
+        extras.save(OddsIds.safe(eventId), OddsIds.safe(bookmaker), markets, books, cost);
+    }
+
+    /** One match's prices at a bet window (nothing back: what's saved is kept, and the call isn't logged). */
+    public void saveBetWindow(String eventId, String bookmaker, String point, List<String> markets, List<Bookmaker> books, int cost) {
+        live.save(OddsIds.safe(eventId), OddsIds.safe(bookmaker), point, markets, books, cost);
     }
 
     /** Saves one Refresh Odds of a sport (tests and the refresh itself). */
@@ -293,9 +310,7 @@ public class OddsCacheService {
         if (listed == null || listed.isEmpty()) {
             return Optional.empty();
         }
-        store.transaction(() -> listed.forEach(odds::saveEvent));
-        games.linkOddsEvents();
-        return findEvent(goalFixtureId);
+        return findEvent(goalFixtureId);   // saved and linked by the call (saveEvents)
     }
 
     // ---------------------------------------------------------------- reading (free)

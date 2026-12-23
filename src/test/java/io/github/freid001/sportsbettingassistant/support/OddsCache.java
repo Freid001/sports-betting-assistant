@@ -1,5 +1,7 @@
 package io.github.freid001.sportsbettingassistant.support;
 
+import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsSavers;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.List;
 
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
@@ -36,13 +38,19 @@ public final class OddsCache {
     }
 
     /** The odds service, its Steward and the StewardEndpoints its calls go through (for Steward's calls lists of them). */
-    public record Wired(OddsCacheService odds, Steward steward, io.github.clockworkcastle.steward.StewardEndpoints endpoints) {
+    public record Wired(OddsCacheService odds, Steward steward, io.github.clockworkcastle.steward.StewardEndpoints endpoints,
+            OddsEndpoints calls) {
     }
 
     public static Wired wired(FakeServer api, Store store, Environment env, Steward steward) {
         OddsApiClient client = new OddsApiClient("k", api.url(), steward);
         io.github.clockworkcastle.steward.StewardEndpoints endpoints = new io.github.clockworkcastle.steward.StewardEndpoints(steward);
+        AtomicReference<OddsCacheService> service = new AtomicReference<>();   // the savers' service, as Spring finds it
+        endpoints.use(new OddsSavers.MatchOdds(service::get), new OddsSavers.Upcoming(service::get), new OddsSavers.Events(service::get),
+                new OddsSavers.ExtraMarkets(service::get), new OddsSavers.BetWindow(service::get));
         OddsEndpoints calls = endpoints.register(OddsEndpoints.class, new OddsCalls(client));   // as the app has it: through Steward
-        return new Wired(new OddsCacheService(new TheOddsApiOdds(client, calls), store, env, steward), steward, endpoints);
+        OddsCacheService odds = new OddsCacheService(new TheOddsApiOdds(client, calls, endpoints), store, env, steward);
+        service.set(odds);
+        return new Wired(odds, steward, endpoints, calls);
     }
 }

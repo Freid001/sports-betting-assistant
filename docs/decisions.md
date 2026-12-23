@@ -329,3 +329,13 @@ Post-Match. Steward is told when each is due through `GoalStaleness` → `LiveSe
 refresh keeps; the refresh applies the same rules before each call, as Steward counts a call it has never fetched as due
 whatever its policy says. It needed one Steward fix: a run inside another (an endpoint call inside a live refresh) now
 counts towards both, so a refresh still learns what it costs. What Live Stats shows, calls and costs is unchanged.
+
+### B40. The Odds API saved through Steward (23 Dec 2026)
+
+Every Odds API response is saved by a Steward saver (`OddsSavers`, one per endpoint) with its fetch, and logged, as
+GOAL API's are; the services only read what came back. A match's extra markets and its bet-window odds are separate
+endpoints (`extraMarkets`, `betWindow` with its window), so Steward lists and logs them apart. Prices stay always fresh
+(`@Stale(after = "0s")`: every Refresh Odds buys new ones, as the user chose). The free list of upcoming matches
+(`upcoming`) is due every 30 minutes by Steward's fetch log, not an in-memory timer, so a restart doesn't list them
+again early; a competition that couldn't be listed is tried again next time. Fixed on the way: a Refresh Odds answer
+with no matches no longer removes the matches not started yet. Model unchanged.

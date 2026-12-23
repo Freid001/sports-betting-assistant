@@ -1,6 +1,5 @@
 package io.github.freid001.sportsbettingassistant.service;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -25,25 +24,17 @@ final class OddsRefresh {
 
     /** Markets that come with Refresh Odds (one request per competition). */
     static final List<String> BULK_MARKETS = List.of("h2h", "totals", "spreads");
-    /** The matches are listed again at most this often (each list is free, but there's no need to keep asking). */
-    static final Duration LIST_EVERY = Duration.ofMinutes(30);
 
     private final OddsProvider provider;
     private final Store store;
     private final OddsRepository odds;
     private final GameRepository games;
-    private volatile Instant lastListed;
 
     OddsRefresh(OddsProvider provider, Store store, OddsRepository odds, GameRepository games) {
         this.provider = provider;
         this.store = store;
         this.odds = odds;
         this.games = games;
-    }
-
-    /** Clear Data: the matches are listed again next time. */
-    void forgetListed() {
-        lastListed = null;
     }
 
     /** Every tournament that's in season now (free); the others are skipped for nothing. */
@@ -65,34 +56,30 @@ final class OddsRefresh {
         return out;
     }
 
-    /** One call for every match in the sport starting within {@code days}; saved. Returns what it cost. */
+    /** One call for every match in the sport starting within {@code days}; saved by the call (save). Returns what it cost. */
     int refresh(String sport, String markets, String bookmakers, int days) {
-        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
-        OddsAnswer<List<Match>> answer = provider.matchOdds(sport, List.of(markets.split(",")), List.of(bookmakers.split(",")), days);
-        save(sport, now.toString(), days, markets, bookmakers, answer.quota().lastCost(), answer.value());
-        return answer.quota().cost();
+        return provider.matchOdds(sport, List.of(markets.split(",")), List.of(bookmakers.split(",")), days).quota().cost();
     }
 
     /**
      * The matches coming up in each tournament that's in season, within {@code days}: free. Saved without odds; a
-     * match no longer listed that has no odds is removed. At most every 30 minutes unless {@code force}.
+     * match no longer listed that has no odds is removed (saveListed, by the call). Each at most every 30 minutes, by
+     * Steward's fetch log, unless {@code force}.
      */
     List<OddsAnswers.Listed> listMatches(List<String> tournaments, int days, boolean force) {
-        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
         List<OddsAnswers.Listed> out = new ArrayList<>();
-        if (!force && lastListed != null && lastListed.plus(LIST_EVERY).isAfter(now)) {
-            return out;
+        List<String> due = force ? tournaments : tournaments.stream().filter(s -> provider.upcomingDue(s, days)).toList();
+        if (due.isEmpty()) {
+            return out;   // all listed under 30 minutes ago
         }
-        lastListed = now;
         Set<String> active = activeSports();
-        for (String sport : tournaments) {
+        for (String sport : due) {
             if (!active.contains(sport)) {
                 out.add(new OddsAnswers.Listed(sport, "inactive", null));
                 continue;
             }
             try {
-                List<Match> matches = provider.listMatches(sport, now, now.plus(days, ChronoUnit.DAYS)).value();
-                saveListed(sport, matches);
+                List<Match> matches = provider.upcoming(sport, days).value();   // saved by the call (saveListed)
                 out.add(new OddsAnswers.Listed(sport, "listed", matches.size()));
             } catch (OddsRefused e) {
                 out.add(new OddsAnswers.Listed(sport, "error " + e.status(), null));
@@ -117,7 +104,7 @@ final class OddsRefresh {
         }
         Set<String> replacedBooks = new HashSet<>(List.of(bookmakers.split(",")));   // another bookmaker's prices stay
         store.transaction(() -> {
-            for (String old : notStarted(sport)) {
+            for (String old : matches.isEmpty() ? List.<String>of() : notStarted(sport)) {   // an empty answer removes nothing
                 if (!ids.contains(old)) {
                     odds.deleteEvent(old);
                 }
@@ -133,7 +120,8 @@ final class OddsRefresh {
         games.linkOddsEvents();   // new matches: each to its game (once)
     }
 
-    private void saveListed(String sport, List<Match> matches) {
+    /** Saves a sport's upcoming matches (no prices): unpriced ones not started and no longer listed go. */
+    void saveListed(String sport, List<Match> matches) {
         Set<String> ids = new HashSet<>();
         matches.forEach(m -> ids.add(m.id()));
         store.transaction(() -> {

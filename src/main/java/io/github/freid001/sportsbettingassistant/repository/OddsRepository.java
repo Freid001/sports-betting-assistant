@@ -186,14 +186,20 @@ public class OddsRepository {
 
     // ---------------------------------------------------------------- prices, and a sport's saved odds
 
+    /** The markets that came back with prices. */
+    public static Set<String> pricedMarkets(List<Bookmaker> bookmakers) {
+        Set<String> returned = new TreeSet<>();
+        bookmakers.forEach(b -> b.markets().stream().filter(m -> !m.prices().isEmpty()).forEach(m -> returned.add(m.key())));
+        return returned;
+    }
+
     /**
      * Saves a match's prices: first removes the prices of the markets in {@code replace} (and of any market in the
      * answer) for the bookmakers in {@code books}, so other markets and bookmakers saved earlier stay. Returns the
      * markets that came back with prices.
      */
     public Set<String> savePrices(String eventId, List<Bookmaker> bookmakers, Set<String> replace, Set<String> books) {
-        Set<String> returned = new TreeSet<>();
-        bookmakers.forEach(b -> b.markets().stream().filter(m -> !m.prices().isEmpty()).forEach(m -> returned.add(m.key())));
+        Set<String> returned = pricedMarkets(bookmakers);
         Set<String> remove = new TreeSet<>(replace);
         remove.addAll(returned);
         for (String market : remove) {

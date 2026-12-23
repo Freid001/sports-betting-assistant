@@ -19,8 +19,7 @@ GOAL API's calls, Live Stats' included, already have Steward save and log them; 
   forced refresh still fetches it whatever its age. Its window becomes "the next N days" in the call, not two times.
 - Paid calls stay as today: every Refresh Odds press and every bet window buys fresh prices (the user's choice, 23 Dec).
   What's spent, what's saved and what the pages show don't change.
-- **Fix:** an empty Refresh Odds response for an in-season competition no longer removes its saved matches that haven't
-  kicked off (the app's rule: a failed or empty vendor answer never wipes saved data).
+- **Fix:** an empty Refresh Odds response no longer removes a competition's saved matches that haven't kicked off (the app's rule: a failed or empty vendor answer never wipes saved data).
 
 ## Capabilities
 

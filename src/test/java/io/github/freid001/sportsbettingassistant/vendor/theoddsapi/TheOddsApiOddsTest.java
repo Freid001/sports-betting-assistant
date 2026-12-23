@@ -81,20 +81,20 @@ class TheOddsApiOddsTest {
     @Test
     void oneMatchsAnswerKeepsItsIdEvenIfTheAnswerLeavesItOut() {
         api.answer("/sports/soccer_epl/events/e7/odds", 200, "{\"bookmakers\":[]}");
-        assertThat(odds.eventOdds("soccer_epl", "e7", List.of("btts"), "skybet").value().id()).isEqualTo("e7");
+        assertThat(odds.extraMarkets("soccer_epl", "e7", List.of("btts"), "skybet").value().id()).isEqualTo("e7");
         api.answer("/sports/soccer_epl/events/e8/odds", 200, "");
-        assertThat(odds.eventOdds("soccer_epl", "e8", List.of("btts"), "skybet").value().bookmakers()).isEmpty();
+        assertThat(odds.extraMarkets("soccer_epl", "e8", List.of("btts"), "skybet").value().bookmakers()).isEmpty();
     }
 
     @Test
     void aRefusalComesBackAsOddsRefusedWithTheApisMessage() {
         api.answer("/sports/soccer_epl/events/e1/odds", 429, "{\"message\":\"Usage quota has been reached\"}");
-        assertThatThrownBy(() -> odds.eventOdds("soccer_epl", "e1", List.of("h2h"), "skybet")).isInstanceOf(OddsRefused.class)
+        assertThatThrownBy(() -> odds.extraMarkets("soccer_epl", "e1", List.of("h2h"), "skybet")).isInstanceOf(OddsRefused.class)
                 .hasMessageContaining("429").hasMessageContaining("Usage quota")
                 .satisfies(e -> assertThat(((OddsRefused) e).stopsEverything()).isTrue());
         TheOddsApiOdds noKey = new TheOddsApiOdds(new OddsApiClient("", api.url()));
         assertThat(noKey.ready()).isFalse();
         assertThatThrownBy(noKey::quota).isInstanceOf(OddsRefused.class).hasMessageContaining("503").hasMessageContaining("Settings");
-        assertThatThrownBy(() -> odds.eventOdds("../x", "e1", List.of("h2h"), "skybet")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> odds.extraMarkets("../x", "e1", List.of("h2h"), "skybet")).isInstanceOf(IllegalArgumentException.class);
     }
 }

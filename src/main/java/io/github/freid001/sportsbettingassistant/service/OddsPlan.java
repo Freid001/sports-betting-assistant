@@ -175,7 +175,7 @@ public class OddsPlan {
         Calls matched = live(() -> {
             String book = bookmaker();
             List<Listed> listed = extraMatches().stream().map(m -> new Listed(m.event(), m.markets())).toList();
-            return endpoints.calls(OddsEndpoints.class, o -> o.eventOdds(null, null, null, book)).forEach(listed)
+            return endpoints.calls(OddsEndpoints.class, o -> o.extraMarkets(null, null, null, book)).forEach(listed)
                     .as(ExtraMarkets.class);
         });
         // and favourites' games not matched to The Odds API yet: the match result, fetched first in the same refresh,
@@ -218,7 +218,7 @@ public class OddsPlan {
             String book = bookmaker(), markets = betWindowMarkets();
             boolean live = settings.liveOdds() && settings.liveRefreshMinutes() > 0;
             int windows = live && !markets.isEmpty() ? settings.betWindows().size() : 0;
-            return endpoints.calls(OddsEndpoints.class, o -> o.eventOdds(null, null, null, book))
+            return endpoints.calls(OddsEndpoints.class, o -> o.betWindow(null, null, null, book, null))
                     .forEach("markets", List.of(markets)).times(windows).as(BetWindow.class);
         });
     }

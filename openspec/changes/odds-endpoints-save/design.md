@@ -36,16 +36,19 @@ odds endpoint has one keeper, so the save can be Steward's own.
 `/sports/{sport}/events/{event}/odds`; `point` isn't sent, it keys the call (`HT`) and tells the saver where to put the
 prices. `OddsPlan`'s calls lists use them by name. `eventOdds` goes.
 
-### 3. The free list: `events(sport, days)` with `@Stale(after = "30m")`
+### 3. The free list: `upcoming(sport, days)` with `@Stale(after = "30m")`, beside `events(sport, from, to)`
 
-The window (now to now + days) is worked out in `OddsCalls`, so the call's key is the sport and days, and Steward's rule
-replaces `lastListed`; `listMatches(days, force)` uses `fetch()` when forced, `fetchIfDue()` otherwise (`forgetListed` on
-Clear Data evicts the calls instead).
+The free events path is used two ways: the next N days' matches (saved replacing unpriced ones no longer listed, at most
+every 30 minutes) and a 4-hour window around one game's kick-off (to find a followed game's event; saved without
+removing anything). So two endpoints on the one path: `upcoming(sport, days)` (the window worked out in `OddsCalls`, so
+the key is the sport and days; Steward's rule replaces `lastListed`) and `events(sport, from, to)` (no rule). Listing
+asks Steward which sports are due (`upcomingDue`) unless forced. Clear Data already empties Steward's fetch log.
 
 ### 4. Empty match odds keep what's saved
 
-`OddsSavers.MatchOdds` keeps the saved matches when a competition in season answers with none: it throws, so Steward logs
-nothing, and Refresh Odds reports it for that competition ("no odds returned") as it reports a refusal.
+`OddsRefresh.save` removes a not-started match no longer listed only when the response lists some matches: an empty one
+(a glitch, or a competition with nothing coming up) is saved as a refresh with no matches and removes nothing. A refusal
+never reaches a saver's save: each saver checks the status first and throws The Odds API's refusal, so nothing is logged.
 
 ## Risks / Trade-offs
 
