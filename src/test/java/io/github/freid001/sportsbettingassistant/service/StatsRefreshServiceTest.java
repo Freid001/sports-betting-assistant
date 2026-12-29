@@ -620,7 +620,7 @@ class StatsRefreshServiceTest {
         assertThat(breakdown("squads").get(2).group()).startsWith("Playing ");
         // as the template answers it (/api/allowances/actions/squads/calls): normal priority, the 2 due numbered, no calls
         int calls = api.total();
-        var answer = io.github.freid001.sportsbettingassistant.config.RefreshBreakdowns.of("squads", endpoints).answer(steward);
+        var answer = io.github.freid001.sportsbettingassistant.config.RefreshBreakdowns.of("squads", endpoints).breakdown(steward);
         assertThat(answer.priority()).isEqualTo(io.github.clockworkcastle.steward.Priority.NORMAL);
         assertThat(answer.calls().get(0).notDueBecause()).isEqualTo("saved after their last game");
         assertThat(answer.cost()).isEqualTo("up to 2 calls");

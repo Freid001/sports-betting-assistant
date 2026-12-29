@@ -75,7 +75,7 @@ class OddsPlanTest {
 
     @Test
     void theMatchResultIsOneCallPerCompetitionWithGamesAt2Credits() {
-        Calls.Answer a = plan.matchResultCalls().answer(wired.steward());
+        Calls.Breakdown a = plan.matchResultCalls().breakdown(wired.steward());
         assertThat(a.action()).isEqualTo("odds");
         assertThat(a.calls()).extracting(Calls.Line::label).containsExactly("Premier League · match odds");   // none in the Champions League
         assertThat(plan.matchResultCalls().action().estimatedCost().total(1)).as("h2h and totals").isEqualTo(2);
@@ -84,7 +84,7 @@ class OddsPlanTest {
 
     @Test
     void extraMarketsAreOneCallPerFavouritesMatchWithEveryTickedOfferedMarket() {
-        Calls.Answer a = plan.extraMarketsCalls().answer(wired.steward());
+        Calls.Breakdown a = plan.extraMarketsCalls().breakdown(wired.steward());
         assertThat(a.action()).isEqualTo("extra-markets");
         assertThat(a.calls()).extracting(Calls.Line::label)
                 .containsExactly(plan.matchName("e1") + " · Both Teams to Score, Over/Under Goals (all lines)");
@@ -102,7 +102,7 @@ class OddsPlanTest {
         Db.update(store, "INSERT INTO games (id, competition, kickoff_at, home_team_id, away_team_id, status) VALUES "
                 + "(3, 'PL', ?, 1, 3, 'SCHEDULED'), (4, 'PL', ?, 4, 2, 'SCHEDULED'), (5, 'ELC', ?, 5, 1, 'SCHEDULED')",
                 at(10).toString(), at(11).toString(), at(12).toString());
-        Calls.Answer a = plan.extraMarketsCalls().answer(wired.steward());
+        Calls.Breakdown a = plan.extraMarketsCalls().breakdown(wired.steward());
         assertThat(a.calls()).extracting(Calls.Line::label).hasSize(2)
                 .anyMatch(l -> l.startsWith("Arsenal v Spurs · "));
         assertThat(a.calls()).filteredOn(i -> i.label().startsWith("Arsenal v Spurs")).singleElement()
@@ -118,7 +118,7 @@ class OddsPlanTest {
 
     @Test
     void aBetWindowIsOneEssentialCallWithTheMatchResultTheTickedMarketsAndTheMainLine() {
-        Calls.Answer a = plan.betWindowCalls().answer(wired.steward());
+        Calls.Breakdown a = plan.betWindowCalls().breakdown(wired.steward());
         assertThat(a.action()).isEqualTo("bet-window");
         assertThat(a.priority()).isEqualTo(Priority.ESSENTIAL);
         assertThat(a.calls()).as("one per bet window picked: HT, 60, 80").hasSize(3).allSatisfy(i -> {
