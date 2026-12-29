@@ -15,13 +15,54 @@ import io.github.freid001.sportsbettingassistant.repository.MediaRepository;
 import io.github.freid001.sportsbettingassistant.service.LiveService;
 
 /**
- * Where GoalEndpoints' on-demand calls' answers go (@SaveWith), and whether what they found is still there: Steward
- * saves an answer with its fetch, and calls a saver's {@code has} before its other rules, so line-ups and highlights
- * stay due until they're found (an answer with nothing yet is noted as looked for, nothing more).
+ * Where every GoalEndpoints answer goes (@SaveWith), and for the on-demand ones whether what they found is still there:
+ * Steward saves an answer with its fetch, and calls a saver's {@code has} before its other rules, so line-ups and
+ * highlights stay due until they're found (an answer with nothing yet is noted as looked for, nothing more).
  */
 public final class GoalSavers {
 
     private GoalSavers() {
+    }
+
+    // ---- Refresh Matches' and History's calls: each answer into the football tables (GoalStats), by competition or team
+
+    /** A competition's teams (our code: "PL"). */
+    public record Teams(GoalStats stats) implements Saver<Map<String, Object>, Args> {
+        public void save(Map<String, Object> response, Args args) { stats.saveTeams(args.text("league"), response); }
+    }
+
+    /** A competition's next 30 days of fixtures. */
+    public record Fixtures(GoalStats stats) implements Saver<Map<String, Object>, Args> {
+        public void save(Map<String, Object> response, Args args) { stats.saveFixtures(args.text("league"), response); }
+    }
+
+    /** A page of this season's results. */
+    public record Results(GoalStats stats) implements Saver<Map<String, Object>, Args> {
+        public void save(Map<String, Object> response, Args args) {
+            stats.saveResultsPage(args.text("league"), args.number("page").intValue(), response);
+        }
+    }
+
+    /** A competition's table. */
+    public record Table(GoalStats stats) implements Saver<Map<String, Object>, Args> {
+        public void save(Map<String, Object> response, Args args) { stats.saveStandings(args.text("league"), response); }
+    }
+
+    /** A competition's top scorers. */
+    public record Scorers(GoalStats stats) implements Saver<Map<String, Object>, Args> {
+        public void save(Map<String, Object> response, Args args) { stats.saveScorers(args.text("league"), response); }
+    }
+
+    /** A team's players and their season so far (our team id). */
+    public record Squad(GoalStats stats) implements Saver<Map<String, Object>, Args> {
+        public void save(Map<String, Object> response, Args args) { stats.saveSquad(args.number("team"), response); }
+    }
+
+    /** A page of a competition's history (last season's results). */
+    public record History(GoalStats stats) implements Saver<Map<String, Object>, Args> {
+        public void save(Map<String, Object> response, Args args) {
+            stats.saveHistoryPage(args.text("league"), args.number("page").intValue(), response);
+        }
     }
 
     /** The two teams' previous meetings, by our fixture id (kept a week: GoalEndpoints.headToHead's @Stale). */

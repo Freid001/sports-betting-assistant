@@ -75,6 +75,16 @@ Checked by: `ThroughStewardTest`
 - **WHEN** `GoalStats` saves a competition's teams with `GoalCalls.teams(api, code)`
 - **THEN** `ThroughStewardTest` fails naming `vendor/goalapi/GoalStats.java`
 
+### Requirement: One way to save an API's answer
+Every endpoint that brings back data SHALL name its saver (`@SaveWith`), so Steward saves it with the fetch, and none
+SHALL save inside its call. Not kept: the sports in season, and which markets a bookmaker has (a developer's test call).
+
+Checked by: `ThroughStewardTest`
+
+#### Scenario: A save inside a call
+- **WHEN** `GoalCalls.teams` saves its answer with `StewardEndpoints.save(...)`
+- **THEN** `ThroughStewardTest` fails naming `GoalCalls.java`
+
 ### Requirement: Logs hold names only
 A failure SHALL be logged by its API and status ("GOAL API 429") or by its type, never by its message, which can hold
 a response body or SQL text. The message itself MAY still be shown on the page.

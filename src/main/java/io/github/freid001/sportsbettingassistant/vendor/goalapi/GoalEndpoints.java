@@ -31,32 +31,38 @@ public interface GoalEndpoints {
     @ForEach(RefreshLists.Mine.class)
     @Stale(on = NewSeason.class)                                     // once a season
     @Describe(what = "teams list", why = "its clubs and their GOAL API ids (once a season)", group = "league", notDue = "saved this season")
+    @SaveWith(GoalSavers.Teams.class)
     Map<String, Object> teams(String league);
 
     @ForEach(RefreshLists.Mine.class)
     @Stale(after = "6h")                                             // new games come into the 30 days, kick-offs move
     @Describe(what = "fixtures", why = "kick-off times for the next 30 days", group = "league", notDue = "saved under 6 hours ago")
+    @SaveWith(GoalSavers.Fixtures.class)
     Map<String, Object> fixtures(String league);
 
     @ForEach(value = RefreshLists.ResultsLeagues.class, after = "fixtures")
     @Pages(param = "page", atMost = GoalStats.MAX_PAGES, until = GoalStats.ResultsDone.class, expect = GoalStats.ResultsPages.class)
     @Stale(on = GameFinished.class)                                  // a game in that league has finished
     @Describe(what = "results", why = "scores for form and the model", group = "league", notDue = NOT_FINISHED)
+    @SaveWith(GoalSavers.Results.class)
     Map<String, Object> results(String league, int page);
 
     @ForEach(value = RefreshLists.ResultsLeagues.class, after = "fixtures")
     @Stale(on = GameFinished.class)
     @Describe(what = "table", why = "league positions", group = "league", notDue = NOT_FINISHED)
+    @SaveWith(GoalSavers.Table.class)
     Map<String, Object> table(String league);
 
     @ForEach(value = RefreshLists.ScorersLeagues.class, after = "fixtures")
     @Stale(on = GameFinished.class)                                  // and read again once its table updates: GoalStaleness
     @Describe(what = "top scorers", why = "goalscorers for the player odds and pop-ups", group = "league", notDue = NOT_FINISHED)
+    @SaveWith(GoalSavers.Scorers.class)
     Map<String, Object> scorers(String league);
 
     @ForEach(value = RefreshLists.TeamsPlayingSoon.class, after = "fixtures")
     @Stale(on = GameFinished.class)                                  // the team has played: its players' season stats moved
     @Describe(what = "squad", why = "players and their season stats for the match page", group = "team", notDue = "saved after their last game")
+    @SaveWith(GoalSavers.Squad.class)
     Map<String, Object> squad(long team);
 
     @ForEach(RefreshLists.HistoryLeagues.class)
@@ -64,6 +70,7 @@ public interface GoalEndpoints {
     @Stale(on = NewSeason.class)                                     // complete: not again until the next season
     @RunsAt(OPTIONAL)                                           // only while plenty is left
     @Describe(what = "history", why = "last season's results, for form and the model", group = "league", notDue = "saved this season")
+    @SaveWith(GoalSavers.History.class)
     Map<String, Object> history(String league, int page);
 
     @Stale(after = "7d")

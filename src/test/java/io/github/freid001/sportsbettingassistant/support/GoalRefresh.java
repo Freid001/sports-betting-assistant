@@ -80,6 +80,8 @@ public final class GoalRefresh {
         MediaRepository media = new MediaRepository(JdbcClient.create(store.dataSource()));
         GameRepository games = new GameRepository(store);
         endpoints.use(new GoalSavers.Lineups(media, games), new GoalSavers.Highlights(media, games), new GoalSavers.Live(live));
+        endpoints.use(new GoalSavers.Teams(goal), new GoalSavers.Fixtures(goal), new GoalSavers.Results(goal), new GoalSavers.Table(goal),
+                new GoalSavers.Scorers(goal), new GoalSavers.Squad(goal), new GoalSavers.History(goal));
         endpoints.useNames(new ApiCallNames(tables));
         return endpoints;
     }

@@ -3,6 +3,7 @@ package io.github.freid001.sportsbettingassistant;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -12,6 +13,10 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+
+import io.github.clockworkcastle.steward.endpoint.SaveWith;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints;
+import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsEndpoints;
 
 /**
  * code-health "Every API call goes through Steward's endpoints": only the endpoints' own classes (GoalCalls, OddsCalls)
@@ -75,5 +80,33 @@ class ThroughStewardTest {
         assertThat(offences("service/OddsRefresh.java", "    ResponseEntity<String> r = client.get(path, params);")).hasSize(1);
         assertThat(offences("vendor/goalapi/GoalCalls.java", "    return api.getJson(\"/leagues\", Map.of());")).isEmpty();
         assertThat(offences("service/Live.java", "    // GoalCalls.teams(api, code) used to be called here")).isEmpty();
+    }
+
+    /**
+     * One way to save: every endpoint that brings back data names its saver (@SaveWith), so Steward saves it with the
+     * fetch; none saves inside its call (StewardEndpoints.save). Not kept: the sports in season (read each refresh)
+     * and which markets a bookmaker has (a developer's test call, "for building the app": no page asks for it).
+     */
+    @Test
+    void everyEndpointSavesThroughItsSaver() throws IOException {
+        List<String> missing = new ArrayList<>();
+        for (Class<?> api : List.of(GoalEndpoints.class, OddsEndpoints.class)) {
+            for (var m : api.getDeclaredMethods()) {
+                if (!m.isDefault() && !Modifier.isStatic(m.getModifiers()) && !List.of("sports", "markets").contains(m.getName())
+                        && !m.isAnnotationPresent(SaveWith.class)) {
+                    missing.add(api.getSimpleName() + "." + m.getName());
+                }
+            }
+        }
+        assertThat(missing).as("endpoints without @SaveWith").isEmpty();
+        List<String> inside = new ArrayList<>();
+        try (Stream<Path> files = Files.walk(JAVA)) {
+            for (Path p : files.filter(f -> f.toString().endsWith(".java")).toList()) {
+                if (Files.readString(p).contains("StewardEndpoints.save(")) {
+                    inside.add(p.getFileName().toString());
+                }
+            }
+        }
+        assertThat(inside).as("saving inside a call").isEmpty();
     }
 }
