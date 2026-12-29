@@ -1,5 +1,7 @@
 package io.github.freid001.sportsbettingassistant.vendor.theoddsapi;
 
+import io.github.freid001.sportsbettingassistant.config.OddsApiProperties;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.util.Map;
 
 import org.springframework.beans.factory.ObjectProvider;
@@ -10,7 +12,8 @@ import io.github.clockworkcastle.steward.StewardAllowance;
 import io.github.clockworkcastle.steward.Headers;
 
 /**
- * The Odds API's allowance, kept by Steward: 500 credits a month, 20 kept for bet windows (essential work), counted
+ * The Odds API's allowance, kept by Steward: {@code odds-api.monthly-credits} (500 on the free plan) a month,
+ * {@code odds-api.reserve-credits} (20) kept for bet windows (essential work), counted
  * from what its answers say is left and what each call cost. Caught up at start-up through the free /sports call.
  */
 @Component
@@ -20,17 +23,31 @@ public class OddsApiAllowance implements StewardAllowance {
     public static final String NAME = "odds-api";
 
     private final ObjectProvider<OddsApiClient> client;   // looked up when asked (the client is itself guarded by Steward)
+    private final long limit;
+    private final long reserve;
 
+    @Autowired
+    public OddsApiAllowance(ObjectProvider<OddsApiClient> client, OddsApiProperties props) {
+        this(client, props.monthlyCredits(), props.reserveCredits());
+    }
+
+    /** The free plan's (500 a month, 20 kept spare), for tests. */
     public OddsApiAllowance(ObjectProvider<OddsApiClient> client) {
+        this(client, 500, 20);
+    }
+
+    public OddsApiAllowance(ObjectProvider<OddsApiClient> client, long limit, long reserve) {
         this.client = client;
+        this.limit = limit;
+        this.reserve = reserve;
     }
 
     public String resource() { return NAME; }
     public String label() { return "The Odds API"; }
     public String unit() { return "credits"; }
-    public long limit() { return 500; }
+    public long limit() { return limit; }
     public Period period() { return Period.MONTH; }
-    public long reserve() { return 20; }
+    public long reserve() { return reserve; }
     public double optionalFloor() { return 0.2; }
     public Headers headers() {
         return Headers.remaining("x-requests-remaining").withUsed("x-requests-used").withCost("x-requests-last");

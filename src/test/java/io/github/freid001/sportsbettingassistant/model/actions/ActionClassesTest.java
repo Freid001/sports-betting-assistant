@@ -21,7 +21,7 @@ import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiAllowa
 class ActionClassesTest {
 
     static final List<StewardAction> COSTED = List.of(new Teams(), new Fixtures(), new Results(), new Squads(), new History(),
-            new PostMatch(false, false, false), new Highlights(), new Odds("h2h"), new ExtraMarkets("btts"), new BetWindow("h2h"), new LiveOddsTest());
+            new PostMatch(false, false, false), new Highlights(), new Odds("h2h"), new ExtraMarkets("btts"), new BetWindow("h2h"));
 
     private static Map<String, ActionInfo> byName() {
         Map<String, ActionInfo> out = new LinkedHashMap<>();
@@ -33,7 +33,7 @@ class ActionClassesTest {
     void eachHasItsNameApiCostAndPriority() {
         Map<String, ActionInfo> byName = byName();
         assertThat(byName.keySet()).containsExactly("teams", "fixtures", "results", "squads", "history", "post-match",
-                "highlights", "odds", "extra-markets", "bet-window", "live-odds-test");
+                "highlights", "odds", "extra-markets", "bet-window");
         byName.values().forEach(a -> assertThat(a.estimatedCost().perUnit()).as(a.name() + ": 1 call or credit a unit").isEqualTo(1));
         assertThat(byName.get("history").priority()).isEqualTo(Priority.OPTIONAL);
         assertThat(byName.get("bet-window").priority()).isEqualTo(Priority.ESSENTIAL);
@@ -42,7 +42,7 @@ class ActionClassesTest {
         assertThat(byName.get("teams").upTo()).isFalse();
         assertThat(List.of("teams", "fixtures", "results", "squads", "history", "post-match", "highlights"))
                 .allSatisfy(n -> assertThat(byName.get(n).resource()).isEqualTo(GoalApiAllowance.NAME));
-        assertThat(List.of("odds", "extra-markets", "bet-window", "live-odds-test"))
+        assertThat(List.of("odds", "extra-markets", "bet-window"))
                 .allSatisfy(n -> assertThat(byName.get(n).resource()).isEqualTo(OddsApiAllowance.NAME));
     }
 
@@ -61,8 +61,8 @@ class ActionClassesTest {
         StewardActions actions = StewardActions.of(steward, List.of(), List.of(Teams.class, Fixtures.class, Results.class,
                 Squads.class, History.class, PostMatch.class, PostMatchStats.class, PostMatchEvents.class, PostMatchCommentary.class,
                 Highlights.class, Odds.class, ExtraMarkets.class, BetWindow.class,
-                LiveOddsTest.class, LiveRefresh.class, GameFinished.class, NewSeason.class));   // two with one name would fail here
-        assertThat(actions.all()).hasSize(15);
+                LiveRefresh.class, GameFinished.class, NewSeason.class));   // two with one name would fail here
+        assertThat(actions.all()).hasSize(14);
         assertThat(actions.estimate(StewardActions.Ask.of("squads").units(40)).choices().get(0).text()).startsWith("up to 40 calls");
     }
 

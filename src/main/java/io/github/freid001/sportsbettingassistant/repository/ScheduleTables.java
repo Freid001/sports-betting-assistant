@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import io.github.clockworkcastle.quartermaster.repository.Sql;
@@ -28,29 +29,24 @@ final class ScheduleTables {
                         + "AND kickoff_at >= ? AND kickoff_at <= ? GROUP BY t ORDER BY MIN(kickoff_at), t").params(Sql.values(now.toString(), now.plus(Duration.ofDays(days)).toString())).query(Sql.map(rs -> rs.getLong(1))).list();
     }
 
+    /** A game coming up: its competition, kick-off and both teams with their names (the three lists below share it). */
+    private static final String GAME = "g.competition, g.kickoff_at, g.home_team_id, COALESCE(h.name, ''), g.away_team_id, "
+            + "COALESCE(a.name, '')";
+    private static final String TEAMS = "LEFT JOIN teams h ON h.id = g.home_team_id LEFT JOIN teams a ON a.id = g.away_team_id ";
+    private static final String COMING_UP = "g.status IN ('SCHEDULED', 'TIMED') AND g.kickoff_at >= ? AND g.kickoff_at <= ? "
+            + "AND g.home_team_id IS NOT NULL AND g.away_team_id IS NOT NULL ORDER BY g.kickoff_at, g.id";
+
     /** Saved games kicking off in the next {@code days}, soonest first (call-breakdown: extra markets). */
     List<FootballRepository.UpcomingGame> upcomingGames(int days) {
-        Instant now = Instant.now();
-        return db.sql("SELECT g.competition, g.kickoff_at, g.home_team_id, COALESCE(h.name, ''), g.away_team_id, COALESCE(a.name, '') "
-                        + "FROM games g LEFT JOIN teams h ON h.id = g.home_team_id LEFT JOIN teams a ON a.id = g.away_team_id "
-                        + "WHERE g.status IN ('SCHEDULED', 'TIMED') AND g.kickoff_at >= ? AND g.kickoff_at <= ? "
-                        + "AND g.home_team_id IS NOT NULL AND g.away_team_id IS NOT NULL ORDER BY g.kickoff_at, g.id")
-                .params(Sql.values(now.toString(), now.plus(Duration.ofDays(days)).toString()))
-                .query(Sql.map(rs -> new FootballRepository.UpcomingGame(rs.getString(1), Instant.parse(rs.getString(2)), rs.getLong(3),
-                        rs.getString(4), rs.getLong(5), rs.getString(6)))).list();
+        return comingUp("SELECT " + GAME + " FROM games g " + TEAMS + "WHERE " + COMING_UP, days,
+                Sql.map(rs -> new FootballRepository.UpcomingGame(rs.getString(1), Instant.parse(rs.getString(2)), rs.getLong(3),
+                        rs.getString(4), rs.getLong(5), rs.getString(6))));
     }
 
     /** Saved games kicking off in the next {@code days} that The Odds API lists, soonest first (Refresh Odds' extra markets). */
     List<FootballRepository.OddsGame> upcomingOddsGames(int days) {
-        Instant now = Instant.now();
-        return db.sql("SELECT g.competition, g.kickoff_at, g.home_team_id, COALESCE(h.name, ''), g.away_team_id, COALESCE(a.name, ''), s.source_id "
-                        + "FROM games g JOIN game_sources s ON s.game_id = g.id AND s.source = 'odds' "
-                        + "LEFT JOIN teams h ON h.id = g.home_team_id LEFT JOIN teams a ON a.id = g.away_team_id "
-                        + "WHERE g.status IN ('SCHEDULED', 'TIMED') AND g.kickoff_at >= ? AND g.kickoff_at <= ? "
-                        + "AND g.home_team_id IS NOT NULL AND g.away_team_id IS NOT NULL ORDER BY g.kickoff_at, g.id")
-                .params(Sql.values(now.toString(), now.plus(Duration.ofDays(days)).toString()))
-                .query(Sql.map(rs -> new FootballRepository.OddsGame(rs.getString(1), Instant.parse(rs.getString(2)), rs.getLong(3),
-                        rs.getString(4), rs.getLong(5), rs.getString(6), rs.getString(7)))).list();
+        return comingUp("SELECT " + GAME + ", s.source_id FROM games g JOIN game_sources s ON s.game_id = g.id AND s.source = 'odds' "
+                + TEAMS + "WHERE " + COMING_UP, days, oddsGame(true));
     }
 
     /**
@@ -58,15 +54,18 @@ final class ScheduleTables {
      * refresh matches them), soonest first.
      */
     List<FootballRepository.OddsGame> upcomingGamesWithoutOdds(int days) {
+        return comingUp("SELECT " + GAME + " FROM games g LEFT JOIN game_sources s ON s.game_id = g.id AND s.source = 'odds' "
+                + TEAMS + "WHERE s.game_id IS NULL AND " + COMING_UP, days, oddsGame(false));
+    }
+
+    private <T> List<T> comingUp(String sql, int days, RowMapper<T> row) {
         Instant now = Instant.now();
-        return db.sql("SELECT g.competition, g.kickoff_at, g.home_team_id, COALESCE(h.name, ''), g.away_team_id, COALESCE(a.name, '') "
-                        + "FROM games g LEFT JOIN game_sources s ON s.game_id = g.id AND s.source = 'odds' "
-                        + "LEFT JOIN teams h ON h.id = g.home_team_id LEFT JOIN teams a ON a.id = g.away_team_id "
-                        + "WHERE s.game_id IS NULL AND g.status IN ('SCHEDULED', 'TIMED') AND g.kickoff_at >= ? AND g.kickoff_at <= ? "
-                        + "AND g.home_team_id IS NOT NULL AND g.away_team_id IS NOT NULL ORDER BY g.kickoff_at, g.id")
-                .params(Sql.values(now.toString(), now.plus(Duration.ofDays(days)).toString()))
-                .query(Sql.map(rs -> new FootballRepository.OddsGame(rs.getString(1), Instant.parse(rs.getString(2)), rs.getLong(3),
-                        rs.getString(4), rs.getLong(5), rs.getString(6), null))).list();
+        return db.sql(sql).params(Sql.values(now.toString(), now.plus(Duration.ofDays(days)).toString())).query(row).list();
+    }
+
+    private static RowMapper<FootballRepository.OddsGame> oddsGame(boolean withEvent) {
+        return Sql.map(rs -> new FootballRepository.OddsGame(rs.getString(1), Instant.parse(rs.getString(2)), rs.getLong(3),
+                rs.getString(4), rs.getLong(5), rs.getString(6), withEvent ? rs.getString(7) : null));
     }
 
     /** The teams teamsPlayingWithin lists, in its order, with their names and next kick-off (call-breakdown). */

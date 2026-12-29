@@ -149,3 +149,15 @@ Checked by: `settings-page.test.js`
 #### Scenario: Required first
 - **WHEN** Settings lists GOAL API (required) before The Odds API (optional)
 - **THEN** the GOAL API Usage box comes first
+
+### Requirement: Each plan's size is a setting
+GOAL API's calls a day (`goal-api.daily-calls`, 1,000 free), The Odds API's credits a month
+(`odds-api.monthly-credits`, 500 free) and the credits kept for bet windows (`odds-api.reserve-credits`, 20) SHALL be
+read from `application.yaml`, so an upgraded plan is one line, not a code change.
+
+Checked by: `GoalApiAllowanceTest`, `OddsApiAllowanceTest`
+
+#### Scenario: An upgraded Odds API plan
+- **WHEN** `odds-api.monthly-credits` is 20000
+- **THEN** Steward's Odds API allowance is 20,000 credits a month
+

@@ -21,7 +21,7 @@
   function showPredictionCard() { return M.showPredictionCard.apply(this, arguments); }
   var tagBadge = F.chanceBadge;   // the chance label (Likely, Outsider...) with the % on hover (football-data.js)
   function verdictBadge(r) {
-    return r ? ValueCheck.verdictBadge(r.verdict, M.confidenceName) : el('span', 'text-muted', '–');
+    return r ? ValueCheck.verdictBadge(r.verdict) : el('span', 'text-muted', '–');
   }
 
   /** An outcome's label, the same way the Value check names its rows. */

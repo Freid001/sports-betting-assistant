@@ -50,6 +50,8 @@ server:
 #                  bookmaker returns for that match (markets it doesn't offer cost nothing).
 odds-api:
   base-url: https://api.the-odds-api.com/v4
+  monthly-credits: 500      # your plan's credits a month (free: 500); change it if you upgrade
+  reserve-credits: 20       # kept for bet-window odds: nothing else may spend them
   # The bookmakers you can pick in Refresh Odds, and the extra markets each one offers through The Odds API
   # (checked on 19 Nov 2026 with the event markets endpoint). Only these are asked for: asking a bookmaker
   # for a market it doesn't have can make the whole answer come back empty.
@@ -95,6 +97,7 @@ goal-api:
   refresh-minutes: 5        # how often ticked live games are refreshed
   max-games: 20             # most games you can tick at once
   reserve-calls: 50         # stop refreshing when fewer calls than this are left today
+  daily-calls: 1000         # your plan's calls a day (free: 1,000); change it if you upgrade
   leagues:                  # GOAL API league id for each of our tournaments
     epl: cmr77dvkr005nrx06lp7rvp49
     uefa_champs_league: cmr77dw3900f5rx06j05wgzv4

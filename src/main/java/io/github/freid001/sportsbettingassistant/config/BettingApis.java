@@ -55,15 +55,12 @@ public final class BettingApis {
         return "odds-api".equals(name) ? odds(null) : goal(null);
     }
 
-    /** The Odds API: its key tried on the sports list (free: no credits used). */
-    @Component
-    @Order(1)
-    public static class OddsApiKey implements ApiKey {
-        private final ObjectProvider<OddsProvider> odds;
-        private final Described d = odds(null);
+    /** An API's key as the pages describe it (Described), with its own way of trying the key. */
+    abstract static class DescribedKey implements ApiKey {
+        private final Described d;
 
-        public OddsApiKey(ObjectProvider<OddsProvider> odds) {
-            this.odds = odds;
+        DescribedKey(Described d) {
+            this.d = d;
         }
 
         public String name() { return d.name(); }
@@ -74,6 +71,18 @@ public final class BettingApis {
         public String plansUrl() { return d.plansUrl(); }
         public String checkCost() { return d.checkCost(); }
         public boolean required() { return d.required(); }
+    }
+
+    /** The Odds API: its key tried on the sports list (free: no credits used). */
+    @Component
+    @Order(1)
+    public static class OddsApiKey extends DescribedKey {
+        private final ObjectProvider<OddsProvider> odds;
+
+        public OddsApiKey(ObjectProvider<OddsProvider> odds) {
+            super(odds(null));
+            this.odds = odds;
+        }
 
         @Override
         public Check check() {
@@ -89,22 +98,13 @@ public final class BettingApis {
     /** GOAL API: its key tried with one call (the leagues list, 1 result). */
     @Component
     @Order(2)
-    public static class GoalApiKey implements ApiKey {
+    public static class GoalApiKey extends DescribedKey {
         private final ObjectProvider<GoalApiClient> goal;
-        private final Described d = goal(null);
 
         public GoalApiKey(ObjectProvider<GoalApiClient> goal) {
+            super(goal(null));
             this.goal = goal;
         }
-
-        public String name() { return d.name(); }
-        public String label() { return d.label(); }
-        public String getKeyUrl() { return d.getKeyUrl(); }
-        public List<String> uses() { return d.uses(); }
-        public List<String> plans() { return d.plans(); }
-        public String plansUrl() { return d.plansUrl(); }
-        public String checkCost() { return d.checkCost(); }
-        public boolean required() { return d.required(); }
 
         @Override
         public Check check() {

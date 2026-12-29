@@ -8,6 +8,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.env.MockEnvironment;
 
 import io.github.freid001.sportsbettingassistant.config.GoalApiProperties;
 
@@ -43,7 +44,13 @@ class GoalApiAllowanceTest {
 
     @Test
     void keepsTheConfiguredReserveSpare() {   // goal-api.reserve-calls: 80
-        assertThat(new GoalApiAllowance(new GoalApiProperties(null, 5, 20, 80, Map.of())).reserve()).isEqualTo(80);
+        assertThat(new GoalApiAllowance(new GoalApiProperties(null, 5, 20, 80, 1000, Map.of())).reserve()).isEqualTo(80);
         assertThat(new GoalApiAllowance().reserve()).isEqualTo(50);
+    }
+
+    @Test
+    void thePlansCallsAreASetting() {   // goal-api.daily-calls: an upgraded plan is a line in application.yaml
+        assertThat(new GoalApiAllowance(new GoalApiProperties(null, 5, 20, 50, 7500, Map.of())).limit()).isEqualTo(7500);
+        assertThat(new GoalApiAllowance(GoalApiProperties.from(new MockEnvironment())).limit()).as("the free plan").isEqualTo(1000);
     }
 }

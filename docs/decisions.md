@@ -339,3 +339,15 @@ endpoints (`extraMarkets`, `betWindow` with its window), so Steward lists and lo
 (`upcoming`) is due every 30 minutes by Steward's fetch log, not an in-memory timer, so a restart doesn't list them
 again early; a competition that couldn't be listed is tried again next time. Fixed on the way: a Refresh Odds answer
 with no matches no longer removes the matches not started yet. Model unchanged.
+
+### B41. Code review fixes (29 Dec 2026)
+
+A review of the whole app against Steward and the template's rules. Every API call goes through Steward's endpoints
+(only `GoalCalls` and `OddsCalls` send requests, `ThroughStewardTest`), and every answer is saved one way, by its
+endpoint's saver. Team crests come through the `teams` call; the dead scorer search is gone. Logs name a failure by its
+API and status or its type, never its message (it can hold a response body or SQL). Steward is always there: the
+services take it, so tests run the app's path. Each plan's calls and credits are settings (`goal-api.daily-calls`,
+`odds-api.monthly-credits`, `odds-api.reserve-credits`). Kept as they are, on purpose: the markets list isn't saved (a
+developer's test call no page makes); the match page's one-line forwarders are late-bound because match-page.js loads
+last; the bet window's priority stays on its run, as the same endpoint is the test call, which mustn't use the reserve.
+

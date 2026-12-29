@@ -197,6 +197,8 @@ Settings live in `src/main/resources/application.yaml`; API keys only on the app
 | `stats.league-scorers` | `false` saves a call per league (Key players then shows tournament goals only) |
 | `goal-api.refresh-minutes` / `max-games` / `reserve-calls` | Live Stats refresh rate, games you can tick, calls kept spare |
 | `goal-api.leagues` | GOAL API league id for each tournament |
+| `goal-api.daily-calls` | Your GOAL API plan's calls a day (free: 1,000) |
+| `odds-api.monthly-credits` / `reserve-credits` | Your Odds API plan's credits a month (free: 500), and those kept for bet windows (20) |
 | `local-app.*` | Who the app is, for the template: its name, port (`server.port`), `sportsbetting.localhost`, where its data and log go, and the words of Setup and Clear Data |
 | `settings.defaults.*` | Each setting's default (Reset Default Settings puts these back) |
 | `store.file` | The SQLite database. Normally left blank: the location is chosen in Setup (Storage) and remembered in your user's Java preferences (the registry on Windows: `freid001\sportsbettingassistant`) |
