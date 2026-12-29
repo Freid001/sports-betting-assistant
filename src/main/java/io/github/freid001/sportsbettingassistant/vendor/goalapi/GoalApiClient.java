@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.vendor.goalapi;
 
+import io.github.freid001.sportsbettingassistant.model.ApiRefused;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -104,7 +105,7 @@ public class GoalApiClient {
         Raw raw = fetch(path, params);
         if (raw.status / 100 != 2) {
             String msg = raw.body.length() > 200 ? raw.body.substring(0, 200) : raw.body;
-            throw new IllegalStateException("GOAL API " + raw.status + ": " + msg);
+            throw new ApiRefused("GOAL API", raw.status, msg);   // its message is shown, never logged (Failures)
         }
         return JsonMaps.parseOrThrow(raw.body);
     }

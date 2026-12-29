@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import io.github.freid001.sportsbettingassistant.model.Failures;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -288,7 +289,7 @@ public class LiveService {
                     }
                 } catch (RuntimeException e) {
                     failed.add(l.getKey());
-                    log.warn("GOAL API fixtures for {} failed: {}", l.getKey(), e.getMessage());
+                    log.warn("GOAL API fixtures for {} failed: {}", l.getKey(), Failures.forLog(e));
                 }
             }
             kept.prune().forEach(calls::forget);   // and Steward's notes of their calls

@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import io.github.freid001.sportsbettingassistant.model.Failures;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -15,18 +16,21 @@ import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.model.stats.StatsAnswers;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
-import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints;
 
 /**
- * Team badges from GOAL API. One call per competition returns every team with its badge and country; they are
- * saved in the teams tables (FootballTables) and reused, so badges normally cost no calls.
+ * Team badges from GOAL API. One call per competition (Steward's teams call, the same Refresh Matches makes) returns
+ * every team with its badge and country; they are saved in the teams tables and reused, so badges normally cost no
+ * calls. The badge pictures come from GOAL API's media site, loaded by the browser: they aren't API calls.
  */
 @Service
 public class TeamLogoService {
 
     private static final Logger log = LoggerFactory.getLogger(TeamLogoService.class);
 
-    private final GoalStats goal;
+    private final GoalEndpoints goal;   // Steward's: the teams call checked, counted, saved and logged
+    private final GoalApiClient client;
     private final FootballRepository tables;
     private final Set<String> failedToday = ConcurrentHashMap.newKeySet();   // tried once today: not on every page load
 
@@ -36,13 +40,14 @@ public class TeamLogoService {
         failedToday.clear();
     }
 
-    public TeamLogoService(GoalStats goal, FootballRepository tables) {
+    public TeamLogoService(GoalEndpoints goal, GoalApiClient client, FootballRepository tables) {
         this.goal = goal;
+        this.client = client;
         this.tables = tables;
     }
 
     public boolean hasKey() {
-        return goal.configured();
+        return client.configured();
     }
 
     /**
@@ -62,10 +67,10 @@ public class TeamLogoService {
             return saved;
         }
         try {
-            goal.saveTeams(code);
+            goal.teams(code);   // saved with its fetch (GoalStats.saveTeams)
         } catch (RuntimeException e) {
             failedToday.add(today);
-            log.warn("GOAL API teams for {} failed: {}", code, e.getMessage());
+            log.warn("GOAL API teams for {} failed: {}", code, Failures.forLog(e));
             return saved;
         }
         return tables.teams(code);

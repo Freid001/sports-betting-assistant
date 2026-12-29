@@ -62,3 +62,25 @@ Checked by: `StewardRulesTest`
 #### Scenario: A value action
 - **WHEN** a service declares `Action.of("goal-api", "lineups", Cost.each(1))`
 - **THEN** `StewardRulesTest` fails naming the file
+
+### Requirement: Every API call goes through Steward's endpoints
+Only the endpoints' classes (`GoalCalls`, `OddsCalls`) SHALL send requests to GOAL API or The Odds API, so Steward
+plans, counts, saves and logs each, and nothing SHALL call those classes' helpers around Steward's proxy. The named
+exceptions: the two clients themselves, Settings' Test Key, the GOAL API debug tool (absent when deployed) and The Odds
+API's free balance check. The BBC scraper isn't an API with an allowance and isn't checked.
+
+Checked by: `ThroughStewardTest`
+
+#### Scenario: A shortcut creeps back
+- **WHEN** `GoalStats` saves a competition's teams with `GoalCalls.teams(api, code)`
+- **THEN** `ThroughStewardTest` fails naming `vendor/goalapi/GoalStats.java`
+
+### Requirement: Logs hold names only
+A failure SHALL be logged by its API and status ("GOAL API 429") or by its type, never by its message, which can hold
+a response body or SQL text. The message itself MAY still be shown on the page.
+
+Checked by: `FailuresTest`
+
+#### Scenario: A refused key
+- **WHEN** GOAL API answers 401 with a body naming the key
+- **THEN** the log line says "GOAL API 401" and nothing of the body

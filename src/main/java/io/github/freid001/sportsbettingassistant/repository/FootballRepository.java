@@ -3,7 +3,6 @@ package io.github.freid001.sportsbettingassistant.repository;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.text.Normalizer;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -73,16 +72,6 @@ public class FootballRepository {
     /** A team's squad by name, if saved. */
     public Optional<List<StatsAnswers.SquadPlayer>> squad(long teamId) {
         return squads.squad(teamId);
-    }
-
-    /** Top scorers of these teams missing from their saved squads, not looked up lately. */
-    public List<Map<String, Object>> scorersMissingFromSquads(List<Long> teamIds) {
-        return squads.scorersMissingFromSquads(teamIds);
-    }
-
-    /** Adds a player found elsewhere to a team's squad (null: not found), and notes the look-up. */
-    public void addToSquad(long teamId, String scorerName, Map<String, Object> player) {
-        squads.addToSquad(teamId, scorerName, player);
     }
 
     /** When a team's squad was last saved with its players' games and goals. */

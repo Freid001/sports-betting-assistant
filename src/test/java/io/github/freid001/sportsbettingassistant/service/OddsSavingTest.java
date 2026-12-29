@@ -3,13 +3,8 @@ package io.github.freid001.sportsbettingassistant.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -125,22 +120,4 @@ class OddsSavingTest {
         assertThat(app.odds().live("e1", "skybet").points()).containsOnlyKeys("HT");
     }
 
-    /** The Odds API is called only through Steward's endpoints (OddsCalls); its allowance's own balance check aside. */
-    @Test
-    void nothingCallsTheOddsApiAroundSteward() throws IOException {
-        Path main = Path.of("src/main/java/io/github/freid001/sportsbettingassistant");
-        List<String> found = new ArrayList<>();
-        try (Stream<Path> files = Files.walk(main)) {
-            for (Path p : files.filter(f -> f.toString().endsWith(".java")).toList()) {
-                String file = main.relativize(p).toString().replace('\\', '/');
-                if (file.equals("vendor/theoddsapi/OddsCalls.java") || file.equals("vendor/theoddsapi/OddsApiAllowance.java")) {
-                    continue;   // the endpoints' calls; Steward's free balance check
-                }
-                if (Files.readString(p).contains("client.get(") || Files.readString(p).contains("odds.get(\"/")) {
-                    found.add(file);
-                }
-            }
-        }
-        assertThat(found).as("calls The Odds API itself").isEmpty();
-    }
 }

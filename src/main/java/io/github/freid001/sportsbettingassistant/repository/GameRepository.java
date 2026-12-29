@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.repository;
 
+import io.github.freid001.sportsbettingassistant.model.Failures;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -219,7 +220,7 @@ public class GameRepository {
                 log.info("Linked {} odds events to their games", n);
             }
         } catch (RuntimeException e) {
-            log.warn("Couldn't link odds events to games: {}", e.getMessage());
+            log.warn("Couldn't link odds events to games: {}", Failures.forLog(e));
         }
     }
 

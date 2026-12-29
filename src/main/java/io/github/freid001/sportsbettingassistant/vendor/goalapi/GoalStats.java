@@ -57,13 +57,13 @@ public class GoalStats {
     private final GoalApiClient api;
     private final FootballRepository tables;
     private final Store store;
-    private final GoalPlayers players;   // squads and players found by name
+    private final GoalPlayers players;   // squads
 
     public GoalStats(GoalApiClient api, FootballRepository tables, Store store) {
         this.api = api;
         this.tables = tables;
         this.store = store;
-        this.players = new GoalPlayers(this::get, tables);
+        this.players = new GoalPlayers(tables);
     }
 
     /** Finished, for results: full time, after extra time or after penalties (90-minute score saved). */
@@ -76,11 +76,6 @@ public class GoalStats {
     }
 
     // ---------------------------------------------------------------- calls (each saves what it gets)
-
-    /** A competition's teams, with badges and countries (1 call). */
-    public void saveTeams(String code) {
-        saveTeams(code, GoalCalls.teams(api, code));
-    }
 
     /** Saves a competition's teams from GOAL API's answer (GoalEndpoints.teams' @SaveWith). */
     public void saveTeams(String code, Map<String, Object> body) {
@@ -248,11 +243,6 @@ public class GoalStats {
         }
     }
 
-    /** The next 30 days' fixtures (1 call). Returns how many there are. */
-    public int saveFixtures(String code) {
-        return saveFixtures(code, GoalCalls.fixtures(api, code));
-    }
-
     /** Saves a competition's fixtures from GOAL API's answer (GoalEndpoints.fixtures' @SaveWith): those not yet finished. */
     public int saveFixtures(String code, Map<String, Object> body) {
         List<Map<String, Object>> rows = new ArrayList<>();
@@ -335,24 +325,6 @@ public class GoalStats {
         out.put("scorers", scorers);
         out.put("updatedAt", updated);
         tables.saveScorers(code, JsonMaps.write(out));
-    }
-
-    /**
-     * A top scorer missing from his club's squad (GOAL API files some players under another team, e.g. Cole Palmer
-     * under England): finds him by name (1 call) and adds his position, games, goals and shots to the club's squad.
-     * Prefers a result at that club; else the one with that exact name, but then only who he is (position, photo,
-     * age), not that team's numbers. True if he was found.
-     */
-    public boolean findPlayer(long teamId, String teamName, String name) {
-        return findPlayer(teamId, teamName, name, null);
-    }
-
-    /**
-     * The same, but with GOAL API's player id for him (apiId: the scorer table's playerKey): of the search's results,
-     * only the one with that id is him (never another with his name or initial); none: nobody.
-     */
-    public boolean findPlayer(long teamId, String teamName, String name, String apiId) {
-        return players.findPlayer(teamId, teamName, name, apiId);
     }
 
     /**
@@ -457,10 +429,6 @@ public class GoalStats {
         String name = JsonMaps.text(m.get(side + "TeamName"));
         Long id = tables.teamIdForGoal(JsonMaps.text(m.get(side + "TeamId"))).orElseGet(() -> teamId(null, badge));
         return id == null || name == null ? null : team(id, name, badge, null);
-    }
-
-    private Map<String, Object> get(String path, Map<String, String> params) {
-        return api.getJson(path, params);   // Steward counts it (the client is guarded)
     }
 
 }

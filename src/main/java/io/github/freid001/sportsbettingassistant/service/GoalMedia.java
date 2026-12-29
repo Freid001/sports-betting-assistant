@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import io.github.freid001.sportsbettingassistant.model.Failures;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -154,7 +155,7 @@ class GoalMedia {
                 }
             }
         } catch (RuntimeException e) {
-            log.warn("GOAL API video for {} failed: {}", id, e.getMessage());
+            log.warn("GOAL API video for {} failed: {}", id, Failures.forLog(e));
             return out;
         }
         return url != null ? new LiveAnswers.Highlights(url, title, null) : out;

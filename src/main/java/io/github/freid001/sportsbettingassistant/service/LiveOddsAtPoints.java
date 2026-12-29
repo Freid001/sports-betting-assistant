@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import io.github.freid001.sportsbettingassistant.model.Failures;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -121,7 +122,7 @@ public class LiveOddsAtPoints {
             odds.refreshLive(event.get().sport(), event.get().id(), odds.bookmaker(), p.point(), marketsFor(p));
             return true;
         } catch (RuntimeException e) {
-            log.warn("Live odds at {} for {} v {} failed: {}", p.point(), p.home(), p.away(), e.getMessage());
+            log.warn("Live odds at {} for {} v {} failed: {}", p.point(), p.home(), p.away(), Failures.forLog(e));
             return false;
         }
     }

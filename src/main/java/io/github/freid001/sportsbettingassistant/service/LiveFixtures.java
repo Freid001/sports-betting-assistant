@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import io.github.freid001.sportsbettingassistant.model.Failures;
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -72,7 +73,7 @@ final class LiveFixtures {
                 games.link(GameRepository.GOAL, id, code, GoalData.text(f, "kickoff"), home.get(), away.get());
             }
         } catch (RuntimeException e) {
-            log.warn("Couldn't link GOAL API game {} to a game: {}", id, e.getMessage());
+            log.warn("Couldn't link GOAL API game {} to a game: {}", id, Failures.forLog(e));
         }
     }
 

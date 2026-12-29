@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.vendor.bbc;
 
+import io.github.freid001.sportsbettingassistant.model.Failures;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -98,7 +99,7 @@ public class BbcScraper {
             }
             station = page == null ? null : station(fetch.apply(SITE + page));
         } catch (RuntimeException e) {
-            log.info("BBC coverage for {} v {}: {}", home, away, e.getMessage());
+            log.info("BBC coverage for {} v {}: {}", home, away, Failures.forLog(e));
         }
         log.info("BBC coverage for {} v {}: {}", home, away,
                 page == null ? "game not found on BBC's fixtures page" : station == null ? "no radio or TV yet (" + page + ")" : station);

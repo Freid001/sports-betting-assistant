@@ -1,9 +1,11 @@
 package io.github.freid001.sportsbettingassistant.controller;
 
+import io.github.freid001.sportsbettingassistant.support.GoalRefresh;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
+import io.github.clockworkcastle.steward.Steward;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
@@ -27,11 +29,7 @@ import io.github.freid001.sportsbettingassistant.service.TeamLogoService;
 import io.github.freid001.sportsbettingassistant.support.FakeServer;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
-import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
-import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
-import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.TheOddsApiOdds;
 import io.github.freid001.sportsbettingassistant.model.odds.GameOdds;
-import io.github.freid001.sportsbettingassistant.model.odds.OddsAnswers;
 import static io.github.freid001.sportsbettingassistant.support.JsonOf.json;
 
 class FootballControllerTest {
@@ -53,7 +51,7 @@ class FootballControllerTest {
                 .withProperty("football.tournaments[1]", "fifa_world_cup");
         tables = new FootballRepository(store);
         odds = OddsCache.of(api, store, env);
-        controller = new FootballController(odds, new TeamLogoService(new GoalStats(new GoalApiClient("", api.url()), tables, store), tables), new GameRepository(store));
+        controller = new FootballController(odds, new TeamLogoService(GoalRefresh.goal(Steward.forTests(new GoalApiAllowance()), new GoalApiClient("", api.url()), store), new GoalApiClient("", api.url()), tables), new GameRepository(store));
     }
 
     @AfterEach

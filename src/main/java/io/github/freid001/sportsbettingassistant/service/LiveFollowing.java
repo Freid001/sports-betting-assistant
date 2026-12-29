@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import io.github.freid001.sportsbettingassistant.model.Failures;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -94,7 +95,7 @@ final class LiveFollowing {
                     fixturesPart.loadDay(tournament, league, date);
                 } catch (RuntimeException e) {
                     kept.lookedUp.remove(league + "|" + date);   // try again at the next refresh
-                    log.warn("GOAL API games for followed {} failed: {}", tournament, e.getMessage());
+                    log.warn("GOAL API games for followed {} failed: {}", tournament, Failures.forLog(e));
                     continue;
                 }
             }

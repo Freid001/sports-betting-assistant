@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import io.github.freid001.sportsbettingassistant.model.Failures;
 import io.github.clockworkcastle.steward.Steward;
 import io.github.freid001.sportsbettingassistant.model.actions.LiveRefresh;
 import java.time.Duration;
@@ -165,7 +166,7 @@ final class LiveRefresher {
                     fixturesPart.loadDay(tournament, league, date);   // due: refreshDue, as Steward is told
                 } catch (RuntimeException e) {
                     kept.warning = "Last refresh had errors: " + e.getMessage();
-                    log.warn("GOAL API scores failed: {}", e.getMessage());
+                    log.warn("GOAL API scores failed: {}", Failures.forLog(e));
                 }
             }
         }
@@ -197,7 +198,7 @@ final class LiveRefresher {
                 saveTimelinePoints(id, f, body, s);
             } catch (RuntimeException e) {
                 kept.warning = "Last refresh had errors: " + e.getMessage();
-                log.warn("GOAL API stats for {} failed: {}", id, e.getMessage());
+                log.warn("GOAL API stats for {} failed: {}", id, Failures.forLog(e));
             }
         }
         // 3) The commentary in the same refresh as the stats, so the Timeline and Stats tabs are from the same moment:

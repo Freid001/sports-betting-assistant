@@ -63,6 +63,17 @@ Checked by: `FootballStatsControllerTest`, `TeamLogoServiceTest`, `GoalEndpoints
 - **WHEN** a match page is opened twice in a week
 - **THEN** head to head is fetched once
 
+### Requirement: Crests through Steward
+A competition's crests not saved yet SHALL be fetched through Steward's `teams` endpoint (the call Refresh Matches
+makes), saved with its fetch and logged. The badge pictures are loaded by the browser from GOAL API's media site and
+aren't API calls.
+
+Checked by: `TeamLogoServiceTest`
+
+#### Scenario: Crests before Refresh Matches
+- **WHEN** the Premier League's teams aren't saved and the Football page asks for its crests
+- **THEN** 1 call is made through Steward's `teams` endpoint, its teams are saved, and Steward's fetch log has it
+
 ### Requirement: Stats answers are records
 The stats endpoints (`/api/football/data/...`, `/api/football/teams/...`, `/api/football/stats/estimate`) SHALL answer records in `{"data": ...}` (`StatsAnswers`, `StatsRefreshService.Estimate`) with the names the match page reads (`utcDate`, `homeTeam`, `score.fullTime`, `playedGames`...), lists in `data.items`, and nothing saved yet SHALL be a 404 Problem Detail saying to Refresh Matches.
 

@@ -31,12 +31,16 @@ public class GoalCalls implements GoalEndpoints {
 
     @Override
     public Map<String, Object> teams(String league) {
-        return saved(teams(api, league), body -> stats.saveTeams(league, body));
+        return saved(api.getJson("/leagues/" + GoalShapes.league(league) + "/teams", Map.of("limit", String.valueOf(GoalStats.PAGE))),
+                body -> stats.saveTeams(league, body));
     }
 
     @Override
     public Map<String, Object> fixtures(String league) {
-        return saved(fixtures(api, league), body -> stats.saveFixtures(league, body));
+        LocalDate today = LocalDate.now(UK);
+        return saved(api.getJson("/leagues/" + GoalShapes.league(league) + "/fixtures", Map.of(
+                "from", today.toString(), "to", today.plusDays(30).toString(), "limit", String.valueOf(GoalStats.PAGE))),
+                body -> stats.saveFixtures(league, body));
     }
 
     @Override
@@ -135,13 +139,4 @@ public class GoalCalls implements GoalEndpoints {
         return body;
     }
 
-    static Map<String, Object> teams(GoalApiClient api, String code) {
-        return api.getJson("/leagues/" + GoalShapes.league(code) + "/teams", Map.of("limit", String.valueOf(GoalStats.PAGE)));
-    }
-
-    static Map<String, Object> fixtures(GoalApiClient api, String code) {
-        LocalDate today = LocalDate.now(UK);
-        return api.getJson("/leagues/" + GoalShapes.league(code) + "/fixtures", Map.of(
-                "from", today.toString(), "to", today.plusDays(30).toString(), "limit", String.valueOf(GoalStats.PAGE)));
-    }
 }

@@ -108,7 +108,7 @@ public class GoalStatsTest {
         api.answer(PL + "/teams", 200, "{\"data\":[" + team("g3086", 3086, "Brentford", "brentford", "England") + ","
                 + team("g3073", 3073, "Everton", "everton", "England") + ","
                 + team("g102", 102, "Manchester Utd", "manchester-united", "England") + "]}");
-        goal.saveTeams("PL");
+        endpoints.call(GoalEndpoints::teams, "PL").fetch();
     }
 
     @Test
@@ -227,7 +227,7 @@ public class GoalStatsTest {
     void fixturesAreSavedAsScheduledAndUnknownTeamsGetTheirBadgesNumber() {
         api.answer(PL + "/fixtures", 200, "{\"data\":["
                 + game(900, "2026/2027", "SCHEDULED", "Doncaster", 3082, "Huddersfield", 3101, "2026-11-28T15:00:00.000Z", null, null) + "]}");
-        goal.saveFixtures("PL");
+        endpoints.call(GoalEndpoints::fixtures, "PL").fetch();
         assertThat(StatsJson.matchesJson(tables, "PL", "SCHEDULED").orElseThrow()).contains("\"id\":" + gameId(900)).contains("\"status\":\"SCHEDULED\"")
                 .contains("\"homeTeam\":{\"id\":3082,\"name\":\"Doncaster\"");
         assertThat(tables.matchTeams(gameId(900)).orElseThrow()).containsExactly(3082, 3101);
@@ -304,7 +304,7 @@ public class GoalStatsTest {
         plTeams();
         api.answer(PL + "/fixtures", 200, "{\"data\":["
                 + game(77, "2026/2027", "SCHEDULED", "Brentford", 3086, "Everton", 3073, "2026-11-29T15:00:00Z", null, null) + "]}");
-        goal.saveFixtures("PL");
+        endpoints.call(GoalEndpoints::fixtures, "PL").fetch();
         api.answer("/h2h/g3086/g3073/direct", 200, "{\"data\":{\"matches\":["
                 + "{\"match_date\":\"2025-09-20\",\"match_time\":\"15:00\",\"match_status\":\"Finished\",\"league_name\":\"Premier League\","
                 + "\"match_hometeam_name\":\"Everton\",\"match_awayteam_name\":\"Brentford\",\"match_hometeam_score\":\"1\",\"match_awayteam_score\":\"1\"},"
@@ -340,45 +340,6 @@ public class GoalStatsTest {
         assertThat(GoalStats.sameName("z. tripic", "a. tripic")).isFalse();
         assertThat(GoalStats.sameName("cole palmer", "colin palmer")).isFalse();
         assertThat(FootballRepository.plainName("Z. Tripić")).isEqualTo("z. tripic");
-    }
-
-    @Test
-    void aMissingScorerKnownOnlyByHisInitialIsntTakenForSomeoneElseAtAnotherClub() {
-        // the League One scorer table's "D. Ballard" of Leyton Orient (Dom Ballard, since moved on): the search finds
-        // Daniel Ballard, filed under Northern Ireland: not him, so nobody (no defender, no Northern Ireland, no age)
-        tables.saveScorers("PL", "{\"scorers\":[{\"player\":{\"id\":34,\"name\":\"D. Ballard\"},\"team\":{\"id\":9},\"goals\":15},"
-                + "{\"player\":{\"id\":35,\"name\":\"Morgan Rogers\"},\"team\":{\"id\":58},\"goals\":5}]}");
-        api.answer("/players/search", 200, "{\"data\":[{\"apiId\":\"71915\",\"name\":\"Daniel Ballard\",\"type\":\"Defenders\","
-                + "\"age\":\"27\",\"team\":{\"name\":\"Northern Ireland\"}}]}");
-        assertThat(goal.findPlayer(9, "Leyton Orient", "D. Ballard")).isFalse();
-        assertThat(Db.query(store, "SELECT COUNT(*) FROM team_players WHERE team_id = 9", rs -> rs.getInt(1))).containsExactly(0);
-        assertThat(Db.query(store, "SELECT COUNT(*) FROM player_sources WHERE source = 'goal' AND source_id = '71915'", rs -> rs.getInt(1)))
-                .containsExactly(0);
-
-        // his whole name, filed under his country: him (who he is, not his country's numbers)
-        api.answer("/players/search", 200, "{\"data\":[{\"apiId\":\"900\",\"name\":\"Morgan Rogers\",\"type\":\"Midfielders\","
-                + "\"team\":{\"name\":\"England\"}}]}");
-        assertThat(goal.findPlayer(58, "Aston Villa", "Morgan Rogers")).isTrue();
-        // his initial, at his own club: him too
-        api.answer("/players/search", 200, "{\"data\":[{\"apiId\":\"901\",\"name\":\"Daniel Ballard\",\"type\":\"Defenders\","
-                + "\"team\":{\"name\":\"Leyton Orient\"}}]}");
-        assertThat(goal.findPlayer(9, "Leyton Orient", "D. Ballard")).isTrue();
-    }
-
-    @Test
-    void aMissingScorerIsLookedUpByHisGoalApiIdOnlyTheResultWithItIsHim() {
-        tables.saveScorers("PL", "{\"scorers\":[{\"player\":{\"id\":34,\"name\":\"D. Ballard\"},\"team\":{\"id\":9},\"goals\":15}]}");
-        tables.saveSquad(9, "{\"squad\":[]}");   // (his team's squad saved: him not in it)
-        // the search finds two Ballards: Daniel (Northern Ireland) first, then Dominic (id 2966970302, now at Bristol City)
-        api.answer("/players/search", 200, "{\"data\":[{\"apiId\":\"3073780095\",\"name\":\"Daniel Ballard\",\"type\":\"Defenders\","
-                + "\"team\":{\"name\":\"Northern Ireland\"}},{\"apiId\":\"2966970302\",\"name\":\"Dominic Ballard\",\"type\":\"Forwards\","
-                + "\"team\":{\"name\":\"Bristol City\"}}]}");
-        assertThat(goal.findPlayer(9, "Leyton Orient", "D. Ballard", "2966970302")).isTrue();
-        assertThat(StatsJson.squadJson(tables, 9).orElseThrow()).contains("\"position\":\"Forwards\"").contains("Bristol City")
-                .doesNotContain("Defenders");
-        // an id none of the results has: nobody
-        api.answer("/players/search", 200, "{\"data\":[{\"apiId\":\"3073780095\",\"name\":\"Daniel Ballard\",\"team\":{\"name\":\"Leyton Orient\"}}]}");
-        assertThat(goal.findPlayer(9, "Leyton Orient", "D. Ballard", "1")).isFalse();
     }
 
     // ---- History (spec 001): last season's results and any missing ones, read back page by page ----

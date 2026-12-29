@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import io.github.freid001.sportsbettingassistant.model.Failures;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -88,7 +89,7 @@ final class LiveCommentary {
                 list.addAll(moments);
                 list.sort(Comparator.comparingInt(e -> GoalData.num(JsonMaps.text(e.get("order")))));
             } catch (RuntimeException e) {
-                log.warn("GOAL API commentary for {} failed: {}", id, e.getMessage());
+                log.warn("GOAL API commentary for {} failed: {}", id, Failures.forLog(e));
             }
         }
     }

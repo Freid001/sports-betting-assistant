@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import io.github.freid001.sportsbettingassistant.model.Failures;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -60,7 +61,7 @@ final class LiveTimeline {
                 kept.keepers.put(id, gk);
             }
         } catch (RuntimeException e) {
-            log.warn("GOAL API line-ups for {} failed: {}", id, e.getMessage());
+            log.warn("GOAL API line-ups for {} failed: {}", id, Failures.forLog(e));
         }
     }
 
@@ -230,7 +231,7 @@ final class LiveTimeline {
                 official.addAll(comments.moments(id, body));
             }
         } catch (RuntimeException e) {
-            log.warn("GOAL API events for {} failed: {}", id, e.getMessage());
+            log.warn("GOAL API events for {} failed: {}", id, Failures.forLog(e));
             return false;
         }
         List<Map<String, Object>> list = kept.timeline.computeIfAbsent(id, k -> new ArrayList<>());

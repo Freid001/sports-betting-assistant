@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import io.github.freid001.sportsbettingassistant.model.Failures;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -199,7 +200,7 @@ final class LiveState {
                 remember("live-list", lastList);
             });
         } catch (RuntimeException e) {
-            log.warn("Couldn't save Live Stats: {}", e.getMessage());
+            log.warn("Couldn't save Live Stats: {}", Failures.forLog(e));
         }
     }
 

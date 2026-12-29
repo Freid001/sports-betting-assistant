@@ -1,5 +1,6 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import io.github.freid001.sportsbettingassistant.model.Failures;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -101,7 +102,7 @@ final class LivePostMatch {
                     calls++;
                     fixturesPart.loadDay(tournament, league, date);
                 } catch (RuntimeException e) {
-                    log.warn("GOAL API games for {} on {} failed: {}", tournament, date, e.getMessage());
+                    log.warn("GOAL API games for {} on {} failed: {}", tournament, date, Failures.forLog(e));
                 }
             }
             String id = fixturesPart.fixtureOf(game.get());
@@ -118,7 +119,7 @@ final class LivePostMatch {
                 refresher.loadStats(id, kept.fixtures.get(id));
                 loaded++;
             } catch (RuntimeException e) {
-                log.warn("GOAL API stats for {} failed: {}", name, e.getMessage());
+                log.warn("GOAL API stats for {} failed: {}", name, Failures.forLog(e));
                 missing.add(name);
             }
         }

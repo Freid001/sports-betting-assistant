@@ -1,5 +1,9 @@
 package io.github.freid001.sportsbettingassistant.service;
 
+import io.github.freid001.sportsbettingassistant.support.GoalRefresh;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints;
+import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
+import io.github.clockworkcastle.steward.Steward;
 import static io.github.freid001.sportsbettingassistant.support.JsonOf.json;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -16,7 +20,6 @@ import io.github.freid001.sportsbettingassistant.support.FakeServer;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
-import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
 import io.github.freid001.sportsbettingassistant.support.JsonOf;
 
 class TeamLogoServiceTest {
@@ -44,8 +47,14 @@ class TeamLogoServiceTest {
         store.close();
     }
 
+    GoalRefresh.Live wiring;
+
+    /** As the app has it: the teams call through Steward's endpoints. */
     private TeamLogoService logos(String key) {
-        return new TeamLogoService(new GoalStats(new GoalApiClient(key, api.url()), tables, store), tables);
+        Steward steward = Steward.forTests(new GoalApiAllowance());
+        GoalApiClient client = new GoalApiClient(key, api.url(), steward);
+        wiring = GoalRefresh.live(steward, client, store);
+        return new TeamLogoService(wiring.goal(), client, tables);
     }
 
     @Test
@@ -59,6 +68,7 @@ class TeamLogoServiceTest {
                 .doesNotContain("Emirates");   // only what the pages use is kept
         assertThat(logos.teams("epl", false).map(JsonOf::json)).contains(json);
         assertThat(api.count(PL)).isEqualTo(1);
+        assertThat(wiring.endpoints().call(GoalEndpoints::teams, "PL").due().age()).as("in Steward's fetch log").isNotNull();
 
         logos.teams("epl", true);   // refresh asks again
         assertThat(api.count(PL)).isEqualTo(2);
