@@ -130,7 +130,7 @@ public class LiveServiceTest {
     private LiveService service(FakeApi api, int maxGames, Steward steward) {
         MockEnvironment env = new MockEnvironment().withProperty("goal-api.leagues.epl", LEAGUE);
         GoalRefresh.Live wiring = GoalRefresh.live(steward, api, store);
-        LiveService live = new LiveService(api, wiring.goal(), wiring.endpoints(), env, store, 5, maxGames, 50);
+        LiveService live = new LiveService(api, wiring.goal(), wiring.endpoints(), steward, env, store, 5, maxGames, 50);
         wiring.service().set(live);
         live.setTasks(r -> refreshes.add(Thread.startVirtualThread(r)));
         return live;
@@ -840,21 +840,6 @@ public class LiveServiceTest {
     }
 
     @Test
-    void pausesWhenFewCallsAreLeft() throws InterruptedException {
-        FakeApi api = new FakeApi();
-        api.left = 10;
-        Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofMinutes(20)), "LIVE", true);
-        api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
-        LiveService live = service(api, 20);
-        live.loadFixtures(true);
-
-        live.track(List.of("g1"));
-        waitFor(() -> asMap(live.state()).get("warning") != null);
-        assertThat(String.valueOf(asMap(live.state()).get("warning"))).startsWith("Paused");
-        assertThat(api.callsTo("/statistics")).isZero();
-    }
-
-    @Test
     void trackIgnoresUnknownGamesAndStopsAtTheLimit() {
         FakeApi api = new FakeApi();
         Instant later = Instant.now().plus(Duration.ofHours(5));
@@ -1536,14 +1521,7 @@ public class LiveServiceTest {
 
     // ---------------------------------------------------------------- Steward: whole matches and learnt refreshes
 
-    /** A Steward with this many GOAL API calls left today, counting the fake's calls and watching the live service. */
-    private static Steward steward(FakeApi api, LiveService live, long left, MemoryAllowanceStore saved) {
-        Steward steward = steward(api, left, saved);
-        live.setSteward(steward);
-        return steward;
-    }
-
-    /** The same, before the live service is made (for one whose GoalEndpoints it runs). */
+    /** A Steward with this many GOAL API calls left today, counting the fake's calls (the live service is made on it). */
     static Steward steward(FakeApi api, long left, MemoryAllowanceStore saved) {
         Steward steward = new Steward(List.of(new GoalApiAllowance()), saved);
         steward.hooks().said(GoalApiAllowance.NAME, left, 1000L, null);
@@ -1556,9 +1534,8 @@ public class LiveServiceTest {
         FakeApi api = new FakeApi();
         Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofMinutes(20)), "LIVE", true);
         api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
-        LiveService live = service(api, 20);
-        live.loadFixtures(true);
-        steward(api, live, 90, new MemoryAllowanceStore());          // 90 left, 50 kept spare: 40 for normal work
+        LiveService live = service(api, 20, steward(api, 91, new MemoryAllowanceStore()));
+        live.loadFixtures(true);                                     // 1 call: 90 left, 50 kept spare, 40 for normal work
 
         var cost = live.matchCost();     // 3 calls a refresh (scores, stats, commentary), every 5 min for 2 hours (24)
         assertThat(cost.each()).isEqualTo(72);
@@ -1576,8 +1553,7 @@ public class LiveServiceTest {
         for (int i = 0; i < 3; i++) {
             learnt.recordRun(GoalApiAllowance.NAME, "live-refresh", LiveRefresh.settings(5, true, 1), 4, Instant.now());
         }
-        steward(api, live, 900, learnt);                              // 850 above the spare
-        var now = live.matchCost();
+        var now = service(api, 20, steward(api, 900, learnt)).matchCost();   // 850 above the spare
         assertThat(now.each()).as("a whole match, not one refresh").isEqualTo(96);
         assertThat(now.more()).isEqualTo(8);                        // 850 / 96: "about 96 calls · 8 more today"
     }
@@ -1592,7 +1568,6 @@ public class LiveServiceTest {
         MemoryAllowanceStore saved = new MemoryAllowanceStore();
         Steward steward = steward(api, 900, saved);                  // the same Steward runs the endpoints (line-ups)
         LiveService live = service(api, 20, steward);
-        live.setSteward(steward);
         live.loadFixtures(true);
         int before = api.calls.size();
 
@@ -1618,7 +1593,6 @@ public class LiveServiceTest {
         MemoryAllowanceStore saved = new MemoryAllowanceStore();
         Steward steward = steward(api, 900, saved);
         LiveService live = service(api, 20, steward);
-        live.setSteward(steward);
 
         live.replay("e1", false, false);
         assertThat(saved.recentRuns(GoalApiAllowance.NAME, "post-match", "stats", 10)).as("its stats: 1 call").containsExactly(1L);
@@ -1644,8 +1618,7 @@ public class LiveServiceTest {
         FakeApi api = new FakeApi();
         Instant ko = Instant.now().minus(Duration.ofDays(2));
         odds("e1", ko, "Tottenham Hotspur", "Ipswich Town");
-        LiveService live = service(api, 20);
-        steward(api, live, 52, new MemoryAllowanceStore());          // 2 above the 50 kept spare: 5 calls won't fit
+        LiveService live = service(api, 20, steward(api, 52, new MemoryAllowanceStore()));   // 2 above the 50 kept spare: 5 calls won't fit
         assertThatThrownBy(() -> live.replay("e1", true, true)).isInstanceOf(Steward.Refused.class);
         assertThat(api.calls).as("nothing sent").isEmpty();
     }
@@ -1655,9 +1628,9 @@ public class LiveServiceTest {
         FakeApi api = new FakeApi();
         Map<String, Object> f = fixture("g1", Instant.now().minus(Duration.ofMinutes(20)), "LIVE", true);
         api.answers.put("/leagues/" + LEAGUE + "/fixtures", data(f));
-        LiveService live = service(api, 20);
+        Steward steward = steward(api, 900, new MemoryAllowanceStore());
+        LiveService live = service(api, 20, steward);
         live.loadFixtures(true);
-        Steward steward = steward(api, live, 900, new MemoryAllowanceStore());
         live.track(List.of("g1"));
         waitFor(() -> asMap(live.state()).get("lastRefresh") != null);
 

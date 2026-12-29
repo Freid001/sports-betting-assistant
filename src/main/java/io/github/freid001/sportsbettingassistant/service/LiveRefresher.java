@@ -20,7 +20,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import io.github.freid001.sportsbettingassistant.json.JsonMaps;
 import io.github.clockworkcastle.quartermaster.repository.Store;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
-import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalData;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.MatchTimeline;
 
@@ -37,28 +36,24 @@ final class LiveRefresher {
     private static final Duration BEFORE = Duration.ofMinutes(2), AFTER = Duration.ofHours(3);
 
     private final LiveService live;
-    private final GoalApiClient api;
     private final LiveCalls calls;   // Live Stats\' GOAL API calls, through Steward
     private final LiveState kept;
     private final LiveFixtures fixturesPart;
     private final LiveFollowing follows;
     private final LiveCommentary comments;
     private final LiveTimeline timelinePart;
-    private final int reserve;
     /** Tells others (the live odds) when a timeline point is saved; null in tests without Spring. */
     private final Supplier<ApplicationEventPublisher> events;
 
-    LiveRefresher(LiveService live, GoalApiClient api, LiveCalls calls, LiveState kept, LiveFixtures fixturesPart, LiveFollowing follows,
-                  LiveCommentary comments, LiveTimeline timelinePart, int reserve, Supplier<ApplicationEventPublisher> events) {
+    LiveRefresher(LiveService live, LiveCalls calls, LiveState kept, LiveFixtures fixturesPart, LiveFollowing follows,
+                  LiveCommentary comments, LiveTimeline timelinePart, Supplier<ApplicationEventPublisher> events) {
         this.live = live;
-        this.api = api;
         this.calls = calls;
         this.kept = kept;
         this.fixturesPart = fixturesPart;
         this.follows = follows;
         this.comments = comments;
         this.timelinePart = timelinePart;
-        this.reserve = reserve;
         this.events = events;
     }
 
@@ -123,10 +118,10 @@ final class LiveRefresher {
             comments.due(on, now);   // the commentary keeps its own pace between refreshes
             return;
         }
-        // Steward's count and reserve when there is one (always in the app); else the client's count and our reserve
+        // Steward's count and the calls it keeps spare
         Steward steward = live.costs.steward;
-        long left = steward != null ? steward.balance(GoalApiAllowance.NAME).remaining() : api.remaining();
-        long spare = steward != null ? steward.balance(GoalApiAllowance.NAME).reserve() : reserve;
+        Steward.Balance balance = steward.balance(GoalApiAllowance.NAME);
+        long left = balance.remaining(), spare = balance.reserve();
         int needed = (int) on.stream().map(f -> f.get("leagueId")).distinct().count() + on.size();
         if (left >= 0 && left - needed < spare) {
             comments.due(on, now);
@@ -136,11 +131,6 @@ final class LiveRefresher {
             return;
         }
         kept.warning = null;
-        if (steward == null) {
-            comments.due(on, now);
-            refreshCalls(on, now);
-            return;
-        }
         // one live refresh, its commentary included: Steward learns what it really costs under these settings
         steward.run(new LiveRefresh(live.commentaryOn()).times(on.size(), live.costs.settings(on.size())),
                 () -> {

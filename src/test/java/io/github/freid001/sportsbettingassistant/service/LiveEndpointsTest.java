@@ -48,9 +48,8 @@ class LiveEndpointsTest {
     private GoalRefresh.Live live(FakeApi api, Steward steward) {
         GoalRefresh.Live wiring = GoalRefresh.live(steward, api, store);
         MockEnvironment env = new MockEnvironment().withProperty("goal-api.leagues.epl", LEAGUE);
-        LiveService live = new LiveService(api, wiring.goal(), wiring.endpoints(), env, store, 5, 20, 50);
+        LiveService live = new LiveService(api, wiring.goal(), wiring.endpoints(), steward, env, store, 5, 20, 50);
         wiring.service().set(live);
-        live.setSteward(steward);
         live.setTasks(r -> { });
         return wiring;
     }

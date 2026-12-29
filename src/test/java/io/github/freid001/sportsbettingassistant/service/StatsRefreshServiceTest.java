@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -36,8 +35,6 @@ import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStatsTest;
-import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
-import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.TheOddsApiOdds;
 import static io.github.freid001.sportsbettingassistant.support.JsonOf.json;
 import io.github.freid001.sportsbettingassistant.support.Db;
 import io.github.freid001.sportsbettingassistant.support.StatsJson;
@@ -81,7 +78,7 @@ class StatsRefreshServiceTest {
         GoalStats goal = new GoalStats(client, tables, store);
         lists = GoalRefresh.lists(odds, tables, env, leagueScorers);
         endpoints = GoalRefresh.endpoints(steward, client, goal, lists, tables, store);
-        StatsRefreshService service = new StatsRefreshService(goal, odds, tables, store, endpoints, lists);
+        StatsRefreshService service = new StatsRefreshService(goal, odds, tables, store, endpoints, lists, steward);
         service.setGameEnds(new GameEnds(steward, tables, store, lists, clock));   // as Spring wires it
         return service;
     }
@@ -355,7 +352,6 @@ class StatsRefreshServiceTest {
                 .contains("teams 1", "fixtures 1", "squads 2");
         int before = api.total();
         premierLeagueAnswers(goalTeams("England", "England"));
-        stats.setSteward(steward);
         stats.start();
         waitUntilDone(stats);
         assertThat(api.total() - before).as("the calls the estimate listed, no more").isEqualTo(2);
@@ -530,7 +526,7 @@ class StatsRefreshServiceTest {
         Steward plainSteward = new Steward(List.of(new GoalApiAllowance()), new MemoryAllowanceStore());
         RefreshLists plainLists = GoalRefresh.lists(odds, tables, env, true);
         StatsRefreshService plain = new StatsRefreshService(plainGoal, odds, tables, store,
-                GoalRefresh.endpoints(plainSteward, plainClient, plainGoal, plainLists, tables, store), plainLists);
+                GoalRefresh.endpoints(plainSteward, plainClient, plainGoal, plainLists, tables, store), plainLists, plainSteward);
         premierLeagueHasFixtures();
         premierLeagueAnswers(goalTeams("England", "Germany", "Narnia"));
         plain.start();

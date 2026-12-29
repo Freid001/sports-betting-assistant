@@ -16,8 +16,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import io.github.clockworkcastle.steward.Estimate.Part;
 import io.github.clockworkcastle.steward.Calls;
 import io.github.clockworkcastle.steward.Priority;
-import io.github.clockworkcastle.steward.StewardAction;
-import io.github.freid001.sportsbettingassistant.model.actions.History;
 import io.github.clockworkcastle.steward.StewardEndpoints;
 import io.github.clockworkcastle.steward.Steward;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance;
@@ -25,7 +23,6 @@ import org.springframework.stereotype.Service;
 
 import io.github.clockworkcastle.quartermaster.debug.ApiCalls;
 import io.github.clockworkcastle.quartermaster.repository.Store;
-import io.github.freid001.sportsbettingassistant.config.GoalApiProperties;
 import io.github.freid001.sportsbettingassistant.model.Competitions;
 import io.github.freid001.sportsbettingassistant.repository.FootballRepository;
 import io.github.freid001.sportsbettingassistant.service.OddsCacheService;
@@ -57,8 +54,9 @@ public class StatsRefreshService {
 
     @Autowired
     public StatsRefreshService(GoalStats goal, OddsCacheService odds, FootballRepository tables, Store store,
-                               StewardEndpoints endpoints, RefreshLists lists) {
+                               StewardEndpoints endpoints, RefreshLists lists, Steward steward) {
         this.endpoints = endpoints;
+        this.steward = steward;
         this.lists = lists;
         this.planner = new RefreshPlanner(endpoints, lists, tables, store);
         this.goal = goal;
@@ -67,7 +65,6 @@ public class StatsRefreshService {
         this.store = store;
     }
 
-    private int reserve = 50;   // GOAL API calls kept spare for live games (goal-api.reserve-calls)
     private GameEnds gameEnds;  // tells Steward which games finished since the last look (none in some tests)
 
     @Autowired(required = false)
@@ -81,18 +78,7 @@ public class StatsRefreshService {
         }
     }
 
-    /** Steward (the app's): history is optional work, stopped at its floor. Tests without one keep the reserve check. */
-    private Steward steward;
-
-    @Autowired(required = false)
-    public void setSteward(Steward steward) {
-        this.steward = steward;
-    }
-
-    @Autowired(required = false)
-    public void setReserve(GoalApiProperties props) {
-        this.reserve = props.reserveCalls();
-    }
+    private final Steward steward;   // history is optional work, stopped at its floor; the calls kept spare (its reserve)
 
 
     /** The planner (tests). */
@@ -188,7 +174,7 @@ public class StatsRefreshService {
     /** What a refresh would cost now, from what's saved (no calls): RefreshPlanner.estimate. */
     public RefreshEstimate estimate() {
         gamesEnded();
-        return planner.estimate(reserve);
+        return planner.estimate((int) steward.balance(GoalApiAllowance.NAME).reserve());
     }
 
     /** One league's History: last season's results and any missing ones (done: nothing left to fetch). */
@@ -241,8 +227,7 @@ public class StatsRefreshService {
                         continue;
                     }
                     // optional work: it stops at 20% left (GoalApiAllowance), so it can't eat what live games need
-                    long can = steward != null ? steward.available(GoalApiAllowance.NAME, Priority.OPTIONAL)
-                            : goal.remaining() < 0 ? Long.MAX_VALUE : goal.remaining() - reserve;
+                    long can = steward.available(GoalApiAllowance.NAME, Priority.OPTIONAL);
                     if (cost > can) {
                         String why = "History stopped before " + code + ": " + cost + " GOAL API calls needed, "
                                 + Math.max(0, can) + " remaining for optional work";
@@ -250,8 +235,7 @@ public class StatsRefreshService {
                         break;
                     }
                     s.total++;   // (call() adds its other pages as they're made)
-                    call(s, "History for " + Competitions.NAMES.getOrDefault(code, code),
-                            () -> Steward.at(Priority.OPTIONAL, () -> fetchHistory(code)));
+                    call(s, "History for " + Competitions.NAMES.getOrDefault(code, code), () -> fetchHistory(code));   // optional: the endpoint's @RunsAt
                 }
             }
 
@@ -267,35 +251,17 @@ public class StatsRefreshService {
         }
     }
 
-    /**
-     * Makes the due calls, part by part in order. With Steward, each part runs as its declared action (so Steward learns
-     * what it really costs and says when that's far from declared) and each call at its part's priority.
-     */
+    /** Makes the due calls, part by part in order; Steward runs each as its endpoint (its cost, priority and save). */
     private void runCalls(Status s, List<RefreshPlan.Call> calls) {
         List<RefreshPlan.Call> due = calls.stream().filter(RefreshPlan.Call::due).toList();
         s.total += due.size();   // (a season's results can take more pages: call() adds them as they come)
         Map<String, List<RefreshPlan.Call>> byPart = new LinkedHashMap<>();
         due.forEach(c -> byPart.computeIfAbsent(c.part(), k -> new ArrayList<>()).add(c));
         byPart.forEach((part, list) -> {
-            Runnable work = () -> {
-                int n = 0;
-                for (RefreshPlan.Call c : list) {
-                    String step = c.kind() == RefreshPlan.Kind.SQUAD ? "Squads (" + (++n) + " of " + list.size() + ")" : c.step();
-                    call(s, step, () -> make(c));
-                }
-            };
-            StewardAction action = steward == null || !"history".equals(part) ? null   // the rest are endpoints: Steward runs each call
-                    : new History();
-            if (action == null) {
-                work.run();
-                return;
-            }
-            long units = list.stream().mapToLong(RefreshPlan.Call::units).sum();
-            try {
-                steward.run(action.times(units), () -> { work.run(); return null; });
-            } catch (Steward.Refused refused) {
-                s.done += list.size();
-                s.errors.add(part + ": " + refused.getMessage());
+            int n = 0;
+            for (RefreshPlan.Call c : list) {
+                String step = c.kind() == RefreshPlan.Kind.SQUAD ? "Squads (" + (++n) + " of " + list.size() + ")" : c.step();
+                call(s, step, () -> make(c));
             }
         });
     }

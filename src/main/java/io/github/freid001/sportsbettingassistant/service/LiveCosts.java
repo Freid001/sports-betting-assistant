@@ -15,10 +15,11 @@ import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiAllowance
 final class LiveCosts {
 
     private final LiveService live;
-    volatile Steward steward;
+    final Steward steward;
 
-    LiveCosts(LiveService live) {
+    LiveCosts(LiveService live, Steward steward) {
         this.live = live;
+        this.steward = steward;
     }
 
     /** The settings a live refresh's cost depends on now, for this many games. */
@@ -30,13 +31,10 @@ final class LiveCosts {
      * A whole match, all Steward's numbers: its likely cost of one live refresh for one game under the current settings
      * (learnt from real refreshes once there are 3) times the refreshes a match takes; what's left today for normal
      * work; and how many whole matches fit. (Not room(...): a learnt run is one refresh, so room would price a match as
-     * one refresh.) Null without Steward.
+     * one refresh.)
      */
     LiveAnswers.MatchCost matchCost() {
         Steward s = steward;
-        if (s == null) {
-            return null;
-        }
         long refresh = s.estimate(new LiveRefresh(live.commentaryOn()).times(1, settings(1))).likely();
         long each = refresh * LiveRefresh.perMatch(live.refreshMinutes());
         long left = s.available(GoalApiAllowance.NAME, Priority.NORMAL);
@@ -55,10 +53,9 @@ final class LiveCosts {
     /**
      * GOAL API work the person started, run as its Steward action: Steward holds its cost, refuses it when it doesn't
      * fit, and learns what it really cost under these settings (what was asked, so the pop-ups' price isn't mixed up
-     * with it). Without Steward (tests), it just runs.
+     * with it).
      */
     <T> T run(StewardAction action, long units, String settings, Supplier<T> work) {
-        Steward s = steward;
-        return s == null ? work.get() : s.run(action.times(units, settings), work).result();
+        return steward.run(action.times(units, settings), work).result();
     }
 }

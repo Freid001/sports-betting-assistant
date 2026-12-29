@@ -1,6 +1,5 @@
 package io.github.freid001.sportsbettingassistant.controller;
 
-import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalEndpoints;
 import io.github.clockworkcastle.steward.StewardEndpoints;
 import io.github.freid001.sportsbettingassistant.service.RefreshLists;
 import java.util.List;
@@ -12,7 +11,6 @@ import static io.github.freid001.sportsbettingassistant.support.JsonOf.json;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
@@ -36,8 +34,6 @@ import io.github.freid001.sportsbettingassistant.support.MovingClock;
 import io.github.freid001.sportsbettingassistant.support.TempStore;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalApiClient;
 import io.github.freid001.sportsbettingassistant.vendor.goalapi.GoalStats;
-import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.OddsApiClient;
-import io.github.freid001.sportsbettingassistant.vendor.theoddsapi.TheOddsApiOdds;
 import io.github.freid001.sportsbettingassistant.support.Db;
 
 /** The match page's data: read from the tables, "Not saved yet" when missing, head to head on demand. */
@@ -85,7 +81,7 @@ class FootballStatsControllerTest {
         Steward steward = new Steward(List.of(new GoalApiAllowance()), new MemoryAllowanceStore(), clock);
         RefreshLists lists = GoalRefresh.lists(odds, tables, env, true);
         StewardEndpoints endpoints = GoalRefresh.endpoints(steward, client, goal, lists, tables, store);
-        StatsRefreshService refresh = new StatsRefreshService(goal, odds, tables, store, endpoints, lists);
+        StatsRefreshService refresh = new StatsRefreshService(goal, odds, tables, store, endpoints, lists, steward);
         this.endpoints = endpoints;
         controller = new FootballStatsController(goal, refresh, tables, endpoints);
     }

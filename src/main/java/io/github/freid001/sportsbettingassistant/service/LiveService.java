@@ -133,12 +133,7 @@ public class LiveService {
     }
 
     /** Minutes between refreshes of followed games: Settings' Live Refresh, else goal-api.refresh-minutes. */
-    final LiveCosts costs = new LiveCosts(this);   // Steward's part: live refreshes learnt, whole matches checked
-
-    @Autowired(required = false)
-    public void setSteward(Steward steward) {
-        costs.steward = steward;
-    }
+    final LiveCosts costs;   // Steward's part: live refreshes learnt, whole matches checked
 
     public LiveAnswers.MatchCost matchCost() {   // a whole match's cost and how many fit today (LiveCosts)
         return costs.matchCost();
@@ -152,9 +147,10 @@ public class LiveService {
 
     /** goal: Steward's GoalEndpoints, through which line-ups and highlights are fetched, saved and logged. */
     @Autowired
-    public LiveService(GoalApiClient api, GoalEndpoints goal, StewardEndpoints endpoints, GoalApiProperties props, Store store,
-                       GameRepository games, MediaRepository mediaRepository, LiveRepository saved) {
+    public LiveService(GoalApiClient api, GoalEndpoints goal, StewardEndpoints endpoints, Steward steward, GoalApiProperties props,
+                       Store store, GameRepository games, MediaRepository mediaRepository, LiveRepository saved) {
         this.api = api;
+        this.costs = new LiveCosts(this, steward);
         this.store = store;
         this.saved = saved;
         this.games = games;
@@ -169,15 +165,15 @@ public class LiveService {
         this.follows = new LiveFollowing(kept, games, fixturesPart, leagues, maxGames);
         this.media = new GoalMedia(goal, mediaRepository, games, this::goalFixture, this::finishedFixture);
         this.timelinePart = new LiveTimeline(calls, kept, media, comments, () -> clock.get());
-        this.refresher = new LiveRefresher(this, api, calls, kept, fixturesPart, follows, comments, timelinePart, reserve, () -> events);
+        this.refresher = new LiveRefresher(this, calls, kept, fixturesPart, follows, comments, timelinePart, () -> events);
         this.postMatches = new LivePostMatch(fixturesPart, leagues, games, kept, refresher, timelinePart, this::save);
         lastRefresh = kept.load();
     }
 
     /** Tests: the repositories on this Store; goal-api's leagues from these settings, the limits as given. */
-    public LiveService(GoalApiClient api, GoalEndpoints goal, StewardEndpoints endpoints, Environment env, Store store,
+    public LiveService(GoalApiClient api, GoalEndpoints goal, StewardEndpoints endpoints, Steward steward, Environment env, Store store,
                        int refreshMinutes, int maxGames, int reserve) {
-        this(api, goal, endpoints, GoalApiProperties.from(env).with(refreshMinutes, maxGames, reserve), store, new GameRepository(store),
+        this(api, goal, endpoints, steward, GoalApiProperties.from(env).with(refreshMinutes, maxGames, reserve), store, new GameRepository(store),
                 new MediaRepository(JdbcClient.create(store.dataSource())), new LiveRepository(store));
     }
 
